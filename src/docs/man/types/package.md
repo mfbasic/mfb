@@ -250,6 +250,13 @@ in field order, `Point[5, 6]`, still needs all of them.
 `WITH` builds a changed copy of a record (`mfb man variable`). `RESOURCE … CLOSE BY`
 declares a handle type for a native library binding (`mfb man link`).
 
+A type you declare cannot take the name of a built-in type: `TYPE Integer`,
+`ENUM Float`, `UNION Map`, `TYPE Error` and `TYPE Pair` are each a compile error
+(`SYMBOL_DUPLICATE_TOP_LEVEL`) at the declaration, as a second `TYPE Point` is.
+A built-in that you can only write with its package name, such as `fs::File` or
+`net::Address`, leaves the bare name free: your own `TYPE File` is an ordinary
+record.
+
 ## Comparability and copying
 
 Comparable types (`=`, `<>`) are `Integer`, `Float`, `Fixed`, `Money`,

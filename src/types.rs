@@ -459,11 +459,12 @@ impl ParameterType {
     /// recorded type where codegen still stores one as text.
     ///
     /// **Not [`named`](Self::named), and the difference is load-bearing.** A
-    /// declared type may shadow a built-in spelling — `TYPE Integer` is legal
-    /// and compiles — and when it does it must denote the same type an
-    /// `AS Integer` annotation denotes, because that is what the name-keyed
-    /// tables did before plan-111 keyed them by type. `named("Integer")` would
-    /// mint a distinct `Named` nominal and SPLIT a key the string world merged.
+    /// built-in spelling must key as the type an `AS Integer` annotation
+    /// denotes, because that is what the name-keyed tables did before plan-111
+    /// keyed them by type. `named("Integer")` would mint a distinct `Named`
+    /// nominal and SPLIT a key the string world merged. The resolver refuses a
+    /// project `TYPE Integer` (bug-1564), but the tables are also built from
+    /// decoded package IR, which a package built before that can still carry.
     ///
     /// Measured, against a pre-plan-111 binary: keying `ir::verify`'s tables
     /// with `named` instead of this made `TYPE Integer` with a field
@@ -848,10 +849,7 @@ impl ParameterType {
         // `parse` arm above; reaching here with one would mean that arm failed to
         // match (a malformed `Map OF K` with no ` TO `), and re-reading it as a user
         // generic named `Map` would be wrong.
-        if matches!(
-            head,
-            "List" | "Set" | "Map" | "MapEntry" | RESULT_TYPE | THREAD_TYPE | THREAD_WORKER_TYPE
-        ) {
+        if BUILTIN_TYPE_CONSTRUCTORS.contains(&head) {
             return None;
         }
         // A head is a nominal type name, never a phrase: `RES fs.File` and
@@ -1285,6 +1283,19 @@ pub(crate) const RESULT_SUCCESS_MEMBER: &str = "#Ok";
 pub(crate) const THREAD_TYPE: &str = "Thread";
 /// The worker thread handle's type name.
 pub(crate) const THREAD_WORKER_TYPE: &str = "ThreadWorker";
+
+/// The heads of the compiler-owned generic type constructors (`List OF T`,
+/// `Map OF K TO V`, `Thread OF …`, the internal result). None of them is a user
+/// template, and no user type declaration may take one of their names.
+pub(crate) const BUILTIN_TYPE_CONSTRUCTORS: &[&str] = &[
+    "List",
+    "Set",
+    "Map",
+    "MapEntry",
+    RESULT_TYPE,
+    THREAD_TYPE,
+    THREAD_WORKER_TYPE,
+];
 
 /// Render a thread type string from its parts, emitting the optional `RES Res`
 /// clause and the resource-only spelling (`message == "Nothing"`) symmetrically

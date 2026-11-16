@@ -552,7 +552,7 @@ TYPE Partition OF T
 END TYPE
 ```
 
-Unlike `MapEntry`, `Pair` places no comparability constraint on `A` or `B`. `Partition OF T` is **always** defaultable (two empty lists), regardless of `T`, because both of its fields are `List`s (see §4.10); `Pair OF (A, B)` is defaultable when both `A` and `B` are. The names `Pair` and `Partition` are reserved: a user `TYPE` may not redeclare them.
+Unlike `MapEntry`, `Pair` places no comparability constraint on `A` or `B`. `Partition OF T` is **always** defaultable (two empty lists), regardless of `T`, because both of its fields are `List`s (see §4.10); `Pair OF (A, B)` is defaultable when both `A` and `B` are. The names `Pair` and `Partition` are reserved: a user `TYPE` may not redeclare them. More generally, no top-level `TYPE`, `UNION`, `ENUM` or `RESOURCE` may take the name of a built-in type — a primitive (§4.1), `Error`, `ErrorLoc`, `AttributedString`, a built-in constructor (`List`, `Set`, `Map`, `MapEntry`, `Thread`, `ThreadWorker`) or a prelude template (`Pair`, `Partition`): such a declaration is `SYMBOL_DUPLICATE_TOP_LEVEL` at its own line, since the name would otherwise denote two types. The bare leaf of a package-qualified built-in (`File` for `fs::File`, `Address` for `net::Address`) is only reachable qualified, so it stays an ordinary user name. [[src/resolver/mod.rs:insert_top_level_type]] [[src/resolver/mod.rs:BUILTIN_TYPES]] [[src/types.rs:BUILTIN_TYPE_CONSTRUCTORS]]
 
 A `List` element type or a `Map` value type may be a **function value**
 (`FUNC(...) AS T`), including nested compositions such as `List OF List OF

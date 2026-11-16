@@ -472,6 +472,19 @@ impl<'a> Resolver<'a> {
             }
         }
 
+        // The compiler-owned prelude's types (`Pair`, `Partition`). The prelude is
+        // merged after the user's files, so its declarations are named here, ahead
+        // of the walk, for a user declaration of one to be refused at its own line.
+        let prelude_types: HashSet<String> = hir
+            .files
+            .iter()
+            .filter(|file| file.path == crate::ast::BUILTIN_PRELUDE_PATH)
+            .flat_map(|file| &file.items)
+            .filter_map(|item| match item {
+                HirItem::Type(type_decl) => Some(type_decl.name.clone()),
+                _ => None,
+            })
+            .collect();
         for file in &hir.files {
             for item in &file.items {
                 match item {
@@ -497,11 +510,12 @@ impl<'a> Resolver<'a> {
                         self.insert_function(file, function);
                     }
                     HirItem::Type(type_decl) => {
-                        if self.insert_top_level(
+                        if self.insert_top_level_type(
                             file,
                             &type_decl.name,
                             type_decl.line,
                             type_decl.visibility,
+                            &prelude_types,
                         ) {
                             self.types
                                 .insert(crate::types::ParameterType::declared(&type_decl.name));
@@ -519,11 +533,12 @@ impl<'a> Resolver<'a> {
                     // A native resource declaration introduces an opaque type at
                     // package scope (plan-link-update.md §5/§5a).
                     HirItem::Resource(resource) => {
-                        if self.insert_top_level(
+                        if self.insert_top_level_type(
                             file,
                             &resource.name,
                             resource.line,
                             resource.visibility,
+                            &prelude_types,
                         ) {
                             self.types
                                 .insert(crate::types::ParameterType::declared(&resource.name));
@@ -770,6 +785,41 @@ impl<'a> Resolver<'a> {
                 params,
                 return_type,
             });
+    }
+
+    /// [`insert_top_level`](Self::insert_top_level) for a type declaration (`TYPE`,
+    /// `UNION`, `ENUM`, `RESOURCE`). A name that is already a built-in type — a
+    /// bare [`BUILTIN_TYPES`] entry (`Integer`, `Error`, …), a built-in constructor
+    /// head (`List`, `Map`, `Thread`, …) or a compiler-owned prelude template
+    /// (`Pair`, `Partition`) — is `SYMBOL_DUPLICATE_TOP_LEVEL` at the declaration:
+    /// it would otherwise name two types at once. A package-qualified built-in
+    /// (`fs.File`) is reachable only qualified, so its bare leaf stays a user name.
+    fn insert_top_level_type(
+        &mut self,
+        file: &HirFile,
+        name: &str,
+        line: usize,
+        visibility: Visibility,
+        prelude_types: &HashSet<String>,
+    ) -> bool {
+        // Only a BARE entry: a package-qualified one (`net.Address`) is the
+        // built-in package's own declaration, made by its companion source.
+        let builtin = (!name.contains('.') && BUILTIN_TYPES.contains(&name))
+            || crate::types::BUILTIN_TYPE_CONSTRUCTORS.contains(&name)
+            || prelude_types.contains(name);
+        if builtin && file.path != crate::ast::BUILTIN_PRELUDE_PATH {
+            self.report(
+                "SYMBOL_DUPLICATE_TOP_LEVEL",
+                &format!(
+                    "Top-level type `{}` is already a built-in type.",
+                    crate::internal_name::display_name(name)
+                ),
+                file,
+                line,
+            );
+            return false;
+        }
+        self.insert_top_level(file, name, line, visibility)
     }
 
     fn insert_top_level(

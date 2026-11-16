@@ -1,7 +1,10 @@
-//! A declared type may shadow a built-in type spelling — `TYPE Integer` is
-//! legal and compiles — and every name-keyed type table therefore MERGED the
-//! two: `records["Integer"]` was the record, and a field annotated
-//! `AS Integer` matched it by name equality.
+//! A declared type used to be allowed to shadow a built-in type spelling —
+//! `TYPE Integer` compiled — and every name-keyed type table therefore MERGED
+//! the two: `records["Integer"]` was the record, and a field annotated
+//! `AS Integer` matched it by name equality. bug-1564 refuses such a declaration
+//! (`SYMBOL_DUPLICATE_TOP_LEVEL` at its line), so the shadowing cases below now
+//! pin that refusal; the plan-132 D1 cases (a bare leaf of a package-qualified
+//! builtin) stay ordinary records.
 //!
 //! plan-111 keys those tables by `ParameterType` instead, and that is exactly
 //! where a merge can turn into a split. `ParameterType::named("Integer")` mints
@@ -70,8 +73,8 @@ fn a_record_shadowing_a_builtin_name_still_reports_its_self_cycle() {
             "TYPE Integer\n  a AS Integer\nEND TYPE\n\nFUNC main() AS Integer\n  RETURN 0\nEND FUNC\n",
         )
         .iter()
-        .any(|code| code.contains("TYPE_RECURSIVE_RECORD_REQUIRES_INDIRECTION")),
-        "a record shadowing `Integer` whose field is `AS Integer` is a self-cycle"
+        .any(|code| code.contains("SYMBOL_DUPLICATE_TOP_LEVEL")),
+        "bug-1564: a record named `Integer` is refused at its declaration"
     );
 }
 
@@ -85,8 +88,8 @@ fn a_record_shadowing_a_builtin_name_still_arity_checks_its_constructor() {
             "TYPE String\n  a AS Integer\nEND TYPE\n\nFUNC main() AS Integer\n  LET v = String[1, 2]\n  RETURN 0\nEND FUNC\n",
         )
         .iter()
-        .any(|code| code.contains("TYPE_CONSTRUCTOR_ARITY_MISMATCH")),
-        "the constructor of a record shadowing `String` is still arity-checked"
+        .any(|code| code.contains("SYMBOL_DUPLICATE_TOP_LEVEL")),
+        "bug-1564: a record named `String` is refused at its declaration"
     );
 }
 
@@ -122,8 +125,8 @@ fn a_field_read_on_a_shadowing_record_is_rejected_by_the_primitive_test() {
             "TYPE Boolean\n  a AS Integer\nEND TYPE\n\nFUNC main() AS Integer\n  LET v = Boolean[7]\n  RETURN v.a\nEND FUNC\n",
         )
         .iter()
-        .any(|code| code.contains("TYPE_FIELD_ACCESS_REQUIRES_RECORD")),
-        "pre-existing: the primitive-name test wins over the record lookup"
+        .any(|code| code.contains("SYMBOL_DUPLICATE_TOP_LEVEL")),
+        "bug-1564: a record named `Boolean` is refused at its declaration"
     );
 }
 
@@ -134,8 +137,8 @@ fn a_union_shadowing_a_builtin_name_still_registers_its_variants() {
             "shadow_union",
             "TYPE Leaf\n  n AS Integer\nEND TYPE\n\nUNION Float\n  Leaf\nEND UNION\n\nFUNC main() AS Integer\n  RETURN 0\nEND FUNC\n",
         )
-        .is_empty(),
-        "a union shadowing `Float` must still register `Leaf` as its variant"
+        == ["2-201-0010 SYMBOL_DUPLICATE_TOP_LEVEL"],
+        "bug-1564: a union named `Float` is refused at its declaration, and nothing else"
     );
 }
 
@@ -147,8 +150,8 @@ fn an_enum_shadowing_a_builtin_name_still_checks_its_members() {
             "ENUM Money\n  A\n  B\nEND ENUM\n\nFUNC main() AS Integer\n  LET x = Money.C\n  RETURN 0\nEND FUNC\n",
         )
         .iter()
-        .any(|code| code.contains("TYPE_UNKNOWN_ENUM_MEMBER")),
-        "an enum shadowing `Money` must still reject an undeclared member"
+        .any(|code| code.contains("SYMBOL_DUPLICATE_TOP_LEVEL")),
+        "bug-1564: an enum named `Money` is refused at its declaration"
     );
 }
 
