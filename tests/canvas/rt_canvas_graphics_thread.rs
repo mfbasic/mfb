@@ -950,3 +950,95 @@ fn a_group_replaced_while_a_frame_holds_it_draws_what_the_frame_resolved() {
         "the replacement drew at the old size"
     );
 }
+
+/// bug-2142: a graphics thread a `thread::start` worker spawns (the worker makes the
+/// program's first `present`) outlives that worker. Its arena-state block was
+/// allocated from the worker's arena, whose slice is decommitted when the worker's
+/// control block is released, so the render loop's next global access faulted
+/// (SIGBUS at exit). The block is process-lifetime storage now; the program exits 0.
+/// -O2 and -O3 are left out only because no canvas `--app` program builds there yet
+/// (bug-2160: "unknown AArch64 register 'incoming_args'"); add them when it is fixed.
+#[test]
+fn a_graphics_thread_a_worker_spawns_outlives_the_worker() {
+    let source = "IMPORT app\nIMPORT canvas\nIMPORT io\nIMPORT thread\n\n\
+         ISOLATED FUNC worker(w AS ThreadWorker OF Integer TO Integer, x AS Integer) AS Integer\n\
+         \x20 app::setMode(app::Mode.Canvas)\n\
+         \x20 canvas::present([])\n\
+         \x20 io::print(\"worker present ok\")\n\
+         \x20 RETURN 1\n\
+         END FUNC\n\n\
+         FUNC main() AS Nothing\n\
+         \x20 app::setMode(app::Mode.Canvas)\n\
+         \x20 RES t = thread::start(worker, 0)\n\
+         \x20 io::print(\"result \" & toString(thread::waitFor(t)))\n\
+         END FUNC\n";
+    for level in ["-O0", "-O1"] {
+        let name = "canvas_gfx_worker_spawns";
+        let project = common::temp_project(name, source);
+        let build = Command::new(common::mfb_exe())
+            .arg("build")
+            .arg(common::APP_BUILD_FLAG)
+            .arg(level)
+            .arg(&project)
+            .output()
+            .expect("run mfb build");
+        assert!(
+            build.status.success(),
+            "{level}: {}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+        let binary = common::app_binary(&project, name);
+        let run = Command::new(&binary)
+            .env("MFB_HEADLESS", "1")
+            .env("MFB_CANVAS_SYNC", "1")
+            .output()
+            .unwrap_or_else(|e| panic!("run {}: {e}", binary.display()));
+        let stdout = String::from_utf8_lossy(&run.stdout).to_string();
+        assert!(
+            run.status.success(),
+            "{level}: program {}:\n{stdout}\n{}",
+            common::exit_description(&run.status),
+            String::from_utf8_lossy(&run.stderr),
+        );
+        assert_eq!(stdout, "worker present ok\nresult 1\n", "{level}");
+        let _ = std::fs::remove_dir_all(&project);
+    }
+}
+
+/// bug-1803: a thread `thread::start` spawns starts at the mode its parent was in,
+/// so `app::getMode` and every mode gate agree there with the program's thread. The
+/// worker's word was zeroed, which reads `Console`, so a worker's `canvas::present`
+/// raised `ErrWrongMode` in a `Canvas` program. A worker started in `None` reads
+/// `None`. The program thread presents first here, so the graphics thread is its own;
+/// a graphics thread a worker spawns is
+/// `a_graphics_thread_a_worker_spawns_outlives_the_worker` (bug-2142).
+#[test]
+fn a_worker_thread_sees_the_programs_mode() {
+    let worker = |mode: &str, draw: &str, main_draw: &str| {
+        format!(
+            "IMPORT app\nIMPORT canvas\nIMPORT errorCode\nIMPORT io\nIMPORT thread\n\n\
+             ISOLATED FUNC worker(w AS ThreadWorker OF Integer TO Integer, x AS Integer) AS Integer\n\
+             \x20 io::print(\"worker mode=\" & toString(app::getMode()))\n{draw}\
+             \x20 RETURN 1\n\
+             \x20 TRAP(e)\n\
+             \x20   io::print(\"worker wrongMode=\" & toString(e.code = errorCode::ErrWrongMode))\n\
+             \x20   RETURN 0\n\
+             \x20 END TRAP\n\
+             END FUNC\n\n\
+             FUNC main() AS Nothing\n\
+             \x20 app::setMode(app::Mode.{mode})\n{main_draw}\
+             \x20 RES t = thread::start(worker, 0)\n\
+             \x20 io::print(\"result \" & toString(thread::waitFor(t)))\n\
+             END FUNC\n"
+        )
+    };
+    let draw = "  canvas::present([])\n  io::print(\"worker present ok\")\n";
+    let (canvas, _) = run(
+        "canvas_gfx_worker_mode",
+        &worker("Canvas", draw, "  canvas::present([])\n"),
+        true,
+    );
+    assert_eq!(canvas, "worker mode=Canvas\nworker present ok\nresult 1\n");
+    let (none, _) = run("canvas_gfx_worker_mode_none", &worker("None", "", ""), true);
+    assert_eq!(none, "worker mode=None\nresult 1\n");
+}

@@ -1647,6 +1647,13 @@ pub(crate) struct ProgramEntrySpec<'a> {
     /// exit with status 1 when it says to stop. False when the build has
     /// `maxArenaMemoryDisable: true`.
     pub(crate) arena_cap_init: bool,
+    /// bug-1923: the program uses `term::`, so the shutdown restores the terminal
+    /// (`_mfb_rt_term_term_off`); the entry's untrapped-error path calls the same
+    /// idempotent `term::off` BEFORE it writes the banner, so the banner lands on the
+    /// user's restored screen instead of the alternate screen the restore discards.
+    /// The same flag as the shutdown's `auto_term_off`, so a program that never
+    /// references `term::` is byte-identical.
+    pub(crate) leave_tui_before_report: bool,
 }
 
 #[derive(Clone, Copy)]

@@ -11,9 +11,7 @@ use crate::codegen::registry::{
 use crate::target::shared::abi;
 use crate::types::ParameterType;
 
-/// The `term::off` runtime helper. It exists whenever the program has `term::`
-/// state: `builder::mod` forces it in for the exit-time auto-restore.
-const TERM_OFF_SYMBOL: &str = "_mfb_rt_term_term_off";
+use crate::codegen::os::process::TERM_OFF_SYMBOL;
 
 /// `app::setMode(mode)` — when the mode changes and the program has `term::` state,
 /// run the implicit `term::off` (bug-966); store the `Mode` discriminant into the

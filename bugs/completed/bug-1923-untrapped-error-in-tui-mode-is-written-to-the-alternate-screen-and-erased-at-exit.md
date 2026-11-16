@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Footgun (lost diagnostic on the most common failure path of a TUI program)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_term_untrapped_error_visible_after_exit.rs — run the repro under a pty (python3 `pty`), assert the byte stream contains `\x1b[?1049l` BEFORE the `Error:` banner, and that the banner is the last text on the main screen
+Status: Fixed (bs51 agent A, 2026-11-15)
+Regression Test: `tests/runtime/rt_term_untrapped_error_visible_after_exit.rs`: `the_banner_is_written_after_tui_mode_is_left` (the repro under a pty: the last `\x1b[?1049l` precedes `Error:`, no screen switch after it, exit 255) and `a_program_without_tui_mode_writes_no_screen_switch`
 Found by: bug hunt 2026-11-11 (V)
 
 When a console program fails with an untrapped error while `term::on` is active, the
@@ -118,3 +118,44 @@ did not account for TUI mode.
   the main thread is in TUI mode (guess, not measured).
 - The SIGINT/SIGTERM path already enters `_mfb_shutdown` directly and prints no banner,
   so it is unaffected (guess from `lower_shutdown`'s comment, not measured).
+
+## Fix
+
+`lower_program_entry`'s `entry_error` path, after staging the error fields and before calling
+`ERROR_REPORT_SYMBOL`, calls `_mfb_rt_term_term_off` (`TERM_OFF_SYMBOL`, now one shared
+constant in `os/process/process_lifecycle.rs`, also used by `lower_shutdown` and
+`app::setMode`) when the new `ProgramEntrySpec::leave_tui_before_report` is set. That flag is
+`uses_term`, the exact flag that gives the shutdown its `auto_term_off`, so a program that never
+references `term::` emits nothing new; `term::off` is idempotent on its `active` flag, so a
+program not in TUI mode at the error (an initializer failure, a program that already called
+`term::off`) and the shutdown's later restore are no-ops. No per-error case: every untrapped
+error of the program thread converges on `entry_error`. Module-resource teardown and the exit
+code are unchanged (still on `entry_exit`). Spec `memory program-startup` ("The error path");
+man `term on` gains one sentence.
+
+Measured: RED, `cargo test --release --test rt_term_untrapped_error_visible_after_exit`
+(before the fix): `the_banner_is_written_after_tui_mode_is_left` FAILED ("the alternate screen
+must be left before the banner is written"), the other ok; GREEN after: 2 passed.
+
+Not covered (the doc's own guesses, not measured): a worker thread's untrapped error while the
+program thread is in TUI mode (`term::` state is per-arena, so a worker's `term::off` would not
+touch the program thread's), and `--app` builds, which take the same entry path with the same
+flag.
+
+## Goldens expected to move (the coordinator proves and regenerates)
+
+Every native-code golden of a program whose runtime symbols include a `_mfb_rt_term_` helper
+(`uses_term`): its entry (`_main`, or `MACAPP_PROGRAM_SYMBOL` in `--app`) gains one `bl
+_mfb_rt_term_term_off` (and its relocation) between the error-field stores and the report call
+on `entry_error` (no other change).
+Found by listing: `tests/byte-identity/term/golden/term_codegen_cover_rt.*.ncodesum` (5 targets),
+`tests/syntax/app/macos-app-mode-term/golden/*ncodesum`,
+`tests/syntax/app/app-mouse-surface/golden/*.app.ncodesum`, and any other fixture whose program
+pulls a `term` helper indirectly (the `--artifact term` run below lists what it saw).
+
+Measured after the fix: `bash scripts/test-fast.sh --test rt_term_untrapped_error_visible_after_exit
+--artifact term`: fmt/check/build/skips/tests/release-mfb ok; `artifact-term` reports the 5
+predicted diffs (`term_codegen_cover_rt.{linux-aarch64,linux-riscv64,linux-x86_64,macos-aarch64,windows-x86_64}.ncode`).
+One localized (`-ncode -target macos-aarch64`, function-by-function diff against the previous
+compiler): `_main` gains exactly `bl _mfb_rt_term_term_off` after `str x3, [sp, #16]` and one
+relocation; nothing else of this fix moved.

@@ -141,7 +141,11 @@ argument-list entry reserves argc/argv materialization slots above the globals (
 stack (not zero-filled), the entry shim zeroes the whole `ARENA_STATE_SIZE`
 range with a loop before the first allocation; the thread-spawn path zeroes a
 worker's freshly allocated arena state with the same size-derived loop, so the
-two initializers can never fall out of lockstep when the state grows.
+two initializers can never fall out of lockstep when the state grows. A canvas
+program's graphics thread runs on a process-global, zero-filled arena-state block of
+the entry frame's size (`_mfb_rt_canvas_graphics_arena`), not a block from the arena of
+the thread whose first `canvas::present` starts it: that thread may be a worker whose
+slice is decommitted while the graphics thread still runs.
 
 ## Slice Layout
 

@@ -53,6 +53,10 @@ nowhere, and `app::Mode.None` for a program that references it anywhere (even on
 never-taken branch: the decision is a static, whole-program one, not a runtime
 flow analysis).
 
+A thread started with `thread::start` begins in the mode of the thread that
+started it, so a worker of a program in `app::Mode.Canvas` reads `app::Mode.Canvas`.
+A call to `app::setMode` changes the mode of the thread that makes it.
+
 Reading the mode is as cheap as reading a local variable, so a program may call
 `app::getMode` freely rather than caching the answer.
 

@@ -213,7 +213,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2110   | MED      | a package with `RES f` and `LET f` in sibling blocks builds (bug-1781), but every consumer rejects it with `TYPE_RES_REQUIRES_RESOURCE`: the `.mfp` carries no per-bind `RES` marker and the decoder restores it from the name-keyed owner table (bug-1960 class; package-format decision) |
 | [ ]  | 2140   | MED      | a record with a `RES` field and a `FUNC` field, returned by a call and consumed in the same statement, leaks its block and closure (80 B per call, `live_bytes` 800 at N = 10, 1600 at 20); either field alone leaks nothing |
 | [ ]  | 2141   | MED      | a `LINK` call's `CString` argument copy (`emit_copy_string_to_cstring`) is never freed: 50 `sql::complete("select 1;")` calls end at `live_bytes 800` (16 B each); §17 says the copy lives for the duration of the call |
-| [ ]  | 2142   | HIGH     | when a `thread::start` worker makes the program's first `canvas::present` (so it spawns the graphics thread), the program dies with SIGBUS (exit 138) after the worker returns; the graphics thread faults in `_mfb_arena_free` (pre-existing: a worker that sets `Canvas` itself on main) |
 | [ ]  | 1920   | LOW      | a `Map OF K TO RES R STATE T { … }` literal does not parse (the literal's value type takes `RES` but not `STATE`), so not even an empty map of stateful resources can be written as a literal; five parse errors for one clause |
 
 ## Canvas and graphics
@@ -222,6 +221,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [*]  | 688    | HIGH     | Vulkan canvas parity with Metal: V1 to V4 fixed and Windows presents through a swapchain. The 10,000-item render on the Intel GPU (box 206) is down from 106 to 58 ms a frame for squares and circles and from 108 to 92 for the sweep's polygon quads (bug-staging-23: the coverage shader's centre sample is straight-line code), still as large as the program's own 94 ms a present, so not closed; what is left is the size of the one live shader and the polygon edge walk. The cold pipeline compile went from 35 s to 67 s (bug-996 takes it off the first frame). Linux present is bug-1082 |
 | [*]  | 765    | HIGH     | Canvas renders 100,000 color-changing dots under 30 PPS / 30 FPS. The frame cap is gone (2026-10-12: a frame past one frame buffer is drawn in passes, every frame a GPU frame on Metal and Vulkan): plan-175 (A to D) made a paint-only change a refresh in place and an unchanged `present` copy-free: 34 PPS / 35 FPS on Metal and 11 / 12 on box 206, both headless. Left: confirm 30 / 30 on Metal in a real window, the worker's compare and per-frame block upload (57 ms a `present` at 100,000 on box 206), and the Intel GPU's own draw time |
+| [ ]  | 2160   | HIGH     | every canvas `--app` program (even `setMode(Canvas)` alone) fails to build at -O2 and -O3 on macOS AArch64: `unknown AArch64 register 'incoming_args'` (an unrewritten stack-argument sentinel); -O0/-O1 build |
 | [ ]  | 1082   | MED      | on Linux a windowed Vulkan canvas frame is read back and blitted, never presented through a swapchain (split from 688; blocked on a real-GPU Linux box and the GTK4 surface decision) |
 | [ ]  | 1729   | MED      | a two-line canvas app (`setMode`, `present([])`) lowers 483 functions / 483,836 instructions in 9.45 s / 465 MB: the whole `canvas` package and its reach (pngDecode, inflate, color tables, glyph cache) are kept as DCE roots |
 | [ ]  | 1805   | MED      | a Round- or Square-capped Arc with `endAngle < startAngle` draws a notched reflex arc instead of only its two end caps as the spec requires (bug-1088 fixed only Butt) |
@@ -234,14 +234,12 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1803   | MED      | in a spawned thread `app::getMode()` reports `Console` (a zeroed per-arena mode word), so every Canvas-gated `canvas::` call there raises `ErrWrongMode` |
 
 ## Terminal and input
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1865   | MED      | windows-x86_64: a timed stdin read (`io::readKey(t)`) on a pipe whose writer closed raises ErrTimeout on every call instead of ErrEndOfFile: `emit_poll_input` never checks whether `PeekNamedPipe` failed (read from generated code, not run) |
-| [ ]  | 1923   | MED      | an untrapped error while TUI mode is on writes its banner to the alternate screen before exit's automatic `term::off` leaves it, so the user sees no message (exit 255, blank screen) |
 | [ ]  | 1785   | LOW      | the `AttributedString` overload of `term::drawText` draws runs with the span's bold/underline only, while fg/bg fall back to the pen: with `setBold(TRUE)` in effect an attribute-free AttributedString is not bold but the same String is |
 | [ ]  | 1786   | LOW      | only SIGINT/SIGTERM run the term teardown: SIGHUP, SIGQUIT (Ctrl+\) and SIGTSTP (Ctrl+Z) leave the tty in single-key no-echo mode on the alternate screen (no restore on CONT), against `mfb man term off`'s exception list |
 | [ ]  | 1787   | LOW      | the 25 ms `INPUT_DELAY_MS` escape timer also finalises a half-arrived UTF-8 key: `\xe6` then `\x97\xa5` 20–60 ms later is skipped as ill-formed by `readKey`/`readGrapheme`/`readScalar`; the same bytes from a pipe decode `日` |
@@ -254,7 +252,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 2060   | HIGH     | a map `FOR EACH` entry returned from a function (`RETURN e`) is the address of the callee's dead loop slot; the caller segfaults reading `f.key` (bug-1567 fixed only the closure capture) |
-| [ ]  | 1542   | MED      | a String `reduce`/`reduceRight` result leaks one block per call when the call is itself an argument and has a temporary argument (list literal, `take(...)` result, computed seed) |
 | [ ]  | 1880   | MED      | a bare `[]` at a generic parameter nothing else binds passes shape as `List OF Unknown` and then dies unlocated in native lowering (`sort/take/drop/chunks/window/toSet/zip`), is reported at the wrong later call, or silently instantiates a user template over `Unknown` (`Box$Unknown`) |
 | [ ]  | 1974   | MED      | a map loop's `MapEntry` cannot be a List element or Map value (`[kv]`, `append([kv], kv)`): native lowering fails unlocated ("packed payload does not support type 'MapEntry OF …'") |
 | [ ]  | 1543   | LOW      | `collections::repeat` failing with ErrOutOfMemory (oversized count) leaks a list-sized block per call, in both the copying and self-update forms |
@@ -673,6 +670,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1909   | LOW      | the `--debug` pointer script `MFB_CANVAS_POINTER` drops minus signs (`-30` is read as `30`), and a short entry pulls the next entry's numbers into its fields |
 | [ ]  | 1910   | LOW      | `MFB_MOUSE_INJECT` loses every report after one unreadable report (e.g. a zero coordinate): the inject loop never drains the bytes the decoder hands back; the same bytes on stdin decode correctly |
 | [ ]  | 1948   | LOW      | `examples/weather/tests/cache_corruption_test.sh` (bug-711's guard) no longer compiles: its heredoc driver writes `List OF Byte` literals without the `b` suffix (bug-978/839 rule), and no gate runs it |
+| [ ]  | 2161   | LOW      | `src/ir/verify/link.rs` is 1015 code lines, over the 1000 budget with no ceiling entry (`file_size_budget` banner: `1 over`); pushed over by bug-1590/1592 (2026-11-14) |
 
 ## Spec and man drift
 

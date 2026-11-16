@@ -826,6 +826,10 @@ name = "rt_reduce_collection_accumulator_frees"
 path = "tests/runtime/rt_reduce_collection_accumulator_frees.rs"
 
 [[test]]
+name = "rt_reduce_string_operand_result_frees"
+path = "tests/runtime/rt_reduce_string_operand_result_frees.rs"
+
+[[test]]
 name = "rt_param_borrow_handover_frees"
 path = "tests/runtime/rt_param_borrow_handover_frees.rs"
 
@@ -1516,6 +1520,10 @@ path = "tests/runtime/rt_term_draw_control_skip.rs"
 [[test]]
 name = "rt_term_flag_cluster_width"
 path = "tests/runtime/rt_term_flag_cluster_width.rs"
+
+[[test]]
+name = "rt_term_untrapped_error_visible_after_exit"
+path = "tests/runtime/rt_term_untrapped_error_visible_after_exit.rs"
 
 [[test]]
 name = "rt_folded_branch_runtime_helper"

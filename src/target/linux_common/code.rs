@@ -594,6 +594,7 @@ impl<A: LinuxArch> crate::codegen::engine::types::CodegenPlatform for Platform<A
             spec.debug_features,
             spec.arena_cap_init,
             spec.thread_exit_mark,
+            spec.leave_tui_before_report,
         )
     }
 
@@ -1930,6 +1931,7 @@ mod tests {
             seed_presentation_mode_offset: None,
             debug_features: &[],
             arena_cap_init: false,
+            leave_tui_before_report: false,
         };
         // The entry's always-on arena-start-time block and its seed_rng block call
         // libc, so provide the imports they resolve against.
