@@ -1,0 +1,92 @@
+{
+  "project": "user_err_member_valid",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 3 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Ok",
+      "line": 4,
+      "fields": [
+      { "visibility": null, "name": "v", "type": "Integer", "line": 5 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Err",
+      "line": 7,
+      "fields": [
+      { "visibility": null, "name": "v", "type": "Integer", "line": 8 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "Outcome",
+      "line": 10,
+      "includes": [],
+      "variants": [
+      { "name": "Ok", "line": 11 },
+      { "name": "Err", "line": 12 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "go",
+      "line": 14,
+      "params": [
+      { "name": "o", "type": "Outcome", "default": null, "line": 14 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "o" },
+        "line": 15,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "Ok", "binding": "k" },
+          "guard": null,
+          "line": 16,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ok" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "k" }, "member": "v" }] } }, "line": 16 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "Err", "binding": "e" },
+          "guard": null,
+          "line": 17,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "v" }] } }, "line": 17 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 20,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "go", "arguments": [{ "kind": "constructor", "type": "Ok", "arguments": [{ "kind": "number", "value": "1" }] }] }, "right": { "kind": "call", "callee": "go", "arguments": [{ "kind": "constructor", "type": "Err", "arguments": [{ "kind": "number", "value": "2" }] }] } }] }, "line": 21 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 22 }
+      ]
+    }
+    ]
+  }
+  ]
+}

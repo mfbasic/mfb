@@ -1,0 +1,168 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "user_err_member_valid",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 4,
+    "visibility": "public",
+    "name": "Ok",
+    "fields": [
+    { "visibility": null, "line": 5, "name": "v", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 7,
+    "visibility": "public",
+    "name": "Err",
+    "fields": [
+    { "visibility": null, "line": 8, "name": "v", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "union",
+    "line": 10,
+    "visibility": "public",
+    "name": "Outcome",
+    "includes": [],
+    "variants": [
+    {
+      "name": "Ok",
+      "line": 11,
+      "fields": [
+      { "visibility": null, "line": 5, "name": "v", "type": "Integer" }
+      ]
+    },
+    {
+      "name": "Err",
+      "line": 12,
+      "fields": [
+      { "visibility": null, "line": 8, "name": "v", "type": "Integer" }
+      ]
+    }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "go",
+    "line": 14,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "o", "line": 14, "type": "Outcome", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 15, "mutable": false, "name": "$match0", "type": "Outcome", "value": { "kind": "local", "name": "o" } },
+    {
+      "op": "match",
+      "line": 15,
+      "value": { "kind": "local", "name": "$match0" },
+      "cases": [
+      {
+        "line": 16,
+        "pattern": { "kind": "value", "value": { "kind": "local", "name": "Ok" } },
+        "guard": null,
+        "body": [
+        { "op": "bind", "line": 16, "mutable": false, "name": "k", "type": "Ok", "value": { "kind": "unionExtract", "type": "Ok", "value": { "kind": "local", "name": "$match0" } } },
+        { "op": "return", "line": 16, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "ok" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "k" }, "member": "v" }] } } }
+        ]
+      },
+      {
+        "line": 17,
+        "pattern": { "kind": "value", "value": { "kind": "local", "name": "Err" } },
+        "guard": null,
+        "body": [
+        { "op": "bind", "line": 17, "mutable": false, "name": "e", "type": "Err", "value": { "kind": "unionExtract", "type": "Err", "value": { "kind": "local", "name": "$match0" } } },
+        { "op": "return", "line": 17, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "err" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "e" }, "member": "v" }] } } }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 20,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "eval", "line": 21, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "call", "type": "String", "target": "go", "args": [{ "kind": "unionWrap", "union": "Outcome", "member": "Ok", "value": { "kind": "constructor", "type": "Ok", "args": [{ "kind": "const", "type": "Integer", "value": "1" }] } }] }, "right": { "kind": "call", "type": "String", "target": "go", "args": [{ "kind": "unionWrap", "union": "Outcome", "member": "Err", "value": { "kind": "constructor", "type": "Err", "args": [{ "kind": "const", "type": "Integer", "value": "2" }] } }] } }] } },
+    { "op": "return", "line": 22, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

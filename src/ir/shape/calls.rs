@@ -732,10 +732,12 @@ impl<'a> Walker<'a> {
         let crate::hir::HirMatchPattern::Union { type_, .. } = pattern else {
             return false;
         };
-        let variant = type_.name();
-        if matches!(variant.as_ref(), "Error" | "Err") {
+        // bug-1562: only `Error` is the built-in record arm; `Err`, like `Ok`
+        // and `Result` (bug-945), is an ordinary name a user union may declare.
+        if type_.is_named("Error") {
             return false;
         }
+        let variant = type_.name();
         // Correction G6: peel the STATE clause BEFORE asking "is this a
         // nominal?". Until plan-111-B a stateful resource union arrived here as
         // one opaque `Named("Stream STATE Cursor")` — it passed this guard, and

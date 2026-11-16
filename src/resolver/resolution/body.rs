@@ -332,9 +332,9 @@ impl Resolver<'_> {
                 self.resolve_expression(file, body, line, imports, &lambda_locals);
             }
             HirExpression::Constructor { type_, arguments } => {
-                // `Error`/`Err` are the error-model constructors, not declared
-                // types.
-                if !["Error", "Err"].iter().any(|name| type_.is_named(name)) {
+                // `Error` is the error-model record, not a declared type; `Err`
+                // is an ordinary name like `Ok` (bug-945, bug-1562).
+                if !type_.is_named("Error") {
                     self.resolve_type(file, type_, line, imports);
                 }
                 for argument in arguments {

@@ -378,7 +378,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1307   | MED      | not every type is defaultable: unions, functions, resources and threads have no default, so `Rec[]`/`MUT r AS Rec` with such a field is refused (owner direction: "everything should be defaultable"; NEEDS A DESIGN) |
-| [ ]  | 1562   | MED      | a user `TYPE Err` union member: `CASE Err(e)` leaves `e` unbound (an `Unknown` cascade; `Err` still reserved after bug-945); an undeclared `Err[…]` is not `SYMBOL_UNKNOWN_TYPE` |
 | [ ]  | 1564   | MED      | a user TYPE/UNION/ENUM named `Integer`/`String`/`Boolean`/`Float`/`List`/`Map`/`Error` is accepted silently and unusable; a `TYPE Pair` collision is located at `<builtin prelude>:1` |
 | [ ]  | 1651   | MED      | a user `ENUM` whose bare name matches a builtin package record (`ENUM Color` + `color`, `Url` + `net`, `Rate`, `Float3`) makes `toString(<package record>)` an unlocated native error or a `%%vecnative` compiler panic (`ShapeKinds::is_enum` falls back to the bare leaf) |
 | [ ]  | 1703   | MED      | through `IMPORT pkg AS alias`, a bare payload-less arm `CASE alias::Point` does not count as covering `pkg::Point` (`TYPE_MATCH_NOT_EXHAUSTIVE`); `CASE pkg::Point` and `CASE alias::Point(p)` are accepted |

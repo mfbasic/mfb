@@ -593,7 +593,7 @@ impl<'a> Walker<'a> {
         // The matched local's name is irrelevant to the binding's TYPE (it only
         // names the extract's source); the pattern and scrutinee type decide it.
         // The checker bound a variant pattern only when the scrutinee is a
-        // union declaring that variant (a `CASE Ok`/`CASE Error` arm, a
+        // union declaring that variant (a `CASE Error` arm, a
         // non-union scrutinee or an unknown variant leaves the name unbound,
         // so a read of it types `Unknown` — the cascade those fixtures pin).
         if self.checker_binds_pattern(&case.pattern, matched_type) {
