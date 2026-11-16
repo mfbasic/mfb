@@ -776,6 +776,8 @@ pub(super) fn emit_program_entries(
                     seed_presentation_mode_offset,
                     debug_features: &debug_features,
                     arena_cap_init: crate::codegen::runtime::arena_cap::arena_cap_enabled(module),
+                    // bug-1923: the shutdown's `auto_term_off` flag.
+                    leave_tui_before_report: uses_term,
                 },
                 platform_imports,
             )?);
@@ -850,6 +852,8 @@ pub(super) fn emit_program_entries(
                     seed_presentation_mode_offset,
                     debug_features: &debug_features,
                     arena_cap_init: crate::codegen::runtime::arena_cap::arena_cap_enabled(module),
+                    // bug-1923: the shutdown's `auto_term_off` flag.
+                    leave_tui_before_report: uses_term,
                 },
                 platform_imports,
             )?);

@@ -1518,6 +1518,10 @@ name = "rt_term_flag_cluster_width"
 path = "tests/runtime/rt_term_flag_cluster_width.rs"
 
 [[test]]
+name = "rt_term_untrapped_error_visible_after_exit"
+path = "tests/runtime/rt_term_untrapped_error_visible_after_exit.rs"
+
+[[test]]
 name = "rt_folded_branch_runtime_helper"
 path = "tests/runtime/rt_folded_branch_runtime_helper.rs"
 

@@ -5,6 +5,7 @@ use crate::codegen::engine::types::CodegenPlatform;
 use crate::codegen::engine::types::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::memory::data::*;
+use crate::codegen::os::process::TERM_OFF_SYMBOL;
 use crate::codegen::os::syscall::{SIGPIPE_SIGNO, SIG_IGN};
 use crate::target::shared::abi;
 use crate::types::ParameterType;
@@ -45,6 +46,9 @@ pub(crate) fn lower_program_entry(
     arena_cap_init: bool,
     // bug-1142: the program starts threads (`ProgramEntrySpec::thread_exit_mark`).
     thread_exit_mark: bool,
+    // bug-1923: leave TUI mode before the untrapped-error banner
+    // (`ProgramEntrySpec::leave_tui_before_report`).
+    leave_tui_before_report: bool,
 ) -> Result<CodeFunction, String> {
     // bug-175 I: the `entry_exit_range_error` handler (and its label) is emitted
     // only for an `Integer` entry, but the range-check branch to it is emitted for
@@ -761,6 +765,15 @@ pub(crate) fn lower_program_entry(
         abi::store_u64(RESULT_VALUE_REGISTER, abi::stack_pointer(), 0),
         abi::store_u64(RESULT_ERROR_MESSAGE_REGISTER, abi::stack_pointer(), 8),
         abi::store_u64(RESULT_ERROR_SOURCE_REGISTER, abi::stack_pointer(), 16),
+    ]);
+    // bug-1923: the banner must reach the user's terminal, so a program in TUI mode
+    // leaves it first (the shutdown's own restore, which is idempotent and then finds
+    // it off). The error fields are staged above, so the call may clobber them.
+    if leave_tui_before_report {
+        instructions.push(abi::branch_link(TERM_OFF_SYMBOL));
+        relocations.push(internal_branch(entry_symbol, TERM_OFF_SYMBOL));
+    }
+    instructions.extend([
         abi::move_immediate(abi::c_arg(0), "Integer", "0"),
         abi::load_u64(abi::c_arg(1), abi::stack_pointer(), 0),
         abi::load_u64(abi::c_arg(2), abi::stack_pointer(), 8),

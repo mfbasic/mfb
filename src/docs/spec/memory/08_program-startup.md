@@ -328,7 +328,12 @@ fallible result (`x0` tag, `x1` value/code, `x2` message, `x3` source — owned 
 ## Error Path
 
 The error path (`entry_error`) calls the shared failed-thread reporter with the
-main MFB identity (`0`), error code, message and optional source. Its labeled
+main MFB identity (`0`), error code, message and optional source. A program that
+uses `term::` first calls `_mfb_rt_term_term_off` (the same restore `_mfb_shutdown`
+makes, idempotent on its `active` flag), so a program in TUI mode presents its frame
+and leaves the alternate screen before the banner is written, and the banner stays on
+the user's restored screen; the shutdown's restore then finds TUI mode off. A program
+that never references `term::` emits no such call. Its labeled
 stderr format is specified by `./mfb spec language error-model`. The source and
 message remain alive across the call; the reporter does not allocate from the
 arena. Native entry return-range and argument-allocation failures explicitly

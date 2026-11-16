@@ -1332,6 +1332,7 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
             spec.debug_features,
             spec.arena_cap_init,
             spec.thread_exit_mark,
+            spec.leave_tui_before_report,
         )
     }
 

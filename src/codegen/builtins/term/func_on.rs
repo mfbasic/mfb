@@ -65,7 +65,9 @@ Only `term::sync` presents a frame while TUI mode is on. `term::off` — and
 program exit, which calls it for you — presents whatever is pending and then
 leaves the alternate screen, so **a program that never calls `term::sync` shows
 its frame only for the instant before the screen is restored, which in practice
-is nothing.**
+is nothing.** An error nothing traps ends the program the same way, and the
+screen is restored before the error's report is written, so the report stays on
+the screen you return to.
 
 `term::on` is one of the calls that are not gated, so calling it while TUI mode is
 already on runs the whole sequence again: a fresh surface sized to the

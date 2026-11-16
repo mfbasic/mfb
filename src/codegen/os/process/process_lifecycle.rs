@@ -6,6 +6,12 @@ use crate::codegen::error::constants::*;
 use crate::codegen::memory::data::*;
 use crate::target::shared::abi;
 use std::collections::HashMap;
+
+/// The `term::off` runtime helper. It exists whenever the program has `term::`
+/// state: `builder::mod` forces it in for the exit-time auto-restore, which the
+/// shutdown below and the entry's untrapped-error path (bug-1923) both call.
+pub(crate) const TERM_OFF_SYMBOL: &str = "_mfb_rt_term_term_off";
+
 /// Shared process teardown. Reads the main arena-state address from the writable
 /// global, clears the global (so a second entry — e.g. a signal arriving during
 /// normal cleanup — becomes a no-op), pins it in `x19`, then conditionally
@@ -77,8 +83,8 @@ pub(crate) fn lower_shutdown(
         relocations.push(internal_branch(SHUTDOWN_SYMBOL, STDOUT_DRAIN_SYMBOL));
     }
     if auto_term_off {
-        instructions.push(abi::branch_link("_mfb_rt_term_term_off"));
-        relocations.push(internal_branch(SHUTDOWN_SYMBOL, "_mfb_rt_term_term_off"));
+        instructions.push(abi::branch_link(TERM_OFF_SYMBOL));
+        relocations.push(internal_branch(SHUTDOWN_SYMBOL, TERM_OFF_SYMBOL));
     }
     // plan-98-D Phase 2: stop and JOIN the graphics thread before the arena goes.
     // The published scene blocks live in the worker's arena, so a render still in
