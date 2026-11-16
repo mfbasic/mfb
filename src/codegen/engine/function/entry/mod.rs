@@ -6,7 +6,7 @@ use crate::codegen::engine::types::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::memory::data::*;
 use crate::codegen::os::process::TERM_OFF_SYMBOL;
-use crate::codegen::os::syscall::{SIGPIPE_SIGNO, SIG_IGN};
+use crate::codegen::os::syscall::{HANDLED_SIGNALS, SIGPIPE_SIGNO, SIG_IGN};
 use crate::target::shared::abi;
 use crate::types::ParameterType;
 use std::collections::HashMap;
@@ -464,8 +464,12 @@ pub(crate) fn lower_program_entry(
             abi::store_u64(abi::c_arg(1), abi::stack_pointer(), 8),
         ]);
         if register_signal_handlers {
-            for signo in ["2", "15"] {
-                instructions.push(abi::move_immediate(abi::c_arg(0), "Integer", signo));
+            for signo in HANDLED_SIGNALS {
+                instructions.push(abi::move_immediate(
+                    abi::c_arg(0),
+                    "Integer",
+                    &signo.to_string(),
+                ));
                 push_symbol_address(
                     entry_symbol,
                     SIGNAL_HANDLER_SYMBOL,

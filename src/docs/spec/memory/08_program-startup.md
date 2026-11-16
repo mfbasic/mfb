@@ -259,6 +259,24 @@ locates the arena through `_mfb_shutdown`'s global read rather than the
 interrupted `x19`. Its frame is produced by `finalize_vreg_helper`, which preserves
 `signo` across the teardown call and maintains target call alignment. App-mode builds skip handler installation but still share `_mfb_shutdown`
 for normal-exit cleanup. [[src/codegen/os/process/process_lifecycle.rs:lower_signal_handler]]
+[[src/codegen/os/syscall/syscall_io.rs:HANDLED_SIGNALS]]
+
+The handler is the program's exit path, never a `process::spawn`/`process::shell`
+fork child's. A process-group signal (a terminal's Ctrl-C, `kill -INT -<pgid>`)
+reaches a child that has not exec'ed yet, and the child shares fd 1 and holds a
+copy of the parent's buffered stdout. So the spawn helper blocks the handled
+signals on the forking thread with `pthread_sigmask(SIG_BLOCK)` just before
+`fork` (the previous mask saved in the spawn frame) and restores the saved mask
+right after it in the parent, a failed fork included. The child, before anything
+else, gives each handled signal its exec-time disposition — `signal(n, SIG_DFL)`,
+put back to `SIG_IGN` when that call reports it was ignored — and only then
+restores the mask. A handled signal that reaches the child before its `exec`
+therefore acts by its default action on the child alone (`process::didSignal`
+reports the death); one sent to the parent in the window is delayed until the
+restore. Every POSIX target emits the same sequence; macOS's
+`POSIX_SPAWN_SETSIGDEF` still resets every signal at the exec itself.
+[[src/codegen/builtins/process/gen_unix/spawn.rs:emit_block_handled_signals]]
+[[src/codegen/builtins/process/gen_unix/spawn.rs:emit_child_signal_reset]]
 
 Every POSIX entry, including app mode, installs `SIG_IGN` for `SIGPIPE`.
 Socket writes can therefore report errors instead of terminating the process.

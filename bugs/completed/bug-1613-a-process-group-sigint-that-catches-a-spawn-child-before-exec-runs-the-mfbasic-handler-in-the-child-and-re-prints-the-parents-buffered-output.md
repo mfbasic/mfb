@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (fork-child signal disposition)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/process/spawn-child-group-sigint-no-duplicate-output-rt (buffered main prints numbered lines while two workers spawn `true` in a loop; the harness runs it under `setsid`, SIGINTs the whole group 20 times, and requires no duplicated line, exit 130)
+Status: Fixed (bug-staging-54, agent A)
+Regression Test: tests/runtime/rt_process_spawn_child_group_signal.rs `a_group_sigint_never_runs_the_parent_handler_in_a_spawn_child` (buffered main prints numbered lines while two workers spawn `true` in a loop; the program runs in its own process group, the whole group is SIGINTed 30 times; no duplicated line, exit 130)
 Found by: bug hunt 2026-11-11 (c6)
 
 A console MFBASIC program installs `_mfb_rt_signal_handler` for SIGINT and SIGTERM; the handler
@@ -166,3 +166,60 @@ makes the window long enough to hit routinely on Linux.
   bytes written twice in TUI programs) and the `--debug` report (printed by the child too) — same
   fix covers them; not separately measured.
 - Detached children (`process::detach`) exec the same way — same fix.
+
+## Fix
+
+The Cause note's discipline, in one place for every POSIX spawn path
+(`process::spawn` both overloads, `process::shell`, and so `detach`), in the new
+`src/codegen/builtins/process/gen_unix/fork_signals.rs`, called from
+`gen_unix/spawn.rs:emit_spawn_tail`:
+
+- `emit_block_handled_signals`: just before `fork`, `pthread_sigmask(SIG_BLOCK,
+  {SIGINT, SIGTERM}, &saved)` (the saved mask in two new 128-byte `sigset_t` slots of
+  the spawn frame, `SPAWN_SIGMASK_NEW`/`_OLD`; `SPAWN_LOCAL` grew from 64 to 320).
+- `emit_restore_signal_mask`: the parent restores the saved mask right after `fork`
+  (a failed fork included), then re-tests `pid` (the call clobbered the flags; the
+  first build missed this and riscv64's selector rejected the flagless branch, which
+  is how the artifact gate caught it).
+- `emit_child_signal_reset`: the child's first act gives each handled signal its
+  exec-time disposition (`signal(n, SIG_DFL)`, put back to `SIG_IGN` when that call
+  reports it was ignored, so an app-mode program launched with SIGINT ignored still
+  hands its child an ignored SIGINT, as before), then restores the mask.
+
+The handled signals are one list, `os/syscall/syscall_io.rs:HANDLED_SIGNALS`, now
+also used by the entry that installs the handler (`lower_program_entry`), so the two
+cannot drift. `pthread_sigmask` is imported from `libpthread` on glibc (libc on musl)
+and `libSystem` on macOS. Nothing deleted: macOS `POSIX_SPAWN_SETSIGDEF` is still what
+resets SIGPIPE (and every other signal) at the exec, and bug-467's Linux
+`signal(SIGPIPE, SIG_DFL)` is unchanged. Spec: `mfb spec memory program-startup`,
+Signal Dispositions.
+
+Measured (the doc's harnesses, `NS=2`, process-group SIGINT):
+
+| Executable | Before (b1b7fbdc58 + bug-1612) | After |
+| --- | --- | --- |
+| linux-aarch64 `-musl.out` (Docker `races-musl`) | 5/12 dups | 30/30 `dups=0`, rc=130 |
+| linux-aarch64 `-glibc.out` (Docker `races-glibc`) | 8/12 dups | 30/30 `dups=0`, rc=130 |
+| macOS aarch64 (`sigpg.sh`) | RED test: at least 6/30 runs duplicated (the truncated failure list showed runs 10, 14, 16, 17, 21, 25) | 30/30 `dups=0`, rc=130; RED test green |
+
+`strace -f` (glibc container) shows the sequence: parent `rt_sigprocmask(SIG_BLOCK,
+[INT TERM], [])`, `clone`, parent `rt_sigprocmask(SIG_SETMASK, [])`; child
+`rt_sigaction(SIGINT, SIG_DFL)`, `rt_sigaction(SIGTERM, SIG_DFL)`,
+`rt_sigprocmask(SIG_SETMASK, [])`, then `execve`. With `strace -e
+inject=execve:signal=SIGINT:when=2` (SIGINT delivered to the child between its two
+PATH-search `execve`s, before the exec) the child is `killed by SIGINT`, and the
+parent's `waitFor` returns -1 with `didSignal` = `Terminate` (the SIGINT bucket); the
+parent exits 0, its own output printed once.
+
+### Goldens expected to move (the coordinator proves and regenerates)
+
+- Every POSIX `.ncode`/`.ncodesum` golden of a program that links
+  `_mfb_rt_process_process_spawn`, `_spawnEnv` or `_shell`: those bodies gained the
+  block/restore/reset calls and the bigger frame, and the imports table gained
+  `pthread_sigmask`. Localized on `tests/byte-identity/process`
+  (`scripts/artifact-gate.sh target/release/mfb process`: 5/7 DIFF): macOS and
+  linux-riscv64 `-ncode` against the main tree's compiler differ in exactly those
+  three functions, `_mfb_rt_io_stdout_drain` (bug-1612) and `imports`; the Windows
+  golden moves only for the bug-1612 drain.
+- Linux ELF goldens (if any pin the dynamic table) of spawning programs on glibc: a
+  `libpthread.so.0` need and a `pthread_sigmask` import (guess; no ELF golden measured).

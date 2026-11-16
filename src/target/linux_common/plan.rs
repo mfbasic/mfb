@@ -751,6 +751,14 @@ impl LinuxPlan<'_> {
                 // `environ` (a data global): spawnEnv's parent reads it to build the
                 // child's environment, and its fork child repoints it (bug-1608).
                 imports.push(self.libc_import("environ", required_by));
+                // bug-1613: every spawn blocks the handled signals around its
+                // `fork` with `pthread_sigmask` (libpthread on glibc, which also
+                // exports it from libc only from 2.32; libc on musl).
+                imports.push(PlatformImport {
+                    library: self.libpthread().to_string(),
+                    symbol: "pthread_sigmask".to_string(),
+                    required_by: required_by.to_string(),
+                });
                 // bug-474: `detach` alone spawns the per-child reaper thread
                 // (`_mfb_rt_process_reaper`), so only it pulls pthread — the rest of
                 // the package stays libc-only. On musl these resolve out of libc.

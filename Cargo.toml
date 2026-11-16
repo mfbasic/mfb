@@ -1710,6 +1710,10 @@ name = "rt_process_signal_after_reap_is_noop"
 path = "tests/runtime/rt_process_signal_after_reap_is_noop.rs"
 
 [[test]]
+name = "rt_process_spawn_child_group_signal"
+path = "tests/runtime/rt_process_spawn_child_group_signal.rs"
+
+[[test]]
 name = "rt_process_spawn_setup_failures"
 path = "tests/runtime/rt_process_spawn_setup_failures.rs"
 
