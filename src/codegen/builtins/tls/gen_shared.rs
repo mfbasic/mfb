@@ -163,8 +163,9 @@ pub(crate) const TLS_SERVER_SYMBOLS: &[&str] = &[
 /// it (`SSL_peek` of one byte with the fd non-blocking; `ERR_clear_error` first,
 /// so `SSL_get_error` classifies only that call). Their name strings are emitted
 /// only when the module emits the scalar poll helper (the list form calls it),
-/// so a program without a poll keeps its exact data section.
-pub(crate) const TLS_POLL_SYMBOLS: &[&str] = &["SSL_peek", "ERR_clear_error"];
+/// so a program without a poll keeps its exact data section. bug-1749 adds
+/// `SSL_get_shutdown`: a received `close_notify` is readiness before any wait.
+pub(crate) const TLS_POLL_SYMBOLS: &[&str] = &["SSL_peek", "ERR_clear_error", "SSL_get_shutdown"];
 
 /// The scalar `tls::poll` helper: what the list form calls per element, and what
 /// gates [`TLS_POLL_SYMBOLS`].

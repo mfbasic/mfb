@@ -1,0 +1,17 @@
+$ mfb build -ast -ir tests/rt-behavior/fs/fs-read-linux-pseudo-files-rt
+Wrote AST to tests/rt-behavior/fs/fs-read-linux-pseudo-files-rt/fs_read_linux_pseudo_files_rt.ast
+Wrote IR to tests/rt-behavior/fs/fs-read-linux-pseudo-files-rt/fs_read_linux_pseudo_files_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/fs/fs-read-linux-pseudo-files-rt
+Wrote executable to tests/rt-behavior/fs/fs-read-linux-pseudo-files-rt/build/fs_read_linux_pseudo_files_rt.out
+[exit 0]
+$ tests/rt-behavior/fs/fs-read-linux-pseudo-files-rt/build/fs_read_linux_pseudo_files_rt.out
+/proc/self/limits: nonempty=TRUE readText=TRUE readAll=TRUE readBytes=TRUE readAllBytes=TRUE
+/proc/version: nonempty=TRUE readText=TRUE readAll=TRUE readBytes=TRUE readAllBytes=TRUE
+/proc/filesystems: nonempty=TRUE readText=TRUE readAll=TRUE readBytes=TRUE readAllBytes=TRUE
+/sys/devices/system/cpu/online: nonempty=TRUE readText=TRUE readAll=TRUE readBytes=TRUE readAllBytes=TRUE
+/proc/self/cmdline: readBytes nonempty=TRUE endsInNul=TRUE
+limits rest: TRUE TRUE
+regular=TRUE empty=TRUE emptyBytes=0
+past end readAll=[]
+[exit 0]

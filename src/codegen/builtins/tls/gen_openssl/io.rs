@@ -361,7 +361,12 @@ pub(crate) fn lower_tls_read_openssl(
 // tls.poll  (plan-76-B: tls::poll(sock[, timeoutMs]) AS Boolean)
 // ---------------------------------------------------------------------------
 
-/// TLS readiness on OpenSSL. `readable = SSL_pending(ssl) > 0 OR poll(fd, POLLIN)`:
+/// TLS readiness on OpenSSL. A terminal state is ready at once (bug-1749): the
+/// peer's close already reported by a read (`TLS_OFFSET_PEER_CLOSED`), or the
+/// peer's `close_notify` already processed (`SSL_get_shutdown(ssl) &
+/// SSL_RECEIVED_SHUTDOWN`) — after it the peer may keep the TCP connection open
+/// and send nothing, so the fd never becomes readable. Otherwise
+/// `readable = SSL_pending(ssl) > 0 OR poll(fd, POLLIN)`:
 /// the `SSL_pending` fast-path catches decrypted app bytes already buffered in the
 /// TLS layer with the fd idle (which an fd-only poll would miss), and the `poll(2)`
 /// fallback carries the plan-73 timeout (sentinel→block, `<0`→invalid, `>0`→clamp
@@ -375,7 +380,7 @@ pub(crate) fn lower_tls_poll_openssl(
     let mut vregs = Vregs::new();
     let v9 = vregs.next();
     let v10 = vregs.next();
-    const FRAME_SIZE: usize = 128;
+    const FRAME_SIZE: usize = 144;
     const TIMEOUT_OFFSET: usize = 8;
     const SSL_OFFSET: usize = 16;
     const FD_OFFSET: usize = 24;
@@ -393,6 +398,10 @@ pub(crate) fn lower_tls_poll_openssl(
     const CLEARFN_OFFSET: usize = 104;
     const PEEKBUF_OFFSET: usize = 112; // SSL_peek's one-byte buffer
     const PEEKRET_OFFSET: usize = 120; // the probe's SSL_get_error (0 = data)
+                                       // bug-1749: `SSL_get_shutdown`, asked before anything waits.
+    const SHUTDOWNFN_OFFSET: usize = 128;
+    /// `SSL_RECEIVED_SHUTDOWN` (openssl/ssl.h): the peer's close_notify was read.
+    const SSL_RECEIVED_SHUTDOWN: &str = "2";
 
     let closed = format!("{symbol}_closed");
     let closed_moved = format!("{symbol}_closed_moved");
@@ -424,6 +433,10 @@ pub(crate) fn lower_tls_poll_openssl(
         &closed_moved,
     ));
     instructions.extend([
+        // bug-1749: a read already reported the peer's close — terminal, ready.
+        abi::load_u64(v9, abi::return_register(), TLS_OFFSET_PEER_CLOSED),
+        abi::compare_immediate(v9, "0"),
+        abi::branch_ne(&ready),
         abi::load_u64(&v9, abi::return_register(), TLS_OFFSET_SSL),
         abi::store_u64(&v9, abi::stack_pointer(), SSL_OFFSET),
         // Save the fd now — the record pointer in x0 is clobbered by the SSL_pending
@@ -495,6 +508,7 @@ pub(crate) fn lower_tls_poll_openssl(
         ("SSL_peek", PEEKFN_OFFSET),
         ("SSL_get_error", GETERRFN_OFFSET),
         ("ERR_clear_error", CLEARFN_OFFSET),
+        ("SSL_get_shutdown", SHUTDOWNFN_OFFSET),
     ] {
         emit_dlsym(
             &mut EmitCtx {
@@ -511,6 +525,17 @@ pub(crate) fn lower_tls_poll_openssl(
         )?;
     }
     instructions.extend([
+        // bug-1749: the peer's close_notify already processed (by the read that
+        // reported it, or by an earlier probe) is terminal, so ready — the peer may
+        // hold the TCP connection open and the fd never turn readable.
+        abi::load_u64(abi::return_register(), abi::stack_pointer(), SSL_OFFSET),
+        abi::load_u64(v9, abi::stack_pointer(), SHUTDOWNFN_OFFSET),
+        abi::branch_link_register(v9),
+        abi::move_register(v10, abi::c_return(0)),
+        abi::move_immediate(v9, "Integer", SSL_RECEIVED_SHUTDOWN),
+        abi::and_registers(v10, v10, v9),
+        abi::compare_immediate(v10, "0"),
+        abi::branch_ne(&ready),
         abi::load_u64(abi::return_register(), abi::stack_pointer(), SSL_OFFSET),
         abi::load_u64(&v9, abi::stack_pointer(), FNPTR_OFFSET),
         abi::branch_link_register(&v9),

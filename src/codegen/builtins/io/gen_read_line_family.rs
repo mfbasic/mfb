@@ -33,7 +33,9 @@
 //! line discipline holds a half-typed line until Return anyway, so there is
 //! nothing to give back; an `--app` window's raw keys and a slow pipe are where
 //! it matters. A part-line longer than the buffer holds is finished without a
-//! deadline rather than lost.
+//! deadline rather than lost. What is given back is exactly the bytes the line
+//! consumed, an ill-formed byte included: it is data of the line, so the read
+//! that completes the line finds it again and raises `ErrEncoding` (bug-1633).
 
 use super::func_read_raw::TIMEOUT_DESC;
 use crate::codegen::engine::builder::*;
@@ -451,7 +453,7 @@ pub(crate) fn lower_read_line_family(
         instructions.extend([
             abi::load_u64(outcome, abi::stack_pointer(), slots.outcome),
             abi::compare_immediate(outcome, &OUT_INVALID.to_string()),
-            abi::branch_eq(&bad_in_line),
+            abi::branch_eq(&l("bad_key")),
         ]);
         region(r, &mut instructions);
         instructions.extend([
@@ -589,7 +591,7 @@ pub(crate) fn lower_read_line_family(
         }
         instructions.extend([
             // Not a valid lead byte (80..C1, F5..FF): the line is bad, and the
-            // byte is dropped from it.
+            // byte stays in it (bug-1633), so a timeout gives it back.
             abi::branch(&bad_in_line),
             abi::label(&set_need),
             abi::store_u64(need, abi::stack_pointer(), UTF8_NEED),
@@ -610,8 +612,15 @@ pub(crate) fn lower_read_line_family(
     }
 
     // ---- an ill-formed byte: mark the line, keep reading it to its LF ---------
+    // The bytes are data of the line like any other (bug-1633): they go into the
+    // buffer, so a timeout's give-back returns exactly what was consumed and the
+    // next read re-detects them. They never reach a String: `finish` raises
+    // `ErrEncoding` for a marked line before it copies anything out.
     {
         let one = vregs.next();
+        let r = vregs.next();
+        let p = vregs.next();
+        let n = vregs.next();
         instructions.extend([
             // The data-byte block above falls through into `append`.
             abi::branch(&append),
@@ -622,10 +631,27 @@ pub(crate) fn lower_read_line_family(
             abi::move_immediate(one, "Integer", "1"),
             abi::store_u64(one, abi::stack_pointer(), BAD_LINE),
             abi::branch(&l("byte")),
+            // Keystrokes: the run the decoder dropped, from the token record.
+            abi::label(&l("bad_key")),
+        ]);
+        region(r, &mut instructions);
+        instructions.extend([
+            abi::add_immediate(p, r, token(TOKEN_GRAPHEME)),
+            abi::load_u64(n, r, token(TOKEN_GRAPHEME_LEN)),
+            abi::branch(&l("bad_mark")),
+            // Data: the one byte.
             abi::label(&bad_in_line),
+        ]);
+        region(r, &mut instructions);
+        instructions.extend([
+            abi::add_immediate(p, r, token(TOKEN_TEXT_SCALAR)),
+            abi::move_immediate(n, "Integer", "1"),
+            abi::label(&l("bad_mark")),
+            abi::store_u64(p, abi::stack_pointer(), APPEND_PTR),
+            abi::store_u64(n, abi::stack_pointer(), APPEND_LEN),
             abi::move_immediate(one, "Integer", "1"),
             abi::store_u64(one, abi::stack_pointer(), BAD_LINE),
-            abi::branch(&next),
+            abi::branch(&append),
         ]);
     }
 

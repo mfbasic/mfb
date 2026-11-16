@@ -39,7 +39,10 @@ text.
 The file is always closed before the function returns, whether the read
 succeeded or failed. `fs::readAllBytes` does the same thing for a file you have
 already opened. The returned list's length equals the byte length of the file
-at the moment it is read, so an empty file yields an empty `List OF Byte`.
+at the moment it is read, so an empty file yields an empty `List OF Byte`. On
+Linux a `/proc` or `/sys` file, which does not report its length the way a stored
+file does, is read up to its end, so `fs::readBytes("/proc/self/cmdline")` returns
+the program's NUL-separated arguments.
 
 The final path component is followed when it is a symlink, so reading through a
 symlink reads the target file. `path` is interpreted as UTF-8 bytes and passed to

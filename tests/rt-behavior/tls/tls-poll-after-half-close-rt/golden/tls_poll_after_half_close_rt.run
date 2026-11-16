@@ -1,0 +1,4 @@
+read closed=TRUE
+poll=TRUE fast=TRUE
+list=TRUE fast=TRUE
+read again closed=TRUE

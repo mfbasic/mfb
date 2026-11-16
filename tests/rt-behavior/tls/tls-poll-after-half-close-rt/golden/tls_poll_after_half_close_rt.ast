@@ -1,0 +1,143 @@
+{
+  "project": "tls_poll_after_half_close_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "collections", "line": 16 },
+    { "module": "datetime", "line": 17 },
+    { "module": "errorCode", "line": 18 },
+    { "module": "fs", "line": 19 },
+    { "module": "io", "line": 20 },
+    { "module": "net", "line": 21 },
+    { "module": "os", "line": 22 },
+    { "module": "process", "line": 23 },
+    { "module": "tls", "line": 24 }
+    ],
+    "items": [
+    { "kind": "binding", "visibility": "public", "mutable": false, "name": "HALF_CLOSE_PEER", "type": "String", "value": { "kind": "string", "value": "import socket, ssl, sys\nctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)\nctx.check_hostname = False\nctx.verify_mode = ssl.CERT_NONE\nraw = socket.create_connection(('127.0.0.1', int(sys.argv[1])))\nraw.settimeout(10)\ns = ctx.wrap_socket(raw)\ns.sendall(b'0123456789')\ntry:\n    s.unwrap()\nexcept Exception:\n    pass\n" }, "line": 27 },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "identity",
+      "line": 29,
+      "params": [
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "dir", "type": "String", "value": { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "fs.tempDirectory", "arguments": [] }, { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "mfb_tlshc_" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "os.pid", "arguments": [] }] } }] }] }, "line": 31 },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "fs.directoryExists", "arguments": [{ "kind": "identifier", "value": "dir" }] }, "right": { "kind": "boolean", "value": false } },
+        "line": 32,
+        "then": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "fs.createDirectory", "arguments": [{ "kind": "identifier", "value": "dir" }] }, "line": 33 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "gen", "type": null, "value": { "kind": "call", "callee": "process.spawn", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "openssl" }, { "kind": "string", "value": "req" }, { "kind": "string", "value": "-x509" }, { "kind": "string", "value": "-newkey" }, { "kind": "string", "value": "rsa:2048" }, { "kind": "string", "value": "-nodes" }, { "kind": "string", "value": "-days" }, { "kind": "string", "value": "30" }, { "kind": "string", "value": "-subj" }, { "kind": "string", "value": "/CN=localhost" }, { "kind": "string", "value": "-keyout" }, { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "key.pem" }] }] }, { "kind": "string", "value": "-out" }, { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "cert.pem" }] }] }] }] }, "line": 35 },
+      { "kind": "binding", "mutable": false, "name": "rc", "type": "Integer", "value": { "kind": "call", "callee": "process.waitFor", "arguments": [{ "kind": "identifier", "value": "gen" }] }, "line": 36 },
+      { "kind": "return", "value": { "kind": "identifier", "value": "dir" }, "line": 37 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "drain",
+      "line": 41,
+      "params": [
+      { "name": "conn", "type": "tls.Socket", "default": null, "line": 41 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "boolean", "value": true },
+        "line": 42,
+        "body": [
+        { "kind": "binding", "mutable": false, "name": "chunk", "type": "List OF Byte", "value": { "kind": "call", "callee": "tls.read", "arguments": [{ "kind": "identifier", "value": "conn" }, { "kind": "number", "value": "4096" }] }, "line": 43 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "string", "value": "never" }, "line": 45 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 46,
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }, "right": { "kind": "identifier", "value": "errorCode.ErrConnectionClosed" } }] }, "line": 47 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "pollOnce",
+      "line": 52,
+      "params": [
+      { "name": "conn", "type": "tls.Socket", "default": null, "line": 52 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "t0", "type": "Integer", "value": { "kind": "call", "callee": "datetime.monotonicNanos", "arguments": [] }, "line": 53 },
+      { "kind": "binding", "mutable": false, "name": "ready", "type": "Boolean", "value": { "kind": "call", "callee": "tls.poll", "arguments": [{ "kind": "identifier", "value": "conn" }, { "kind": "number", "value": "3000" }] }, "line": 54 },
+      { "kind": "binding", "mutable": false, "name": "ms", "type": "Integer", "value": { "kind": "binary", "operator": "/", "left": { "kind": "binary", "operator": "-", "left": { "kind": "call", "callee": "datetime.monotonicNanos", "arguments": [] }, "right": { "kind": "identifier", "value": "t0" } }, "right": { "kind": "number", "value": "1000000" } }, "line": 55 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "ready" }] }, "right": { "kind": "string", "value": " fast=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "ms" }, "right": { "kind": "number", "value": "1500" } }] } }, "line": 56 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "pollList",
+      "line": 59,
+      "params": [
+      { "name": "socks", "type": "List OF RES tls.Socket", "default": null, "line": 59 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "t0", "type": "Integer", "value": { "kind": "call", "callee": "datetime.monotonicNanos", "arguments": [] }, "line": 60 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "ready", "type": "tls.Socket", "value": { "kind": "call", "callee": "tls.poll", "arguments": [{ "kind": "identifier", "value": "socks" }, { "kind": "number", "value": "3000" }] }, "line": 61 },
+      { "kind": "binding", "mutable": false, "name": "ms", "type": "Integer", "value": { "kind": "binary", "operator": "/", "left": { "kind": "binary", "operator": "-", "left": { "kind": "call", "callee": "datetime.monotonicNanos", "arguments": [] }, "right": { "kind": "identifier", "value": "t0" } }, "right": { "kind": "number", "value": "1000000" } }, "line": 62 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "TRUE fast=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "ms" }, "right": { "kind": "number", "value": "1500" } }] } }, "line": 63 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 64,
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] }, "line": 65 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 69,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "dir", "type": "String", "value": { "kind": "call", "callee": "identity", "arguments": [] }, "line": 70 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "server", "type": null, "value": { "kind": "call", "callee": "tls.listen", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "number", "value": "0" }, { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "cert.pem" }] }] }, { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "key.pem" }] }] }] }, "line": 71 },
+      { "kind": "binding", "mutable": false, "name": "bound", "type": null, "value": { "kind": "call", "callee": "tls.localAddress", "arguments": [{ "kind": "identifier", "value": "server" }] }, "line": 72 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "peer", "type": null, "value": { "kind": "call", "callee": "process.spawn", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "python3" }, { "kind": "string", "value": "-I" }, { "kind": "string", "value": "-c" }, { "kind": "identifier", "value": "HALF_CLOSE_PEER" }, { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "bound" }, "member": "port" }] }] }] }, "line": 73 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "conn", "type": null, "value": { "kind": "call", "callee": "tls.accept", "arguments": [{ "kind": "identifier", "value": "server" }] }, "line": 74 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "read closed=" }, "right": { "kind": "call", "callee": "drain", "arguments": [{ "kind": "identifier", "value": "conn" }] } }] }, "line": 75 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "poll=" }, "right": { "kind": "call", "callee": "pollOnce", "arguments": [{ "kind": "identifier", "value": "conn" }] } }] }, "line": 76 },
+      { "kind": "binding", "mutable": true, "name": "socks", "type": "List OF RES tls.Socket", "value": { "kind": "list", "values": [] }, "line": 77 },
+      { "kind": "assignment", "name": "socks", "value": { "kind": "call", "callee": "collections.append", "arguments": [{ "kind": "identifier", "value": "socks" }, { "kind": "identifier", "value": "conn" }] }, "line": 78 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "list=" }, "right": { "kind": "call", "callee": "pollList", "arguments": [{ "kind": "identifier", "value": "socks" }] } }] }, "line": 79 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "read again closed=" }, "right": { "kind": "call", "callee": "drain", "arguments": [{ "kind": "identifier", "value": "conn" }] } }] }, "line": 80 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 81 }
+      ]
+    }
+    ]
+  }
+  ]
+}

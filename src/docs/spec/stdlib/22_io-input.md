@@ -205,7 +205,14 @@ same answer `fs::readLine` gives. [[src/codegen/builtins/io/gen_read_line_family
 A line read that times out
 raises `ErrTimeout` and gives the part read so far back to the front of the
 buffer; a part longer than the buffer holds is finished without a deadline
-instead of lost. Under `term::on` the terminal is returned to cooked, echoing
+instead of lost. The part given back is exactly the bytes the line consumed, an
+ill-formed byte included: an ill-formed byte is data of the line (it is appended
+to the line buffer, and a marked line is never copied into a `String`), so the
+read that completes the line meets it again and raises `ErrEncoding`, and a
+`readRaw` after the timeout reads it where it arrived. On a keyboard source the
+run the decoder dropped is handed to the reader in the token record's grapheme
+field for this purpose; the keystroke readers ignore it.
+[[src/codegen/io/input/reader.rs:emit_engine]] Under `term::on` the terminal is returned to cooked, echoing
 mode for the line and single-key mode is re-applied after.
 
 ## Terminals: the kitty keyboard protocol

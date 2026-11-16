@@ -5,13 +5,13 @@
 > Fix: ONE clamp emitter (`min(remaining, MAX_IO_CHUNK)` with a per-target constant: `0x7fff_f000` on macOS, unchanged elsewhere) called by every such loop; the doc lists the sites, `grep` for the rest. Test: a 2^31+ byte write to /dev/null and a file on macOS (the doc's repro); other targets byte-identical unless a golden says otherwise (record which move).
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-16
 Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (valid program fails; data not written)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_io_write_above_int_max.rs — build the probe below, run it with `2147483647` and `2147483648`, assert both exit 0 and the byte count on stdout equals the argument (needs ~4.5 GiB of RAM; mark it ignored on hosts with less); a unit test over the emitted drain loop asserting the per-call length is clamped
+Status: Fixed (bug-staging-54, agent B) — awaiting the coordinator's golden proof
+Regression Test: tests/runtime/rt_io_write_above_int_max.rs (`every_sink_transfers_more_than_int_max_bytes`, macOS, 2^31+5 bytes through write/print/writeError/buffered/writeText/readText/readBytes; skips below 16 GiB RAM) and `target::macos_aarch64::io_chunk::tests::write_and_read_clamp_the_length_to_max_io_chunk`. Originally proposed: tests/runtime/rt_io_write_above_int_max.rs — build the probe below, run it with `2147483647` and `2147483648`, assert both exit 0 and the byte count on stdout equals the argument (needs ~4.5 GiB of RAM; mark it ignored on hosts with less); a unit test over the emitted drain loop asserting the per-call length is clamped
 Found by: bug hunt 2026-11-11 (f5) — reduced from agent f4's seed 143 (`/tmp/bughunt/alias2/gen/w/143`)
 
 A String of 2 GiB or more cannot be printed, written or read on macOS. `io::print(big)`
@@ -174,6 +174,46 @@ one constant serves every platform), pass that as the length register, and keep 
 by the returned count exactly as today. Centralise the constant in one place (e.g. a
 `MAX_IO_CHUNK` in `codegen/io`) so every loop shares it. Rejected: splitting the String at
 the builtin level — the loops are the one place every sink passes through.
+
+## Fix (agent B, bug-staging-54)
+
+**Where the rule lives — a deviation from the Cause note's place, same rule.** The note
+named the transfer loops and asked for one clamp emitter called by each of them. The
+grep for `emit_write`/`emit_read_file` callers finds 26 files (stdout drain, the
+buffered direct paths, stderr, every `fs` reader/writer, `fs::writeAll`/`readAll`,
+`tcp` send/receive on macOS, `term::sync`'s present, the error report, the debugger
+surface, `os` user dirs, the tls identity read, ...), and every one of them reaches the
+host through the platform seam `CodegenPlatform::emit_write`/`emit_read_file`. The
+seam is where "one call to the host" exists, so the clamp is emitted there, once, on
+the target whose kernel needs it:
+`src/target/macos_aarch64/io_chunk.rs:emit_io_chunk_clamp` (`len = min(len,
+MAX_IO_CHUNK)`, `MAX_IO_CHUNK = 0x7fff_f000`, Linux's `MAX_RW_COUNT`), called by the
+macOS `emit_write` and `emit_read_file`. No loop is enumerated and a new loop is
+covered automatically. Every loop already advances by the returned count (Linux
+depends on that today), so the clamped call is a short count the loop finishes. The
+other targets' emitted code is unchanged.
+
+Measured after the fix (`/tmp/bs54b/bigp`, 2147483653 bytes): `io::write`, `io::print`
+(+1), `io::writeError`, `setBuffered(TRUE)`+`write`+`flush` all exit 0 with the full
+count; `fs::writeText` then `fs::readText`/`fs::readBytes` return 2147483653 and the
+file equals the String (`cmp`); `fs::writeTextAtomic`, `fs::appendText` (+1),
+`fs::writeAll`/`fs::readAll` on a `File` likewise (`/tmp/bs54b/big2`). Before the fix
+every row raised ErrWriteFailed with 0 bytes.
+
+Audit verdicts: `fs::writeAll`/`readAll` share the seam (measured above); `tcp`
+send/receive on macOS call `emit_write`/`emit_read_file` (covered, not measured);
+`tls` on macOS is Network.framework (no `write(2)`). Windows `WriteFile`/`ReadFile`
+take a 32-bit `DWORD` length: filed as bug-2231, not fixed (the Cause note keeps the
+other targets unchanged).
+
+Goldens expected to move (the coordinator proves and regenerates): every
+`*.macos-aarch64*.ncodesum` / `.ncode` / `.nobj` golden of a program that writes or
+reads anything — 73 files over 70 fixtures (`find tests -path '*golden*' -name
+'*macos-aarch64*' \( -name '*.ncodesum' -o -name '*.ncode' -o -name '*.nobj' \)`),
+i.e. effectively all of them, since every program carries the stdout drain and the
+error report's write. Each `bl _write`/`bl _read` site gains five instructions
+(`mov_imm x3, 0x7ffff000; cmp x2, x3; b.ls; mov x2, x3; label`). No golden of
+another target moves, and no `.run`/`.log` golden.
 
 ## Phases
 
