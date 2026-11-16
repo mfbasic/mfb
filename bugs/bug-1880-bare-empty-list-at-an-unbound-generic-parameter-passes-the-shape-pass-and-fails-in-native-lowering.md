@@ -5,6 +5,48 @@
 > Fix: after resolving a builtin call's type variables, a bare `[]` (or any argument whose type `contains_unknown`) that left a variable bound only to `Unknown` is ONE located error (reuse bug-882's unannotated-binding code and wording style; look for the existing code first), at the call. `len([])`, `isEmpty([])`, `typeName([])` stay accepted (doc: out of scope). Valid annotated programs lower byte-identically.
 > Deletes: nothing.
 
+> **Stopped (bs51 agent A, 2026-11-15): the rule changes a contract the doc does not settle.**
+> A fix that refuses every call whose instantiation a not-fully-known argument leaves
+> `Unknown` was written and measured (patch: `/tmp/bs51a-1880-stopped.patch`, 495 lines). It
+> turns a committed, running program into a compile error:
+> `tests/rt-behavior/collections/flatten-inline-rt` line 31,
+> `io::print("s2: " & shows(collections::flatten([[], [], ["x"]])))`. The list literal types by its
+> first element (`List OF List OF Unknown`, the same typing that makes bug-882 refuse
+> `LET z = [[], ["x"]]`), so `T` binds `Unknown` and the program has run over the degenerate
+> `flatten$Unknown` instance since plan-86 A3 (14aed9249d), which
+> `mfb spec architecture monomorphization` documents as relied on ("the degenerate
+> `flatten$Unknown` instantiation width-agnostic native ops rely on"). Under the doc's own Goal
+> the call's expected type (`shows`' `List OF String` parameter) should fix `T` first, which is
+> bug-1881, not done. Second observable move: `tests/syntax/collections/unannotated-empty-list-binding-invalid`
+> (bug-882's fixture) goes from 4 errors to 1, because `LET sorted = collections::sort([])` is now
+> refused in the monomorphizer, a stage that ends the build before the shape pass reports the
+> other three bindings. Owner/coordinator choice needed: land bug-1881 (expected type seeds `T`)
+> first, or rule that `flatten([[], [], ["x"]])` is refused (re-baselining that rt fixture) or
+> that a list literal types by all its elements (which also changes bug-882's
+> `[[], ["x"]]`).
+>
+> What the patch does, for whoever resumes: the rule lives in the TWO binders. (1) Native
+> builtins, shape pass: `Selection::leaves_unknown` (`registry/descriptors.rs:match_overload`,
+> any binding with `has_unknown_part`), `registry::resolved_call_leaves_unknown`
+> (`lookup.rs`), and in `ir/shape/expressions.rs:check_builtin_call` one
+> `emit_call_typed_unknown` "Call to `X` cannot infer template arguments from `T`." naming the
+> first argument with an `Unknown` part that is not wholly `Unknown`, plus a consumer whose
+> direct argument is such a call not reporting it again. (2) Source-generic builtins (sort, take,
+> zip, distinct, toSet: these reach the shape pass already rewritten to an instance) and user
+> templates: `monomorph/lower/instantiate.rs:bind_template` returns
+> `TemplateBindFailure::Mismatch` (flatten's existing wording). (3) Generic records:
+> `monomorph/lower/body.rs` constructor-field inference reports "Constructor `Box` cannot infer
+> template arguments from …" and keeps the instantiation. Measured with it: every doc shape is
+> one located error at the call; `append([], 1)` 1, `getOr([], 0, 7)` 7, `repeat([], 1, 3)` 3,
+> `transform([], LAMBDA(v AS Integer) -> v + 1)` 0, `reduce([1, 2], [], grow)` 2,
+> `len([])`/`isEmpty([])`/`typeName([])` and `LET b AS Box OF Integer = Box[[]]` accepted; the two
+> new fixtures (`empty-literal-unbound-generic-invalid`, `-native-invalid`) RED on the old
+> compiler and GREEN on the new; the probe over the 30 fixtures/examples containing a bare `[]`
+> argument found only the two moves above. A `LET b = collections::get([], 0)` still also gets
+> the binding's existing `TYPE_UNKNOWN_VALUE` cascade, as every refused call in a `LET` does
+> today (`LET x = collections::get("s", 0)` measured the same on main).
+
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED
