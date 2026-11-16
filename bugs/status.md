@@ -672,6 +672,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1909   | LOW      | the `--debug` pointer script `MFB_CANVAS_POINTER` drops minus signs (`-30` is read as `30`), and a short entry pulls the next entry's numbers into its fields |
 | [ ]  | 1910   | LOW      | `MFB_MOUSE_INJECT` loses every report after one unreadable report (e.g. a zero coordinate): the inject loop never drains the bytes the decoder hands back; the same bytes on stdin decode correctly |
 | [ ]  | 1948   | LOW      | `examples/weather/tests/cache_corruption_test.sh` (bug-711's guard) no longer compiles: its heredoc driver writes `List OF Byte` literals without the `b` suffix (bug-978/839 rule), and no gate runs it |
+| [ ]  | 2161   | LOW      | `src/ir/verify/link.rs` is 1015 code lines, over the 1000 budget with no ceiling entry (`file_size_budget` banner: `1 over`); pushed over by bug-1590/1592 (2026-11-14) |
 
 ## Spec and man drift
 
