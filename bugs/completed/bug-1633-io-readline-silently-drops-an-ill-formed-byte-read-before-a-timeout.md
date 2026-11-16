@@ -5,13 +5,13 @@
 > Fix: append the ill-formed byte to the buffer like any other byte (so `emit_unread` restores it) and decide ErrEncoding when the line completes, by validating the whole line (or keep the byte plus a per-stream "bad" mark in the unread state, whichever the existing `buffer::emit_unread` supports without a new field); `io::input` shares the helper. Test: `ba\xFFd\n` completed by a later call after a timeout raises ErrEncoding; other readLine results unchanged.
 > Deletes: the `BAD_LINE` stack-slot-only mark if the new rule makes it redundant.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-16
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (silently shortened line — the exact outcome the contract forbids)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_io_readline_bad_byte_across_timeout.rs — drive the probe below with a Python writer that sends `ba\xff`, sleeps 1 s, sends `d\n`; assert the completing `readLine` raises ErrEncoding (77020004) and the next read returns the following line
+Status: Fixed (bug-staging-54, agent B) — awaiting the coordinator's golden proof
+Regression Test: tests/runtime/rt_readline_ill_formed_line.rs (the bug-891 binary) — `read_line_keeps_an_ill_formed_byte_across_a_timeout`, `input_keeps_an_ill_formed_byte_across_a_timeout`, `read_line_on_a_terminal_keeps_an_ill_formed_byte_across_a_timeout`, `a_timed_out_line_gives_back_its_ill_formed_byte_to_a_raw_reader`
 Found by: bug hunt 2026-11-11 (f5)
 
 A timed `io::readLine(t)` that runs out of time keeps the part of the line read so far and
@@ -172,19 +172,46 @@ line ends — more state to keep coherent across threads; the append is simpler 
 
 ### Phase 1 — failing test + audit (no behavior change)
 
-- [ ] Add the Python-driven runtime test above; confirm it prints `line len=3 [bad]`.
+- [x] Added the four tests above; at HEAD-source each failed for the documented reason (pipe: `[bad]`; pty: `[bad]`; raw reader: `97 122 10`, the 255 missing).
 
 Acceptance: the test fails for the documented reason.
 Commit: —
 
 ### Phase 2 — the fix
 
-- [ ] Append the ill-formed byte in the `bad_in_line`/`bad_resync` paths (or persist the
-      mark) so the unread partial line carries it.
+- [x] Data mode: the ill-formed lead byte is appended to `BUFFER` (`bad_in_line`).
+      Keystrokes: the read engine's skip arm now copies the dropped run into the token
+      record's grapheme (`OUT_INVALID`'s contract, `reader.rs:emit_engine`), and the line
+      reader appends it (`bad_key`). `BAD_LINE` stays: it is the in-call decision at
+      `finish`/`eof`; a marked line is never copied into a String.
 
 Acceptance: the new test and all four contrast cases print the expected outputs; the
 existing `io-key-readers-eof` and readLine fixtures are unchanged.
 Commit: —
+
+### Fix notes (agent B, bug-staging-54)
+
+Measured: the Cause note held for data mode, and the same loss existed on a keyboard
+source — a terminal's VEOF (Ctrl+D) hands over `ba\xFF` without its LF, the decoder's
+skip arm dropped the `FF` run from the input buffer, and the timeout gave back `ba`
+(pty probe at HEAD-source printed `[bad]`). The rule is the same in both places: the
+bytes consumed are the bytes given back.
+
+Goldens expected to move (the coordinator proves and regenerates):
+
+- `tests/byte-identity/io/golden/io_codegen_cover_rt.*.ncodesum` (all five targets) —
+  `lower_read_line_family` (`io::readLine`/`io::input`) appends the bad byte, and every
+  `io` reader body carries the engine's skip arm, which now copies the dropped run into
+  the token record (`emit_engine`).
+- `tests/syntax/app/macos-app-mode-io/golden/macos_app_mode_io.macos-aarch64.app.ncode`
+  and `macos_app_mode_io.windows-x86_64.app.ncodesum` — the same two functions in an
+  app-mode `readLine`.
+- No `.run`/`.log` golden: behaviour changes only for a line holding an ill-formed byte
+  across a timeout, which no fixture drives.
+
+Known edge, unchanged and not settled here: Backspace on a keyboard source erases the
+last scalar of the buffer, which is now the raw bad run; the line stays marked bad in
+that call, but a timeout after such an erase gives back the edited (clean) line.
 
 ### Phase 3 — regenerate expected outputs + full validation
 

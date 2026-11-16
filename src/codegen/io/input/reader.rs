@@ -8,7 +8,9 @@
 //!   [`super::INPUT_STATE_TOKEN_OFFSET`], its bytes already consumed;
 //! - a run of ill-formed UTF-8 the decoder dropped (token mode) — reported so a
 //!   line reader can raise `ErrEncoding` (bug-699 Decision 9a), while the
-//!   keystroke readers simply go round again (Decision 2);
+//!   keystroke readers simply go round again (Decision 2). The dropped bytes
+//!   are copied to the token record's grapheme, so a line reader that times
+//!   out can give back exactly what it consumed (bug-1633);
 //! - one raw byte (byte mode), in the token record's scalar field;
 //!
 //! or it branches to the caller's timeout / end-of-input / error labels.
@@ -39,12 +41,12 @@
 use super::buffer::emit_consume;
 use super::decode::{
     FLAG_EVENTS, FLAG_FINAL, INPUT_DECODE_SYMBOL, STATUS_SKIP, STATUS_TOKEN, TOKEN_CONSUMED,
-    TOKEN_STATUS, TOKEN_TEXT_SCALAR,
+    TOKEN_GRAPHEME, TOKEN_GRAPHEME_LEN, TOKEN_STATUS, TOKEN_TEXT_SCALAR,
 };
 use super::{
-    INPUT_BUFFER_CAPACITY, INPUT_DELAY_MS, INPUT_STATE_BUF_OFFSET, INPUT_STATE_LEN_OFFSET,
-    INPUT_STATE_PENDING_OFFSET, INPUT_STATE_SOURCE_OFFSET, INPUT_STATE_TOKEN_OFFSET, SOURCE_DATA,
-    SOURCE_KEYBOARD,
+    GRAPHEME_CAP, INPUT_BUFFER_CAPACITY, INPUT_DELAY_MS, INPUT_STATE_BUF_OFFSET,
+    INPUT_STATE_LEN_OFFSET, INPUT_STATE_PENDING_OFFSET, INPUT_STATE_SOURCE_OFFSET,
+    INPUT_STATE_TOKEN_OFFSET, SOURCE_DATA, SOURCE_KEYBOARD,
 };
 use crate::codegen::builtins::io::gen_read_family::{emit_stdin_byte_read, MousePump, ReadWait};
 use crate::codegen::engine::builder::*;
@@ -63,7 +65,8 @@ pub(crate) const ENGINE_BYTE: u64 = 1;
 
 /// Outcome: a token is in the region's token record.
 pub(crate) const OUT_TOKEN: u64 = 0;
-/// Outcome: a run of ill-formed UTF-8 was dropped.
+/// Outcome: a run of ill-formed UTF-8 was dropped; its bytes are in the token
+/// record's grapheme (`TOKEN_GRAPHEME`/`TOKEN_GRAPHEME_LEN`).
 pub(crate) const OUT_INVALID: u64 = 1;
 /// Outcome: one byte, in the token record's scalar field.
 pub(crate) const OUT_BYTE: u64 = 2;
@@ -372,7 +375,9 @@ pub(crate) fn emit_engine(
     ctx.instructions.push(abi::branch(&done));
 
     // Dropped bytes: an unrecognised escape sequence is nothing at all, so go
-    // round again; ill-formed UTF-8 is reported.
+    // round again; ill-formed UTF-8 is reported, with the dropped run copied to
+    // the token record's grapheme (`OUT_INVALID`'s contract) so a reader that
+    // gives its part line back can give back exactly the bytes it consumed.
     ctx.instructions.push(abi::label(&skip));
     let r = vregs.next();
     let first = vregs.next();
@@ -382,7 +387,43 @@ pub(crate) fn emit_engine(
         abi::load_u8(first, r, INPUT_STATE_BUF_OFFSET),
         abi::load_u64(consumed, r, INPUT_STATE_TOKEN_OFFSET + TOKEN_CONSUMED),
         abi::store_u64(first, abi::stack_pointer(), s.byte),
+        abi::compare_immediate(first, &ESC.to_string()),
+        abi::branch_eq(&l("skip_drop")),
     ]);
+    {
+        // The run is a maximal ill-formed subpart or a truncated scalar (at most
+        // three bytes); the cap only keeps the copy inside the record.
+        let copy = l("skip_copy");
+        let copied = l("skip_copied");
+        let capped = l("skip_capped");
+        let n = vregs.next();
+        let cap = vregs.next();
+        let from = vregs.next();
+        let to = vregs.next();
+        let b = vregs.next();
+        ctx.instructions.extend([
+            abi::move_register(n, consumed),
+            abi::move_immediate(cap, "Integer", &GRAPHEME_CAP.to_string()),
+            abi::compare_registers(n, cap),
+            abi::branch_ls(&capped),
+            abi::move_register(n, cap),
+            abi::label(&capped),
+            abi::store_u64(n, r, INPUT_STATE_TOKEN_OFFSET + TOKEN_GRAPHEME_LEN),
+            abi::add_immediate(from, r, INPUT_STATE_BUF_OFFSET),
+            abi::add_immediate(to, r, INPUT_STATE_TOKEN_OFFSET + TOKEN_GRAPHEME),
+            abi::label(&copy),
+            abi::compare_immediate(n, "0"),
+            abi::branch_eq(&copied),
+            abi::load_u8(b, from, 0),
+            abi::store_u8(b, to, 0),
+            abi::add_immediate(from, from, 1),
+            abi::add_immediate(to, to, 1),
+            abi::subtract_immediate(n, n, 1),
+            abi::branch(&copy),
+            abi::label(&copied),
+        ]);
+    }
+    ctx.instructions.push(abi::label(&l("skip_drop")));
     emit_consume(consumed, e.state_offset, ctx, vregs);
     store_slot_imm(ctx, vregs, s.final_flag, 0);
     let first = vregs.next();
@@ -596,7 +637,7 @@ fn emit_interrupt_key(
     ctx: &mut EmitCtx,
     vregs: &mut Vregs,
 ) -> Result<(), String> {
-    use super::decode::{TOKEN_EVENT, TOKEN_GRAPHEME, TOKEN_GRAPHEME_LEN, TOKEN_KEY, TOKEN_MODS};
+    use super::decode::{TOKEN_EVENT, TOKEN_KEY, TOKEN_MODS};
     use super::keys::{KeyEvent, KeyName, MOD_ALT, MOD_CTRL, MOD_META, MOD_SHIFT};
     use crate::codegen::engine::types::PlatformFamily;
     const SIGINT: &str = "2";
