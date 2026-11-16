@@ -10,13 +10,13 @@
 > Fix: the thread start helper copies the parent's presentation-mode word into the child's block (one store at the one place the child block is created), so `app::getMode()` and every gate agree in a spawned thread; no per-gate change. `setMode` semantics in a thread stay what the spec says (read it first; if it says a thread cannot change mode, keep that).
 > Deletes: nothing.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness
 
-Status: Open
-Regression Test: (proposed) tests/canvas/rt_canvas_graphics_thread.rs case `a_worker_thread_sees_the_programs_mode` (headless `--app`, prints the worker's `getMode`)
+Status: Fixed (bug-staging-50, agent A)
+Regression Test: tests/canvas/rt_canvas_graphics_thread.rs `a_worker_thread_sees_the_programs_mode` (headless `--app`, `MFB_CANVAS_SYNC`: a worker of a `Canvas` program reads `Canvas` and presents; a worker of a `None` program reads `None`)
 Found by: bug hunt 2026-11-11 (P)
 
 The presentation mode is one word in the per-arena state region (`mfb spec app
@@ -144,3 +144,47 @@ man page states, then pin them with the regression test.
 
 A design gap rather than a typo: the mode word inherited the per-thread storage of
 `term::` state, and a spawned thread's zero happens to mean `Console`.
+
+## Fix
+
+Spec read first (`mfb spec app presentation-mode`, "Per-arena mode state"): the word is
+per-execution-context and nothing says a thread cannot change it, so `setMode` in a thread keeps
+storing the calling thread's word. The Cause note held: the child block is zeroed (`Console`).
+Option B of the Fix Design, as the Cause note directs: `lower_thread_start_helper` (now given
+`AbiCtx::presentation_mode_offset`) copies the spawning thread's presentation-mode word into the
+child's zeroed block, next to the Money rounding mode it already copies — two instructions, and
+none when the program reserves no word (no `app::`), so a program that never references `app::`
+is byte-identical. No per-gate change.
+
+Spec: `mfb spec app presentation-mode` ("Per-arena mode state": a started thread inherits the
+word; `setMode` stores the calling thread's). Man: `mfb man app getMode` gains the thread
+sentence (rendered with `target/release/mfb man app getMode`).
+
+**Found and filed, not fixed: bug-2142 (HIGH).** The doc's reproduction, in which the WORKER
+makes the program's first `canvas::present`, now prints the expected `worker mode=Canvas` /
+`worker present ok` / `result 1` and then dies with SIGBUS (exit 138): the graphics thread that
+worker spawned faults in `_mfb_arena_free` after the worker ends. That crash is pre-existing —
+on main a worker that calls `app::setMode(app::Mode.Canvas)` itself and presents dies the same
+way (measured) — and is a different place (`runtime/canvas/thread_lifecycle.rs`, the graphics
+thread's child block), so this fix only widens who reaches it. The regression test therefore has
+the program thread present first (so the graphics thread is its own), which exits 0; the
+worker-first shape is bug-2142's. The coordinator should weigh landing this before bug-2142:
+before it, the worker-first program failed cleanly with `ErrWrongMode`; after it, that program
+crashes at exit.
+
+Measured (headless, `MFB_CANVAS_SYNC=1`, `-app --debug -O0`):
+
+- main presents first, then the worker reads and presents: `worker mode=Canvas`,
+  `worker present ok`, `result 1`, exit 0 (main's compiler: `worker mode=Console`,
+  `worker wrongMode=TRUE`, `result 0`).
+- `app::setMode(app::Mode.None)` in main: `worker mode=None`, `result 1`, exit 0.
+
+Tests: `MFB_TEST_EXE=/tmp/main-dbg-target/release/mfb cargo test --release --test
+rt_canvas_graphics_thread -- a_worker_thread_sees_the_programs_mode` (RED: `worker
+mode=Console / worker wrongMode=TRUE / result 0`); the same without `MFB_TEST_EXE` (GREEN,
+1 passed); `bash scripts/test-fast.sh --test rt_canvas_graphics_thread --test file_size_budget
+--artifact thread` (all steps ok; `artifact-gate [thread]: 7 golden(s) checked, 0 diff(s)`).
+
+Goldens expected to move: none. Only a program that uses `app::` AND `thread::start` emits the
+two new instructions, and no fixture with a native golden does both (`grep` of the native-golden
+fixture dirs' `src/` for `thread::start` and `app::`: none); AST/IR are unchanged.

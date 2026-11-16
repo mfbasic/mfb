@@ -1004,3 +1004,41 @@ fn a_graphics_thread_a_worker_spawns_outlives_the_worker() {
         let _ = std::fs::remove_dir_all(&project);
     }
 }
+
+/// bug-1803: a thread `thread::start` spawns starts at the mode its parent was in,
+/// so `app::getMode` and every mode gate agree there with the program's thread. The
+/// worker's word was zeroed, which reads `Console`, so a worker's `canvas::present`
+/// raised `ErrWrongMode` in a `Canvas` program. A worker started in `None` reads
+/// `None`. The program thread presents first here, so the graphics thread is its own;
+/// a graphics thread a worker spawns is
+/// `a_graphics_thread_a_worker_spawns_outlives_the_worker` (bug-2142).
+#[test]
+fn a_worker_thread_sees_the_programs_mode() {
+    let worker = |mode: &str, draw: &str, main_draw: &str| {
+        format!(
+            "IMPORT app\nIMPORT canvas\nIMPORT errorCode\nIMPORT io\nIMPORT thread\n\n\
+             ISOLATED FUNC worker(w AS ThreadWorker OF Integer TO Integer, x AS Integer) AS Integer\n\
+             \x20 io::print(\"worker mode=\" & toString(app::getMode()))\n{draw}\
+             \x20 RETURN 1\n\
+             \x20 TRAP(e)\n\
+             \x20   io::print(\"worker wrongMode=\" & toString(e.code = errorCode::ErrWrongMode))\n\
+             \x20   RETURN 0\n\
+             \x20 END TRAP\n\
+             END FUNC\n\n\
+             FUNC main() AS Nothing\n\
+             \x20 app::setMode(app::Mode.{mode})\n{main_draw}\
+             \x20 RES t = thread::start(worker, 0)\n\
+             \x20 io::print(\"result \" & toString(thread::waitFor(t)))\n\
+             END FUNC\n"
+        )
+    };
+    let draw = "  canvas::present([])\n  io::print(\"worker present ok\")\n";
+    let (canvas, _) = run(
+        "canvas_gfx_worker_mode",
+        &worker("Canvas", draw, "  canvas::present([])\n"),
+        true,
+    );
+    assert_eq!(canvas, "worker mode=Canvas\nworker present ok\nresult 1\n");
+    let (none, _) = run("canvas_gfx_worker_mode_none", &worker("None", "", ""), true);
+    assert_eq!(none, "worker mode=None\nresult 1\n");
+}
