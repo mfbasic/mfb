@@ -38,7 +38,7 @@ the time `00:00:00.000000000`. The recognized tokens are:
 - `MMM` / `MMMM` — month name, short or full, case-insensitive (English)
 - `d` / `dd` — day of month, 1-2 digits
 - `H` / `HH` — hour on a 24-hour clock, 1-2 digits
-- `h` / `hh` — hour on a 12-hour clock, 1-2 digits (combine with `a`)
+- `h` / `hh` — hour on a 12-hour clock, 1-2 digits in `1 .. 12` (combine with `a`)
 - `m` / `mm` — minute, 1-2 digits
 - `s` / `ss` — second, 1-2 digits
 - `f`..`fffffffff` — fractional second; reads up to run-length digits and scales
@@ -69,7 +69,10 @@ and `second` in `0 .. 59`, and the fractional second in
 `0 .. 999999999` nanoseconds. An out-of-range component raises
 `ErrInvalidFormat` — the same code a shape mismatch raises, so one `TRAP`
 catches every flavour of bad text. The bound is applied to the hour the value
-actually names, after the 12-hour/AM-PM fold. The offset token's hours must be
+actually names, after the 12-hour/AM-PM fold. Before that fold, an `h` or `hh`
+hour must itself be in `1 .. 12`, whatever the AM/PM marker says: `"12 AM"` is
+midnight and `"12 PM"` is noon, but `"0 PM"`, `"13 AM"` and `"13 PM"` raise
+`ErrInvalidFormat`, as does `"23"` under the pattern `"h"`. The offset token's hours must be
 `00 .. 23` and its minutes and seconds `00 .. 59`, so its magnitude is under 24
 hours; `+05:75` and `+24:00` raise `ErrInvalidFormat` too.
 

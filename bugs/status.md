@@ -288,7 +288,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1600   | MED      | `datetime::parse` `h`/`hh` accepts hour 0 and 13..23 on the 12-hour clock (`"13 PM"`, `"13 AM"` → 13:00, `"0 PM"` → 12:00, no error): the bound runs only on the folded 24-hour value |
 | [ ]  | 1601   | LOW      | `addDays`/`addMonths`'s fixed-offset fast path returns a `DateTime` whose second count is outside the `Integer` range instead of the documented `ErrOverflow`; the error surfaces later from `resolve` |
 | [ ]  | 1602   | LOW      | `civil` (unconditional ±86400 `resolveLocal` probe), `resolve` (`days*86400`) and `toMillis`/`toNanos` raise `ErrOverflow` for results that fit, within one day/second of the `Integer` edges |
 | [ ]  | 1607   | LOW      | on linux glibc builds a `TZ` change made with `os::setEnv` after the first local-time query is ignored (`localtime_r` without `tzset`); musl and macOS builds follow it |

@@ -340,7 +340,10 @@ is read then scaled (extra digits beyond 9 are skipped), and a trailing offset
 Both readers bound the decoded calendar fields before assembling them, against
 exactly the ranges the `date`/`time` constructors enforce (see §"Validation").
 `parse` checks in `buildFromFields`, after the 12-hour/AM-PM fold and before the
-`Date`/`Time` record literals; `parseIso` checks after the offset read, at the
+`Date`/`Time` record literals; ahead of that fold, a 12-hour (`h`/`hh`) hour is
+bounded to `1..12` on its own digits, whatever the AM/PM marker, so `0 PM`,
+`13 AM` and `13 PM` raise `ErrInvalidFormat` "datetime: hour out of range"
+instead of folding to a plausible 24-hour value (bug-1600)[[src/codegen/builtins/datetime/helper_build_from_fields.rs:__datetime_buildFromFields]]; `parseIso` checks after the offset read, at the
 same point. The offset is bounded as it is read: hours `00..23`, minutes and
 seconds `00..59`, each exactly two digits, so its magnitude is under 24 h and
 the zone constructor's `ErrInvalidArgument` is never reached (bug-520 S4/S5).

@@ -1,0 +1,39 @@
+' bug-1600: on the 12-hour clock (`h`/`hh`) the hour is 1..12, whatever the
+' AM/PM marker says; 0 and 13..23 are ErrInvalidFormat (77050003) "datetime:
+' hour out of range", checked on the digits before the AM/PM fold.
+IMPORT io
+IMPORT datetime
+
+FUNC pp(text AS String, pat AS String) AS String
+  LET dt AS datetime::DateTime = datetime::parse(text, pat)
+  RETURN "OK " & datetime::toIso(dt)
+  TRAP(err)
+    RETURN "ERR " & toString(err.code) & " " & err.message
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  io::print("13 PM  " & pp("13 PM", "h a"))
+  io::print("13 AM  " & pp("13 AM", "h a"))
+  io::print("0 AM   " & pp("0 AM", "h a"))
+  io::print("0 PM   " & pp("0 PM", "h a"))
+  io::print("23 AM  " & pp("23 AM", "h a"))
+  io::print("12 PM  " & pp("12 PM", "h a"))
+  io::print("12 AM  " & pp("12 AM", "h a"))
+  io::print("1 AM   " & pp("1 AM", "h a"))
+  io::print("1 PM   " & pp("1 PM", "h a"))
+  io::print("11 PM  " & pp("11 PM", "h a"))
+  io::print("hh 00  " & pp("00 AM", "hh a"))
+  io::print("hh 13  " & pp("13 PM", "hh a"))
+  io::print("hh 12  " & pp("12 PM", "hh a"))
+  io::print("hh 07  " & pp("07 AM", "hh a"))
+  io::print("h 23   " & pp("23", "h"))
+  io::print("h 0    " & pp("0", "h"))
+  io::print("h 12   " & pp("12", "h"))
+  io::print("h 5    " & pp("5", "h"))
+  io::print("q5     " & pp("29/02/2024 13:05 PM", "dd/MM/yyyy hh:mm a"))
+  io::print("q6     " & pp("29/02/2024 01:05 PM", "dd/MM/yyyy hh:mm a"))
+  io::print("H 23   " & pp("23", "H"))
+  io::print("H 0    " & pp("0", "H"))
+  RETURN 0
+END FUNC

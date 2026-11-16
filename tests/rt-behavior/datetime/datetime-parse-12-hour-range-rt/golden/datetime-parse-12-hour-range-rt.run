@@ -1,0 +1,22 @@
+13 PM  ERR 77050003 datetime: hour out of range
+13 AM  ERR 77050003 datetime: hour out of range
+0 AM   ERR 77050003 datetime: hour out of range
+0 PM   ERR 77050003 datetime: hour out of range
+23 AM  ERR 77050003 datetime: hour out of range
+12 PM  OK 1970-01-01T12:00:00.000Z
+12 AM  OK 1970-01-01T00:00:00.000Z
+1 AM   OK 1970-01-01T01:00:00.000Z
+1 PM   OK 1970-01-01T13:00:00.000Z
+11 PM  OK 1970-01-01T23:00:00.000Z
+hh 00  ERR 77050003 datetime: hour out of range
+hh 13  ERR 77050003 datetime: hour out of range
+hh 12  OK 1970-01-01T12:00:00.000Z
+hh 07  OK 1970-01-01T07:00:00.000Z
+h 23   ERR 77050003 datetime: hour out of range
+h 0    ERR 77050003 datetime: hour out of range
+h 12   OK 1970-01-01T12:00:00.000Z
+h 5    OK 1970-01-01T05:00:00.000Z
+q5     ERR 77050003 datetime: hour out of range
+q6     OK 2024-02-29T13:05:00.000Z
+H 23   OK 1970-01-01T23:00:00.000Z
+H 0    OK 1970-01-01T00:00:00.000Z

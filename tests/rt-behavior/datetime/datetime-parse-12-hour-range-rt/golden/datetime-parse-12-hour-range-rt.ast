@@ -1,0 +1,72 @@
+{
+  "project": "datetime-parse-12-hour-range-rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 4 },
+    { "module": "datetime", "line": 5 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "pp",
+      "line": 7,
+      "params": [
+      { "name": "text", "type": "String", "default": null, "line": 7 },
+      { "name": "pat", "type": "String", "default": null, "line": 7 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "dt", "type": "datetime.DateTime", "value": { "kind": "call", "callee": "datetime.parse", "arguments": [{ "kind": "identifier", "value": "text" }, { "kind": "identifier", "value": "pat" }] }, "line": 8 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "OK " }, "right": { "kind": "call", "callee": "datetime.toIso", "arguments": [{ "kind": "identifier", "value": "dt" }] } }, "line": 9 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 10,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ERR " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "message" } }, "line": 11 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 15,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "13 PM  " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "13 PM" }, { "kind": "string", "value": "h a" }] } }] }, "line": 16 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "13 AM  " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "13 AM" }, { "kind": "string", "value": "h a" }] } }] }, "line": 17 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "0 AM   " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "0 AM" }, { "kind": "string", "value": "h a" }] } }] }, "line": 18 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "0 PM   " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "0 PM" }, { "kind": "string", "value": "h a" }] } }] }, "line": 19 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "23 AM  " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "23 AM" }, { "kind": "string", "value": "h a" }] } }] }, "line": 20 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "12 PM  " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "12 PM" }, { "kind": "string", "value": "h a" }] } }] }, "line": 21 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "12 AM  " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "12 AM" }, { "kind": "string", "value": "h a" }] } }] }, "line": 22 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "1 AM   " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "1 AM" }, { "kind": "string", "value": "h a" }] } }] }, "line": 23 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "1 PM   " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "1 PM" }, { "kind": "string", "value": "h a" }] } }] }, "line": 24 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "11 PM  " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "11 PM" }, { "kind": "string", "value": "h a" }] } }] }, "line": 25 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "hh 00  " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "00 AM" }, { "kind": "string", "value": "hh a" }] } }] }, "line": 26 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "hh 13  " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "13 PM" }, { "kind": "string", "value": "hh a" }] } }] }, "line": 27 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "hh 12  " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "12 PM" }, { "kind": "string", "value": "hh a" }] } }] }, "line": 28 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "hh 07  " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "07 AM" }, { "kind": "string", "value": "hh a" }] } }] }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "h 23   " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "23" }, { "kind": "string", "value": "h" }] } }] }, "line": 30 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "h 0    " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "0" }, { "kind": "string", "value": "h" }] } }] }, "line": 31 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "h 12   " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "12" }, { "kind": "string", "value": "h" }] } }] }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "h 5    " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "5" }, { "kind": "string", "value": "h" }] } }] }, "line": 33 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "q5     " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "29/02/2024 13:05 PM" }, { "kind": "string", "value": "dd/MM/yyyy hh:mm a" }] } }] }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "q6     " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "29/02/2024 01:05 PM" }, { "kind": "string", "value": "dd/MM/yyyy hh:mm a" }] } }] }, "line": 35 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "H 23   " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "23" }, { "kind": "string", "value": "H" }] } }] }, "line": 36 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "H 0    " }, "right": { "kind": "call", "callee": "pp", "arguments": [{ "kind": "string", "value": "0" }, { "kind": "string", "value": "H" }] } }] }, "line": 37 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 38 }
+      ]
+    }
+    ]
+  }
+  ]
+}

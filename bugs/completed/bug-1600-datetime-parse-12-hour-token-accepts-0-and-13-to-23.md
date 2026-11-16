@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (malformed text laundered into a valid value, no error)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/datetime/datetime-parse-12-hour-range-rt — `h a` / `hh a` / bare `h` with hour 0, 12, 13, 23; each out-of-range text raises `ErrInvalidFormat`, `12 AM` → 00, `12 PM` → 12
+Status: Fixed (bug-staging-51, agent B)
+Regression Test: tests/rt-behavior/datetime/datetime-parse-12-hour-range-rt — `h a` / `hh a` / bare `h` with hour 0, 1, 5, 7, 11, 12, 13, 23, the doc's `q5`, a `q6` contrast (`01:05 PM`), and `H` 0/23; each out-of-range text raises `ErrInvalidFormat`, `12 AM` → 00, `12 PM` → 12
 Found by: bug hunt 2026-11-11 (F)
 
 `datetime::parse` documents `h`/`hh` as "hour on a 12-hour clock" (`mfb man datetime
@@ -133,6 +133,46 @@ One site, next to the fold it protects, and the check reads the raw digits so
   prose) and `src/docs/spec/stdlib/02_datetime.md` §"Decoded fields are range-checked".
 - Landing gate: `scripts/test-accept.sh` datetime scope plus `cargo test` for the
   datetime registry unit tests.
+
+## Resolution (bug-staging-51)
+
+- **Measured RED** (worktree compiler before the fix, fixture above): every line `OK`,
+  including `13 PM`/`13 AM` → 13:00, `0 PM` → 12:00, `23 AM` → 23:00, `"23"` under `h` →
+  23:00 and `q5` → 13:05.
+- **Fix (one place):** `helper_build_from_fields.rs:__datetime_buildFromFields` —
+  `IF hour < 1 OR hour > 12 THEN FAIL error(77050003, "datetime: hour out of range")` as the
+  first statement inside `IF f.is12`, on the raw digits, before the AM/PM fold.
+  `__datetime_checkFields` is untouched.
+- **GREEN:** `13 PM`, `13 AM`, `0 AM`, `0 PM`, `23 AM`, `hh 00`, `hh 13`, `h 23`, `h 0`, `q5` →
+  `ERR 77050003 datetime: hour out of range`; `12 PM` → 12:00, `12 AM` → 00:00, `1 AM` →
+  01:00, `1 PM` → 13:00, `11 PM` → 23:00, `07 AM` → 07:00, bare `12` → 12:00, bare `5` → 05:00,
+  `q6` → 13:05, `H 23`/`H 0` unchanged.
+- **Docs:** `mfb man datetime parse` (the `h`/`hh` token line and the range paragraph) and
+  `mfb spec stdlib datetime` §"Decoded fields are range-checked".
+- **Goldens expected to move** (all from the helper's three new lines and the +3 renumbering of
+  every later line of the injected `builtins/datetime.mfb` source; localized on
+  `rt-behavior/general/toInt_enum`: the diff is the new `if`/`fail` and the shifted `line`
+  numbers only):
+  - `.ir` of the 31 fixtures test-fast's `build_replay` shards report, each of which embeds
+    `datetime_buildFromFields` (`grep -l datetime_buildFromFields tests/<fixture>/golden/*.ir`
+    holds for all 31): `rt-behavior/arithmetic/carry-chain-levels`; `rt-behavior/datetime/`
+    `bug349_instant_duration_named_args`, `bug94_fixedoffset_named_args`,
+    `datetime-arith-errors-rt`, `datetime-civil-valid`, `datetime-clock-offset`,
+    `datetime-format-valid`, `datetime-instant-valid`, `datetime-invalid`,
+    `datetime-iso-nanos-rt`, `datetime-local-offset-with-setenv-churn-rt`,
+    `datetime-offset-seconds-rt`, `datetime-parse-range-rt`, `datetime-parse-strict-rt`,
+    `datetime-parse-trap-rt`, `datetime-parse-valid`, `datetime-tz-new-york-rt`,
+    `datetime-withzone-instant-rt`, `func_datetime_localOffset_valid`; `rt-behavior/general/`
+    `stdlib-error-code-contracts-rt`, `toInt_enum`, `toString_enum`;
+    `rt-behavior/http/http-tcp-transport-rt`; `rt-behavior/os/os-sleep-main-rt`,
+    `os-sleep-worker-rt`; `rt-behavior/tcp/bug185_accept_timeout`, `func_tcp_accept_valid`,
+    `func_tcp_stream_valid`, `tcp-bounded-accept-blocking-rt`;
+    `rt-behavior/tls/tls-poll-idle-after-handshake-rt`; `syntax/packages/audit-capabilities`.
+  - `tests/byte-identity/datetime/datetime_codegen_cover_rt`: `.ir` and the five `.ncode`
+    sha256 sums (macos-aarch64, linux-aarch64, linux-x86_64, linux-riscv64, windows-x86_64),
+    `scripts/artifact-gate.sh <mfb> datetime`: 6 diffs of 7 goldens.
+  - Not measured: native dumps (`.nir`/`.nplan`/`.ncode`/`.mir`) of other fixtures that link
+    the helper (guess: any that exist move with it).
 
 ## Summary
 
