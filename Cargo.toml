@@ -1718,6 +1718,10 @@ name = "rt_process_spawn_embedded_nul"
 path = "tests/runtime/rt_process_spawn_embedded_nul.rs"
 
 [[test]]
+name = "rt_thread_transfer_file_read_ahead"
+path = "tests/runtime/rt_thread_transfer_file_read_ahead.rs"
+
+[[test]]
 name = "rt_process_spawn_setup_failures"
 path = "tests/runtime/rt_process_spawn_setup_failures.rs"
 

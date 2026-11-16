@@ -681,17 +681,25 @@ const THREAD_PROPAGATING: &[(&str, Propagating)] = &[
     ),
 ];
 
-/// bug-1121: `thread::transfer` of an `fs::File` drains the handle's output
-/// buffer at the CALL SITE (`emit_transfer_file_drain` in
+/// bug-1121 / bug-1627: `thread::transfer` of an `fs::File` settles the handle
+/// at the CALL SITE (`emit_transfer_file_drain` in
 /// `cleanup/thread/builder_thread_cleanup.rs`), before the transfer helper this
-/// sweep lowers, and a failed drain raises `ErrWriteFailed` there. The helper
-/// body is resource-type-blind, so the raise is real but outside what the sweep
-/// measures.
-const THREAD_DECLARED_EXTRA: &[(&str, &str, &str)] = &[(
-    "transfer",
-    "ErrWriteFailed",
-    "call-site File drain, builder_thread_cleanup.rs::emit_transfer_file_drain",
-)];
+/// sweep lowers: a failed output drain raises `ErrWriteFailed` there, and a
+/// `readLine` read-ahead the descriptor cannot seek back over raises
+/// `ErrReadFailed`. The helper body is resource-type-blind, so both raises are
+/// real but outside what the sweep measures.
+const THREAD_DECLARED_EXTRA: &[(&str, &str, &str)] = &[
+    (
+        "transfer",
+        "ErrWriteFailed",
+        "call-site File drain, builder_thread_cleanup.rs::emit_transfer_file_drain",
+    ),
+    (
+        "transfer",
+        "ErrReadFailed",
+        "call-site File read-ahead rewind, builder_thread_cleanup.rs::emit_transfer_file_drain",
+    ),
+];
 
 #[test]
 fn every_thread_member_declares_exactly_the_errors_its_lowering_raises() {

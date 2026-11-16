@@ -698,7 +698,7 @@ impl NativePlanPlatform for Platform {
                 import("PostMessageW", "user32.dll", required_by),
             ],
             call if call.starts_with("thread.") => {
-                vec![
+                let mut imports = vec![
                     import("CreateThread", KERNEL32, required_by),
                     import("CloseHandle", KERNEL32, required_by),
                     import("WaitForSingleObject", KERNEL32, required_by),
@@ -734,7 +734,14 @@ impl NativePlanPlatform for Platform {
                     import("GetLastError", KERNEL32, required_by),
                     import("GetFileType", KERNEL32, required_by),
                     import("PeekNamedPipe", KERNEL32, required_by),
-                ]
+                ];
+                // bug-1627: a `thread::transfer` of an `fs::File` rewinds the
+                // handle's `readLine` read-ahead before the hand-over
+                // (`_mfb_rt_fs_file_transfer_settle` -> `emit_seek_file`).
+                if matches!(call, "thread.transferResource" | "thread.emitResource") {
+                    imports.push(import("SetFilePointerEx", KERNEL32, required_by));
+                }
+                imports
             }
             // Networking (plan-47-I): every `net.*` helper is Winsock2 over
             // ws2_32.dll. WSAStartup/WSACleanup ride the entry (emit_net_startup),

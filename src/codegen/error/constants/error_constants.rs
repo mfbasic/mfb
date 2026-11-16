@@ -1457,6 +1457,14 @@ pub(crate) const FILE_BUFFER_CAPACITY: u64 = 4096;
 /// `fs::flush`, buffered `fs::writeAll`/`writeAllBytes` overflow, the
 /// `fs::setBuffered(FALSE)` transition, and the mandatory flush-on-close.
 pub(crate) const FILE_DRAIN_SYMBOL: &str = "_mfb_rt_fs_file_drain";
+/// Internal helper a `thread::transfer` of an `fs::File` runs before the hand-over
+/// (bug-1121, bug-1627): `x0 = File*`. It settles the handle to the position the
+/// sender logically stands at — drains the output buffer (`FILE_DRAIN_SYMBOL`) and
+/// rewinds the descriptor by the unconsumed `fs::readLine` read-ahead, clearing the
+/// read cache. Returns `x0 = 0` on success, `1` when the drain's write failed,
+/// `2` when the read-ahead could not be rewound (a FIFO, socket or tty: `lseek`
+/// fails); on a failure the handle is left as it was.
+pub(crate) const FILE_TRANSFER_SETTLE_SYMBOL: &str = "_mfb_rt_fs_file_transfer_settle";
 
 // ===========================================================================
 // Collections (List / Map) record layout

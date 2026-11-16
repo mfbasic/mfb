@@ -59,7 +59,16 @@ An `fs::File` with buffering turned on (`fs::setBuffered`) has its pending bytes
 written out first, exactly as `fs::close` would, so nothing written before the
 transfer is lost; the receiving side gets the handle unbuffered. If that write
 fails, `transfer` raises `ErrWriteFailed`, nothing is handed over, and the file is
-still open and buffered on the sending side with its bytes kept."#;
+still open and buffered on the sending side with its bytes kept.
+
+An `fs::File` also arrives at the position you had read it to: after
+`fs::readLine` on the sending side, the receiving side's next read returns the
+next line, not whatever followed the block `readLine` read ahead. A file that
+cannot move its position back — a named pipe, a socket or a terminal opened by
+path — cannot be handed over once `readLine` has read ahead on it: `transfer`
+raises `ErrReadFailed`, nothing is handed over, and the file stays open on the
+sending side with nothing lost, so `fs::readLine` there still returns the next
+line."#;
 
 const EX: &str = r#"Open a file and hand it to a worker to write:
 
@@ -100,6 +109,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     "ErrInterrupted",
                     "ErrInvalidArgument",
                     "ErrOutOfMemory",
+                    "ErrReadFailed",
                     "ErrResourceClosed",
                     "ErrResourceMoved",
                     "ErrTimeout",
@@ -117,6 +127,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     "ErrInterrupted",
                     "ErrInvalidArgument",
                     "ErrOutOfMemory",
+                    "ErrReadFailed",
                     "ErrResourceClosed",
                     "ErrResourceMoved",
                     "ErrTimeout",
