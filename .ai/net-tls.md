@@ -62,6 +62,7 @@ A TLS socket's "is a read ready?" is **not** an fd `poll(2)`. One TLS record dec
 
 Three traps in that, all load-bearing:
 
+- **A zero-timeout poll waits a bounded grace on a receive it just posted (bug-1820).** NW delivers even an already-arrived record's completion asynchronously (measured 21-61 us median, 13.6 ms max under load), so `DISPATCH_TIME_NOW` on a fresh receive always answers "not ready". `gen_macos/client/poll.rs` waits `ZERO_TIMEOUT_GRACE_NS` (20 ms) after posting and `DISPATCH_TIME_NOW` on a receive that was already armed; the receive stays outstanding on expiry like any timed-out wait.
 - **A timed-out read must leave its receive outstanding.** `nw_connection_receive` has no cancel, so its completion block will still fire. The read path therefore posts the *poll-style* block (`RECV_POLL_INVOKE` → `CTX_PCONTENT`/`CTX_PSEM`) and sets `CTX_ARMED`; the timeout exit clears nothing and releases nothing, so the next read drains that same receive instead of posting a second one. Clearing `CTX_ARMED` there strands the bytes and leaks the content object.
 - **A timed-out write must be drained before the next one recycles CTX_SEM.** `tls::write` calls `emit_fresh_sem`, and replacing the semaphore under an in-flight send is the bug-52/55 hazard. `CTX_WARMED` marks the outstanding send; write drains it (bounded) *before* the fresh-sem call.
 - **`tls::read` must NOT call `emit_fresh_sem`.** It waits on `CTX_PSEM` now; recycling `CTX_SEM` would break a concurrent-in-the-same-thread outstanding send.

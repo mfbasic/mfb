@@ -10,8 +10,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (documented readiness contract violated; `http::ready` inherits it)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/tls/tls-poll-zero-timeout-sees-arrived-data-rt — peer sends bytes, client sleeps, `tls::poll(conn, 0)` must be TRUE; after the peer closes, `tls::poll(conn, 0)` must be TRUE before and after the EOF read
+Status: Fixed (bs52 agent A; macOS; the coordinator's bounded-grace option, Fix Design 2)
+Regression Test: tests/rt-behavior/tls/tls-poll-zero-timeout-sees-arrived-data-rt — peer sends `hello`, client sleeps 500 ms, `tls::poll(conn, 0)` twice TRUE; after the read an idle `poll(0)` FALSE; after the peer closes, `poll(0)` twice TRUE, the read raises ErrConnectionClosed, and `poll(0)` after it TRUE
 
 Found by: bug hunt 2026-11-11 (Q)
 
@@ -239,3 +239,66 @@ The risk is in the receive-ownership dance on the Network.framework path (one ou
 receive, semaphores shared with `read`/`write`); the contract itself is already written in
 the man page and already honoured by `tcp::poll`. Positive/omitted timeouts, the fd backends
 and `tcp` stay untouched.
+
+## Fix (bs52 agent A)
+
+The coordinator chose the bounded grace (this doc's Fix Design option 2) over the
+always-armed receive. `gen_macos/client/poll.rs:lower_tls_poll_macos`: when a zero-timeout
+poll has just posted a new `nw_connection_receive`, it waits `ZERO_TIMEOUT_GRACE_NS` (20 ms)
+on `CTX_PSEM` instead of `DISPATCH_TIME_NOW`; a receive that was already armed (a previous
+poll or read posted it) is still checked at `DISPATCH_TIME_NOW`, so an idle socket polled in
+a loop pays the grace once per new receive, not per poll. A grace that expires leaves the
+receive armed exactly like any timed-out wait (`CTX_ARMED` stays 1, nothing is released, no
+second receive is posted). The positive-timeout path computes the same
+`dispatch_time(NOW, ms * 1e6)` deadline (the nanoseconds are now staged in `DEADLINE` before
+the one `dispatch_time` call, which the grace shares); omitted timeouts wait FOREVER as
+before.
+
+**Why 20 ms (measured, not guessed).** A C probe (`/tmp/bs52a-1820/lat.c`, Network.framework
+directly) connected to a local Python `ssl` peer, waited 200 ms after the peer's bytes
+(`hello`) or its `close_notify` arrived, posted one `nw_connection_receive` and timed its
+completion, 3 x 300 connections, on this Mac under load average 8-13 (other sessions
+building): bytes p50 54.6-60.8 us, p90 394-1484 us, p99 3.8-6.1 ms, max 13.6 ms; close
+p50 14.8-42.1 us, p99 0.19-1.5 ms, max 4.3 ms. 20 ms covers every measured completion. The
+doc's own rows agree (g3 after 100 ms more and k6 with `poll(100)` were TRUE; g2/k2/k5 at NOW
+were FALSE).
+
+Runtime (macOS aarch64): the doc's probe (`/tmp/bs52a-1820/probe`, against the Python peer)
+printed before the fix `g1 FALSE g2 FALSE g3 TRUE`, `k1 FALSE k2 FALSE k4 FALSE k5 FALSE
+k8 FALSE`; after it every one of g1/g2/g3/k1/k2/k4/k5/k8 (and a second k8) is TRUE and
+the idle polls after the drain (g6/g7) stay FALSE, identical in 40 of 40 repeated runs. The
+new fixture before the fix: `arrived=FALSE arrivedAgain=FALSE ... closedAgain=FALSE ...
+afterEof=FALSE`; after: every line as its golden. The existing tls fixtures' program output
+is unchanged (each built with the fixed compiler and diffed against its `build.log`):
+tls-poll-rt, tls-poll-list-rt, tls-read-timeout-rt, tls-read-eof-raises-rt,
+tls-poll-idle-after-handshake-rt, tls-timeout-convention-rt,
+tls-write-after-read-closed-raises-rt, tls-write-peer-closed-raises-rt,
+tls-accept-many-concurrent-rt.
+
+Audit: the list form (`gen_shared.rs:lower_tls_poll_list_helper`) checks each socket with
+the scalar helper at timeout 0, so it inherits the fix; `http::ready`/`http::pump` over
+HTTPS use the scalar zero-timeout poll and inherit it too (not run here: the http bugs are
+another agent's this round).
+
+Doc sync: spec `stdlib transports` (the macOS zero-timeout grace, its measured basis);
+`.ai/net-tls.md` (the invariant). `mfb man tls poll` still says `0` "returns immediately";
+on macOS it can now wait up to 20 ms when it posts a new receive and nothing arrives. That
+sentence is left for the coordinator/owner (the brief settles the grace in the spec only).
+
+## Goldens expected to move (the coordinator proves and regenerates)
+
+Every macOS native golden that contains `tls::poll`'s helper moves (the zero-timeout
+branch to the grace deadline and the staged-nanoseconds `dispatch_time` call); measured with
+`scripts/artifact-gate.sh target/release/mfb <builtin>`:
+
+- `tests/byte-identity/tls/golden/tls_codegen_cover_rt.macos-aarch64.ncodesum` (1 of 7
+  goldens differs; the 6 Linux/Windows/riscv64 ones are unchanged).
+- `tests/byte-identity/http/golden/http_codegen_cover_rt.macos-aarch64.ncodesum` (1 of 7;
+  `http`'s HTTPS path embeds the macOS tls poll helper).
+- Unchanged: `resource-xfer-slots` (0 of 7 differ).
+- No `.ir` golden (test-fast's `build_replay` names only bug-1646's 21 astrings `.ir`
+  goldens), no Linux/Windows/riscv64 golden (only `gen_macos/client/poll.rs` changed).
+
+test-fast (`--artifact tls --accept tls-poll-zero-timeout-sees-arrived-data-rt`): fmt,
+check, build, skips, release-mfb, accept ok; artifact-tls red only on the macOS golden
+above; `tests` red only on `build_replay` shards naming bug-1646's 21 `.ir` goldens.

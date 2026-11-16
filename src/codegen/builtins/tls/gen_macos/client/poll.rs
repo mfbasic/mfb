@@ -4,6 +4,18 @@
 use super::*;
 use crate::codegen::os::timeout::route_timeout;
 
+/// How long a zero-timeout `tls::poll` waits for the receive it has just posted
+/// (bug-1820). Network.framework hands even a record that arrived long ago to the
+/// completion asynchronously, so `DISPATCH_TIME_NOW` on a fresh receive always
+/// answers "not ready". Measured on macOS aarch64 (a C probe posting
+/// `nw_connection_receive` 200 ms after the peer's bytes or close arrived, 3 x 300
+/// connections, load average 8-13): bytes complete in 21-61 us at the median, p99
+/// 3.8-6.1 ms, max 13.6 ms; a close_notify in 6-42 us, max 4.3 ms. 20 ms covers
+/// every measured completion. The grace is paid only when the poll posts a new
+/// receive and nothing arrives: a receive a previous poll armed is checked at
+/// `DISPATCH_TIME_NOW`, so an idle socket polled in a loop waits once per arming.
+const ZERO_TIMEOUT_GRACE_NS: u64 = 20_000_000;
+
 /// plan-76-B Phase 4: `tls::poll(sock[, timeoutMs]) AS Boolean` on macOS
 /// Network.framework, via the outstanding-receive model (Corrections
 /// B-macos-blocker / B-macos-blocker-2). NW has no non-blocking data-readiness
@@ -54,6 +66,8 @@ pub(crate) fn lower_tls_poll_macos(
     let do_wait = format!("{symbol}_do_wait");
     let wait_forever = format!("{symbol}_wait_forever");
     let wait_now = format!("{symbol}_wait_now");
+    let wait_grace = format!("{symbol}_wait_grace");
+    let wait_after_ns = format!("{symbol}_wait_after_ns");
     let deadline_ready = format!("{symbol}_deadline_ready");
     let stash = format!("{symbol}_stash");
     let stash_release = format!("{symbol}_stash_release");
@@ -185,7 +199,14 @@ pub(crate) fn lower_tls_poll_macos(
         abi::load_u64(&v9, abi::stack_pointer(), CTX),
         abi::move_immediate(&v10, "Integer", "1"),
         abi::store_u64(&v10, &v9, CTX_ARMED),
-        // Compute the wait deadline (connect-path policy): sentinel→FOREVER, 0→NOW,
+        // bug-1820: a zero timeout gives the receive it just posted a bounded grace
+        // to complete (`ZERO_TIMEOUT_GRACE_NS`): NW delivers even an already-arrived
+        // record asynchronously, so a NOW wait on a fresh receive never sees it.
+        abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
+        abi::compare_immediate(&v9, "0"),
+        abi::branch_eq(&wait_grace),
+        // Compute the wait deadline (connect-path policy): sentinel→FOREVER, 0→NOW
+        // (a receive a previous poll armed has had its time),
         // >0→dispatch_time(NOW, ms*1e6).
         abi::label(&do_wait),
         abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
@@ -194,6 +215,15 @@ pub(crate) fn lower_tls_poll_macos(
         abi::branch_eq(&wait_forever),
         abi::compare_immediate(&v9, "0"),
         abi::branch_eq(&wait_now),
+        abi::load_u64(&v9, abi::stack_pointer(), TIMEOUT),
+        abi::move_immediate(&v10, "Integer", "1000000"),
+        abi::multiply_registers(&v9, &v9, &v10),
+        abi::store_u64(&v9, abi::stack_pointer(), DEADLINE),
+        abi::branch(&wait_after_ns),
+        abi::label(&wait_grace),
+        abi::move_immediate(&v9, "Integer", &ZERO_TIMEOUT_GRACE_NS.to_string()),
+        abi::store_u64(&v9, abi::stack_pointer(), DEADLINE),
+        abi::label(&wait_after_ns),
     ]);
     dlsym(
         &mut EmitCtx {
@@ -209,10 +239,9 @@ pub(crate) fn lower_tls_poll_macos(
         &load_fail,
     )?;
     ins.extend([
+        // DEADLINE holds the wait in nanoseconds here; it becomes the deadline.
         abi::move_immediate(abi::return_register(), "Integer", "0"), // DISPATCH_TIME_NOW
-        abi::load_u64(abi::c_arg(1), abi::stack_pointer(), TIMEOUT),
-        abi::move_immediate(&v10, "Integer", "1000000"),
-        abi::multiply_registers(abi::c_arg(1), abi::c_arg(1), &v10),
+        abi::load_u64(abi::c_arg(1), abi::stack_pointer(), DEADLINE),
         abi::load_u64(&v9, abi::stack_pointer(), FNPTR),
         abi::branch_link_register(&v9),
         abi::store_u64(abi::return_register(), abi::stack_pointer(), DEADLINE),

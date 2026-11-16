@@ -288,9 +288,26 @@ plus a handshake and a peer identity.
   inherits this. Until bug-1606 the readable descriptor was the answer, so an
   idle Linux socket polled TRUE once its tickets arrived and the read promised
   blocked. macOS readiness is its decrypted-receive ring, not a descriptor, and
-  is untouched.
+  is untouched by that rule (its zero-timeout wait is the next point).
   [[src/codegen/builtins/tls/gen_openssl/io.rs:lower_tls_poll_openssl]]
   [[src/codegen/builtins/tls/gen_shared.rs:TLS_POLL_SYMBOLS]]
+* **A macOS zero-timeout `tls::poll` gives a fresh receive 20 ms.** Network.framework
+  has no descriptor and no non-blocking readiness query: the scalar poll posts one
+  `nw_connection_receive` (kept outstanding across polls and reads, `CTX_ARMED`)
+  and waits for its completion, and NW runs even the completion of a record or a
+  `close_notify` that arrived long before asynchronously. A `0` timeout therefore
+  waits up to 20 ms (`ZERO_TIMEOUT_GRACE_NS`) after posting a new receive, and
+  answers at once (`DISPATCH_TIME_NOW`) when a receive a previous poll or read
+  posted is still outstanding, so arrived bytes and a peer close are TRUE on the
+  first zero-timeout poll as on the next, as `tcp::poll(sock, 0)` answers. An idle
+  socket polled in a loop pays the 20 ms once per new receive, not once per poll.
+  The figure is measured: after the peer's bytes had arrived, the completion took
+  21-61 us at the median and at most 13.6 ms on a loaded machine (3 x 300
+  connections); a close at most 4.3 ms (bug-1820). Until bug-1820 a zero timeout
+  waited `DISPATCH_TIME_NOW` on the receive it had just posted, so it answered
+  `FALSE` for already-arrived data and a closed session, one poll late. Positive
+  and omitted timeouts wait as before.
+  [[src/codegen/builtins/tls/gen_macos/client/poll.rs:ZERO_TIMEOUT_GRACE_NS]]
 * **The server presents, and does not request.** `tls::listen` loads a
   certificate chain and private key into a server context that every accepted
   connection borrows; it does not request or verify a client certificate.

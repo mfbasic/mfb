@@ -1,0 +1,85 @@
+' bug-1820: `tls::poll(conn, 0)` is the socket's current readiness. It is TRUE for
+' bytes the peer sent long before the poll, and for a peer close the next read
+' reports at once, on the first zero-timeout poll as on the next one -- the same
+' answer `tcp::poll(conn, 0)` gives. On macOS Network.framework hands even an
+' already-arrived record to a receive asynchronously, and a zero-timeout poll
+' used to answer before that receive could complete (FALSE on every line below
+' that says TRUE).
+'
+' The peer is a TLS server this fixture starts itself on an OS-chosen loopback
+' port (bug-1304), with an identity minted at run time (test-gate.sh needs the
+' `openssl` CLI); the client accepts it with `allowSelfSigned`.
+IMPORT encoding
+IMPORT errorCode
+IMPORT fs
+IMPORT io
+IMPORT net
+IMPORT os
+IMPORT process
+IMPORT strings
+IMPORT thread
+IMPORT tls
+
+' Mint a throwaway server identity for `localhost` (`.ai/net-tls.md`: -days 397 and
+' the serverAuth EKU are what macOS requires). Named with the pid.
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_tlspoll0_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "397", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-addext", "extendedKeyUsage=serverAuth", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+' Accept the next connection that completes a handshake and says `hi`, send it
+' `hello` at once, and close the session a second later: the bytes arrive long
+' before the client's first poll, and the close long before its terminal polls.
+' FALSE for a port probe from another local process, so the peer accepts again.
+FUNC answerOne(server AS tls::Listener) AS Boolean
+  RES conn = tls::accept(server, 10000)
+  MUT request AS String = ""
+  WHILE strings::contains(request, "hi") = FALSE
+    request = request & encoding::utf8Decode(tls::read(conn, 4096))
+  END WHILE
+  tls::write(conn, "hello")
+  os::sleep(1000)
+  tls::close(conn)
+  RETURN TRUE
+  TRAP(e)
+    RETURN FALSE
+  END TRAP
+END FUNC
+
+ISOLATED FUNC servePeer(w AS ThreadWorker OF Integer TO Boolean, dir AS String) AS Boolean
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  thread::send(w, tls::localAddress(server).port)
+  WHILE answerOne(server) = FALSE
+  END WHILE
+  RETURN TRUE
+END FUNC
+
+FUNC readEof(conn AS tls::Socket) AS String
+  LET b AS List OF Byte = tls::read(conn, 100)
+  RETURN "eofRead=returned"
+  TRAP(err)
+    RETURN "eofRead=" & toString(err.code = errorCode::ErrConnectionClosed)
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  RES peer AS Thread OF Integer TO Boolean = thread::start(servePeer, identity())
+  RES conn = tls::connect("127.0.0.1", thread::receive(peer), 30000, "localhost", TRUE)
+  tls::write(conn, "hi")
+  os::sleep(500)
+  io::print("arrived=" & toString(tls::poll(conn, 0)))
+  io::print("arrivedAgain=" & toString(tls::poll(conn, 0)))
+  io::print("read=" & encoding::utf8Decode(tls::read(conn, 100)))
+  io::print("idle=" & toString(tls::poll(conn, 0)))
+  os::sleep(1500)
+  io::print("closed=" & toString(tls::poll(conn, 0)))
+  io::print("closedAgain=" & toString(tls::poll(conn, 0)))
+  io::print(readEof(conn))
+  io::print("afterEof=" & toString(tls::poll(conn, 0)))
+  RETURN 0
+END FUNC
