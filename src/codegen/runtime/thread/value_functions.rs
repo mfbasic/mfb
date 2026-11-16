@@ -207,16 +207,16 @@ pub(crate) fn lower_thread_value_function<'a>(
                 let record_slot = builder.allocate_stack_object("thread_drop_union_record", 8);
                 let tag_slot = builder.allocate_stack_object("thread_drop_union_tag", 8);
                 let boxed = builder.allocate_register();
-                builder.emit(abi::load_u64(&boxed, abi::stack_pointer(), slot));
-                builder.emit(abi::compare_immediate(&boxed, "0"));
+                builder.emit(abi::load_u64(boxed, abi::stack_pointer(), slot));
+                builder.emit(abi::compare_immediate(boxed, "0"));
                 builder.emit(abi::branch_eq(&done));
                 let tag = builder.allocate_register();
-                builder.emit(abi::load_u64(&tag, &boxed, 0));
-                builder.emit(abi::store_u64(&tag, abi::stack_pointer(), tag_slot));
+                builder.emit(abi::load_u64(tag, boxed, 0));
+                builder.emit(abi::store_u64(tag, abi::stack_pointer(), tag_slot));
                 let record = builder.allocate_register();
-                builder.emit(abi::load_u64(&record, &boxed, 8));
-                builder.emit(abi::store_u64(&record, abi::stack_pointer(), record_slot));
-                builder.emit(abi::compare_immediate(&record, "0"));
+                builder.emit(abi::load_u64(record, boxed, 8));
+                builder.emit(abi::store_u64(record, abi::stack_pointer(), record_slot));
+                builder.emit(abi::compare_immediate(record, "0"));
                 builder.emit(abi::branch_eq(&free_box));
                 let closes: Vec<(Option<usize>, String)> = variants
                     .into_iter()
@@ -309,9 +309,9 @@ impl CodeBuilder<'_> {
             let closed = self.label("thread_drop_value_closed");
             let record = self.allocate_register();
             let flags = self.allocate_register();
-            self.emit(abi::load_u64(&record, abi::stack_pointer(), record_slot));
-            self.emit(abi::load_u64(&flags, &record, RESOURCE_OFFSET_CLOSED));
-            self.emit(abi::compare_immediate(&flags, "0"));
+            self.emit(abi::load_u64(record, abi::stack_pointer(), record_slot));
+            self.emit(abi::load_u64(flags, record, RESOURCE_OFFSET_CLOSED));
+            self.emit(abi::compare_immediate(flags, "0"));
             self.emit(abi::branch_ne(&closed));
             for (tag, close) in closes {
                 // A concrete record's one close falls through to `closed`; a union's
@@ -320,16 +320,16 @@ impl CodeBuilder<'_> {
                     (Some(tag), Some(tag_slot)) => {
                         let other = self.label("thread_drop_value_other_variant");
                         let active = self.allocate_register();
-                        self.emit(abi::load_u64(&active, abi::stack_pointer(), tag_slot));
+                        self.emit(abi::load_u64(active, abi::stack_pointer(), tag_slot));
                         let expected = self.allocate_register();
-                        self.emit(abi::move_immediate(&expected, "Integer", &tag.to_string()));
-                        self.emit(abi::compare_registers(&active, &expected));
+                        self.emit(abi::move_immediate(expected, "Integer", &tag.to_string()));
+                        self.emit(abi::compare_registers(active, expected));
                         self.emit(abi::branch_ne(&other));
                         Some(other)
                     }
                     _ => None,
                 };
-                self.emit(abi::move_register(abi::c_arg(0), &record));
+                self.emit(abi::move_register(abi::c_arg(0), record));
                 self.emit_symbol_call(close);
                 if let Some(other) = other {
                     self.emit(abi::branch(&closed));
