@@ -956,6 +956,10 @@ name = "rt_http_server_bodyless_responses"
 path = "tests/net/rt_http_server_bodyless_responses.rs"
 
 [[test]]
+name = "rt_http_client_obs_text_header"
+path = "tests/net/rt_http_client_obs_text_header.rs"
+
+[[test]]
 name = "rt_http_finish_state_err_validation"
 path = "tests/net/rt_http_finish_state_err_validation.rs"
 

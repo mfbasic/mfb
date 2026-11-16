@@ -26,7 +26,7 @@ FUNC __http_finalHeadStart(raw AS List OF Byte) AS Integer
     IF he < 0 THEN
       RETURN start
     END IF
-    LET status AS Integer = __http_statusOfHead(__http_bytesToText(__http_byteSlice(raw, start, he)))
+    LET status AS Integer = __http_statusOfHead(__http_headText(__http_byteSlice(raw, start, he)))
     IF status < 100 OR status > 199 OR status = 101 THEN
       RETURN start
     END IF

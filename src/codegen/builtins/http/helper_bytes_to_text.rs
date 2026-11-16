@@ -14,6 +14,7 @@ r#"' Decode a byte range to text, returning "" when it is not valid UTF-8.
 ' census overload-aware; the function-level TRAP stays because a malicious
 ' non-UTF-8 header must be caught whatever the call shape, to keep the server
 ' crash-proof. Header blocks are ASCII, so "" reliably signals a bad request.
+' (The client decodes a RESPONSE head per line instead, `__http_headText`.)
 FUNC __http_bytesToText(b AS List OF Byte) AS String
   RETURN toString(b)
   TRAP(e)

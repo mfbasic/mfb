@@ -11,8 +11,7 @@ const BODY: &str =
 r#"' bug-303: `raw` is BYTES. The head/body split is a byte-offset operation
 ' (CRLFCRLF is a byte sequence, and a header value may legally carry non-ASCII),
 ' and the body stays bytes all the way into `http::Response.body`, which is already
-' `List OF Byte`. Only the head is decoded to text, and headers are ASCII by
-' RFC 9110. Previously the whole response was decoded per 64 KiB receive and then
+' `List OF Byte`. Only the head is decoded to text. Previously the whole response was decoded per 64 KiB receive and then
 ' re-encoded, which both corrupted multibyte bodies and did the work twice.
 ' `method` is the request's normalized verb (`PendingState.method`, bug-986): a
 ' reply to HEAD has no body.
@@ -22,6 +21,8 @@ r#"' bug-303: `raw` is BYTES. The head/body split is a byte-offset operation
 ' bug-1661: the head parsed is the final one (`__http_finalHeadStart`, the same
 ' walk `__http_frameComplete` uses), so a 1xx interim head and its headers are
 ' consumed, never returned.
+' bug-1666: the head is decoded line by line (`__http_headText`): a field value
+' holding a non-UTF-8 byte is read as ISO-8859-1 and nothing else changes.
 FUNC __http_parseResponse(raw AS List OF Byte, method AS String) AS Response
   IF len(raw) = 0 THEN
     FAIL error(77070004, "connection closed before any response byte")
@@ -33,10 +34,10 @@ FUNC __http_parseResponse(raw AS List OF Byte, method AS String) AS Response
   MUT headSection AS String = ""
   MUT bodySection AS List OF Byte = []
   IF headerEnd >= 0 THEN
-    headSection = __http_bytesToText(__http_byteSlice(raw, headStart, headerEnd))
+    headSection = __http_headText(__http_byteSlice(raw, headStart, headerEnd))
     bodySection = __http_byteSlice(raw, headerEnd + 4, len(raw))
   ELSE
-    headSection = __http_bytesToText(__http_byteSlice(raw, headStart, len(raw)))
+    headSection = __http_headText(__http_byteSlice(raw, headStart, len(raw)))
   END IF
 
   LET lines AS List OF String = strings::split(headSection, crlf)

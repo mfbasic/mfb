@@ -26,10 +26,10 @@ FUNC __http_frameComplete(raw AS List OF Byte, method AS String, closed AS Boole
   IF he < 0 THEN
     RETURN FALSE
   END IF
-  LET headStr AS String = __http_bytesToText(__http_byteSlice(raw, headStart, he))
-  IF headStr = "" THEN
-    RETURN TRUE
-  END IF
+  ' bug-1666: the head end is found on BYTES above; the decode is per line
+  ' (`__http_headText`), so a non-UTF-8 byte in one field value no longer
+  ' empties the head and ends the frame before its body.
+  LET headStr AS String = __http_headText(__http_byteSlice(raw, headStart, he))
   ' bug-858/bug-986: a bodyless response (`__http_bodylessResponse`: a reply
   ' to HEAD, or 101/204/304 -- the only 1xx left after the interim walk is 101;
   ' RFC 9112 §6.3 rules 1-2) is complete at the end

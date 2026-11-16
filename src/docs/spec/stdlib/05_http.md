@@ -152,6 +152,18 @@ status-line    = "HTTP/" version SP status [ SP reason ]
 header-line    = field-name ":" field-value
 ```
 
+The head section is bytes until it is decoded, and it is decoded line by line
+(each `CRLF`-separated line on its own): a line that is valid UTF-8 decodes as
+UTF-8, and any other line decodes as ISO-8859-1, each byte `0x00..0xFF` becoming
+the scalar `U+0000..U+00FF`. So a field value carrying RFC 9110 §5.5 `obs-text`
+(`0x80..0xFF`, e.g. Latin-1 `caf\xE9`) changes only its own line: the value is
+`café` (U+00E9), losslessly, and the status line and every other field parse as
+they would without it. The head end is found on bytes (`CRLF CRLF`), never on the
+decoded text, so such a head is framed by its `Content-Length` like any other.
+The same decode feeds `frameComplete`, the interim walk, and the parse.
+
+[[src/codegen/builtins/http/helper_head_text.rs:__http_headText]] [[src/codegen/builtins/http/helper_line_text.rs:__http_lineText]]
+
 Status-line parsing: the token before the first space must start with `HTTP/`;
 the remaining prefix after `HTTP/` becomes `httpVersion`. The text after the
 first space is split at its first space into the numeric status and the reason
