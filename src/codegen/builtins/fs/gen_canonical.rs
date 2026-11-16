@@ -124,8 +124,8 @@ pub(crate) fn lower_fs_canonical_path_helper(
         abi::add_immediate(&length, &length, 1),
         abi::branch(&length_loop),
         abi::label(&length_done),
-        abi::move_register(abi::c_arg(0), &buffer),
-        abi::move_register(abi::c_arg(1), &length),
+        abi::move_register(abi::c_arg(0), buffer),
+        abi::move_register(abi::c_arg(1), length),
     ]);
     // Host bytes: a resolved path with a non-UTF-8 component raises before any
     // `String` is built.

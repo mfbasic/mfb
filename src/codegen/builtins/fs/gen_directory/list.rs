@@ -272,8 +272,8 @@ pub(crate) fn lower_fs_list_directory_helper(
         // The name is host bytes: one that is not UTF-8 fails the whole listing
         // (validated here, at the copy, so a name added between the scans is
         // checked too).
-        abi::move_register(abi::c_arg(0), &nameptr),
-        abi::move_register(abi::c_arg(1), &namelen),
+        abi::move_register(abi::c_arg(0), nameptr),
+        abi::move_register(abi::c_arg(1), namelen),
     ]);
     emit_call_validate_utf8(symbol, &encoding_error, &mut instructions, &mut relocations);
     instructions.extend([
@@ -341,7 +341,7 @@ pub(crate) fn lower_fs_list_directory_helper(
         // A name that is not UTF-8: close the second scan, hand the List to the
         // release at `done` at its pass-1 size, and raise `ErrEncoding`.
         abi::label(&encoding_error),
-        abi::move_register(abi::return_register(), &dir),
+        abi::move_register(abi::return_register(), dir),
     ]);
     platform.emit_closedir(
         symbol,
@@ -350,11 +350,11 @@ pub(crate) fn lower_fs_list_directory_helper(
         &mut relocations,
     )?;
     emit_abandon_list(
-        &collection,
-        &count,
-        &data_len,
-        &abandoned,
-        &abandoned_size,
+        collection,
+        count,
+        data_len,
+        abandoned,
+        abandoned_size,
         &mut instructions,
     );
     raise_error_into(symbol, "ErrEncoding", &mut instructions, &mut relocations);
@@ -367,11 +367,11 @@ pub(crate) fn lower_fs_list_directory_helper(
         abi::label(&second_open_error),
     ]);
     emit_abandon_list(
-        &collection,
-        &count,
-        &data_len,
-        &abandoned,
-        &abandoned_size,
+        collection,
+        count,
+        data_len,
+        abandoned,
+        abandoned_size,
         &mut instructions,
     );
     instructions.push(abi::label(&open_error));

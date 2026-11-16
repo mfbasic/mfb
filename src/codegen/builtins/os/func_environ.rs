@@ -110,9 +110,9 @@ pub(crate) fn lower_environ(
         // The whole `NAME=VALUE` entry is validated: `=` is ASCII, so the entry is
         // well-formed UTF-8 exactly when both its key and its value are. One bad
         // entry fails the snapshot before anything is allocated.
-        abi::subtract_registers(&scratch, &scan, &entry_ptr),
-        abi::move_register(abi::c_arg(0), &entry_ptr),
-        abi::move_register(abi::c_arg(1), &scratch),
+        abi::subtract_registers(scratch, scan, entry_ptr),
+        abi::move_register(abi::c_arg(0), entry_ptr),
+        abi::move_register(abi::c_arg(1), scratch),
     ]);
     emit_call_validate_utf8(
         &symbol,

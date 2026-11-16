@@ -264,7 +264,7 @@ pub(crate) fn build_string_from_cstr(
         abi::branch(&count_loop),
         abi::label(&count_done),
         abi::move_register(abi::c_arg(0), cstr),
-        abi::move_register(abi::c_arg(1), &length),
+        abi::move_register(abi::c_arg(1), length),
     ]);
     emit_call_validate_utf8(symbol, encoding_fail, instructions, relocations);
     instructions.extend([

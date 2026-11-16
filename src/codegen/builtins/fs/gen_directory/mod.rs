@@ -87,8 +87,8 @@ pub(crate) fn lower_fs_current_directory_helper(
         abi::add_immediate(&length, &length, 1),
         abi::branch(&count_loop),
         abi::label(&count_done),
-        abi::move_register(abi::c_arg(0), &buffer),
-        abi::move_register(abi::c_arg(1), &length),
+        abi::move_register(abi::c_arg(0), buffer),
+        abi::move_register(abi::c_arg(1), length),
     ]);
     // Host bytes: a working directory whose name is not UTF-8 raises before any
     // `String` is built.
@@ -222,14 +222,14 @@ pub(crate) fn lower_fs_temp_directory_helper(
         abi::compare_immediate(abi::return_register(), "0"),
         abi::branch_le(&read_error),
         abi::move_register(&length, abi::return_register()),
-        abi::move_register(abi::c_arg(0), &buffer),
-        abi::move_register(abi::c_arg(1), &length),
+        abi::move_register(abi::c_arg(0), buffer),
+        abi::move_register(abi::c_arg(1), length),
     ]);
     // Host bytes (`TMPDIR` on Linux): ill-formed UTF-8 raises before any `String`
     // is built.
     emit_call_validate_utf8(symbol, &encoding_error, &mut instructions, &mut relocations);
     instructions.extend([
-        abi::add_immediate(abi::return_register(), &length, 9),
+        abi::add_immediate(abi::return_register(), length, 9),
         abi::move_immediate(abi::c_arg(1), "Integer", "8"),
         abi::branch_link(ARENA_ALLOC_SYMBOL),
     ]);
