@@ -1,0 +1,19 @@
+{
+  "name": "alias_import_bare_case_arm_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1703: through `IMPORT shapes AS s`, the bare payload-less arm `CASE s::Point` is the same arm as `CASE shapes::Point`: it covers the member for exhaustiveness and dispatches to it at run time.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "packages": [
+    {
+      "name": "shapes",
+      "version": "=0.1.0",
+      "source": "file:packages/shapes",
+      "direct": true,
+      "requiredBy": []
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; unreported `Unknown`; spec says only `Result`/`Ok` were freed)
 
-Status: Open
-Regression Test: tests/syntax/match/user-err-member-valid (a `UNION Outcome` of `Ok`/`Err`, matched with `CASE Err(e)` and reading `e.v`; rt golden prints the field)
+Status: Fixed (bug-staging-53, agent B)
+Regression Test: tests/syntax/match/user-err-member-valid (a `UNION Outcome` of `Ok`/`Err`, matched with `CASE Err(e)` and reading `e.v`; rt golden prints `ok1err2`), tests/syntax/match/undeclared-err-constructor-invalid (`Err[3]` with no `TYPE Err` is `SYMBOL_UNKNOWN_TYPE`)
 
 Found by: bug hunt 2026-11-11 (D)
 
@@ -133,7 +133,7 @@ sentence about the constructor skip. No new rule.
 
 ### Phase 1 — failing test + audit (no behavior change)
 
-- [ ] Add `tests/syntax/match/user-err-member-valid` (the repro) and a negative
+- [x] Add `tests/syntax/match/user-err-member-valid` (the repro) and a negative
       `tests/syntax/match/undeclared-err-constructor-invalid` expecting `SYMBOL_UNKNOWN_TYPE`.
 
 Acceptance: the first fails with the `Unknown` cascade, the second with `TYPE_UNKNOWN_VALUE`.
@@ -141,7 +141,7 @@ Commit: —
 
 ### Phase 2 — the fix
 
-- [ ] Remove the two `"Err"` special cases; fix the comment; update §8.5b.
+- [x] Remove the two `"Err"` special cases; fix the comment; update §8.5b.
 
 Acceptance: both fixtures pass; `tests/syntax/match/*` and `tests/syntax/errorcode/*` unchanged.
 Commit: —
@@ -170,3 +170,19 @@ Commit: —
 
 Two-token deletion plus a doc line; the residual risk is a fixture somewhere relying on
 `Err` being skipped (the Phase 1 grep finds none in `src`; `tests/` to be grepped).
+
+## Outcome
+
+- RED at the branch base (`target/release/mfb build -q tests/syntax/match/<fixture>`):
+  `user-err-member-valid` failed with the `TYPE_CALL_ARGUMENT_MISMATCH … (Unknown)` cascade at
+  line 17; `undeclared-err-constructor-invalid` reported `TYPE_UNKNOWN_VALUE` at line 5.
+- Fix: `checker_binds_pattern` now refuses only `type_.is_named("Error")` (the typed form, so the
+  `no_type_strings` ratchet stays at budget 0); the resolver's Constructor arm skips resolution
+  only for `Error`. `grep -rn '"Err"' src --include='*.rs'` now finds only an unrelated test
+  string (`builder_error_emission/tests`). Spec §8.5b reworded (only `Error` is special-cased).
+- GREEN: both fixtures pass (`bash scripts/test-accept.sh target/release/mfb <tmp>
+  user-err-member-valid undeclared-err-constructor-invalid` → 2 test(s) ran, passed); the
+  program prints `ok1err2`.
+- Existing goldens expected to move: none. `grep -rlE '\bErr\[|CASE +Err\b' --include='*.mfb'
+  tests examples packages src` finds no source besides the two new fixtures, so no existing
+  program reaches either changed branch.

@@ -1,0 +1,10 @@
+$ mfb build -ast -ir tests/syntax/match/user-err-member-valid
+Wrote AST to tests/syntax/match/user-err-member-valid/user_err_member_valid.ast
+Wrote IR to tests/syntax/match/user-err-member-valid/user_err_member_valid.ir
+[exit 0]
+$ mfb build tests/syntax/match/user-err-member-valid
+Wrote executable to tests/syntax/match/user-err-member-valid/build/user_err_member_valid.out
+[exit 0]
+$ tests/syntax/match/user-err-member-valid/build/user_err_member_valid.out
+ok1err2
+[exit 0]

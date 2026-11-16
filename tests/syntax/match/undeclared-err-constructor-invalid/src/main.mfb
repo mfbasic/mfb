@@ -1,0 +1,8 @@
+' bug-1562: with no `TYPE Err`, an `Err[...]` constructor names an undeclared
+' type and is `SYMBOL_UNKNOWN_TYPE` at the constructor, like any other name.
+IMPORT io
+FUNC main AS Integer
+  LET z = Err[3]
+  io::print(typeName(z))
+  RETURN 0
+END FUNC

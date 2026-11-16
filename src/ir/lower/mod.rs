@@ -635,6 +635,10 @@ struct CapturedLocal {
 struct TypeIndex {
     records: HashMap<ParameterType, Vec<IrField>>,
     enums: HashMap<ParameterType, Vec<String>>,
+    /// The enums declared in the program's own (non-injected) source. Such an
+    /// enum owns its bare spelling, so a built-in package's qualified name never
+    /// falls back to it (bug-1651, `ENUM Color` beside `color::Color`).
+    program_enums: HashSet<ParameterType>,
     /// A union VARIANT type -> the union type that declares it.
     variants: HashMap<ParameterType, ParameterType>,
     variant_unions: HashMap<ParameterType, HashSet<ParameterType>>,
@@ -644,13 +648,18 @@ struct TypeIndex {
 }
 
 /// plan-140-B: the built-in resolver's enum oracle over the declared and
-/// imported enums. A qualified built-in spelling falls back to its bare leaf.
+/// imported enums. A qualified built-in spelling falls back to its bare leaf —
+/// the toolchain source declares a built-in package's enum bare — but never to
+/// an enum the program declares (bug-1651).
 impl builtins::TypeKinds for TypeIndex {
     fn is_enum(&self, t: &ParameterType) -> bool {
         self.enums.contains_key(t) || {
             let name = t.name();
             let bare = builtins::builtin_qualified_bare_leaf(&name);
-            bare != name.as_ref() && self.enums.contains_key(&ParameterType::named(bare))
+            bare != name.as_ref() && {
+                let bare = ParameterType::named(bare);
+                self.enums.contains_key(&bare) && !self.program_enums.contains(&bare)
+            }
         }
     }
 
@@ -687,6 +696,7 @@ impl TypeIndex {
     fn new(hir: &HirProject, imported_types: &[ImportedTypeDef]) -> Self {
         let mut records = HashMap::new();
         let mut enums = HashMap::new();
+        let mut program_enums = HashSet::new();
         let mut variants = HashMap::new();
         let mut variant_unions = HashMap::<ParameterType, HashSet<ParameterType>>::new();
         let mut variant_fields = HashMap::new();
@@ -720,8 +730,12 @@ impl TypeIndex {
                     // Expanded below, once the imported unions are known too.
                     TypeDeclKind::Union => {}
                     TypeDeclKind::Enum => {
+                        let enum_type = ParameterType::declared(&type_decl.name);
+                        if !file.internal {
+                            program_enums.insert(enum_type.clone());
+                        }
                         enums.insert(
-                            ParameterType::declared(&type_decl.name),
+                            enum_type,
                             type_decl
                                 .members
                                 .iter()
@@ -857,6 +871,7 @@ impl TypeIndex {
         Self {
             records,
             enums,
+            program_enums,
             variants,
             variant_unions,
             variant_fields,

@@ -376,13 +376,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1307   | MED      | not every type is defaultable: unions, functions, resources and threads have no default, so `Rec[]`/`MUT r AS Rec` with such a field is refused (owner direction: "everything should be defaultable"; NEEDS A DESIGN) |
-| [ ]  | 1562   | MED      | a user `TYPE Err` union member: `CASE Err(e)` leaves `e` unbound (an `Unknown` cascade; `Err` still reserved after bug-945); an undeclared `Err[…]` is not `SYMBOL_UNKNOWN_TYPE` |
 | [ ]  | 1564   | MED      | a user TYPE/UNION/ENUM named `Integer`/`String`/`Boolean`/`Float`/`List`/`Map`/`Error` is accepted silently and unusable; a `TYPE Pair` collision is located at `<builtin prelude>:1` |
-| [ ]  | 1651   | MED      | a user `ENUM` whose bare name matches a builtin package record (`ENUM Color` + `color`, `Url` + `net`, `Rate`, `Float3`) makes `toString(<package record>)` an unlocated native error or a `%%vecnative` compiler panic (`ShapeKinds::is_enum` falls back to the bare leaf) |
-| [ ]  | 1703   | MED      | through `IMPORT pkg AS alias`, a bare payload-less arm `CASE alias::Point` does not count as covering `pkg::Point` (`TYPE_MATCH_NOT_EXHAUSTIVE`); `CASE pkg::Point` and `CASE alias::Point(p)` are accepted |
-| [ ]  | 1940   | MED      | over a UNION scrutinee, a record-value arm (`CASE Sq[1.0]`, `CASE lit`, template `CASE Some[1]`) is accepted, ignored by exhaustiveness, and never matches at run time (`lower_match_compare` compares block pointers), so control silently falls to the next arm |
-| [ ]  | 1982   | MED      | an `INCLUDES` cycle between memberless unions passes every front-end cycle guard and aborts the compiler with a native stack overflow in `expanded_nir_union_variants` (regression of bug-194); a cycle with a local member is misreported as `TYPE_DUPLICATE_VARIANT` |
-| [ ]  | 1983   | MED      | a List/Set/Map literal arm over a collection scrutinee is accepted and never matches (`CASE [1]` over `[1]` takes `CASE ELSE`); a record arm whose record has a union or List field fails the build unlocated (sibling of bug-1940) |
 | [ ]  | 2030   | MED      | a `PRIVATE TYPE` listed as a member of a `UNION` in its own file is `SYMBOL_UNKNOWN_TYPE`: `scope_privates` rewrites a declaration's includes and fields but not its union member lines (the same gap refuses a bare bug-1568 included member there) |
 
 ## Templates and overloads

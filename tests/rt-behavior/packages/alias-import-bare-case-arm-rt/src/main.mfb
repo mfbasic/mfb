@@ -1,0 +1,28 @@
+IMPORT io
+IMPORT shapes
+IMPORT shapes AS s
+
+' bug-1703: the alias bare arm `CASE s::Point` covers `shapes::Point` and
+' dispatches to it, exactly as the plain-import spelling does.
+FUNC viaAlias(x AS s::Shape) AS String
+  MATCH x
+    CASE s::Circle(c) : RETURN "c"
+    CASE s::Rect(r) : RETURN "r"
+    CASE s::Point : RETURN "p"
+  END MATCH
+END FUNC
+
+FUNC viaPlain(x AS shapes::Shape) AS String
+  MATCH x
+    CASE shapes::Circle(c) : RETURN "c"
+    CASE shapes::Rect(r) : RETURN "r"
+    CASE shapes::Point : RETURN "p"
+  END MATCH
+END FUNC
+
+FUNC main() AS Integer
+  io::print(viaAlias(s::Point[]) & " " & viaPlain(shapes::Point[]))
+  io::print(viaAlias(s::Circle[1.0]) & " " & viaPlain(shapes::Circle[1.0]))
+  io::print(viaAlias(s::Rect[1.0, 2.0]) & " " & viaPlain(shapes::Rect[1.0, 2.0]))
+  RETURN 0
+END FUNC

@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; unlocated internal error; compiler panic)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/general/tostring-package-override-beside-same-named-user-enum-rt — `ENUM Color`, `ENUM Url`, `ENUM Rate`, `ENUM Float3` declared in the program, each beside `toString` of the package value (`color::rgb(1, 2, 3)` → `#010203ff`, `net::toUrl("http://example.com/")` → `http://example.com/`, `money::toRate("0.5")` → `0.5`, `vector::Float3[1.0, 2.0, 3.0]` → `(1.00, 2.00, 3.00)`) and of a run-time value of the user enum
+Status: Fixed (bug-staging-53, agent B)
+Regression Test: tests/rt-behavior/general/tostring-package-override-beside-same-named-user-enum-rt (+ guard tests/syntax/types/tointeger-package-record-beside-same-named-user-enum-invalid) — `ENUM Color`, `ENUM Url`, `ENUM Rate`, `ENUM Float3` declared in the program, each beside `toString` of the package value (`color::rgb(1, 2, 3)` → `#010203ff`, `net::toUrl("http://example.com/")` → `http://example.com/`, `money::toRate("0.5")` → `0.5`, `vector::Float3[1.0, 2.0, 3.0]` → `(1.00, 2.00, 3.00)`) and of a run-time value of the user enum
 Found by: bug hunt 2026-11-11 (g8)
 
 A program that declares `ENUM Color … END ENUM` and imports `color` cannot render a colour:
@@ -195,8 +195,8 @@ call's return type and fallibility are right.
 
 ### Phase 1 — failing test + audit (no behavior change)
 
-- [ ] Add the rt fixture above; confirm `mfb build` fails with the two observed messages.
-- [ ] Probe `UNION Json` + `json::stringify(json::JsonNull[NOTHING])` and `toInteger(color::rgb(…))`
+- [x] Add the rt fixture above; confirm `mfb build` fails with the two observed messages.
+- [x] Probe `UNION Json` + `json::stringify(json::JsonNull[NOTHING])` and `toInteger(color::rgb(…))`
       beside `ENUM Color`; record verdicts here.
 
 Acceptance: fixture red for the documented reason.
@@ -204,9 +204,9 @@ Commit: —
 
 ### Phase 2 — the fix
 
-- [ ] Make the bare-leaf fallback in `ShapeKinds::is_enum`/`union_accepts` respect a program-declared
+- [x] Make the bare-leaf fallback in `ShapeKinds::is_enum`/`union_accepts` respect a program-declared
       owner of the bare leaf.
-- [ ] Spec: add one sentence to §18.3 saying a program's same-named `ENUM` never changes how a
+- [x] Spec: add one sentence to §18.3 saying a program's same-named `ENUM` never changes how a
       package-qualified value is classified.
 
 Acceptance: fixture green; `tests/syntax/**` and `tests/rt-behavior/{color,vector,net,money}/**`
@@ -216,3 +216,40 @@ Commit: —
 ### Phase 3 — regenerate expected outputs + full validation
 
 - [ ] `scripts/artifact-gate.sh <mfb> all`, `scripts/test-accept.sh`; the only delta is the new fixture.
+
+## Outcome
+
+- RED at the branch base (`target/release/mfb build -q <copy of the rt fixture>`): `error: native
+  toString does not accept argument type 'color.Color' while lowering eval call io.print`.
+- Cause note measured: fixing `ShapeKinds` alone left the build failing with the same line. The
+  oracle that decides the override at lowering is the twin `src/ir/lower/mod.rs` `impl TypeKinds
+  for TypeIndex` (`is_enum`, plan-140-B), whose bare-leaf fallback answered with the program's
+  `ENUM Color` the same way. The same rule is restored in both places: the fallback never answers
+  with a type the program declares.
+  - `src/ir/shape/mod.rs`: `TypeShape::program_declared` (declared in a non-`internal` HIR file);
+    one `ShapeKinds::shape` lookup used by `is_enum` and `union_accepts` skips a program-declared
+    bare entry.
+  - `src/ir/lower/mod.rs`: `TypeIndex::program_enums` (enums declared in a non-`internal` file);
+    `is_enum`'s fallback skips them.
+  - `src/ir/verify/compat.rs` `TypeEnv::is_enum` has no fallback; unaffected.
+- GREEN: the rt fixture prints `#010203ff` / `#010203ff` / `http://example.com/` / `0.5` /
+  `(1.00, 2.00, 3.00)` / `Green Away High B` (all four pairs, plus the user enums' own
+  `toString`), `bash scripts/test-accept.sh target/release/mfb <tmp>
+  tostring-package-override-beside-same-named-user-enum-rt
+  tointeger-package-record-beside-same-named-user-enum-invalid` → 2 test(s) ran, passed.
+- Phase 1 probes (`mfb build -q` + run, /tmp):
+  - `toInteger(color::rgb(1, 2, 3))` beside `ENUM Color`: already `TYPE_CALL_ARGUMENT_MISMATCH` (+
+    the `TYPE_UNKNOWN_VALUE` follow-on) at the base (`/tmp/main-dbg-target/release/mfb`) and after
+    the fix, identical to the same program with `ENUM Hue`; the syntax fixture pins it as a guard
+    (not a RED test).
+  - user `UNION Json` beside `IMPORT json`, `json::stringify(json::JsonNull[NOTHING])` and a MATCH
+    on the user union: builds and prints `null` / `1` both at the base and after the fix (latent
+    hazard not reachable through this call).
+  - A program `ENUM AttrTypeFlag` beside `IMPORT astrings`: `toString(astrings::AttrTypeFlag.Bold)`
+    still prints `Bold` (the built-in enum is keyed by its qualified name, so the fallback is not
+    involved).
+- Spec §18.3 gains the sentence.
+- Existing goldens expected to move: none. The change only alters an answer when a program
+  declares a type whose name is a built-in package type's bare leaf AND the value asked about is
+  that package's qualified type; such programs failed the build before (unlocated) — no
+  committed golden can pin a successful build of one.

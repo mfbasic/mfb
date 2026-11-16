@@ -1,0 +1,32 @@
+$ mfb build -ast -ir tests/syntax/match/value-arm-requires-comparable-invalid
+  27 |   LET l AS List OF Integer = [1]
+  28 |   MATCH l
+  29 |     CASE [1] : io::print("one")
+     | ^
+tests/syntax/match/value-arm-requires-comparable-invalid/src/main.mfb:29 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
+               MATCH value arm requires a comparable scrutinee, got List OF Integer; use CASE ELSE or bind the value and test it in a guard.
+  32 |   LET s AS Set OF Integer = Set OF Integer { 1 }
+  33 |   MATCH s
+  34 |     CASE Set OF Integer { 1 } : io::print("set")
+     | ^
+tests/syntax/match/value-arm-requires-comparable-invalid/src/main.mfb:34 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
+               MATCH value arm requires a comparable scrutinee, got Set OF Integer; use CASE ELSE or bind the value and test it in a guard.
+  37 |   LET m AS Map OF String TO Integer = Map OF String TO Integer { "a" := 1 }
+  38 |   MATCH m
+  39 |     CASE Map OF String TO Integer { "a" := 1 } : io::print("map")
+     | ^
+tests/syntax/match/value-arm-requires-comparable-invalid/src/main.mfb:39 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
+               MATCH value arm requires a comparable scrutinee, got Map OF String TO Integer; use CASE ELSE or bind the value and test it in a guard.
+  42 |   LET h AS Holder = Holder["a", Circle[1.0]]
+  43 |   MATCH h
+  44 |     CASE Holder["a", Circle[1.0]] : io::print("holder")
+     | ^
+tests/syntax/match/value-arm-requires-comparable-invalid/src/main.mfb:44 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
+               MATCH value arm requires a comparable scrutinee, got Holder; use CASE ELSE or bind the value and test it in a guard.
+  47 |   LET b AS Bag = Bag["a", [1, 2]]
+  48 |   MATCH b
+  49 |     CASE Bag["a", [1, 2]] : io::print("bag")
+     | ^
+tests/syntax/match/value-arm-requires-comparable-invalid/src/main.mfb:49 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
+               MATCH value arm requires a comparable scrutinee, got Bag; use CASE ELSE or bind the value and test it in a guard.
+[exit 1]

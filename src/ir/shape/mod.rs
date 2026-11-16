@@ -473,6 +473,10 @@ struct TypeShape {
     /// Declaring file (`PRIVATE` types are visible only there); empty for an
     /// imported type.
     file: String,
+    /// Declared in the program's own source (not a toolchain-injected file, not
+    /// an imported package): such a type owns its bare spelling, so a built-in
+    /// package's qualified name never falls back to it (bug-1651).
+    program_declared: bool,
 }
 
 /// The `RES` element marker is an ownership-axis annotation, not a value type.
@@ -572,16 +576,26 @@ fn byte_literal_call_hint(
 /// to its bare leaf, as the compatibility rule's lookup does.
 struct ShapeKinds<'a>(&'a HashMap<ParameterType, TypeShape>);
 
+impl ShapeKinds<'_> {
+    /// The shape `t` names: its own entry, else — for a built-in package's
+    /// qualified name — the entry under its bare leaf, the spelling a `.mfp`
+    /// or a toolchain source may declare it by (plan-97). bug-1651: a bare leaf
+    /// the PROGRAM declares is the program's own type, never the package's, so
+    /// the fallback never answers with it (`ENUM Color` beside `color::Color`).
+    fn shape(&self, t: &ParameterType) -> Option<&TypeShape> {
+        self.0.get(t).or_else(|| {
+            let name = t.name();
+            let bare = builtins::builtin_qualified_bare_leaf(&name);
+            self.0
+                .get(&ParameterType::named(bare))
+                .filter(|shape| !shape.program_declared)
+        })
+    }
+}
+
 impl builtins::TypeKinds for ShapeKinds<'_> {
     fn is_enum(&self, t: &ParameterType) -> bool {
-        let name = t.name();
-        self.0
-            .get(t)
-            .or_else(|| {
-                let bare = builtins::builtin_qualified_bare_leaf(&name);
-                self.0.get(&ParameterType::named(bare))
-            })
-            .is_some_and(|shape| shape.is_enum)
+        self.shape(t).is_some_and(|shape| shape.is_enum)
     }
 
     /// bug-988: a declared or imported union's variant list, spelled as the
@@ -590,20 +604,15 @@ impl builtins::TypeKinds for ShapeKinds<'_> {
     fn union_accepts(&self, union: &ParameterType, actual: &ParameterType) -> bool {
         let union = union.without_state();
         let actual = actual.without_state();
-        let union_name = union.name();
         let actual_name = actual.name();
-        let union_bare = builtins::builtin_qualified_bare_leaf(&union_name);
         let actual_bare = builtins::builtin_qualified_bare_leaf(&actual_name);
-        let declared =
-            self.0
-                .get(&union)
-                .or_else(|| self.0.get(&ParameterType::named(union_bare)))
-                .is_some_and(|shape| {
-                    shape.is_union
-                        && shape.variants.iter().any(|variant| {
-                            variant == actual_name.as_ref() || variant == actual_bare
-                        })
-                });
+        let declared = self.shape(&union).is_some_and(|shape| {
+            shape.is_union
+                && shape
+                    .variants
+                    .iter()
+                    .any(|variant| variant == actual_name.as_ref() || variant == actual_bare)
+        });
         declared || crate::codegen::registry::registry_union_accepts(&union, &actual)
     }
 }

@@ -1,0 +1,23 @@
+' bug-1562: `Err` is an ordinary identifier (like `Ok` and `Result`), so a
+' user `TYPE Err` union member's `CASE Err(e)` binds `e` as that record.
+IMPORT io
+TYPE Ok
+  v AS Integer
+END TYPE
+TYPE Err
+  v AS Integer
+END TYPE
+UNION Outcome
+  Ok
+  Err
+END UNION
+FUNC go(o AS Outcome) AS String
+  MATCH o
+    CASE Ok(k) : RETURN "ok" & toString(k.v)
+    CASE Err(e) : RETURN "err" & toString(e.v)
+  END MATCH
+END FUNC
+FUNC main AS Integer
+  io::print(go(Ok[1]) & go(Err[2]))
+  RETURN 0
+END FUNC

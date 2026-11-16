@@ -107,6 +107,7 @@ impl<'a> Walker<'a> {
                                 .collect(),
                             visibility: type_decl.visibility,
                             file: file.path.clone(),
+                            program_declared: !file.internal,
                         },
                     );
                 }
@@ -145,6 +146,7 @@ impl<'a> Walker<'a> {
                     members: imported.members.clone(),
                     visibility: Visibility::Export,
                     file: String::new(),
+                    program_declared: false,
                 },
             );
         }

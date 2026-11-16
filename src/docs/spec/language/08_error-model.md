@@ -139,7 +139,7 @@ A native runtime helper has no MFB-level origin, so the call site stamps its err
 
 The runtime's private representation of a fallible outcome (§8.8) is the internal type `#Result OF T`, whose success member is `#Ok`. Both are spelled with the internal sigil `#`, which the lexer rejects in a user identifier, so no source spelling reaches either: `Result` and `Ok` are ordinary identifiers. A user may declare `TYPE Result`, `TYPE Ok`, a union member of either name, or a template `TYPE Result OF T`, and construct, match, export and import them like any other type; `typeName` reports the user's name. A source `Result OF T` with no such declaration is an unknown type (`SYMBOL_UNKNOWN_TYPE`) like any undeclared name. The resolver treats the internal placeholder `Unknown` — and any currently active template parameter — as always resolved, so neither produces an unknown-type diagnostic. [[src/types.rs:RESULT_TYPE]] [[src/types.rs:RESULT_SUCCESS_MEMBER]] [[src/internal_name.rs:INTERNAL_SIGIL]] [[src/resolver/resolution/types.rs:resolve_type]]
 
-Constructor resolution special-cases `Error` and `Err`: when a constructor's type name is one of these, the type-name resolution step is skipped (only the arguments are resolved). [[src/resolver/resolution/body.rs:resolve_expression]]
+`Err` is an ordinary identifier too: a user union member `TYPE Err` binds in `CASE Err(e)` like any other member, and an undeclared `Err[…]` is `SYMBOL_UNKNOWN_TYPE`. Constructor resolution special-cases only `Error`, the built-in record: when a constructor's type name is `Error`, the type-name resolution step is skipped (only the arguments are resolved). [[src/resolver/resolution/body.rs:resolve_expression]]
 
 ## 8.6 Rules
 

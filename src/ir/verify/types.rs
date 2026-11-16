@@ -20,7 +20,12 @@ impl TypeEnv {
     /// `RES`-marker rules a collection element already takes, routed through the
     /// same emitter so the positions cannot drift.
     pub(super) fn check_type_declarations(&self, project: &IrProject) {
+        // bug-1982: the unions already named by a reported INCLUDES cycle, so a
+        // cycle is reported once, at its first-declared union.
+        let mut cycle_reported: HashSet<ParameterType> = HashSet::new();
         for ty in &project.types {
+            // The type tables are keyed by the declared nominal (plan-111-B).
+            let declared = ParameterType::declared(&ty.name);
             self.current_file.replace(ty.file.clone());
             self.current_package.replace(ty.package.clone());
             self.current_line.set(ty.loc.line);
@@ -63,8 +68,7 @@ impl TypeEnv {
                         );
                         self.current_line.set(ty.loc.line);
                     }
-                    let record = ParameterType::declared(&ty.name);
-                    if self.record_field_cycle(&record, &record, &mut HashSet::new()) {
+                    if self.record_field_cycle(&declared, &declared, &mut HashSet::new()) {
                         self.emit(
                             "TYPE_RECURSIVE_RECORD_REQUIRES_INDIRECTION",
                             format!(
@@ -128,7 +132,31 @@ impl TypeEnv {
                             self.current_line.set(ty.loc.line);
                         }
                     }
-                    self.check_union_include_conflicts(ty);
+                    // bug-1982: a cycle has no member set (spec §4.3), so it is
+                    // the one defect: every expansion stops at the cycle, and the
+                    // member it re-reaches is no duplicate.
+                    if let Some(path) = self.expand_union(&declared).cycle {
+                        self.current_line.set(ty.loc.line);
+                        if !cycle_reported.contains(&declared) {
+                            let through: Vec<String> = path[1..path.len() - 1]
+                                .iter()
+                                .map(|union| format!("UNION `{}`", union.display()))
+                                .collect();
+                            let detail = if through.is_empty() {
+                                format!("UNION `{}` includes itself.", declared.display())
+                            } else {
+                                format!(
+                                    "UNION `{}` includes itself through {}; an INCLUDES cycle has no member set.",
+                                    declared.display(),
+                                    through.join(", ")
+                                )
+                            };
+                            self.emit("TYPE_UNION_INCLUDE_CYCLE", detail);
+                        }
+                        cycle_reported.extend(path);
+                    } else {
+                        self.check_union_include_conflicts(ty);
+                    }
                     self.current_line.set(ty.loc.line);
                     let resource_variants = ty
                         .variants

@@ -1,0 +1,52 @@
+' bug-1940: a union is not comparable, so a value arm over a UNION scrutinee
+' (a positional or by-field constructor, a one-of list of them, a local of
+' member type, a template member's constructor) has no `=` to mean and is
+' TYPE_MATCH_PATTERN_MISMATCH at its line; `CASE Sq(q)` is the matching form.
+IMPORT io
+
+TYPE Sq
+  s AS Float
+END TYPE
+TYPE Ci
+  r AS Float
+END TYPE
+UNION Shape
+  Sq
+  Ci
+END UNION
+
+TYPE Some OF T
+  v AS T
+END TYPE
+TYPE None
+END TYPE
+UNION Opt OF T
+  Some OF T
+  None
+END UNION
+
+FUNC main() AS Nothing
+  LET a AS Shape = Sq[1.0]
+  LET lit AS Sq = Sq[1.0]
+  MATCH a
+    CASE Sq[s := 1.0], Ci[2.0]
+      io::print("oneof record arms hit")
+    CASE lit
+      io::print("local Sq arm hit")
+    CASE Sq[1.0]
+      io::print("positional record arm hit")
+    CASE Sq(q)
+      io::print("sq bind")
+    CASE Ci(c)
+      io::print("ci bind")
+  END MATCH
+  LET o AS Opt OF Integer = Some[1]
+  MATCH o
+    CASE Some[1]
+      io::print("template record arm hit")
+    CASE Some(s)
+      io::print("some bind")
+    CASE None(n)
+      io::print("none bind")
+  END MATCH
+END FUNC

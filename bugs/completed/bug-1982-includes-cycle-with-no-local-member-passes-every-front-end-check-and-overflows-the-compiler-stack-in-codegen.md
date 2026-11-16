@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (compiler crash; invalid program never diagnosed)
 
-Status: Open
-Regression Test: tests/syntax/types/union-includes-cycle-invalid (three fixtures: two-union cycle with no local members, three-union cycle, cycle included by a used union; each expects one located include-cycle diagnostic and exit 1, never SIGABRT)
+Status: Fixed (bug-staging-53, agent B)
+Regression Test: tests/syntax/types/union-includes-cycle-invalid (program 1), union-includes-cycle-three-invalid (program 2), union-includes-cycle-used-invalid (program 3), union-includes-cycle-member-invalid (program 4); each golden is one located `TYPE_UNION_INCLUDE_CYCLE` and exit 1. Unit tests `ir::verify::tests::union_include_cycles::*`
 
 Found by: bug hunt 2026-11-11 (f8)
 
@@ -167,20 +167,20 @@ the resolver sees one file at a time and a cycle may cross files.
 
 ### Phase 1 — failing test + audit (no behavior change)
 
-- [ ] Add `tests/syntax/types/union-includes-cycle-invalid` fixtures for programs 1, 2/3 and
+- [x] Add `tests/syntax/types/union-includes-cycle-invalid` fixtures for programs 1, 2/3 and
       4; confirm programs 1–3 currently abort (exit 134) and program 4 reports
       `TYPE_DUPLICATE_VARIANT`.
-- [ ] Confirm the blast-radius list above by grepping every `.includes` walker.
+- [x] Confirm the blast-radius list above by grepping every `.includes` walker.
 
 Acceptance: fixtures fail for the documented reason.
 Commit: —
 
 ### Phase 2 — the fix
 
-- [ ] Add the registry rule and the verifier cycle check; suppress the follow-on conflict
+- [x] Add the registry rule and the verifier cycle check; suppress the follow-on conflict
       report for unions on a cycle.
-- [ ] Guard `expanded_nir_union_variants`.
-- [ ] Spec §4.3: one sentence that an include cycle is `TYPE_UNION_INCLUDE_CYCLE`.
+- [x] Guard `expanded_nir_union_variants`.
+- [x] Spec §4.3: one sentence that an include cycle is `TYPE_UNION_INCLUDE_CYCLE`.
 
 Acceptance: programs 1–4 each print one located error and exit 1; `inc1`/`inc2` unchanged.
 Commit: —
@@ -209,3 +209,37 @@ Commit: —
 
 The risk is only in placing the new check before the conflict check so a cycle reports one
 error rather than two. The codegen guard is mechanical and copies bug-194's fix.
+
+## Outcome
+
+- Cause note measured: (2) was already true at the branch base.
+  `expanded_nir_union_variants` (`src/codegen/engine/function/function_lowering/local_analysis.rs`)
+  walks through the shared `ir::union_includes::expand_union` since bug-1568 (`git log
+  -S"expand_union(&union_name" -- …/local_analysis.rs` → e0017b19d7); no private recursion was
+  left to delete. Programs 1–3 no longer overflow: at the base they BUILT AND RAN (exit 0, no
+  diagnostic — `target/release/mfb build -q /tmp/bs53-b-1982/p{1,2,3}`), and program 4 reported
+  the misleading `TYPE_DUPLICATE_VARIANT`. So the remaining defect was the missing diagnostic.
+- No include-cycle rule existed (bug-194 asked for one and none was added:
+  `grep -rn -i cycle src/rules/table/*.rs` finds only the recursive-record rule). New rule
+  `TYPE_UNION_INCLUDE_CYCLE` `2-203-0156` (`src/rules/table/type_check.rs`, spec diagnostics
+  rule-codes row), per this doc's Fix Design and its recommended Open Decision (once, at the first
+  union in declaration order, the message naming the path).
+- Fix: the ONE expansion, `src/ir/union_includes.rs:expand_union`, now records the include path
+  from the root back to itself (`UnionExpansion::cycle`) where its existing on-path guard already
+  stopped; `src/ir/verify/types.rs:check_type_declarations` asks it and reports a cycle once, at the first-declared union on it
+  ("UNION `X` includes itself through UNION `Y`; an INCLUDES cycle has no member set.", or "UNION
+  `X` includes itself."), and skips `check_union_include_conflicts` for every union on a cycle.
+  It lives in the verifier, not the resolver, because a cycle may cross files (this doc's
+  rejected alternative) — the verifier is the front end's second diagnostic pass, before codegen.
+- GREEN: the 5 unit tests pass (`cargo test --release --bin mfb --
+  ir::verify::tests::union_include_cycles`; 4 of them FAILED with the verifier change reverted);
+  the four fixtures pass (`bash scripts/test-accept.sh target/release/mfb <tmp>
+  'union-includes-cycle-*'` → 4 test(s) ran, passed); `types-union-include-conflict-invalid`
+  (the diamond/local-duplicate rule) is unchanged (its golden diff is empty).
+- Contract change, settled by this doc: `UNION X INCLUDES X` with a member, formerly
+  `TYPE_DUPLICATE_VARIANT` ("conflicts with a member included from UNION `X`"), is now
+  `TYPE_UNION_INCLUDE_CYCLE` "UNION `X` includes itself." (unit test
+  `a_self_include_is_an_include_cycle`).
+- Existing goldens expected to move: none. `grep -rl "conflicts with a member included" tests`
+  finds only `types-union-include-conflict-invalid`, whose output is byte-identical; no fixture
+  declares an include cycle. The spec rule-codes table gains a row (a doc, not a golden).

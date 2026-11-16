@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (invalid program accepted; silent wrong result)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/matching/union-scrutinee-record-value-arm-invalid — the three arm shapes below (positional constructor, by-field constructor inside a one-of list, member-typed local), golden showing one `TYPE_MATCH_PATTERN_MISMATCH` per arm
+Status: Fixed (bug-staging-53, agent B)
+Regression Test: tests/syntax/match/union-scrutinee-record-value-arm-invalid — the three arm shapes below plus the template `CASE Some[1]`, golden showing one `TYPE_MATCH_PATTERN_MISMATCH` per arm (lines 32, 34, 36, 45); unit tests `ir::verify::tests::match_value_arms::*` (src/ir/verify/tests/match_value_arms.rs)
 
 Found by: bug hunt 2026-11-11 (X)
 
@@ -173,18 +173,18 @@ classification first so union arms are untouched. Rejected alternative: lowering
 
 ### Phase 1 — failing test + audit (no behavior change)
 
-- [ ] Add `tests/syntax/matching/union-scrutinee-record-value-arm-invalid` with the three arm
+- [x] Add `tests/syntax/matching/union-scrutinee-record-value-arm-invalid` with the three arm
       shapes; confirm it builds today (the wrong behavior) and record the golden expected
       diagnostics.
-- [ ] Audit the template-union shape (`Opt OF T` + `CASE Some[1]`) and record the verdict.
+- [x] Audit the template-union shape (`Opt OF T` + `CASE Some[1]`) and record the verdict.
 
 Acceptance: fixture fails for the documented reason.
 Commit: —
 
 ### Phase 2 — the fix
 
-- [ ] Add the union-scrutinee refusal in `check_match_patterns`.
-- [ ] Update `./mfb spec language pattern-matching` to state the refusal and its rule id.
+- [x] Add the union-scrutinee refusal in `check_match_patterns`.
+- [x] Update `./mfb spec language pattern-matching` to state the refusal and its rule id.
 
 Acceptance: Phase 1 fixture passes; `tests/syntax/matching/*` and `tests/rt-behavior/*match*`
 unchanged.
@@ -215,3 +215,33 @@ Commit: —
 
 The risk is only in the verifier's classification order; lowering needs no change once the arm
 is refused. Record arms over record scrutinees and all union-binding arms stay as they are.
+
+## Outcome
+
+- RED at the branch base: the fixture built and printed `sq bind` / `some bind` (`target/release/mfb
+  build -q tests/syntax/match/union-scrutinee-record-value-arm-invalid` + run); the unit tests
+  `rejects_record_value_arm_over_union_scrutinee`, `rejects_member_typed_local_arm_over_union_scrutinee`
+  and `rejects_one_of_value_arm_over_union_scrutinee_once` FAILED with the fix reverted
+  (`cargo test --release --bin mfb -- ir::verify::tests::match_value_arms`: 1 passed, 3 failed).
+- Template audit (Phase 1): `UNION Opt OF T` + `CASE Some[1]` took the same accept path; it is now
+  the same located refusal (fixture line 45).
+- Fix (`src/ir/verify/matching.rs:check_match_patterns`, literal path): after the existing
+  compatibility test (an incompatible pattern keeps its existing, more specific
+  `CASE pattern has type X, expected Y` report, so `CASE "x"` over a union and bug-764's
+  enum-arm-over-union goldens keep their text), a value arm over a union scrutinee is
+  `TYPE_MATCH_PATTERN_MISMATCH`: "CASE over UNION `Shape` must name a member and bind a local
+  (`CASE Sq(x)`, with a guard `CASE Sq(x) WHEN …` to compare the payload); a value pattern of
+  type Sq cannot be compared with a union." Reported once per arm (a one-of list of member
+  values is one report). bug-1983 adds the non-union half of the same comparability premise
+  in the same place.
+- Known wording limit: for a template member the hint spells the instance (`CASE Some OF
+  Integer(x)`), because the verifier sees the monomorphized nominal (`Some$Integer`) and has no
+  template-head table.
+- GREEN: the four unit tests pass (same command: 4 passed); the fixture reports 4 errors and
+  passes `bash scripts/test-accept.sh target/release/mfb <tmp> union-scrutinee-record-value-arm-invalid`.
+- Spec §9 gains the sentence; `mfb man types comparisons` names the guard idiom and the error.
+- Existing goldens expected to move: none. The only `.ir` golden with a constructor value arm
+  (`grep -rlE '"pattern": \{ "kind": "(value|oneOf)", "values?": \[?\{ "kind": "constructor"' tests
+  --include='*.ir'`) is `rt-behavior/control-flow/match-float-signed-zero`, whose scrutinee is the
+  comparable record `P` (unaffected). A program whose arm was a member-typed local over a union
+  would now fail; none was found, but that shape is not greppable, so the full tier is the proof.

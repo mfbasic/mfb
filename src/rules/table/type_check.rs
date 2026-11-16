@@ -580,6 +580,12 @@ pub(super) const RULES: &[Rule] = &[
         severity: Severity::Warn,
         message: "Fixed literal is not exactly representable and is stored rounded",
     },
+    Rule {
+        code: "2-203-0156",
+        name: "TYPE_UNION_INCLUDE_CYCLE",
+        severity: Severity::Error,
+        message: "a union includes itself through INCLUDES",
+    },
     // 2-203-0102 (TYPE_INLINE_TRAP_ON_INLINED_BUILTIN) retired in plan-26-C: every
     // inline-lowered builtin is now trappable (raw-supported or infallible), so an
     // inline TRAP is legal on all of them. The code is now reused for

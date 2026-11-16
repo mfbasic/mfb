@@ -1,0 +1,15 @@
+$ mfb build -ast -ir tests/rt-behavior/general/tostring-package-override-beside-same-named-user-enum-rt
+Wrote AST to tests/rt-behavior/general/tostring-package-override-beside-same-named-user-enum-rt/tostring_package_override_beside_same_named_user_enum_rt.ast
+Wrote IR to tests/rt-behavior/general/tostring-package-override-beside-same-named-user-enum-rt/tostring_package_override_beside_same_named_user_enum_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/general/tostring-package-override-beside-same-named-user-enum-rt
+Wrote executable to tests/rt-behavior/general/tostring-package-override-beside-same-named-user-enum-rt/build/tostring_package_override_beside_same_named_user_enum_rt.out
+[exit 0]
+$ tests/rt-behavior/general/tostring-package-override-beside-same-named-user-enum-rt/build/tostring_package_override_beside_same_named_user_enum_rt.out
+#010203ff
+#010203ff
+http://example.com/
+0.5
+(1.00, 2.00, 3.00)
+Green Away High B
+[exit 0]
