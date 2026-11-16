@@ -1,0 +1,10 @@
+{
+  "name": "private_type_in_lambda_param_shadows_public_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1847: with a PUBLIC TYPE Hid in another file, a lambda parameter annotated Hid inside a file declaring PRIVATE TYPE Hid takes the file's own type (only PRIVATE_SHADOWS_PUBLIC is reported).",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "entry": "main",
+  "targets": ["native"]
+}

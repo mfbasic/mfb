@@ -1,0 +1,8 @@
+IMPORT io
+DOC
+  TYPE Secret
+  DESC a.mfb's PRIVATE type is not visible here
+END DOC
+FUNC main() AS Nothing
+  io::print(toString(pubA(2)) & helper("x"))
+END FUNC

@@ -1136,6 +1136,9 @@ fn type_prefix_len_measures_every_parse_constructor() {
         );
     }
 
+    // The mangled PRIVATE spelling is measured by
+    // `more::type_prefix_len_measures_a_mangled_private_name` (bug-1850).
+
     // A measured prefix stops exactly where the type ends — the property the thread
     // message plane and the `Map` key depend on. Each pair is (input, its prefix).
     for (input, prefix) in [

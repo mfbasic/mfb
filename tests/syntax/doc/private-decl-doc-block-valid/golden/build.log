@@ -1,0 +1,6 @@
+$ mfb build -ast -ir tests/syntax/doc/private-decl-doc-block-valid
+src/main.mfb:27 warn[2-201-0017 PRIVATE_SHADOWS_PUBLIC]: PRIVATE declaration shadows a PUBLIC declaration of the same name within its file
+               PRIVATE `pick` shadows a PUBLIC declaration of the same name within this file.
+Wrote AST to tests/syntax/doc/private-decl-doc-block-valid/private_decl_doc_block_valid.ast
+Wrote IR to tests/syntax/doc/private-decl-doc-block-valid/private_decl_doc_block_valid.ir
+[exit 0]

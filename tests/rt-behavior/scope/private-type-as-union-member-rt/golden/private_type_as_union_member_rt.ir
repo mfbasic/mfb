@@ -1,0 +1,241 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "private_type_as_union_member_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Nothing",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 2,
+    "visibility": "private",
+    "name": "#c2515768f1aa7dc6$Foo",
+    "fields": [
+    { "visibility": null, "line": 3, "name": "a", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 5,
+    "visibility": "public",
+    "name": "Bar",
+    "fields": [
+    { "visibility": null, "line": 6, "name": "b", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "union",
+    "line": 11,
+    "visibility": "public",
+    "name": "U",
+    "includes": [],
+    "variants": [
+    {
+      "name": "#c2515768f1aa7dc6$Foo",
+      "line": 12,
+      "fields": [
+      { "visibility": null, "line": 3, "name": "a", "type": "Integer" }
+      ]
+    },
+    {
+      "name": "Bar",
+      "line": 13,
+      "fields": [
+      { "visibility": null, "line": 6, "name": "b", "type": "Integer" }
+      ]
+    },
+    {
+      "name": "Box$$c2515768f1aa7dc6$Foo",
+      "line": 14,
+      "fields": [
+      { "visibility": null, "line": 9, "name": "v", "type": "#c2515768f1aa7dc6$Foo" }
+      ]
+    }
+    ]
+  },
+  {
+    "kind": "union",
+    "line": 16,
+    "visibility": "private",
+    "name": "#c2515768f1aa7dc6$P",
+    "includes": [],
+    "variants": [
+    {
+      "name": "#c2515768f1aa7dc6$Foo",
+      "line": 17,
+      "fields": [
+      { "visibility": null, "line": 3, "name": "a", "type": "Integer" }
+      ]
+    }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 8,
+    "visibility": "public",
+    "name": "Box$$c2515768f1aa7dc6$Foo",
+    "fields": [
+    { "visibility": null, "line": 9, "name": "v", "type": "#c2515768f1aa7dc6$Foo" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "show",
+    "line": 19,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "u", "line": 19, "type": "U", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 20, "mutable": false, "name": "$match0", "type": "U", "value": { "kind": "local", "name": "u" } },
+    {
+      "op": "match",
+      "line": 20,
+      "value": { "kind": "local", "name": "$match0" },
+      "cases": [
+      {
+        "line": 21,
+        "pattern": { "kind": "value", "value": { "kind": "local", "name": "#c2515768f1aa7dc6$Foo" } },
+        "guard": null,
+        "body": [
+        { "op": "bind", "line": 21, "mutable": false, "name": "f", "type": "#c2515768f1aa7dc6$Foo", "value": { "kind": "unionExtract", "type": "#c2515768f1aa7dc6$Foo", "value": { "kind": "local", "name": "$match0" } } },
+        { "op": "return", "line": 21, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "foo " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "a" }] } } }
+        ]
+      },
+      {
+        "line": 22,
+        "pattern": { "kind": "value", "value": { "kind": "local", "name": "Bar" } },
+        "guard": null,
+        "body": [
+        { "op": "bind", "line": 22, "mutable": false, "name": "b", "type": "Bar", "value": { "kind": "unionExtract", "type": "Bar", "value": { "kind": "local", "name": "$match0" } } },
+        { "op": "return", "line": 22, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "bar " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "b" }, "member": "b" }] } } }
+        ]
+      },
+      {
+        "line": 23,
+        "pattern": { "kind": "value", "value": { "kind": "local", "name": "Box$$c2515768f1aa7dc6$Foo" } },
+        "guard": null,
+        "body": [
+        { "op": "bind", "line": 23, "mutable": false, "name": "x", "type": "Box$$c2515768f1aa7dc6$Foo", "value": { "kind": "unionExtract", "type": "Box$$c2515768f1aa7dc6$Foo", "value": { "kind": "local", "name": "$match0" } } },
+        { "op": "return", "line": 23, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "box " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "#c2515768f1aa7dc6$Foo", "target": { "kind": "local", "name": "x" }, "member": "v" }, "member": "a" }] } } }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  {
+    "name": "showP",
+    "line": 26,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "p", "line": 26, "type": "#c2515768f1aa7dc6$P", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 27, "mutable": false, "name": "$match1", "type": "#c2515768f1aa7dc6$P", "value": { "kind": "local", "name": "p" } },
+    {
+      "op": "match",
+      "line": 27,
+      "value": { "kind": "local", "name": "$match1" },
+      "cases": [
+      {
+        "line": 28,
+        "pattern": { "kind": "value", "value": { "kind": "local", "name": "#c2515768f1aa7dc6$Foo" } },
+        "guard": null,
+        "body": [
+        { "op": "bind", "line": 28, "mutable": false, "name": "f", "type": "#c2515768f1aa7dc6$Foo", "value": { "kind": "unionExtract", "type": "#c2515768f1aa7dc6$Foo", "value": { "kind": "local", "name": "$match1" } } },
+        { "op": "return", "line": 28, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "pfoo " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "f" }, "member": "a" }] } } }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 31,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "eval", "line": 32, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "show", "args": [{ "kind": "unionWrap", "union": "U", "member": "#c2515768f1aa7dc6$Foo", "value": { "kind": "constructor", "type": "#c2515768f1aa7dc6$Foo", "args": [{ "kind": "const", "type": "Integer", "value": "1" }] } }] }] } },
+    { "op": "eval", "line": 33, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "show", "args": [{ "kind": "unionWrap", "union": "U", "member": "Bar", "value": { "kind": "constructor", "type": "Bar", "args": [{ "kind": "const", "type": "Integer", "value": "2" }] } }] }] } },
+    { "op": "bind", "line": 34, "mutable": false, "name": "boxed", "type": "Box$$c2515768f1aa7dc6$Foo", "value": { "kind": "constructor", "type": "Box$$c2515768f1aa7dc6$Foo", "args": [{ "kind": "constructor", "type": "#c2515768f1aa7dc6$Foo", "args": [{ "kind": "const", "type": "Integer", "value": "3" }] }] } },
+    { "op": "eval", "line": 35, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "show", "args": [{ "kind": "unionWrap", "union": "U", "member": "Box$$c2515768f1aa7dc6$Foo", "value": { "kind": "local", "name": "boxed" } }] }] } },
+    { "op": "eval", "line": 36, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "showP", "args": [{ "kind": "unionWrap", "union": "#c2515768f1aa7dc6$P", "member": "#c2515768f1aa7dc6$Foo", "value": { "kind": "constructor", "type": "#c2515768f1aa7dc6$Foo", "args": [{ "kind": "const", "type": "Integer", "value": "4" }] } }] }] } }
+    ]
+  }
+  ]
+}

@@ -1,0 +1,14 @@
+IMPORT io
+PRIVATE TYPE A
+  x AS Integer
+END TYPE
+UNION AB
+  A
+END UNION
+FUNC main() AS Nothing
+  LET v AS AB = A[1]
+  MATCH v
+    CASE A(a) : io::print(toString(a.x))
+  END MATCH
+  io::print(other())
+END FUNC

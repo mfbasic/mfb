@@ -1,0 +1,4 @@
+IMPORT io
+FUNC main() AS Nothing
+  io::print(toString(pubA(2)) & helper("x"))
+END FUNC

@@ -539,3 +539,116 @@ fn a_lambda_assigning_to_its_own_parameter_keeps_the_parameter_name() {
     assert!(json.contains("\"assignTarget\": \"counter\""), "{json}");
     assert!(json.contains(&mangled("counter")), "{json}");
 }
+
+/// The member names of the union `name` in the user's file, after the pass.
+fn union_members(project: &AstProject, name: &str) -> Vec<String> {
+    project.files[0]
+        .items
+        .iter()
+        .find_map(|item| match item {
+            Item::Type(decl) if decl.name == name => {
+                Some(decl.variants.iter().map(|v| v.name.clone()).collect())
+            }
+            _ => None,
+        })
+        .expect("the union is declared")
+}
+
+#[test]
+fn a_union_member_naming_a_private_type_follows_the_rename() {
+    // bug-2030 / bug-1971: a union's member list is a type position like a
+    // record field, so a member naming a file-PRIVATE type (bare, or as a
+    // template argument) names its file-scoped declaration, whether or not the
+    // union itself is PRIVATE.
+    let src = "PRIVATE TYPE A\n  x AS Integer\nEND TYPE\n\
+               TYPE Box OF T\n  v AS T\nEND TYPE\n\
+               TYPE Bar\n  b AS Integer\nEND TYPE\n\
+               UNION AB\n  A\n  Bar\n  Box OF A\nEND UNION\n\
+               PRIVATE UNION PAB\n  A\nEND UNION\n";
+    let mut project = project_from_src(src);
+    scope_privates(&mut project);
+    assert_eq!(
+        union_members(&project, "AB"),
+        vec![
+            mangled("A"),
+            "Bar".to_string(),
+            format!("Box OF {}", mangled("A"))
+        ]
+    );
+    assert_eq!(union_members(&project, &mangled("PAB")), vec![mangled("A")]);
+}
+
+/// `(header_name, header_params)` of every DOC block in the user's file.
+fn doc_headers(project: &AstProject) -> Vec<(String, Option<Vec<String>>)> {
+    project.files[0]
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Doc(doc) => Some((doc.header_name.clone(), doc.header_params.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_doc_header_naming_a_private_declaration_follows_the_rename() {
+    // bug-1846: a DOC header is a reference to the declaration it documents, so
+    // it names the file-scoped declaration (and its parenthesized parameter
+    // types are type positions). A FUNC header that selects a same-file PUBLIC
+    // overload of the name keeps the name that overload kept (bug-912).
+    let src = "PRIVATE TYPE Hid\n  x AS Integer\nEND TYPE\n\
+               DOC\n  TYPE Hid\n  DESC t\nEND DOC\n\
+               PRIVATE FUNC helper(n AS Integer) AS Integer\n  RETURN n\nEND FUNC\n\
+               DOC\n  FUNC helper\n  DESC f\nEND DOC\n\
+               FUNC pick(s AS String) AS String\n  RETURN s\nEND FUNC\n\
+               PRIVATE FUNC pick(h AS Hid) AS String\n  RETURN \"h\"\nEND FUNC\n\
+               DOC\n  FUNC pick(String)\n  DESC public\nEND DOC\n\
+               DOC\n  FUNC pick(Hid)\n  DESC private\nEND DOC\n\
+               DOC\n  FUNC pick\n  DESC family\nEND DOC\n\
+               DOC\n  FUNC other\n  DESC unrelated\nEND DOC\n";
+    let mut project = project_from_src(src);
+    scope_privates(&mut project);
+    assert_eq!(
+        doc_headers(&project),
+        vec![
+            (mangled("Hid"), None),
+            (mangled("helper"), None),
+            ("pick".to_string(), Some(vec!["String".to_string()])),
+            (mangled("pick"), Some(vec![mangled("Hid")])),
+            ("pick".to_string(), None),
+            ("other".to_string(), None),
+        ]
+    );
+}
+
+#[test]
+fn a_lambda_parameter_annotation_naming_a_private_type_follows_the_rename() {
+    // bug-1847: a lambda parameter is an `ast::Param` like a FUNC's, so its
+    // annotation (bare, or inside a FUNC type) names the file-scoped type.
+    let src = "PRIVATE TYPE Hid\n  x AS Integer\nEND TYPE\n\
+               PRIVATE ENUM Color\n  Red, Blue\nEND ENUM\n\
+               FUNC f() AS Integer\n  \
+               LET g = LAMBDA(c AS Color, k AS FUNC(Hid) AS Integer, h AS Hid) -> k(h)\n  \
+               RETURN 0\nEND FUNC\n";
+    let mut project = project_from_src(src);
+    scope_privates(&mut project);
+    let Item::Function(function) = &project.files[0].items[2] else {
+        panic!("the third item is the function");
+    };
+    let Statement::Let {
+        value: Some(Expression::Lambda { params, .. }),
+        ..
+    } = &function.body[0]
+    else {
+        panic!("the body binds a lambda");
+    };
+    let annotations: Vec<Option<String>> = params.iter().map(|p| p.type_name.clone()).collect();
+    assert_eq!(
+        annotations,
+        vec![
+            Some(mangled("Color")),
+            Some(format!("FUNC({}) AS Integer", mangled("Hid"))),
+            Some(mangled("Hid")),
+        ]
+    );
+}

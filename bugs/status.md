@@ -400,7 +400,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1307   | MED      | not every type is defaultable: unions, functions, resources and threads have no default, so `Rec[]`/`MUT r AS Rec` with such a field is refused (owner direction: "everything should be defaultable"; NEEDS A DESIGN) |
 | [ ]  | 1564   | MED      | a user TYPE/UNION/ENUM named `Integer`/`String`/`Boolean`/`Float`/`List`/`Map`/`Error` is accepted silently and unusable; a `TYPE Pair` collision is located at `<builtin prelude>:1` |
-| [ ]  | 2030   | MED      | a `PRIVATE TYPE` listed as a member of a `UNION` in its own file is `SYMBOL_UNKNOWN_TYPE`: `scope_privates` rewrites a declaration's includes and fields but not its union member lines (the same gap refuses a bare bug-1568 included member there) |
 
 ## Templates and overloads
 
@@ -430,10 +429,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1841   | MED      | with only `IMPORT zoo AS z`, the un-imported spelling `zoo::Point` is accepted in every type position, constructor, `WITH`, enum read and `CASE` arm (also `json::Json` under `IMPORT json AS j`), while `zoo::double(2)` is refused (`resolve_leaf` tests the already-canonical name) |
 | [ ]  | 1842   | MED      | under `IMPORT json AS j`, the bare arm `CASE j::JsonNull` is refused with a false `SYMBOL_UNKNOWN_IMPORT` (`normalize_qualified_builtin_type` rewrites it and `resolve_identifier` re-checks the rewritten root); builtin twin of bug-1703 |
-| [ ]  | 1846   | MED      | a `DOC` block for a PRIVATE FUNC/TYPE/ENUM is `DOC_UNRESOLVED` in its own file, and with a same-named PUBLIC declaration in another file it binds that one: `scope_privates::rewrite_item` skips `Item::Doc` |
-| [ ]  | 1847   | MED      | a lambda parameter annotated with the file's PRIVATE TYPE/ENUM is `SYMBOL_UNKNOWN_TYPE`, or binds a same-named PUBLIC type from another file: `scope_privates::rewrite_expr`'s Lambda arm never rewrites `param.type_name` |
-| [ ]  | 1850   | MED      | a PRIVATE TYPE on a thread's message plane (`ThreadWorker OF Hid TO Integer`) is `SYMBOL_UNKNOWN_TYPE` for the whole thread spelling: `types::type_prefix_len` rejects the `#<hash>$` mangled shape so `split_thread_types` yields `None` |
-| [ ]  | 1971   | MED      | a `PRIVATE TYPE` cannot be a UNION member even in its own file (`SYMBOL_UNKNOWN_TYPE`); if another file has a PUBLIC type of that name the union silently binds that one (the PRIVATE rename skips union members) |
+| [ ]  | 2240   | MED      | `mfb doc` on a project skips the PRIVATE file-scope rename (`cli/doc.rs:build_source_doc_page`): two files' same-named PRIVATE FUNCs fail `mfb doc` (`SYMBOL_DUPLICATE_TOP_LEVEL`), and a DOC block binds differently than in `mfb build` |
 | [ ]  | 1481   | LOW      | the `TESTING` desugar's generated names (`__mfb_test_case_<n>`, `__mfb_test_main`, `__mfb_cov_*`) are typeable, so a user `FUNC __mfb_test_case_0` collides with a test case (`TYPE_OVERLOAD_AMBIGUOUS`; bug-903 class, found by bs42-agent-a) |
 | [ ]  | 1569   | LOW      | `EXPORT FUNC/TYPE … OF T` in a package builds silently and is absent from the exports; the importer sees "Package does not export" |
 | [ ]  | 1849   | LOW      | `IMPORT io` beside a same-file `PRIVATE LET io` / `PRIVATE FUNC io()` builds and runs, while a PUBLIC `io` in another file is `SYMBOL_DUPLICATE_IMPORT`: the conflict check looks the plain spelling up in post-rename tables |
@@ -753,3 +749,4 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1950   | LOW      | the network-client README and `mfb man tls connect` promise `AUDIT-TLS-RELAXED-TRUST` for every call passing `allowSelfSigned`, but the audit (by design, bug-918) reports only a literal `TRUE`; `mfb audit examples/network-client` prints `warnings: 0` |
 | [ ]  | 1984   | LOW      | grammar §19 `patternList` derives `CASE Circle(c), Square(q)` and `CASE Circle(c), 5`, but the parser refuses any union pattern in a comma list (the grammar is the drifted side) |
 | [ ]  | 1985   | LOW      | §9 says every non-ELSE union case "must bind one local", but a bare member arm (`CASE Circle`) is accepted, matches by tag and counts toward exhaustiveness (`examples/water` relies on it; the spec is the drifted side) |
+| [ ]  | 2241   | LOW      | `mfb spec language modules-and-packages` and `language threads` cite `src/ir/verify/module_init.rs:ThreadStarters`, deleted (stale by deletion per `spec-census --citations`); re-verify the TYPE_MODULE_INIT_STARTS_THREAD claim and re-cite |

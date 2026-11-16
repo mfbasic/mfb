@@ -1,0 +1,10 @@
+{
+  "name": "private_type_in_lambda_param_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1847: a lambda parameter annotated with the file's PRIVATE ENUM, PRIVATE TYPE, or a FUNC type naming the PRIVATE TYPE resolves to the file-scoped declaration, like a FUNC parameter does.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "entry": "main",
+  "targets": ["native"]
+}

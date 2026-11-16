@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; wrong binding when a decoy exists)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/doc/private-decl-doc-block/ — a `DOC FUNC helper` / `DOC TYPE Hid` / `DOC ENUM HE` beside PRIVATE declarations builds clean; a second fixture with a PUBLIC `helper(s AS String)` in another file and `ARG n` on the PRIVATE `helper(n AS Integer)`'s DOC builds clean (today: `DOC_ARG_UNKNOWN`)
+Status: Fixed (bug-staging-55, agent A)
+Regression Test: tests/syntax/doc/private-decl-doc-block-valid (DOC FUNC/TYPE+PROP/ENUM on PRIVATE declarations; `FUNC pick(String)` and `FUNC pick(Hid)` selecting the PUBLIC and the PRIVATE overload of one file), tests/syntax/doc/private-decl-doc-block-shadows-public-valid (doc3: `ARG n` valid), tests/syntax/doc/private-decl-doc-block-invalid (`ARG s` is DOC_ARG_UNKNOWN against the file's PRIVATE helper; a header naming another file's PRIVATE TYPE is DOC_UNRESOLVED); unit test src/ast/scope_privates/tests/mod.rs `a_doc_header_naming_a_private_declaration_follows_the_rename`
 
 Found by: bug hunt 2026-11-11 (e7)
 
@@ -237,3 +237,53 @@ Commit: —
 A one-arm gap in the PRIVATE rename pass: DOC headers are the only in-file name
 reference `scope_privates` leaves unmangled, so the resolver's mangled-name index never
 matches them. Risk is confined to the header rewrite; nothing about persistence changes.
+
+## Fix
+
+`src/ast/scope_privates.rs`:
+
+- `rewrite_item_refs`, new `Item::Doc` arm: a FUNC header's parenthesized parameter
+  types are type positions and go through `rewrite_type_str` like every other one (so
+  `FUNC pick(Hid)` matches the renamed `pick(h AS #<hash>$Hid)`). This arm is shared
+  with the included-member alias walk, as every type position is.
+- `rename_doc_headers` (run once per file after the declarations and references are
+  renamed): a header naming a key of the file's `rename` map takes the file-scoped name.
+  The one exception is the Goal's bug-912 case: a FUNC header that selects a same-file
+  PUBLIC/EXPORT overload of the name (a function whose post-rename name is still the
+  source name) keeps the source name — by parameter types when the header has them; a
+  bare header selects the PUBLIC overload, which is what it bound before (the Goal's "as
+  today"). So persistence and `mfb doc` see the same target as before for that overload.
+  The header's name is a declaration reference, not a type position, so it follows the
+  declaration map `rename`, never the included-member type aliases.
+- Diagnostics already render the header through `internal_name::display_text`
+  (`rules::show_diagnostic`), so `resolve_doc_blocks` needed no change: the
+  `DOC_ARG_UNKNOWN` / `DOC_UNRESOLVED` lines name `helper` / `Secret`, never the
+  mangled form (see the invalid fixture's golden).
+
+Measured (macOS aarch64, `target/release/mfb build -q .`):
+
+- doc2 (with a `PROP x` added): before three `DOC_UNRESOLVED`; after builds, prints `1A`.
+- doc3: before `DOC_ARG_UNKNOWN` for `n`; after builds, prints `2x`; with `ARG s` it is
+  now `DOC_ARG_UNKNOWN` (was clean, documenting b.mfb's helper).
+- `FUNC pick(Hid)` beside PUBLIC `pick(String)` + PRIVATE `pick(h AS Hid)`: before
+  `DOC_OVERLOAD_UNRESOLVED`; after both headers resolve, prints `pub a priv 2`.
+- unit test RED before (`left: [("Hid", None), ("helper", None), …]`), GREEN after
+  (`cargo test --release --bin mfb -- scope_privates::tests`: 26 passed).
+- `mfb doc .` on doc2 writes the page with `helper`, `Hid`, `HE` (anchors `helper`,
+  `hid`, `he`) in the Internal section, exit 0. `mfb doc` does not run the file-scope
+  pass at all (`src/cli/doc.rs:build_source_doc_page`), so it was unaffected by this
+  bug and by this fix; that gap is filed as bug-2240 (a project that builds can fail
+  `mfb doc`, and a DOC block binds differently there).
+
+Spec: `mfb spec language documentation` (new bullet: a header follows file scoping,
+with the overload exception and the `mfb doc` as-is note) and `mfb spec language
+modules-and-packages` Visibility (a DOC header is one of the references that follow
+the rename).
+
+### Goldens expected to move
+
+None. No DOC header outside the new fixtures names a PRIVATE declaration of its file
+(a scan of every `.mfb` in the tree for a `DOC` header naming a `PRIVATE` name of the
+same file lists only the new fixtures), and a header whose parameter types name a
+PRIVATE type could not resolve before.
+

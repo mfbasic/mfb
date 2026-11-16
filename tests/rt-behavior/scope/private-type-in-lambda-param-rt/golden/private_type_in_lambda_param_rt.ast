@@ -1,0 +1,117 @@
+{
+  "project": "private_type_in_lambda_param_rt",
+  "files": [
+  {
+    "path": "src/a.mfb",
+    "imports": [
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "private",
+      "name": "#0fd20d0660c720e8$Hid",
+      "line": 1,
+      "fields": [
+      { "visibility": null, "name": "x", "type": "Integer", "line": 2 }
+      ]
+    },
+    {
+      "kind": "enum",
+      "visibility": "private",
+      "name": "#0fd20d0660c720e8$Color",
+      "line": 4,
+      "members": [
+      { "name": "Red", "line": 5 },
+      { "name": "Blue", "line": 5 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "lamEnum",
+      "line": 7,
+      "params": [
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "f", "type": null, "value": { "kind": "lambda", "params": [
+{ "name": "c", "type": "#0fd20d0660c720e8$Color", "default": null, "line": 8 }], "body": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "c" }] } }, "line": 8 },
+      { "kind": "return", "value": { "kind": "call", "callee": "f", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "#0fd20d0660c720e8$Color" }, "member": "Blue" }] }, "line": 9 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "lamFuncType",
+      "line": 11,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "apply", "type": null, "value": { "kind": "lambda", "params": [
+{ "name": "g", "type": "FUNC(#0fd20d0660c720e8$Hid) AS Integer", "default": null, "line": 12 }, 
+{ "name": "h", "type": "#0fd20d0660c720e8$Hid", "default": null, "line": 12 }], "body": { "kind": "call", "callee": "g", "arguments": [{ "kind": "identifier", "value": "h" }] } }, "line": 12 },
+      { "kind": "return", "value": { "kind": "call", "callee": "apply", "arguments": [{ "kind": "lambda", "params": [
+{ "name": "q", "type": "#0fd20d0660c720e8$Hid", "default": null, "line": 13 }], "body": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "q" }, "member": "x" } }, { "kind": "constructor", "type": "#0fd20d0660c720e8$Hid", "arguments": [{ "kind": "named", "name": "x", "value": { "kind": "number", "value": "3" } }] }] }, "line": 13 }
+      ]
+    }
+    ]
+  },
+  {
+    "path": "src/c.mfb",
+    "imports": [
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "private",
+      "name": "#c6e7952d6fce9ece$Hid",
+      "line": 1,
+      "fields": [
+      { "visibility": null, "name": "x", "type": "Integer", "line": 2 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "lam",
+      "line": 4,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "f", "type": null, "value": { "kind": "lambda", "params": [
+{ "name": "h", "type": "#c6e7952d6fce9ece$Hid", "default": null, "line": 5 }], "body": { "kind": "binary", "operator": "*", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "h" }, "member": "x" }, "right": { "kind": "number", "value": "2" } } }, "line": 5 },
+      { "kind": "return", "value": { "kind": "call", "callee": "f", "arguments": [{ "kind": "constructor", "type": "#c6e7952d6fce9ece$Hid", "arguments": [{ "kind": "named", "name": "x", "value": { "kind": "number", "value": "10" } }] }] }, "line": 6 }
+      ]
+    }
+    ]
+  },
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 2,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "lamEnum", "arguments": [] }] }, "line": 3 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "lamFuncType", "arguments": [] }] }] }, "line": 4 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "lam", "arguments": [] }] }] }, "line": 5 }
+      ]
+    }
+    ]
+  }
+  ]
+}

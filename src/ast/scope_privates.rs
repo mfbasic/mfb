@@ -23,8 +23,8 @@
 //! or `TRAP` binding) is left alone.
 
 use crate::ast::{
-    AstProject, CallArg, ConstructorArg, Expression, Item, MatchPattern, Statement, TestGroup,
-    TestGroupMember, Visibility,
+    AstProject, CallArg, ConstructorArg, DocHeaderKind, Expression, Item, MatchPattern, Param,
+    Statement, TestGroup, TestGroupMember, Visibility,
 };
 use crate::internal_name::{file_scope_hash, mangle_private};
 use crate::rules::PendingDiagnostic;
@@ -137,6 +137,7 @@ pub fn scope_privates(project: &mut AstProject) -> Vec<PendingDiagnostic> {
             }
             rewrite_item_refs(item, &rename, &private_types);
         }
+        rename_doc_headers(&mut file.items, &rename);
     }
 
     diagnostics
@@ -198,19 +199,7 @@ fn rewrite_item_refs(
             }
             let mut locals: HashSet<String> = HashSet::new();
             for param in function.params.iter_mut() {
-                if let Some(ty) = param.type_name.as_mut() {
-                    *ty = rewrite_type_str(ty, types);
-                }
-                // bug-288: a `p AS T STATE S` parameter names a type in its
-                // STATE clause as well as its type_name.
-                if let Some(state) = param.state_type.as_mut() {
-                    *state = rewrite_type_str(state, types);
-                }
-                // plan-136-A: a default resolves at the declaration, where no
-                // parameter is a local, so every PRIVATE name in it is rewritten.
-                if let Some(default) = param.default.as_mut() {
-                    rewrite_expr(default, rename, types, &HashSet::new());
-                }
+                rewrite_param(param, rename, types);
                 locals.insert(param.name.clone());
             }
             // bug-285: a function-level TRAP body sees the function body's locals,
@@ -239,11 +228,19 @@ fn rewrite_item_refs(
             }
         }
         Item::Type(type_decl) => {
+            // Every type position of a declaration: a union's `INCLUDES` and
+            // member list name types exactly as a record field does (bug-2030,
+            // bug-1971: the member list was the one left un-renamed, so a member
+            // naming a PRIVATE type was unknown, or bound another file's PUBLIC
+            // type of that name).
             for include in type_decl.includes.iter_mut() {
                 *include = rewrite_type_str(include, types);
             }
             for field in type_decl.fields.iter_mut() {
                 field.type_name = rewrite_type_str(&field.type_name, types);
+            }
+            for variant in type_decl.variants.iter_mut() {
+                variant.name = rewrite_type_str(&variant.name, types);
             }
         }
         Item::Binding(binding) => {
@@ -277,16 +274,7 @@ fn rewrite_item_refs(
             // un-mangled `Db` after the declaration became `…$Db`.
             for function in link.functions.iter_mut() {
                 for param in function.params.iter_mut() {
-                    if let Some(type_name) = param.type_name.as_mut() {
-                        *type_name = rewrite_type_str(type_name, types);
-                    }
-                    if let Some(state) = param.state_type.as_mut() {
-                        *state = rewrite_type_str(state, types);
-                    }
-                    // plan-136-A: a LINK default reads the declaration scope too.
-                    if let Some(default) = param.default.as_mut() {
-                        rewrite_expr(default, rename, types, &HashSet::new());
-                    }
+                    rewrite_param(param, rename, types);
                 }
                 if let Some(return_type) = function.return_type.as_mut() {
                     *return_type = rewrite_type_str(return_type, types);
@@ -301,7 +289,75 @@ fn rewrite_item_refs(
                 cstruct.maps_to = rewrite_type_str(&cstruct.maps_to, types);
             }
         }
-        Item::FuncAlias(_) | Item::Doc(_) => {}
+        Item::Doc(doc) => {
+            // A FUNC header's parenthesized overload selector is a list of type
+            // positions (bug-1846). The header NAME is a declaration reference,
+            // renamed by `rename_doc_headers` once the file's declarations are.
+            for param in doc.header_params.iter_mut().flatten() {
+                *param = rewrite_type_str(param, types);
+            }
+        }
+        Item::FuncAlias(_) => {}
+    }
+}
+
+/// bug-1846: a `DOC` header names the declaration it documents, so it follows the
+/// rename like every other reference in its file: a header naming a file-PRIVATE
+/// declaration names its file-scoped name, and the resolver, persistence and the
+/// doc page then find that declaration, never a same-named PUBLIC one of another
+/// file. The one header that keeps its source name is a FUNC header selecting a
+/// same-file PUBLIC/EXPORT overload of the name (bug-912), because that overload
+/// kept its source name: a parenthesized header selects by parameter types, a bare
+/// one selects the PUBLIC overloads, as the name they are visible under.
+fn rename_doc_headers(items: &mut [Item], rename: &HashMap<String, String>) {
+    let kept_functions: Vec<(String, Vec<String>)> = items
+        .iter()
+        .filter_map(|item| match item {
+            Item::Function(function) if !rename.contains_key(&function.name) => None,
+            Item::Function(function) => {
+                Some((function.name.clone(), crate::ast::param_types(function)))
+            }
+            _ => None,
+        })
+        .collect();
+    for item in items.iter_mut() {
+        let Item::Doc(doc) = item else {
+            continue;
+        };
+        let Some(mangled) = rename.get(&doc.header_name) else {
+            continue;
+        };
+        let selects_kept_overload = matches!(doc.header_kind, DocHeaderKind::Func)
+            && kept_functions.iter().any(|(name, params)| {
+                *name == doc.header_name
+                    && doc
+                        .header_params
+                        .as_ref()
+                        .is_none_or(|wanted| *params == crate::ast::normalize_types(wanted))
+            });
+        if !selects_kept_overload {
+            doc.header_name = mangled.clone();
+        }
+    }
+}
+
+/// Rewrite one parameter of a FUNC, a LINK function or a LAMBDA (all are
+/// `ast::Param`): its annotation and its `STATE` clause (bug-288) are type
+/// positions, and a default (plan-136-A) resolves at the declaration, where no
+/// parameter is a local, so every PRIVATE name in it is rewritten.
+fn rewrite_param(
+    param: &mut Param,
+    rename: &HashMap<String, String>,
+    types: &HashMap<String, String>,
+) {
+    for type_str in [param.type_name.as_mut(), param.state_type.as_mut()]
+        .into_iter()
+        .flatten()
+    {
+        *type_str = rewrite_type_str(type_str, types);
+    }
+    if let Some(default) = param.default.as_mut() {
+        rewrite_expr(default, rename, types, &HashSet::new());
     }
 }
 
@@ -508,7 +564,11 @@ fn rewrite_expr(
             assign_target,
         } => {
             let mut inner = locals.clone();
-            for param in params.iter() {
+            // bug-1847: a lambda parameter is the same `ast::Param` a FUNC's is,
+            // and its annotation was the one parameter type position left
+            // un-renamed.
+            for param in params.iter_mut() {
+                rewrite_param(param, rename, types);
                 inner.insert(param.name.clone());
             }
             if let Some(target) = assign_target.as_mut() {

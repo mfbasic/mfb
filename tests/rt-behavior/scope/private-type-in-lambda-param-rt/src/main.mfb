@@ -1,0 +1,6 @@
+IMPORT io
+FUNC main() AS Nothing
+  io::print(lamEnum())
+  io::print(toString(lamFuncType()))
+  io::print(toString(lam()))
+END FUNC

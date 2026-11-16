@@ -1,0 +1,10 @@
+{
+  "name": "private_message_type_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1850: a PRIVATE TYPE of its own file on a thread's message plane (`ThreadWorker OF Hid TO Integer` / `Thread OF Hid TO Integer`, bare, as a user-generic argument and as a List element) splits into its planes and resolves; `thread::send` of the private value reaches the worker.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "entry": "main",
+  "targets": ["native"]
+}

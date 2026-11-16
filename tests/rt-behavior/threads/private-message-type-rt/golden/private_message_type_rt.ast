@@ -1,0 +1,159 @@
+{
+  "project": "private_message_type_rt",
+  "files": [
+  {
+    "path": "src/a.mfb",
+    "imports": [
+    { "module": "thread", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "private",
+      "name": "#0fd20d0660c720e8$Hid",
+      "line": 2,
+      "fields": [
+      { "visibility": null, "name": "x", "type": "Integer", "line": 3 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Box",
+      "templateParams": ["T"],
+      "line": 5,
+      "fields": [
+      { "visibility": null, "name": "v", "type": "T", "line": 6 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "private",
+      "isolated": true,
+      "name": "#0fd20d0660c720e8$worker",
+      "line": 8,
+      "params": [
+      { "name": "w", "type": "ThreadWorker OF #0fd20d0660c720e8$Hid TO Integer", "default": null, "line": 8 },
+      { "name": "seed", "type": "#0fd20d0660c720e8$Hid", "default": null, "line": 8 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "m", "type": null, "value": { "kind": "call", "callee": "thread.receive", "arguments": [{ "kind": "identifier", "value": "w" }] }, "line": 9 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "seed" }, "member": "x" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "m" }, "member": "x" } }, "line": 10 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "runThread",
+      "line": 12,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "h", "type": "Thread OF #0fd20d0660c720e8$Hid TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "#0fd20d0660c720e8$worker" }, { "kind": "constructor", "type": "#0fd20d0660c720e8$Hid", "arguments": [{ "kind": "named", "name": "x", "value": { "kind": "number", "value": "1" } }] }] }, "line": 13 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "thread.send", "arguments": [{ "kind": "identifier", "value": "h" }, { "kind": "constructor", "type": "#0fd20d0660c720e8$Hid", "arguments": [{ "kind": "named", "name": "x", "value": { "kind": "number", "value": "2" } }] }] }, "line": 14 },
+      { "kind": "return", "value": { "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "h" }] }, "line": 15 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "private",
+      "isolated": true,
+      "name": "#0fd20d0660c720e8$boxWorker",
+      "line": 17,
+      "params": [
+      { "name": "w", "type": "ThreadWorker OF Box OF #0fd20d0660c720e8$Hid TO Integer", "default": null, "line": 17 },
+      { "name": "seed", "type": "Integer", "default": null, "line": 17 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "m", "type": null, "value": { "kind": "call", "callee": "thread.receive", "arguments": [{ "kind": "identifier", "value": "w" }] }, "line": 18 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "seed" }, "right": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "m" }, "member": "v" }, "member": "x" } }, "line": 19 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "runBox",
+      "line": 21,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "h", "type": "Thread OF Box OF #0fd20d0660c720e8$Hid TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "#0fd20d0660c720e8$boxWorker" }, { "kind": "number", "value": "100" }] }, "line": 22 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": "Box OF #0fd20d0660c720e8$Hid", "value": { "kind": "constructor", "type": "Box", "arguments": [{ "kind": "named", "name": "v", "value": { "kind": "constructor", "type": "#0fd20d0660c720e8$Hid", "arguments": [{ "kind": "named", "name": "x", "value": { "kind": "number", "value": "5" } }] } }] }, "line": 23 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "thread.send", "arguments": [{ "kind": "identifier", "value": "h" }, { "kind": "identifier", "value": "b" }] }, "line": 24 },
+      { "kind": "return", "value": { "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "h" }] }, "line": 25 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "private",
+      "isolated": true,
+      "name": "#0fd20d0660c720e8$listWorker",
+      "line": 27,
+      "params": [
+      { "name": "w", "type": "ThreadWorker OF List OF #0fd20d0660c720e8$Hid TO Integer", "default": null, "line": 27 },
+      { "name": "seed", "type": "Integer", "default": null, "line": 27 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "m", "type": null, "value": { "kind": "call", "callee": "thread.receive", "arguments": [{ "kind": "identifier", "value": "w" }] }, "line": 28 },
+      { "kind": "binding", "mutable": true, "name": "total", "type": "Integer", "value": { "kind": "identifier", "value": "seed" }, "line": 29 },
+      {
+        "kind": "forEach",
+        "name": "item",
+        "iterable": { "kind": "identifier", "value": "m" },
+        "line": 30,
+        "body": [
+        { "kind": "assignment", "name": "total", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "total" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "item" }, "member": "x" } }, "line": 31 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "total" }, "line": 33 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "runList",
+      "line": 35,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "h", "type": "Thread OF List OF #0fd20d0660c720e8$Hid TO Integer", "value": { "kind": "call", "callee": "thread.start", "arguments": [{ "kind": "identifier", "value": "#0fd20d0660c720e8$listWorker" }, { "kind": "number", "value": "10" }] }, "line": 36 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "thread.send", "arguments": [{ "kind": "identifier", "value": "h" }, { "kind": "list", "values": [{ "kind": "constructor", "type": "#0fd20d0660c720e8$Hid", "arguments": [{ "kind": "named", "name": "x", "value": { "kind": "number", "value": "7" } }] }] }] }, "line": 37 },
+      { "kind": "return", "value": { "kind": "call", "callee": "thread.waitFor", "arguments": [{ "kind": "identifier", "value": "h" }] }, "line": 38 }
+      ]
+    }
+    ]
+  },
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 2,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "runThread", "arguments": [] }] }] }, "line": 3 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "runBox", "arguments": [] }] }] }, "line": 4 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "runList", "arguments": [] }] }] }, "line": 5 }
+      ]
+    }
+    ]
+  }
+  ]
+}

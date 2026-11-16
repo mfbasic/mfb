@@ -1,0 +1,83 @@
+{
+  "project": "private_decl_doc_block_shadows_public_valid",
+  "files": [
+  {
+    "path": "src/a.mfb",
+    "imports": [
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "private",
+      "isolated": false,
+      "name": "#0fd20d0660c720e8$helper",
+      "line": 1,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 1 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "identifier", "value": "n" }, "line": 2 }
+      ]
+    },
+    { "kind": "doc", "header": "FUNC", "name": "#0fd20d0660c720e8$helper", "signature": null, "attrs": [], "desc": [{ "kind": "desc", "text": "documents a.mfb's PRIVATE helper, which takes n" }], "deprecated": [], "group": [], "args": [{ "name": "n", "desc": "the number" }], "ret": [], "errors": [], "props": [], "example": [], "line": 4 },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "pubA",
+      "line": 9,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 9 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "#0fd20d0660c720e8$helper", "arguments": [{ "kind": "identifier", "value": "n" }] }, "line": 10 }
+      ]
+    }
+    ]
+  },
+  {
+    "path": "src/b.mfb",
+    "imports": [
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "helper",
+      "line": 1,
+      "params": [
+      { "name": "s", "type": "String", "default": null, "line": 1 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "identifier", "value": "s" }, "line": 2 }
+      ]
+    }
+    ]
+  },
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 2,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "pubA", "arguments": [{ "kind": "number", "value": "2" }] }] }, "right": { "kind": "call", "callee": "helper", "arguments": [{ "kind": "string", "value": "x" }] } }] }, "line": 3 }
+      ]
+    }
+    ]
+  }
+  ]
+}

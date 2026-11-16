@@ -61,16 +61,8 @@ pub fn display_name(name: &str) -> std::borrow::Cow<'_, str> {
 /// as [`display_name`] does for one name. The `#<16 hex>$` shape is untypeable,
 /// so no user-authored text is touched.
 pub fn display_text(text: &str) -> std::borrow::Cow<'_, str> {
-    let prefix_len = 1 + FILE_HASH_HEX_LEN + 1;
-    let is_prefix = |at: &str| {
-        let bytes = at.as_bytes();
-        bytes.len() > prefix_len
-            && bytes[0] == INTERNAL_SIGIL as u8
-            && bytes[1..=FILE_HASH_HEX_LEN]
-                .iter()
-                .all(u8::is_ascii_hexdigit)
-            && bytes[prefix_len - 1] == b'$'
-    };
+    let prefix_len = PRIVATE_PREFIX_LEN;
+    let is_prefix = |at: &str| private_prefix_len(at).is_some();
     if !text
         .match_indices(INTERNAL_SIGIL)
         .any(|(i, _)| is_prefix(&text[i..]))
@@ -144,6 +136,25 @@ pub fn file_scope_hash(project_relative_path: &str) -> String {
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
     format!("{hash:016x}")
+}
+
+/// Byte length of the `#<16 hex>$` file-scope prefix of a mangled PRIVATE name.
+const PRIVATE_PREFIX_LEN: usize = 1 + FILE_HASH_HEX_LEN + 1;
+
+/// When `text` starts with a mangled PRIVATE name's `#<16 hex>$` prefix (see
+/// [`mangle_private`]) followed by at least one more byte, the prefix's length;
+/// otherwise `None`. The one recognizer for that shape, for a scanner that walks
+/// text holding mangled names (a type string after `ast::scope_privates`, free
+/// diagnostic text): the prefix is part of the name, never a separator.
+pub fn private_prefix_len(text: &str) -> Option<usize> {
+    let bytes = text.as_bytes();
+    (bytes.len() > PRIVATE_PREFIX_LEN
+        && bytes[0] == INTERNAL_SIGIL as u8
+        && bytes[1..=FILE_HASH_HEX_LEN]
+            .iter()
+            .all(u8::is_ascii_hexdigit)
+        && bytes[PRIVATE_PREFIX_LEN - 1] == b'$')
+        .then_some(PRIVATE_PREFIX_LEN)
 }
 
 /// Mangle a file-local PRIVATE top-level name to an untypeable, file-unique

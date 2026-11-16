@@ -1,0 +1,10 @@
+{
+  "name": "private_decl_doc_block_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1846: a DOC block in its own file binds the file's PRIVATE declaration, so ARG lines are checked against it (an ARG naming the other file's PUBLIC helper's parameter is DOC_ARG_UNKNOWN), and a DOC header naming another file's PRIVATE declaration is DOC_UNRESOLVED.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "entry": "main",
+  "targets": ["native"]
+}

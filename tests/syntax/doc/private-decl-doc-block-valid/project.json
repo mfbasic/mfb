@@ -1,0 +1,10 @@
+{
+  "name": "private_decl_doc_block_valid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1846: DOC blocks for a PRIVATE FUNC, TYPE (with PROP) and ENUM of the same file resolve to them; with a PRIVATE and a PUBLIC overload of one name in the file, a parenthesized header selects either overload by its parameter types (one naming a PRIVATE type) and a bare header documents the PUBLIC one.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "entry": "main",
+  "targets": ["native"]
+}

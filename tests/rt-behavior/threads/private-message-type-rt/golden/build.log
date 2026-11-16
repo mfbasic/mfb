@@ -1,0 +1,12 @@
+$ mfb build -ast -ir tests/rt-behavior/threads/private-message-type-rt
+Wrote AST to tests/rt-behavior/threads/private-message-type-rt/private_message_type_rt.ast
+Wrote IR to tests/rt-behavior/threads/private-message-type-rt/private_message_type_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/threads/private-message-type-rt
+Wrote executable to tests/rt-behavior/threads/private-message-type-rt/build/private_message_type_rt.out
+[exit 0]
+$ tests/rt-behavior/threads/private-message-type-rt/build/private_message_type_rt.out
+3
+105
+17
+[exit 0]

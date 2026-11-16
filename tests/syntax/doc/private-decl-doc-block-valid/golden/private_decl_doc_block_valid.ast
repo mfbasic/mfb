@@ -1,0 +1,93 @@
+{
+  "project": "private_decl_doc_block_valid",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "private",
+      "isolated": false,
+      "name": "#c2515768f1aa7dc6$helper",
+      "line": 2,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 2 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "identifier", "value": "n" }, "line": 3 }
+      ]
+    },
+    { "kind": "doc", "header": "FUNC", "name": "#c2515768f1aa7dc6$helper", "signature": null, "attrs": [], "desc": [{ "kind": "desc", "text": "a private helper" }], "deprecated": [], "group": [], "args": [], "ret": [], "errors": [], "props": [], "example": [], "line": 5 },
+    {
+      "kind": "type",
+      "visibility": "private",
+      "name": "#c2515768f1aa7dc6$Hid",
+      "line": 9,
+      "fields": [
+      { "visibility": null, "name": "x", "type": "Integer", "line": 10 }
+      ]
+    },
+    { "kind": "doc", "header": "TYPE", "name": "#c2515768f1aa7dc6$Hid", "signature": null, "attrs": [], "desc": [{ "kind": "desc", "text": "a private type" }], "deprecated": [], "group": [], "args": [], "ret": [], "errors": [], "props": [{ "name": "x", "desc": "the field" }], "example": [], "line": 12 },
+    {
+      "kind": "enum",
+      "visibility": "private",
+      "name": "#c2515768f1aa7dc6$HE",
+      "line": 17,
+      "members": [
+      { "name": "A", "line": 18 },
+      { "name": "B", "line": 18 }
+      ]
+    },
+    { "kind": "doc", "header": "ENUM", "name": "#c2515768f1aa7dc6$HE", "signature": null, "attrs": [], "desc": [{ "kind": "desc", "text": "a private enum" }], "deprecated": [], "group": [], "args": [], "ret": [], "errors": [], "props": [], "example": [], "line": 20 },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "pick",
+      "line": 24,
+      "params": [
+      { "name": "s", "type": "String", "default": null, "line": 24 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "pub " }, "right": { "kind": "identifier", "value": "s" } }, "line": 25 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "private",
+      "isolated": false,
+      "name": "#c2515768f1aa7dc6$pick",
+      "line": 27,
+      "params": [
+      { "name": "h", "type": "#c2515768f1aa7dc6$Hid", "default": null, "line": 27 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "priv " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "h" }, "member": "x" }] } }, "line": 28 }
+      ]
+    },
+    { "kind": "doc", "header": "FUNC", "name": "pick", "signature": ["String"], "attrs": [], "desc": [{ "kind": "desc", "text": "the public overload" }], "deprecated": [], "group": [], "args": [{ "name": "s", "desc": "text" }], "ret": [], "errors": [], "props": [], "example": [], "line": 30 },
+    { "kind": "doc", "header": "FUNC", "name": "#c2515768f1aa7dc6$pick", "signature": ["#c2515768f1aa7dc6$Hid"], "attrs": [], "desc": [{ "kind": "desc", "text": "the private overload" }], "deprecated": [], "group": [], "args": [{ "name": "h", "desc": "value" }], "ret": [], "errors": [], "props": [], "example": [], "line": 35 },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 40,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "#c2515768f1aa7dc6$helper", "arguments": [{ "kind": "memberAccess", "target": { "kind": "constructor", "type": "#c2515768f1aa7dc6$Hid", "arguments": [{ "kind": "named", "name": "x", "value": { "kind": "number", "value": "1" } }] }, "member": "x" }] }] }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "#c2515768f1aa7dc6$HE" }, "member": "A" }] } }] }, "line": 41 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "#c2515768f1aa7dc6$pick", "arguments": [{ "kind": "string", "value": "a" }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "#c2515768f1aa7dc6$pick", "arguments": [{ "kind": "constructor", "type": "#c2515768f1aa7dc6$Hid", "arguments": [{ "kind": "named", "name": "x", "value": { "kind": "number", "value": "2" } }] }] } }] }, "line": 42 }
+      ]
+    }
+    ]
+  }
+  ]
+}

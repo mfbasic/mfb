@@ -1,0 +1,14 @@
+$ mfb build -ast -ir tests/syntax/doc/private-decl-doc-block-invalid
+   5 |   FUNC helper
+   6 |   DESC documents a.mfb's PRIVATE helper
+   7 |   ARG s not a parameter of this helper
+     | ^
+tests/syntax/doc/private-decl-doc-block-invalid/src/a.mfb:7 error[2-205-0004 DOC_ARG_UNKNOWN]: ARG name does not match any parameter in the target signature
+               `s` is not a parameter of the documented declaration.
+   1 | IMPORT io
+   2 | DOC
+   3 |   TYPE Secret
+     | ^
+tests/syntax/doc/private-decl-doc-block-invalid/src/main.mfb:3 error[2-205-0001 DOC_UNRESOLVED]: DOC header name does not resolve to any declaration in the package
+               DOC header `TYPE Secret` does not name a TYPE in this package.
+[exit 1]

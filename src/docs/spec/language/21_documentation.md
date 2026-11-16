@@ -30,6 +30,18 @@ END DOC
   stand alone in any source file (including a dedicated `doc.mfb`). The header
   line — not proximity — is the sole link to the target. A package allows at most
   one `PACKAGE` block.
+- **A header follows file scoping.** It is a reference to its target, so a header
+  naming a `PRIVATE` declaration of its own file is renamed with that declaration
+  (`./mfb spec language modules-and-packages`) and resolves to it, ahead of a
+  same-named `PUBLIC` declaration of another file; a `PRIVATE` declaration is
+  therefore documented only from its own file, and a header naming another file's
+  `PRIVATE` declaration is `DOC_UNRESOLVED`. The parenthesized parameter types are
+  type positions and are renamed the same way. Where the file also declares a
+  `PUBLIC`/`EXPORT` overload of the name, a header that selects that overload — by
+  its parameter types, or a bare header — keeps the source name and documents the
+  `PUBLIC`/`EXPORT` overload. [[src/ast/scope_privates.rs:rename_doc_headers]]
+  `mfb doc <project>` validates without the file-scope rename, so there a header
+  resolves by its source name across the project. [[src/cli/doc.rs:build_source_doc_page]]
 - **`DESC`/`INFO`/`WARN`/`SEC`** are prose lines: consecutive lines of one kind
   concatenate into a block, and a blank line of that kind ends it. They interleave
   in source order, so a callout can sit between two paragraphs. `DESC` renders as

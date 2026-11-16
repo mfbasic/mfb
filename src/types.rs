@@ -1587,17 +1587,22 @@ fn type_prefix_len(input: &str) -> Option<usize> {
         return type_prefix_len(success).map(|len| RESULT_TYPE.len() + 4 + len);
     }
 
-    let base_end = input
+    // A file-scoped PRIVATE name (`#<16 hex>$Hid`, the spelling `ast::scope_privates`
+    // leaves in every type string) is one identifier: its prefix is consumed with the
+    // name, or the scan stops at the `#` and the enclosing thread type does not split
+    // (bug-1850).
+    let name_start = crate::internal_name::private_prefix_len(input).unwrap_or(0);
+    let base_end = input[name_start..]
         .char_indices()
         .find_map(|(index, ch)| {
             if ch.is_ascii_alphanumeric() || ch == '_' || ch == ':' || ch == '.' {
                 None
             } else {
-                Some(index)
+                Some(name_start + index)
             }
         })
         .unwrap_or(input.len());
-    if base_end == 0 {
+    if base_end == name_start {
         return None;
     }
     let base = &input[..base_end];
