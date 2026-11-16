@@ -1,0 +1,119 @@
+{
+  "project": "alias_import_bare_case_arm_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "shapes", "line": 2 },
+    { "module": "shapes", "alias": "s", "line": 3 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "viaAlias",
+      "line": 7,
+      "params": [
+      { "name": "x", "type": "shapes.Shape", "default": null, "line": 7 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "x" },
+        "line": 8,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "shapes.Circle", "binding": "c" },
+          "guard": null,
+          "line": 9,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "c" }, "line": 9 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "shapes.Rect", "binding": "r" },
+          "guard": null,
+          "line": 10,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "r" }, "line": 10 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "identifier", "value": "s.Point" } },
+          "guard": null,
+          "line": 11,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "p" }, "line": 11 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "viaPlain",
+      "line": 15,
+      "params": [
+      { "name": "x", "type": "shapes.Shape", "default": null, "line": 15 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "x" },
+        "line": 16,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "shapes.Circle", "binding": "c" },
+          "guard": null,
+          "line": 17,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "c" }, "line": 17 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "shapes.Rect", "binding": "r" },
+          "guard": null,
+          "line": 18,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "r" }, "line": 18 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "identifier", "value": "shapes.Point" } },
+          "guard": null,
+          "line": 19,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "p" }, "line": 19 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 23,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "viaAlias", "arguments": [{ "kind": "constructor", "type": "shapes.Point", "arguments": [] }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "viaPlain", "arguments": [{ "kind": "constructor", "type": "shapes.Point", "arguments": [] }] } }] }, "line": 24 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "viaAlias", "arguments": [{ "kind": "constructor", "type": "shapes.Circle", "arguments": [{ "kind": "number", "value": "1.0" }] }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "viaPlain", "arguments": [{ "kind": "constructor", "type": "shapes.Circle", "arguments": [{ "kind": "number", "value": "1.0" }] }] } }] }, "line": 25 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "viaAlias", "arguments": [{ "kind": "constructor", "type": "shapes.Rect", "arguments": [{ "kind": "number", "value": "1.0" }, { "kind": "number", "value": "2.0" }] }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "viaPlain", "arguments": [{ "kind": "constructor", "type": "shapes.Rect", "arguments": [{ "kind": "number", "value": "1.0" }, { "kind": "number", "value": "2.0" }] }] } }] }, "line": 26 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 27 }
+      ]
+    }
+    ]
+  }
+  ]
+}

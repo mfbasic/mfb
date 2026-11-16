@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; alias and plain import disagree)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/packages/alias-import-bare-case-arm-rt — a `file:` package exporting `UNION Shape` = `Circle | Rect | Point` with `Point` field-less; the consumer imports it `AS s` and matches a `Point` with `CASE s::Point` beside two bound arms; golden run prints `p`
+Status: Fixed (bug-staging-53, agent B)
+Regression Test: tests/rt-behavior/packages/alias-import-bare-case-arm-rt — a `file:` package exporting `UNION Shape` = `Circle | Rect | Point` with `Point` field-less; the consumer imports it `AS s` and matches a `Point` with `CASE s::Point` beside two bound arms; the program matches each member through both `IMPORT shapes AS s` and `IMPORT shapes` with RETURN-only arms and prints `p p` / `c c` / `r r`
 
 Found by: bug hunt 2026-11-11 (K)
 
@@ -104,13 +104,13 @@ special-casing the alias in verify alone — dispatch would still key on the ali
 
 ### Phase 1 — failing test + audit (no behavior change)
 
-- [ ] Add the rt-behavior fixture above; fails at HEAD with `TYPE_MATCH_NOT_EXHAUSTIVE`.
+- [x] Add the rt-behavior fixture above; fails at HEAD with `TYPE_MATCH_NOT_EXHAUSTIVE`.
 
 Commit: —
 
 ### Phase 2 — the fix
 
-- [ ] Canonicalize the bare-arm identifier in lowering.
+- [x] Canonicalize the bare-arm identifier in lowering.
 
 Commit: —
 
@@ -133,3 +133,28 @@ Commit: —
 ## Summary
 
 Alias canonicalization is applied to calls, globals and bound patterns but skipped for the bare-arm identifier; a one-site fix in lowering.
+
+## Outcome
+
+- RED at the branch base (`target/release/mfb build -q <copy of the fixture>`): the alias
+  function reported `TYPE_MATCH_NOT_EXHAUSTIVE … does not cover shapes::Point` and, because its
+  arms all `RETURN`, also `TYPE_FUNC_MISSING_RETURN` (the verifier's flow check reads the same IR
+  coverage); the plain-import twin built and ran.
+- Fix (`src/ir/lower/statement.rs:lower_match_case`): every pattern value (a `Literal` arm and
+  each `OneOf` element) that lowers to an `IrValue::Local` naming no bound local takes
+  `canonical_import_name` once, there — the spelling the `Union` arm's type already has. The
+  verifier's coverage, the pattern check and native dispatch all read that one spelling; verify
+  is unchanged. Enum-member arms through the alias (`CASE s::Color.Red`, one-of lists of them)
+  were already canonical (`memberAccess` target `shapes.Color`) and still print `green red any`
+  (probe in /tmp).
+- GREEN: the fixture builds and prints `p p` / `c c` / `r r`
+  (`bash scripts/test-accept.sh target/release/mfb <tmp> alias-import-bare-case-arm-rt` → 1
+  test(s) ran, passed).
+- Hypothesis in Root Cause, measured: the identifier lowering canonicalizes only names it resolves
+  (a function, a global); a type-naming bare arm falls to the final `IrValue::Local(value)`
+  fallback with the written spelling.
+- Existing goldens expected to move: none. Of the 28 fixtures whose source has `IMPORT … AS`
+  (`grep -rlE 'IMPORT [a-z0-9_]+ AS ' --include='*.mfb' tests examples`), no `.ir` golden has a
+  value/one-of pattern whose `local` name is dotted, so no existing pattern changes spelling; no
+  builtin `.mfb` source imports with an alias.
+- Related, not fixed here: bug-1842 (the builtin-package twin, a resolver error before lowering).

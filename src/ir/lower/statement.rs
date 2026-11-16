@@ -763,11 +763,24 @@ fn lower_match_case(
     // A `Byte` scrutinee takes no coercion: a Byte pattern is written `3b`.
     let pattern_expected = matches!(matched_type, ParameterType::Fixed | ParameterType::Money)
         .then_some(&matched_type);
+    // bug-1703: a pattern value that is no bound local is a name the arm
+    // spells (a bare payload-less member `CASE s::Point`), so it takes the
+    // canonical spelling through the file's import bindings ONCE here, as the
+    // `Union` arm's type already has: coverage, the pattern check and native
+    // dispatch then all compare `shapes.Point`, however the import is spelled.
+    let lower_pattern_value = |expression: &HirExpression, context: &mut LowerContext<'_>| {
+        match lower_expression_with_expected(expression, pattern_expected, locals, context) {
+            IrValue::Local(name) if !locals.contains_key(&name) => {
+                IrValue::Local(canonical_import_name(&name, context))
+            }
+            value => value,
+        }
+    };
     let pattern = match &case.pattern {
         HirMatchPattern::Else => IrMatchPattern::Else,
-        HirMatchPattern::Literal(expression) => IrMatchPattern::Value(
-            lower_expression_with_expected(expression, pattern_expected, locals, context),
-        ),
+        HirMatchPattern::Literal(expression) => {
+            IrMatchPattern::Value(lower_pattern_value(expression, context))
+        }
         // coverage:off -- reachable only for an internal `#Result OF ...`
         // scrutinee, which no source MATCH has (bug-945); kept for plan-20 total
         // lowering.
@@ -794,9 +807,7 @@ fn lower_match_case(
         HirMatchPattern::OneOf(expressions) => IrMatchPattern::OneOf(
             expressions
                 .iter()
-                .map(|expression| {
-                    lower_expression_with_expected(expression, pattern_expected, locals, context)
-                })
+                .map(|expression| lower_pattern_value(expression, context))
                 .collect(),
         ),
     };

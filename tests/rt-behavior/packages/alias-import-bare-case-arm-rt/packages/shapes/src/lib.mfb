@@ -1,0 +1,17 @@
+EXPORT TYPE Circle
+  radius AS Float
+END TYPE
+
+EXPORT TYPE Rect
+  w AS Float
+  h AS Float
+END TYPE
+
+EXPORT TYPE Point
+END TYPE
+
+EXPORT UNION Shape
+  Circle
+  Rect
+  Point
+END UNION
