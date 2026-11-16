@@ -458,25 +458,7 @@ pub(crate) fn static_primitive_text_with_constants(
     constants: &HashMap<String, NirValue>,
 ) -> Option<String> {
     match value {
-        NirValue::Const { type_, value } => match type_ {
-            // A Float/Fixed constant folds to the runtime formatter's
-            // default-precision rendering (2 places), so the same value prints
-            // identically whether or not the argument was foldable (bug-358).
-            // Scientific notation goes through the same conversions, so `2.5e2`
-            // still reads the same as the plain literal (plan-28-B).
-            ParameterType::Float | ParameterType::Fixed => {
-                numeric::default_to_string_text(type_, value)
-            }
-            ParameterType::Integer | ParameterType::Byte | ParameterType::String => {
-                Some(value.clone())
-            }
-            ParameterType::Boolean => match value.as_str() {
-                "true" => Some("TRUE".to_string()),
-                "false" => Some("FALSE".to_string()),
-                _ => None,
-            },
-            _ => None,
-        },
+        NirValue::Const { type_, value } => numeric::const_to_string_text(type_, value),
         NirValue::Local(name) => constants
             .get(name)
             .and_then(|constant| static_primitive_text_with_constants(constant, constants)),

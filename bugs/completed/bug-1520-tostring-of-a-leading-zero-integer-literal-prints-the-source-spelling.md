@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (silent wrong output)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/conversions/tostring-leading-zero-literal-rt — `toString` of `007`, `00012`, `0_7`, `0099 & 00b`, and of a `LET k = 0012` binding, next to `toString(k + 1)` and `toString(0x00FF)` as contrast
+Status: Fixed (bug-staging-51, agent B)
+Regression Test: tests/rt-behavior/conversions/tostring-leading-zero-literal-rt — `toString` of `007`, `00012`, `0_7`, `007b`, `0_7b`, `0099 & 00b`, and of a `LET k = 0012` binding, next to `toString(v + 1)` and `toString(0x00FF)` as contrast; unit test `numeric::tests::const_to_string_text_renders_an_integer_constant_by_value`
 Found by: bug hunt 2026-11-11 (B)
 
 `toString` of an Integer or Byte value that the compiler folds from a decimal literal
@@ -166,6 +166,29 @@ Commit: —
 ## Open Decisions
 
 - Lexer canonicalization vs fold-side re-rendering — recommended both, lexer first. (§Fix Design)
+
+## Resolution (bug-staging-51)
+
+- **Measured RED** (worktree compiler before the fix, `mfb build -q` + run of the fixture):
+  `00012 / 13 / 0012 / 0012 / 007 / 07 / 007 / 07 / 3 / 009900 / 255 7 1`. Note
+  `toString(k + 0)` also printed `0012`: the `+ 0` folds away and leaves the spelled constant,
+  so the doc's "`toString(k + 0)` is `12`" contrast did not hold at this HEAD.
+- **Three copies, not two.** The verbatim Integer/Byte arm lived in
+  `constfold.rs:native_primitive_text`, `static_eval.rs:static_primitive_text` AND
+  `src/codegen/engine/types/type_utils.rs:static_primitive_text_with_constants` (the
+  string-data pre-pass, `string_values.rs`), found with
+  `grep -rn "ParameterType::Integer | ParameterType::Byte | ParameterType::String" src`.
+- **Fix:** the whole `Const` arm is now ONE function, `src/numeric.rs:const_to_string_text`
+  (Integer/Byte render `i64::to_string` of the parsed text; Float/Fixed keep
+  `default_to_string_text`; String/Boolean unchanged); all three folds call it and their
+  copies are deleted. The lexer token text is untouched (the cause note's ruling; the
+  Fix Design's lexer option is not taken).
+- **GREEN:** the fixture prints `12 / 13 / 12 / 12 / 7 / 7 / 7 / 7 / 1 / 990 / 255 7 1`.
+- **Goldens expected to move: none.** No code line under `tests/ examples/ packages/` spells
+  a decimal literal with a leading zero (`grep -rnE "(^|[^0-9.A-Za-z_\"',-])0[0-9_]*[0-9]b?([^0-9.A-Za-z_,]|$)" --include='*.mfb' tests examples packages`
+  hits only comments and DESC prose), and a folded Integer/Byte constant without a leading zero
+  renders the same text as before (`"12".parse::<i64>()` round-trips).
+- Spec: `mfb spec language lexical-structure` §2.1 gains a "Leading zeros" paragraph.
 
 ## Summary
 

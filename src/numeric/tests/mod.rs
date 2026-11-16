@@ -992,3 +992,22 @@ fn non_money_lattice_is_unchanged_by_money_rules() {
         Some(TYPE_FLOAT)
     );
 }
+
+#[test]
+fn const_to_string_text_renders_an_integer_constant_by_value() {
+    // bug-1520: the lexer keeps a decimal literal's leading zeros in the token
+    // text; the fold renders the value, as the runtime formatter does.
+    for (type_, literal, expected) in [
+        (ParameterType::Integer, "00012", "12"),
+        (ParameterType::Integer, "007", "7"),
+        (ParameterType::Integer, "-0042", "-42"),
+        (ParameterType::Integer, "0", "0"),
+        (ParameterType::Byte, "007", "7"),
+        (ParameterType::String, "007", "007"),
+    ] {
+        assert_eq!(
+            const_to_string_text(&type_, literal).as_deref(),
+            Some(expected)
+        );
+    }
+}

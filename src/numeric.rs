@@ -227,6 +227,35 @@ pub(crate) fn default_to_string_text(
     }
 }
 
+/// The text `toString(c)` folds to for a primitive constant `c` of `type_`
+/// whose IR text is `literal` — the ONE fold rendering every `toString`
+/// constant fold calls (`native_primitive_text`, `static_primitive_text`,
+/// `static_primitive_text_with_constants`), so a folded constant prints exactly
+/// what the runtime formatter prints for the same value.
+///
+/// - `Integer`/`Byte`: the canonical decimal rendering of the parsed value. The
+///   lexer keeps a decimal literal's digits as written (`007` stays `"007"`), so
+///   the spelling is not the value (bug-1520).
+/// - `Float`/`Fixed`: [`default_to_string_text`] (bug-358).
+/// - `String`: the text itself; `Boolean`: `TRUE`/`FALSE`.
+///
+/// `None` when the constant does not fold; the runtime formatter then renders it.
+pub(crate) fn const_to_string_text(type_: &ParameterType, literal: &str) -> Option<String> {
+    match type_ {
+        ParameterType::Integer | ParameterType::Byte => {
+            literal.parse::<i64>().ok().map(|value| value.to_string())
+        }
+        ParameterType::Float | ParameterType::Fixed => default_to_string_text(type_, literal),
+        ParameterType::String => Some(literal.to_string()),
+        ParameterType::Boolean => match literal {
+            "true" => Some("TRUE".to_string()),
+            "false" => Some("FALSE".to_string()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// Render a Q32.32 `Fixed` raw at `precision` places: the exact stored value
 /// rounded half away from zero (bug-878), step for step what
 /// `emit_fixed_to_string_value` emits, so a folded constant and the run time

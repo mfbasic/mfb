@@ -1,0 +1,19 @@
+' bug-1520: toString of an Integer or Byte constant renders its value, not the
+' literal's spelling. Each folded line is printed next to a run-time contrast.
+IMPORT io
+
+FUNC main() AS Nothing
+  LET v AS Integer = 00012
+  LET k = 0012
+  io::print(toString(v))
+  io::print(toString(v + 1))
+  io::print(toString(k))
+  io::print(toString(k + 0))
+  io::print(toString(007))
+  io::print(toString(0_7))
+  io::print(toString(007b))
+  io::print(toString(0_7b))
+  io::print(toString(len(toString(007))))
+  io::print(toString(0099) & toString(00b))
+  io::print(toString(0x00FF) & " " & toString(0o007) & " " & toString(0b0001))
+END FUNC

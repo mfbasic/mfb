@@ -279,7 +279,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1520   | MED      | `toString` of an Integer/Byte literal with leading zeros prints the source spelling (`toString(007)` is `007`, `toString(0_7b)` is `07`): the `toString` constant folds copy the lexer's un-canonicalized text |
 | [ ]  | 1524   | MED      | `Fixed` multiply rounds toward negative infinity while divide truncates toward zero: `(-0.1F)*0.1F <> -(0.1F*0.1F)` (`emit_fixed_multiply_or_branch` arithmetic-shifts the 128-bit product) |
 | [ ]  | 1687   | MED      | an out-of-range literal used as an operator operand is never range-checked: `1 + 9223372036854775808` prints `-9223372036854775807`; `1F + 4294967296F` and `1m + 99999999999999999m` fail unlocated ("constant … is out of range while lowering"); `1.0 + 1e999` traps at run time |
 | [ ]  | 1891   | MED      | a numeric literal passed straight to an overloaded builtin skips the range check: `toString(9223372036854775808)` prints the spelling, `toString(-9223372036854775809)` prints `9223372036854775807`, `toString(1e400)` prints `f64::MAX` |
