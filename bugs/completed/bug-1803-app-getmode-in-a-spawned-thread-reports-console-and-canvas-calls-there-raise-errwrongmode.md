@@ -15,7 +15,7 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness
 
-Status: Fixed (bug-staging-50, agent A)
+Status: Fixed (bug-staging-50 agent A; re-landed in bug-staging-51 by agent A after bug-2142)
 Regression Test: tests/canvas/rt_canvas_graphics_thread.rs `a_worker_thread_sees_the_programs_mode` (headless `--app`, `MFB_CANVAS_SYNC`: a worker of a `Canvas` program reads `Canvas` and presents; a worker of a `None` program reads `None`)
 Found by: bug hunt 2026-11-11 (P)
 
@@ -188,3 +188,19 @@ mode=Console / worker wrongMode=TRUE / result 0`); the same without `MFB_TEST_EX
 Goldens expected to move: none. Only a program that uses `app::` AND `thread::start` emits the
 two new instructions, and no fixture with a native golden does both (`grep` of the native-golden
 fixture dirs' `src/` for `thread::start` and `app::`: none); AST/IR are unchanged.
+
+## Re-landed (bug-staging-51, agent A, 2026-11-15)
+
+`git cherry-pick 6958843ed4 db9f604e66` onto bug-2142's fix; one conflict, in
+`tests/canvas/rt_canvas_graphics_thread.rs` (both commits append a test at the end of the
+file), resolved by keeping both. No code change to the cherry-picked fix.
+
+- The doc's reproduction (the WORKER makes the first `present`, no `setMode` in the worker;
+  `/tmp/bs51a-1803`, `-app --debug -O0`, `MFB_HEADLESS=1 MFB_CANVAS_SYNC=1`): `main
+  mode=Canvas`, `worker mode=Canvas`, `worker present ok`, `result 1`, exit 0, `arena.3.kind
+  graphics` `live_bytes 0` `double_free_skips 0`. The SIGBUS is gone (bug-2142).
+- `cargo test --release --test rt_canvas_graphics_thread -- a_worker_thread_sees_the_programs_mode
+  a_graphics_thread_a_worker_spawns_outlives_the_worker`: 2 passed.
+
+Goldens expected to move: none (unchanged from bs50, above): no fixture with a native golden
+uses both `app::` and `thread::start`.
