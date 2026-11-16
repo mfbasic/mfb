@@ -620,3 +620,35 @@ fn a_doc_header_naming_a_private_declaration_follows_the_rename() {
         ]
     );
 }
+
+#[test]
+fn a_lambda_parameter_annotation_naming_a_private_type_follows_the_rename() {
+    // bug-1847: a lambda parameter is an `ast::Param` like a FUNC's, so its
+    // annotation (bare, or inside a FUNC type) names the file-scoped type.
+    let src = "PRIVATE TYPE Hid\n  x AS Integer\nEND TYPE\n\
+               PRIVATE ENUM Color\n  Red, Blue\nEND ENUM\n\
+               FUNC f() AS Integer\n  \
+               LET g = LAMBDA(c AS Color, k AS FUNC(Hid) AS Integer, h AS Hid) -> k(h)\n  \
+               RETURN 0\nEND FUNC\n";
+    let mut project = project_from_src(src);
+    scope_privates(&mut project);
+    let Item::Function(function) = &project.files[0].items[2] else {
+        panic!("the third item is the function");
+    };
+    let Statement::Let {
+        value: Some(Expression::Lambda { params, .. }),
+        ..
+    } = &function.body[0]
+    else {
+        panic!("the body binds a lambda");
+    };
+    let annotations: Vec<Option<String>> = params.iter().map(|p| p.type_name.clone()).collect();
+    assert_eq!(
+        annotations,
+        vec![
+            Some(mangled("Color")),
+            Some(format!("FUNC({}) AS Integer", mangled("Hid"))),
+            Some(mangled("Hid")),
+        ]
+    );
+}

@@ -1,0 +1,6 @@
+TYPE Hid
+  y AS String
+END TYPE
+FUNC pubHid() AS String
+  RETURN Hid[y := "pub"].y
+END FUNC

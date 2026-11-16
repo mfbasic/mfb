@@ -1,0 +1,14 @@
+PRIVATE TYPE Hid
+  x AS Integer
+END TYPE
+PRIVATE ENUM Color
+  Red, Blue
+END ENUM
+FUNC lamEnum() AS String
+  LET f = LAMBDA(c AS Color) -> toString(c)
+  RETURN f(Color.Blue)
+END FUNC
+FUNC lamFuncType() AS Integer
+  LET apply = LAMBDA(g AS FUNC(Hid) AS Integer, h AS Hid) -> g(h)
+  RETURN apply(LAMBDA(q AS Hid) -> q.x, Hid[x := 3])
+END FUNC

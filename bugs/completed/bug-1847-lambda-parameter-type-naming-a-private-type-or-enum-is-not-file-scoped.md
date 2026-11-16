@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; wrong type bound when a decoy exists)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/private/lambda-param-private-type/ — `LAMBDA(h AS Hid) -> h.x` beside `PRIVATE TYPE Hid` builds and runs; a second fixture adds a PUBLIC `TYPE Hid` in another file and expects the lambda to take the file's own `Hid`
+Status: Fixed (bug-staging-55, agent A)
+Regression Test: tests/rt-behavior/scope/private-type-in-lambda-param-rt (pos3 + `lam()`: prints `Blue`, `3`, `20`) and tests/rt-behavior/scope/private-type-in-lambda-param-shadows-public-rt (pos4 decoy: same output plus `pub`, only PRIVATE_SHADOWS_PUBLIC); unit test src/ast/scope_privates/tests/mod.rs `a_lambda_parameter_annotation_naming_a_private_type_follows_the_rename`. (rt-behavior rather than the proposed tests/syntax/private/: they prove runtime values, and `.ai/compiler.md` has no `private` bucket.)
 
 Found by: bug hunt 2026-11-11 (e7)
 
@@ -218,3 +218,39 @@ Commit: —
 The PRIVATE rename pass rewrites every type annotation except a lambda parameter's.
 The fix is the FUNC-param loop's three lines applied in the lambda arm; the risk is nil
 beyond making previously-rejected programs build.
+
+## Fix
+
+`src/ast/scope_privates.rs`: the parameter rewrite the FUNC and LINK arms each spelled
+out (annotation, `STATE` clause, default) is now one helper, `rewrite_param`, and the
+`Expression::Lambda` arm calls it for each parameter too, before registering the
+parameter as a local. All three parameter lists are `ast::Param`, so one step now
+covers every parameter type position. `rewrite_type_str` already walks a FUNC-typed
+annotation token by token, so `LAMBDA(g AS FUNC(Hid) AS Integer, …)` needed nothing more.
+Lambda parameters carry no default today; `rewrite_param` would rewrite one with the
+declaration-scope rule all parameter defaults use.
+
+Measured (macOS aarch64): before, pos3 (plus `lam()`) reported five
+`SYMBOL_UNKNOWN_TYPE`, pos4 `SYMBOL_UNKNOWN_TYPE`; after, both build, pos3 prints
+`Blue`, `3`, `20`, pos4 also `pub` with only the two `PRIVATE_SHADOWS_PUBLIC` warnings.
+The unit test was RED before (`left: [Some("Color"), Some("FUNC(Hid) AS Integer"),
+Some("Hid")]`) and GREEN after (`cargo test --release --bin mfb --
+scope_privates::tests`: 27 passed).
+
+The included-member alias walk shares the helper, so a bare included member
+(`Circle` from `UNION Extra INCLUDES shapes::Shape`) is now accepted in a lambda
+parameter annotation as it already was in a FUNC parameter (spec `language types` 4.3):
+the bug-2030 probe copy of `union-includes-imported-rt` plus `LAMBDA(c AS Circle) ->
+toString(c.radius)` applied to `Circle[radius := 6.0]` prints `6.00` (the pre-fix
+result for this line alone was not isolated).
+
+Spec: `mfb spec language modules-and-packages` Visibility names the parameter of a
+`FUNC`, `LINK` function or `LAMBDA` among the type positions that follow the rename.
+
+### Goldens expected to move
+
+None. A scan of every `.mfb` in the tree for a `LAMBDA(…)` parameter list naming a
+PRIVATE TYPE/UNION/ENUM/RESOURCE of the same file lists only the two new fixtures; such
+a program could not build before. The FUNC/LINK parameter rewrite is unchanged in
+behavior (same three steps, same order).
+

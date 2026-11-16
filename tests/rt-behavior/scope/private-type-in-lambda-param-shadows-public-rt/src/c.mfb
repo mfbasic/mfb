@@ -1,0 +1,7 @@
+PRIVATE TYPE Hid
+  x AS Integer
+END TYPE
+FUNC lam() AS Integer
+  LET f = LAMBDA(h AS Hid) -> h.x * 2
+  RETURN f(Hid[x := 10])
+END FUNC
