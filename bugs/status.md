@@ -279,6 +279,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1729   | MED      | a two-line canvas app (`setMode`, `present([])`) lowers 483 functions / 483,836 instructions in 9.45 s / 465 MB: the whole `canvas` package and its reach (pngDecode, inflate, color tables, glyph cache) are kept as DCE roots |
 | [ ]  | 1805   | MED      | a Round- or Square-capped Arc with `endAngle < startAngle` draws a notched reflex arc instead of only its two end caps as the spec requires (bug-1088 fixed only Butt) |
 | [ ]  | 1804   | LOW      | `canvas::loadImage` outside `Mode.Canvas` reads and decodes the whole file before its mode check, so it reports `ErrPathNotFound`/`ErrBadImageFile` instead of `ErrWrongMode` |
+| [ ]  | 2252   | LOW      | nine `canvas` members now declare `ErrEncoding` because the runtime reads its `MFB_CANVAS_*` knobs through `os::getEnvOr` (bug-1623); owner: keep it, or have one canvas helper treat a malformed knob as unset |
 
 * Partial fix landed: 10,000 squares 110 → 58 ms on box 206. Render is still about 93 ms at 10,000 moving quads.
 * 765: after plan-175 (`planning/completed/plan-175-A-canvas-geometry-identity-split.md`), 100,000 changing dots run at 34 / 35 on Metal and 11 / 12 on box 206, headless (bug-765, "Re-measured after plan-175-A and plan-175-D"). Box 206's goal is set from the Intel draw cost, not 30 (owner ruling 2026-10-12).
