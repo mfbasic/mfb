@@ -307,7 +307,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1880   | MED      | a bare `[]` at a generic parameter nothing else binds passes shape as `List OF Unknown` and then dies unlocated in native lowering (`sort/take/drop/chunks/window/toSet/zip`), is reported at the wrong later call, or silently instantiates a user template over `Unknown` (`Box$Unknown`) |
 | [ ]  | 1974   | MED      | a map loop's `MapEntry` cannot be a List element or Map value (`[kv]`, `append([kv], kv)`): native lowering fails unlocated ("packed payload does not support type 'MapEntry OF …'") |
 | [ ]  | 2200   | MED      | a record with a `MapEntry OF K TO V` field never frees the entry copy it holds (32 B per record for a `String` key, `live_bytes 64` for two): a record holding one is classified flat; decide with 1974 |
-| [ ]  | 2201   | MED      | an inline `TRAP` on a call returning `MapEntry OF K TO V` dies in native lowering unlocated ("cannot materialize default value for type 'MapEntry OF …'") |
+| [ ]  | 2251   | MED      | a successful inline `TRAP` on a `MapEntry`-returning call leaks the returned entry (64 B per call for a 32-byte key): `Result OF MapEntry` is classified flat so its wrapper is freed shallow; same root as 2200, decide with 1974 |
 | [ ]  | 1543   | LOW      | `collections::repeat` failing with ErrOutOfMemory (oversized count) leaks a list-sized block per call, in both the copying and self-update forms |
 
 ## Strings and Unicode
@@ -318,8 +318,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1503   | MED      | `encoding::htmlEscape`/`htmlUnescape` (and `net::percentDecode`) are quadratic: one `strings::mid(text, i, 1)` per scalar rescans from the start (256,000 characters about 70 s) |
 | [ ]  | 1504   | MED      | `regex::replace`/`split`/`findAllMatches` cost match count times text length: each match re-slices the subject with `strings::mid` (240,000 scalars: `replace` 7.3 s, `count` 0.07 s) |
 | [ ]  | 1505   | MED      | `astrings::toMarkdown` (attribute lookup per scalar) and `strings::replace` on an AttributedString (`mid` at every position) are quadratic: 160,000 scalars take 81 s and 54 s |
-| [ ]  | 1605   | MED      | on Linux `fs::listDirectory`, `canonicalPath`, `currentDirectory` and `os::executablePath` copy non-UTF-8 file-name bytes into a String unchecked (the fs side of bug-1623) |
-| [ ]  | 1623   | MED      | `os::getEnv`/`getEnvOr`/`environ` copy non-UTF-8 env bytes into a String unchecked, so the String is invalid; `os::args`/`prog` raise ErrEncoding for the same bytes |
+| [ ]  | 2250   | MED      | `os::userHomePath`/`userDocumentsPath`/`appDataPath`/`appCachePath`/`appResourcePath` copy a non-UTF-8 host base (`HOME`, XDG, exe dir) into a String unchecked (`HOME=$'/tmp/h\xff'` → byteLen 7); the in-place arm has no ErrEncoding path (bug-1623's audit) |
 | [ ]  | 1500   | LOW      | `strings::upper`/`lower` use Unicode 17 case mappings (Rust `char`) while `caseFold`, the classifiers and regex use 16.0: for 28 scalars (U+A7CE/D2/D4, Beria Erfe U+16EA0..) `lower(a)=b` but `caseFold(a)<>caseFold(b)`, and regex `(?i)` misses the pair |
 | [ ]  | 1501   | LOW      | regex `(?i)` character classes test only the subject's lower/upper form and never fold the class members: `[ς]` misses `Σ` but `[Σ]` matches `ς`; `(?i)[K]`/`(?i)[ſ]` disagree with the same letter outside brackets |
 | [ ]  | 1648   | LOW      | `strings::normalizeNfc`'s run-time canonical ordering is a bubble sort: a run of alternating-ccc marks is quadratic (16k→32k scalars: 0.10→0.43 s user); the result stays correct |
@@ -399,7 +398,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1307   | MED      | not every type is defaultable: unions, functions, resources and threads have no default, so `Rec[]`/`MUT r AS Rec` with such a field is refused (owner direction: "everything should be defaultable"; NEEDS A DESIGN) |
-| [ ]  | 1564   | MED      | a user TYPE/UNION/ENUM named `Integer`/`String`/`Boolean`/`Float`/`List`/`Map`/`Error` is accepted silently and unusable; a `TYPE Pair` collision is located at `<builtin prelude>:1` |
 
 ## Templates and overloads
 
@@ -408,7 +406,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1514   | MED      | a generic function called in a parameter default is rejected with "Callable `firstOf` is not a top-level function": `monomorph/lower/instantiate.rs:lower_function_inner` never lowers `param.default` |
 | [ ]  | 1561   | MED      | a bare constructor of a template record whose field is a nested instantiation (`kid AS Wrap OF T`, `List OF Tree OF T`) cannot bind `T` and is misreported as `SYMBOL_UNKNOWN_TYPE` |
 | [ ]  | 1563   | MED      | a template-union member constructor under an expected template union (`LET g AS Opt OF Shape = Some[Circle[1.0]]`) infers `Some OF Circle` instead of the union's instantiation and is rejected |
-| [ ]  | 1644   | MED      | a user template's type-argument count is never checked: `Box OF (Integer, String)` for `TYPE Box OF T` builds (extra argument dropped); too many via nested `OF` / too few report `SYMBOL_UNKNOWN_TYPE` inside the template body |
 | [ ]  | 1727   | MED      | compile time is about quartic in nested generic instantiation depth: `type_reaches_cycle`/`type_participates_in_cycle` and `flatness_walk` clone and hash deep `List OF List OF …` trees per query (depth 100: 5.8 s, 200: 78 s) |
 | [ ]  | 1761   | MED      | a thread entry declared `AS Nothing` (`ThreadWorker OF Msg TO Nothing`) is rejected by `thread::start`/`waitFor` with a `TYPE_CALL_ARGUMENT_MISMATCH` whose printed signature matches (`unify.rs` refuses `Nothing` at the result slots; owner decision: templates spec vs threads spec) |
 | [ ]  | 1767   | MED      | a lambda whose body calls a FUNC-typed value (`LAMBDA(x AS Float) -> k(x)`) has no inferable type, so `collections::sortBy` and user templates with a return-type parameter reject it ("cannot infer template argument(s) U"); `transform` accepts it |

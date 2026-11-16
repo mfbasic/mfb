@@ -751,7 +751,8 @@ fn visit_value_targets_mut(value: &mut IrValue, f: &mut impl FnMut(Target<'_>)) 
 /// * Builtin package types ([`is_builtin_type_name`]).
 /// * A declaration nothing references as a nominal. That covers a dead type,
 ///   which merging drops or keeps harmlessly, and a declaration that shadows a
-///   builtin spelling (`TYPE Integer`). The decoder parses that type's references
+///   builtin spelling (`TYPE Integer`: refused by the resolver since bug-1564, but
+///   still in a package built before it). The decoder parses that type's references
 ///   as the scalar, so renaming its definition would orphan them.
 fn scope_private_types(pir: &mut IrProject, id: &str) {
     let surface = package_type_surface(pir);

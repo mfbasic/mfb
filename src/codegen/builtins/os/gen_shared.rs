@@ -29,6 +29,7 @@ use crate::codegen::engine::types::*;
 use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::memory::data::*;
+use crate::codegen::string::validate::emit_call_validate_utf8;
 use crate::target::shared::abi;
 use crate::target::shared::abi::Reg;
 use crate::types::ParameterType;
@@ -222,11 +223,16 @@ pub(crate) fn emit_release_marshalled_result(
 }
 
 /// Build an owned arena `String` from the NUL-terminated C-string in `cstr`,
-/// landing it in the result registers with the OK tag. Branches to `alloc_fail`
-/// on OOM. `cstr` is a vreg (preserved across `arena_alloc`).
+/// landing it in the result registers with the OK tag. The bytes come from the
+/// host, so they are validated as UTF-8 first (every `String` is valid UTF-8 by
+/// construction): ill-formed bytes branch to `encoding_fail` before anything is
+/// allocated. Branches to `alloc_fail` on OOM. `cstr` is a vreg (preserved across
+/// the validator and `arena_alloc`).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_string_from_cstr(
     symbol: &str,
     cstr: impl Into<Reg>,
+    encoding_fail: &str,
     alloc_fail: &str,
     uniq: &str,
     vregs: &mut Vregs,
@@ -257,6 +263,11 @@ pub(crate) fn build_string_from_cstr(
         abi::add_immediate(&length, &length, 1),
         abi::branch(&count_loop),
         abi::label(&count_done),
+        abi::move_register(abi::c_arg(0), cstr),
+        abi::move_register(abi::c_arg(1), length),
+    ]);
+    emit_call_validate_utf8(symbol, encoding_fail, instructions, relocations);
+    instructions.extend([
         // 8-byte length header + bytes + NUL terminator.
         abi::add_immediate(abi::return_register(), &length, 9),
         abi::move_immediate(abi::c_arg(1), "Integer", "8"),
@@ -299,11 +310,14 @@ pub(crate) fn push_alloc_error(
 #[allow(clippy::too_many_arguments)]
 /// Build an owned arena `String` of exactly `len` bytes copied from `src`
 /// (which need NOT be NUL-terminated — used for `readlink`), landing it in the
-/// result registers with the OK tag. Branches to `alloc_fail` on OOM.
+/// result registers with the OK tag. The host bytes are validated as UTF-8 first,
+/// as in [`build_string_from_cstr`]: ill-formed bytes branch to `encoding_fail`
+/// before anything is allocated. Branches to `alloc_fail` on OOM.
 pub(crate) fn build_string_from_len(
     symbol: &str,
     src: impl Into<Reg>,
     len: impl Into<Reg>,
+    encoding_fail: &str,
     alloc_fail: &str,
     uniq: &str,
     vregs: &mut Vregs,
@@ -319,6 +333,11 @@ pub(crate) fn build_string_from_len(
     let dst = vregs.next();
     let index = vregs.next();
     let byte = vregs.next();
+    instructions.extend([
+        abi::move_register(abi::c_arg(0), src),
+        abi::move_register(abi::c_arg(1), len),
+    ]);
+    emit_call_validate_utf8(symbol, encoding_fail, instructions, relocations);
     instructions.extend([
         abi::add_immediate(abi::return_register(), len, 9),
         abi::move_immediate(abi::c_arg(1), "Integer", "8"),

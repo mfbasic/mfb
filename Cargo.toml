@@ -1618,6 +1618,14 @@ name = "rt_readline_ill_formed_line"
 path = "tests/runtime/rt_readline_ill_formed_line.rs"
 
 [[test]]
+name = "rt_host_string_utf8"
+path = "tests/runtime/rt_host_string_utf8.rs"
+
+[[test]]
+name = "rt_inline_trap_map_entry"
+path = "tests/runtime/rt_inline_trap_map_entry.rs"
+
+[[test]]
 name = "rt_io_write_above_int_max"
 path = "tests/runtime/rt_io_write_above_int_max.rs"
 

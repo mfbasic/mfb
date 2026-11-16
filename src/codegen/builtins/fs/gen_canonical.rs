@@ -8,6 +8,7 @@ use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::memory::arena::{emit_helper_scratch_release, HelperScratch};
 use crate::codegen::memory::data::*;
+use crate::codegen::string::validate::emit_call_validate_utf8;
 use crate::target::shared::abi;
 use std::collections::HashMap;
 
@@ -32,6 +33,7 @@ pub(crate) fn lower_fs_canonical_path_helper(
     let invalid = format!("{symbol}_invalid");
     let alloc_error = format!("{symbol}_alloc_error");
     let realpath_error = format!("{symbol}_realpath_error");
+    let encoding_error = format!("{symbol}_encoding_error");
     let done = format!("{symbol}_done");
 
     let mut vregs = Vregs::new();
@@ -122,6 +124,13 @@ pub(crate) fn lower_fs_canonical_path_helper(
         abi::add_immediate(&length, &length, 1),
         abi::branch(&length_loop),
         abi::label(&length_done),
+        abi::move_register(abi::c_arg(0), buffer),
+        abi::move_register(abi::c_arg(1), length),
+    ]);
+    // Host bytes: a resolved path with a non-UTF-8 component raises before any
+    // `String` is built.
+    emit_call_validate_utf8(symbol, &encoding_error, &mut instructions, &mut relocations);
+    instructions.extend([
         abi::add_immediate(abi::return_register(), &length, 9),
         abi::move_immediate(abi::c_arg(1), "Integer", "8"),
         abi::branch_link(ARENA_ALLOC_SYMBOL),
@@ -181,6 +190,8 @@ pub(crate) fn lower_fs_canonical_path_helper(
         &mut instructions,
         &mut relocations,
     );
+    instructions.extend([abi::branch(&done), abi::label(&encoding_error)]);
+    raise_error_into(symbol, "ErrEncoding", &mut instructions, &mut relocations);
     instructions.extend([abi::branch(&done), abi::label(&alloc_error)]);
     raise_error_into(
         symbol,

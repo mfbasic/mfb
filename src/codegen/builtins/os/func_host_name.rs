@@ -32,6 +32,7 @@ pub(crate) fn lower_host_name(
     let ok = format!("{symbol}_ok");
     let fail = format!("{symbol}_fail");
     let alloc_error = format!("{symbol}_alloc_error");
+    let encoding_error = format!("{symbol}_encoding_error");
     let done = format!("{symbol}_done");
     let mut vregs = Vregs::new();
     let buf = vregs.next();
@@ -60,6 +61,7 @@ pub(crate) fn lower_host_name(
     build_string_from_cstr(
         &symbol,
         &buf,
+        &encoding_error,
         &alloc_error,
         &format!("{symbol}_str"),
         &mut vregs,
@@ -73,6 +75,8 @@ pub(crate) fn lower_host_name(
         &mut instructions,
         &mut relocations,
     );
+    instructions.extend([abi::branch(&done), abi::label(&encoding_error)]);
+    raise_error_into(&symbol, "ErrEncoding", &mut instructions, &mut relocations);
     instructions.extend([abi::branch(&done), abi::label(&alloc_error)]);
     push_alloc_error(&symbol, &mut instructions, &mut relocations);
     instructions.extend([abi::label(&done), abi::return_()]);
@@ -87,8 +91,9 @@ const DESC: &str = r#"`os::hostName` returns the host's network name via the hos
 copied into a `String`. The name is whatever the host is configured to
 report (often the short hostname).
 
-If the host cannot supply the name, `os::hostName` raises `ErrUnsupported`. It
-reads host state only and has no side effects. `ErrOutOfMemory` means the program ran out of memory."#;
+If the host cannot supply the name, `os::hostName` raises `ErrUnsupported`; a name
+that is not valid UTF-8 raises `ErrEncoding`. It reads host state only and has no
+side effects. `ErrOutOfMemory` means the program ran out of memory."#;
 const EX: &str = r#"Print the host name:
 
 ```
@@ -111,7 +116,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         implementations: vec![Implementation {
             params: vec![],
             return_type: ParameterType::String,
-            errors: vec!["ErrOutOfMemory", "ErrUnsupported"],
+            errors: vec!["ErrEncoding", "ErrOutOfMemory", "ErrUnsupported"],
             body: Body::abi_function(lower_host_name),
         }],
     });

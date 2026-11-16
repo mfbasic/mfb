@@ -335,6 +335,10 @@ struct Resolver<'a> {
     /// knowledge", never "exports nothing" (bug-480).
     package_exports: HashMap<String, HashSet<String>>,
     active_template_params: HashSet<String>,
+    /// Each declared template type's parameter count (`TYPE Box OF T` → 1),
+    /// recorded with the declaration: a use site must supply exactly that many
+    /// type arguments (`resolution::types::check_type_argument_count`).
+    template_arity: HashMap<String, usize>,
     /// Set while resolving a monomorph of a built-in package template
     /// (`HirFunction::internal_origin`): its locals are exempt from
     /// `SYMBOL_SHADOWS_TOP_LEVEL_BINDING` as its internal file's are.
@@ -427,6 +431,7 @@ impl<'a> Resolver<'a> {
             link_functions: HashMap::new(),
             package_exports: HashMap::new(),
             active_template_params: HashSet::new(),
+            template_arity: HashMap::new(),
             resolving_internal_origin: false,
             default_scope: None,
             top_level_bindings: HashMap::new(),
@@ -472,6 +477,19 @@ impl<'a> Resolver<'a> {
             }
         }
 
+        // The compiler-owned prelude's types (`Pair`, `Partition`). The prelude is
+        // merged after the user's files, so its declarations are named here, ahead
+        // of the walk, for a user declaration of one to be refused at its own line.
+        let prelude_types: HashSet<String> = hir
+            .files
+            .iter()
+            .filter(|file| file.path == crate::ast::BUILTIN_PRELUDE_PATH)
+            .flat_map(|file| &file.items)
+            .filter_map(|item| match item {
+                HirItem::Type(type_decl) => Some(type_decl.name.clone()),
+                _ => None,
+            })
+            .collect();
         for file in &hir.files {
             for item in &file.items {
                 match item {
@@ -497,14 +515,21 @@ impl<'a> Resolver<'a> {
                         self.insert_function(file, function);
                     }
                     HirItem::Type(type_decl) => {
-                        if self.insert_top_level(
+                        if self.insert_top_level_type(
                             file,
                             &type_decl.name,
                             type_decl.line,
                             type_decl.visibility,
+                            &prelude_types,
                         ) {
                             self.types
                                 .insert(crate::types::ParameterType::declared(&type_decl.name));
+                            if !type_decl.template_params.is_empty() {
+                                self.template_arity.insert(
+                                    type_decl.name.clone(),
+                                    type_decl.template_params.len(),
+                                );
+                            }
                             if type_decl.kind == TypeDeclKind::Enum && !file.internal {
                                 self.top_level_enums
                                     .entry(
@@ -519,11 +544,12 @@ impl<'a> Resolver<'a> {
                     // A native resource declaration introduces an opaque type at
                     // package scope (plan-link-update.md §5/§5a).
                     HirItem::Resource(resource) => {
-                        if self.insert_top_level(
+                        if self.insert_top_level_type(
                             file,
                             &resource.name,
                             resource.line,
                             resource.visibility,
+                            &prelude_types,
                         ) {
                             self.types
                                 .insert(crate::types::ParameterType::declared(&resource.name));
@@ -770,6 +796,41 @@ impl<'a> Resolver<'a> {
                 params,
                 return_type,
             });
+    }
+
+    /// [`insert_top_level`](Self::insert_top_level) for a type declaration (`TYPE`,
+    /// `UNION`, `ENUM`, `RESOURCE`). A name that is already a built-in type — a
+    /// bare [`BUILTIN_TYPES`] entry (`Integer`, `Error`, …), a built-in constructor
+    /// head (`List`, `Map`, `Thread`, …) or a compiler-owned prelude template
+    /// (`Pair`, `Partition`) — is `SYMBOL_DUPLICATE_TOP_LEVEL` at the declaration:
+    /// it would otherwise name two types at once. A package-qualified built-in
+    /// (`fs.File`) is reachable only qualified, so its bare leaf stays a user name.
+    fn insert_top_level_type(
+        &mut self,
+        file: &HirFile,
+        name: &str,
+        line: usize,
+        visibility: Visibility,
+        prelude_types: &HashSet<String>,
+    ) -> bool {
+        // Only a BARE entry: a package-qualified one (`net.Address`) is the
+        // built-in package's own declaration, made by its companion source.
+        let builtin = (!name.contains('.') && BUILTIN_TYPES.contains(&name))
+            || crate::types::BUILTIN_TYPE_CONSTRUCTORS.contains(&name)
+            || prelude_types.contains(name);
+        if builtin && file.path != crate::ast::BUILTIN_PRELUDE_PATH {
+            self.report(
+                "SYMBOL_DUPLICATE_TOP_LEVEL",
+                &format!(
+                    "Top-level type `{}` is already a built-in type.",
+                    crate::internal_name::display_name(name)
+                ),
+                file,
+                line,
+            );
+            return false;
+        }
+        self.insert_top_level(file, name, line, visibility)
     }
 
     fn insert_top_level(

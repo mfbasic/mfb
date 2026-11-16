@@ -53,8 +53,9 @@ component does not exist, `ErrAccessDenied` if a directory on the way may not be
 searched, and `ErrInvalidPath` if `path` cannot name an entry — a component
 after a file (`file/`, `file/.` and `file/..` included), a name the host cannot
 use or that is too long, a loop of symbolic links, or a resolved path longer
-than the host allows. Any other failure raises
-`ErrReadFailed`. `ErrOutOfMemory` means the program ran out of memory."#;
+than the host allows. A resolved path that is not valid UTF-8 (possible on
+Linux, whose file names are arbitrary bytes) raises `ErrEncoding`. Any other
+failure raises `ErrReadFailed`. `ErrOutOfMemory` means the program ran out of memory."#;
 const EX: &str = r#"Resolve a path to its real location. The file lives in a scratch directory
 under the temporary directory and is removed afterwards:
 
@@ -110,6 +111,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             errors: vec![
                 "ErrOutOfMemory",
                 "ErrAccessDenied",
+                "ErrEncoding",
                 "ErrInvalidArgument",
                 "ErrInvalidPath",
                 "ErrPathNotFound",

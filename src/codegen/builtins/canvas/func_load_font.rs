@@ -456,6 +456,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 errors: vec![
                     "ErrAccessDenied",
                     "ErrBadFontFile",
+                    "ErrEncoding",
                     "ErrInvalidArgument",
                     "ErrInvalidPath",
                     "ErrOutOfMemory",
@@ -486,6 +487,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 errors: vec![
                     "ErrAccessDenied",
                     "ErrBadFontFile",
+                    "ErrEncoding",
                     "ErrInvalidArgument",
                     "ErrInvalidPath",
                     "ErrNotFound",

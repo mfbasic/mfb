@@ -137,6 +137,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 // Raised by the group walk, as `canvas::present` raises them.
                 "ErrDepthExceeded",
                 "ErrCanvasParticleLifetime",
+                "ErrEncoding",
                 "ErrOutOfMemory",
                 "ErrOverflow",
             ],

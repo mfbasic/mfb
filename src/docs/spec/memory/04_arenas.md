@@ -461,7 +461,12 @@ every iteration, so every owning store of an entry — a `LET`/`MUT` bind, an as
 `RETURN`, a record field, a closure capture — makes its own copy: a fresh 16-byte block
 whose key and value words are copied as owning stores of `K` and `V` copy them (a scalar
 or resource word verbatim). Its owner frees the owned words as their own owners would,
-then the block. No store hands on the loop's slot. [[src/codegen/engine/value/builder_values/ownership.rs:needs_graph_copy]]
+then the block. No store hands on the loop's slot. The default an inline `TRAP` binds
+in its never-observed `$trap_valN` temp for an entry is the null word, as for a function
+value: an entry has no value to make up, and the owner drop skips a null slot. As built
+today, a `Result OF MapEntry …` is classified flat (`MapEntryOf` inherits the model-decided
+flatness), so the wrapper of a *successful* trapped call is freed shallow and the entry it
+returned is not freed. [[src/codegen/memory/value/builder_value_semantics/default_value.rs:lower_default_value]] [[src/codegen/engine/value/builder_values/ownership.rs:needs_graph_copy]]
 [[src/codegen/memory/arena/builder_arena_transfer/transfer.rs:copy_map_entry_to_current_arena]]
 [[src/codegen/cleanup/owned/builder_owned_cleanup/drain.rs:emit_map_entry_drop]]
 Both walkers allocate that stack at their first push, and `_mfb_rt_graph_stack_grow`

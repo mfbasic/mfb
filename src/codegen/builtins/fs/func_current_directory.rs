@@ -52,6 +52,8 @@ nothing.
 `ErrReadFailed` is raised when the working directory can no longer be reported:
 it has been deleted since the process entered it, or its absolute
 path is 4096 bytes or longer. The call never returns a partial or empty path.
+A working directory whose path is not valid UTF-8 (possible on Linux, whose file
+names are arbitrary bytes) raises `ErrEncoding`.
 `ErrOutOfMemory` means the program ran out of memory."#;
 const EX: &str = r#"Read and print the current working directory:
 
@@ -89,7 +91,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         implementations: vec![Implementation {
             params: vec![],
             return_type: ParameterType::String,
-            errors: vec!["ErrOutOfMemory", "ErrReadFailed"],
+            errors: vec!["ErrEncoding", "ErrOutOfMemory", "ErrReadFailed"],
             body: Body::abi_function(lower_fs_current_directory),
         }],
     });

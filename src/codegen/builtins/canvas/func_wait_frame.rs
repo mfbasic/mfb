@@ -87,7 +87,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         implementations: vec![Implementation {
             params: vec![],
             return_type: ParameterType::Nothing,
-            errors: vec!["ErrWrongMode", "ErrOutOfMemory"],
+            errors: vec!["ErrWrongMode", "ErrEncoding", "ErrOutOfMemory"],
             body: Body::mfb(BODY, "__canvas_waitFrame"),
         }],
     });

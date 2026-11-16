@@ -251,7 +251,7 @@ impl Resolver<'_> {
                 self.resolve_expression(file, pattern, line, imports, locals);
             }
             HirMatchPattern::Union { type_, .. } => {
-                self.resolve_type(file, type_, line, imports);
+                self.resolve_inferred_type(file, type_, line, imports);
             }
             HirMatchPattern::OneOf(patterns) => {
                 for pattern in patterns {
@@ -335,7 +335,7 @@ impl Resolver<'_> {
                 // `Error` is the error-model record, not a declared type; `Err`
                 // is an ordinary name like `Ok` (bug-945, bug-1562).
                 if !type_.is_named("Error") {
-                    self.resolve_type(file, type_, line, imports);
+                    self.resolve_inferred_type(file, type_, line, imports);
                 }
                 for argument in arguments {
                     self.resolve_expression(

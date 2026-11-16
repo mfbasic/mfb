@@ -337,6 +337,8 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             errors: vec![
                 "ErrWrongMode",
                 "ErrDepthExceeded",
+                // A malformed `MFB_CANVAS_*` knob value (`os::getEnvOr`).
+                "ErrEncoding",
                 // plan-150-A: a `canvas::ParticleSystem` whose `lifetime` is zero or
                 // less (`__canvas_groupSignature`).
                 "ErrCanvasParticleLifetime",

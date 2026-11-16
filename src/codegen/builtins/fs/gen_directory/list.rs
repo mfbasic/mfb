@@ -31,6 +31,7 @@ pub(crate) fn lower_fs_list_directory_helper(
     let open_error = format!("{symbol}_open_error");
     let second_open_error = format!("{symbol}_second_open_error");
     let alloc_error = format!("{symbol}_alloc_error");
+    let encoding_error = format!("{symbol}_encoding_error");
     let done = format!("{symbol}_done");
 
     let mut vregs = Vregs::new();
@@ -268,6 +269,14 @@ pub(crate) fn lower_fs_list_directory_helper(
         abi::add_registers(&scratch, &data_cursor, &namelen),
         abi::compare_registers(&scratch, &block_end),
         abi::branch_hi(&fill_done),
+        // The name is host bytes: one that is not UTF-8 fails the whole listing
+        // (validated here, at the copy, so a name added between the scans is
+        // checked too).
+        abi::move_register(abi::c_arg(0), nameptr),
+        abi::move_register(abi::c_arg(1), namelen),
+    ]);
+    emit_call_validate_utf8(symbol, &encoding_error, &mut instructions, &mut relocations);
+    instructions.extend([
         abi::move_immediate(&scratch, "Byte", &COLLECTION_ENTRY_FLAG_USED.to_string()),
         abi::store_u8(&scratch, &entry_cursor, COLLECTION_ENTRY_OFFSET_FLAGS),
         abi::store_u64(abi::ZERO, &entry_cursor, COLLECTION_ENTRY_OFFSET_KEY_OFFSET),
@@ -329,22 +338,43 @@ pub(crate) fn lower_fs_list_directory_helper(
         abi::move_register(RESULT_VALUE_REGISTER, &collection),
         abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
         abi::branch(&done),
+        // A name that is not UTF-8: close the second scan, hand the List to the
+        // release at `done` at its pass-1 size, and raise `ErrEncoding`.
+        abi::label(&encoding_error),
+        abi::move_register(abi::return_register(), dir),
+    ]);
+    platform.emit_closedir(
+        symbol,
+        platform_imports,
+        &mut instructions,
+        &mut relocations,
+    )?;
+    emit_abandon_list(
+        collection,
+        count,
+        data_len,
+        abandoned,
+        abandoned_size,
+        &mut instructions,
+    );
+    raise_error_into(symbol, "ErrEncoding", &mut instructions, &mut relocations);
+    instructions.extend([
+        abi::branch(&done),
         // bug-696: the directory went away between the two scans, after the List
         // was allocated. Hand it to the release at `done` — at its pass-1 size —
         // and report the open error. No call here, so `errno` is still the
         // failed open's.
         abi::label(&second_open_error),
-        abi::move_register(&abandoned, &collection),
-        abi::move_immediate(
-            &abandoned_size,
-            "Integer",
-            &COLLECTION_ENTRY_SIZE.to_string(),
-        ),
-        abi::multiply_registers(&abandoned_size, &count, &abandoned_size),
-        abi::add_registers(&abandoned_size, &abandoned_size, &data_len),
-        abi::add_immediate(&abandoned_size, &abandoned_size, COLLECTION_HEADER_SIZE),
-        abi::label(&open_error),
     ]);
+    emit_abandon_list(
+        collection,
+        count,
+        data_len,
+        abandoned,
+        abandoned_size,
+        &mut instructions,
+    );
+    instructions.push(abi::label(&open_error));
     let errno_reg = vregs.next();
     platform.emit_errno(
         symbol,
@@ -392,4 +422,29 @@ pub(crate) fn lower_fs_list_directory_helper(
     );
     instructions.push(abi::return_());
     Ok((instructions, relocations, 0))
+}
+
+/// bug-696: hand the pass-1 `List` to the scratch release at `done`, at its pass-1
+/// size (`HEADER + count * ENTRY_SIZE + data_len`), for a path that fails after the
+/// List was allocated.
+fn emit_abandon_list(
+    collection: impl Into<Reg>,
+    count: impl Into<Reg>,
+    data_len: impl Into<Reg>,
+    abandoned: impl Into<Reg>,
+    abandoned_size: impl Into<Reg>,
+    instructions: &mut Vec<CodeInstruction>,
+) {
+    let (abandoned, abandoned_size): (Reg, Reg) = (abandoned.into(), abandoned_size.into());
+    instructions.extend([
+        abi::move_register(abandoned, collection),
+        abi::move_immediate(
+            abandoned_size,
+            "Integer",
+            &COLLECTION_ENTRY_SIZE.to_string(),
+        ),
+        abi::multiply_registers(abandoned_size, count, abandoned_size),
+        abi::add_registers(abandoned_size, abandoned_size, data_len),
+        abi::add_immediate(abandoned_size, abandoned_size, COLLECTION_HEADER_SIZE),
+    ]);
 }

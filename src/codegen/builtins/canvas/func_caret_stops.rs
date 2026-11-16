@@ -224,7 +224,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     default: DefaultValue::None,
                 }),
                 return_type: stops.clone(),
-                errors: vec!["ErrResourceClosed", "ErrOutOfMemory"],
+                errors: vec!["ErrEncoding", "ErrResourceClosed", "ErrOutOfMemory"],
                 body: Body::mfb(CARET_STOPS, "__canvas_caretStops"),
             },
             Implementation {
@@ -239,7 +239,12 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                     default: DefaultValue::None,
                 }),
                 return_type: stops,
-                errors: vec!["ErrInvalidArgument", "ErrResourceClosed", "ErrOutOfMemory"],
+                errors: vec![
+                    "ErrEncoding",
+                    "ErrInvalidArgument",
+                    "ErrResourceClosed",
+                    "ErrOutOfMemory",
+                ],
                 body: Body::mfb(CARET_STOPS_FONTS, "__canvas_caretStopsFonts"),
             },
         ],

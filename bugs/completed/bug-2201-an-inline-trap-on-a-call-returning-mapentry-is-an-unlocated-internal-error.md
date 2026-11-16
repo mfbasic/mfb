@@ -10,7 +10,7 @@ Effort: small (<1h)
 Severity: MED
 Class: Compiler (internal error on a valid program)
 
-Status: Open
+Status: Fixed (phase 36, agent B)
 Regression Test: (proposed) a runtime test: the program below prints `H trapped` and exits 0, with a balanced `--debug` arena
 
 Found by: bug-2060 probe matrix (bs53 agent A, 2026-11-16); reproduced with the main-tree
@@ -50,3 +50,24 @@ The inline-`TRAP` desugar binds `$trap_valN` with a typed default on the error p
 native default-value materializer has no arm for `MapEntryOf` (a `MapEntry` has no zero
 value). The binding's slot needs a null word (as an owned pointer value), not a default
 constructed entry.
+
+## Fix (phase 36, agent B)
+
+Traced: the hypothesis holds. The message comes from the record fallback of
+`codegen/memory/value/builder_value_semantics/default_value.rs:lower_default_value_inner` (no arm
+matched `MapEntryOf`; it is neither a collection nor a record), reached from the desugar's
+`bind MUT $trap_val1 : MapEntry OF String TO Integer` (`-nir` of the doc's program). The fix is the
+Cause note's: `MapEntryOf` joins the `Func` arm's null word. The null slot is the one
+`emit_map_entry_drop` skips, and the `RECOVER` value / handler divergence supersedes it.
+
+Regression: `tests/runtime/rt_inline_trap_map_entry.rs` (the doc's program, a successful call, and a
+success/failure loop, each at `-O0` and `-O2` under `--debug`). RED (build failed, all six) before the
+fix; GREEN after: exact output and no double free everywhere, and the doc's trapped program is
+balanced (`alloc_calls = free_calls`, `live_bytes 0`).
+
+Found and filed, not fixed: bug-2251 — a SUCCESSFUL trapped call leaks the returned entry (64 B per
+call), because `Result OF MapEntry` is classified flat and its wrapper is freed shallow; same root as
+bug-2200 (decide with 1974). The test pins those two cases as not yet balanced.
+
+Spec: `mfb spec memory arenas` (the MapEntry ownership paragraph). Goldens expected to move: none
+(no existing fixture traps a `MapEntry`-returning call: such a program did not build).

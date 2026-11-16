@@ -1,0 +1,44 @@
+$ mfb build -ast -ir tests/syntax/scope/builtin-type-name-redeclared-invalid
+   2 | ' its own line: a primitive, the built-in Error record, a built-in collection
+   3 | ' constructor, a compiler-owned prelude template, and a native resource.
+   4 | TYPE Integer
+     | ^
+tests/syntax/scope/builtin-type-name-redeclared-invalid/src/main.mfb:4 error[2-201-0010 SYMBOL_DUPLICATE_TOP_LEVEL]: top-level symbol is declared more than once
+               Top-level type `Integer` is already a built-in type.
+   6 | END TYPE
+   7 | 
+   8 | ENUM Float
+     | ^
+tests/syntax/scope/builtin-type-name-redeclared-invalid/src/main.mfb:8 error[2-201-0010 SYMBOL_DUPLICATE_TOP_LEVEL]: top-level symbol is declared more than once
+               Top-level type `Float` is already a built-in type.
+  15 | END TYPE
+  16 | 
+  17 | UNION Map
+     | ^
+tests/syntax/scope/builtin-type-name-redeclared-invalid/src/main.mfb:17 error[2-201-0010 SYMBOL_DUPLICATE_TOP_LEVEL]: top-level symbol is declared more than once
+               Top-level type `Map` is already a built-in type.
+  19 | END UNION
+  20 | 
+  21 | TYPE Error
+     | ^
+tests/syntax/scope/builtin-type-name-redeclared-invalid/src/main.mfb:21 error[2-201-0010 SYMBOL_DUPLICATE_TOP_LEVEL]: top-level symbol is declared more than once
+               Top-level type `Error` is already a built-in type.
+  23 | END TYPE
+  24 | 
+  25 | TYPE Pair
+     | ^
+tests/syntax/scope/builtin-type-name-redeclared-invalid/src/main.mfb:25 error[2-201-0010 SYMBOL_DUPLICATE_TOP_LEVEL]: top-level symbol is declared more than once
+               Top-level type `Pair` is already a built-in type.
+  27 | END TYPE
+  28 | 
+  29 | RESOURCE Byte CLOSE BY demoLink::release
+     | ^
+tests/syntax/scope/builtin-type-name-redeclared-invalid/src/main.mfb:29 error[2-201-0010 SYMBOL_DUPLICATE_TOP_LEVEL]: top-level symbol is declared more than once
+               Top-level type `Byte` is already a built-in type.
+  29 | RESOURCE Byte CLOSE BY demoLink::release
+  30 | LINK "demo" AS demoLink
+  31 |   FUNC release(h AS Byte) AS Nothing
+     | ^
+tests/syntax/scope/builtin-type-name-redeclared-invalid/src/main.mfb:31 error[2-203-0091 RESOURCE_CLOSE_SIGNATURE]: a close op must consume exactly one parameter of its resource
+               Close op `demoLink.release` for resource `Byte` must take exactly one parameter, of type `Byte`.
+[exit 1]

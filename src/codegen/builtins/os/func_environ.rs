@@ -9,7 +9,9 @@ use crate::codegen::engine::builder::*;
 use crate::codegen::engine::types::*;
 use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
+use crate::codegen::memory::data::raise_error_into;
 use crate::codegen::registry::{AbiCtx, Body, Implementation, RegistryFunction, RegistryPackage};
+use crate::codegen::string::validate::emit_call_validate_utf8;
 use crate::target::shared::abi;
 use crate::types::ParameterType;
 
@@ -42,6 +44,7 @@ pub(crate) fn lower_environ(
     let val_copy_loop = format!("{symbol}_val_copy_loop");
     let val_copy_done = format!("{symbol}_val_copy_done");
     let alloc_error = format!("{symbol}_alloc_error");
+    let encoding_error = format!("{symbol}_encoding_error");
     let done = format!("{symbol}_done");
     let mut vregs = Vregs::new();
     let envp = vregs.next();
@@ -104,6 +107,20 @@ pub(crate) fn lower_environ(
         abi::add_immediate(&scan, &scan, 1),
         abi::branch(&count_scan),
         abi::label(&count_scan_done),
+        // The whole `NAME=VALUE` entry is validated: `=` is ASCII, so the entry is
+        // well-formed UTF-8 exactly when both its key and its value are. One bad
+        // entry fails the snapshot before anything is allocated.
+        abi::subtract_registers(scratch, scan, entry_ptr),
+        abi::move_register(abi::c_arg(0), entry_ptr),
+        abi::move_register(abi::c_arg(1), scratch),
+    ]);
+    emit_call_validate_utf8(
+        &symbol,
+        &encoding_error,
+        &mut instructions,
+        &mut relocations,
+    );
+    instructions.extend([
         abi::add_immediate(&count, &count, 1),
         abi::add_immediate(&cursor, &cursor, 8),
         abi::branch(&count_loop),
@@ -232,8 +249,10 @@ pub(crate) fn lower_environ(
         abi::move_register(RESULT_VALUE_REGISTER, &collection),
         abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
         abi::branch(&done),
-        abi::label(&alloc_error),
+        abi::label(&encoding_error),
     ]);
+    raise_error_into(&symbol, "ErrEncoding", &mut instructions, &mut relocations);
+    instructions.extend([abi::branch(&done), abi::label(&alloc_error)]);
     push_alloc_error(&symbol, &mut instructions, &mut relocations);
     instructions.push(abi::label(&done));
     if ctx.platform.family() == PlatformFamily::Windows {
@@ -284,7 +303,10 @@ is unordered, like any `Map`. On the rare host that lists a name twice, the map
 retains one entry for that key.
 
 `os::environ` is **not pure**: its result depends on host and prior-`setEnv`
-state. It reads process state only and has no side effects. `ErrOutOfMemory` means the program ran out of memory."#;
+state. It reads process state only and has no side effects. If any entry's name or
+value is not valid UTF-8, `os::environ` raises `ErrEncoding` for the whole snapshot
+rather than constructing an invalid `String`, as `os::args` does for its list.
+`ErrOutOfMemory` means the program ran out of memory."#;
 const EX: &str = r#"Read a value out of the environment snapshot:
 
 ```
@@ -309,7 +331,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         implementations: vec![Implementation {
             params: vec![],
             return_type: ParameterType::map_of(ParameterType::String, ParameterType::String),
-            errors: vec!["ErrOutOfMemory"],
+            errors: vec!["ErrEncoding", "ErrOutOfMemory"],
             body: Body::abi_function(lower_environ),
         }],
     });

@@ -64,6 +64,9 @@ the directory cannot be opened the error says why: `ErrPathNotFound` if `path`
 does not exist, `ErrAccessDenied` if it may not be read, and `ErrInvalidPath` if
 `path` cannot name a directory — it names a file, a name in it is too long, a file
 is used as a directory, or a symlink in it loops back on itself. Any other refusal raises `ErrReadFailed`.
+If any entry name is not valid UTF-8 (possible on Linux, whose file names are
+arbitrary bytes), the whole call raises `ErrEncoding` rather than constructing an
+invalid `String`.
 `ErrOutOfMemory` means the program ran out of memory.
 
 Guard the call with `fs::directoryExists`, and build each entry's full path with
@@ -124,6 +127,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             errors: vec![
                 "ErrOutOfMemory",
                 "ErrAccessDenied",
+                "ErrEncoding",
                 "ErrInvalidArgument",
                 "ErrInvalidPath",
                 "ErrPathNotFound",

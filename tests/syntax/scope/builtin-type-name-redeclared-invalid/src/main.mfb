@@ -1,0 +1,46 @@
+' A top-level TYPE, UNION, ENUM or RESOURCE named like a built-in type is refused at
+' its own line: a primitive, the built-in Error record, a built-in collection
+' constructor, a compiler-owned prelude template, and a native resource.
+TYPE Integer
+  a AS String
+END TYPE
+
+ENUM Float
+  A
+  B
+END ENUM
+
+TYPE Leaf
+  n AS Integer
+END TYPE
+
+UNION Map
+  Leaf
+END UNION
+
+TYPE Error
+  a AS Integer
+END TYPE
+
+TYPE Pair
+  a AS Integer
+END TYPE
+
+RESOURCE Byte CLOSE BY demoLink::release
+LINK "demo" AS demoLink
+  FUNC release(h AS Byte) AS Nothing
+    SYMBOL "demo_release"
+    ABI (h CPtr) AS status CInt32
+    SUCCESS_ON status = 0
+  END FUNC
+END LINK
+
+' A package-qualified built-in's bare leaf stays an ordinary name.
+TYPE File
+  path AS String
+END TYPE
+
+FUNC main() AS Integer
+  LET f = File["x"]
+  RETURN len(f.path)
+END FUNC
