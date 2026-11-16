@@ -29,6 +29,7 @@ FUNC __http_frameAdvance(st AS __http_FrameState, raw AS List OF Byte) AS __http
   MUT headEnd AS Integer = st.headEnd
   MUT framing AS Integer = st.framing
   MUT cursor AS Integer = st.cursor
+  MUT expectContinue AS Boolean = st.expectContinue
   IF headEnd < 0 THEN
     headEnd = __http_indexOfBytes(raw, strings::toBytes("\r\n\r\n"), st.scanFrom)
     ' The line walk covers every line the head holds so far: up to the last
@@ -81,13 +82,24 @@ FUNC __http_frameAdvance(st AS __http_FrameState, raw AS List OF Byte) AS __http
       RETURN WITH st { status := 400, complete := TRUE }
     END IF
     MUT headErr AS Integer = 0
-    framing = __http_requestFraming(__http_requestHeaderMap(headStr)) TRAP(e)
+    MUT headers AS Map OF String TO String = Map OF String TO String {}
+    headers = __http_requestHeaderMap(headStr) TRAP(e)
       headErr = e.code
-      RECOVER 0
+      RECOVER Map OF String TO String {}
     END TRAP
+    IF headErr = 0 THEN
+      framing = __http_requestFraming(headers) TRAP(e)
+        headErr = e.code
+        RECOVER 0
+      END TRAP
+    END IF
     IF headErr <> 0 THEN
       RETURN WITH st { status := 400, complete := TRUE }
     END IF
+    ' bug-1822: RFC 9110 §10.1.1 -- the one expectation defined, compared
+    ' case-insensitively, read from the same strict header map the request
+    ' is framed by. The read loop acts on it only while the body is outstanding.
+    expectContinue = strings::lower(collections::getOr(headers, "expect", "")) = "100-continue"
     cursor = headEnd + 4
     IF framing > __HTTP_MAX_REQUEST - cursor THEN
       RETURN WITH st { status := 413, complete := TRUE }
@@ -111,7 +123,7 @@ FUNC __http_frameAdvance(st AS __http_FrameState, raw AS List OF Byte) AS __http
   ELSE
     complete = total >= cursor + framing
   END IF
-  RETURN __http_FrameState[0, complete, st.scanFrom, headEnd, framing, cursor, st.lineStart, st.fields]
+  RETURN __http_FrameState[0, complete, st.scanFrom, headEnd, framing, cursor, st.lineStart, st.fields, expectContinue]
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

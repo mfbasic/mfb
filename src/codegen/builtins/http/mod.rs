@@ -57,15 +57,16 @@ mod helper_dechunk_bytes;
 mod helper_decode_body;
 mod helper_default_port;
 mod helper_dispatch;
-mod helper_disposition_param;
 mod helper_empty_request;
 mod helper_ext_content_type;
+mod helper_final_head_start;
 mod helper_frame_advance;
 mod helper_frame_complete;
 mod helper_frame_start;
 mod helper_framing_length;
 mod helper_has_control_bytes;
 mod helper_has_field_control_bytes;
+mod helper_head_text;
 mod helper_header_map_from_head;
 mod helper_header_value;
 mod helper_hex_to_int;
@@ -77,10 +78,11 @@ mod helper_is_extra_header;
 mod helper_is_hex_digit_char;
 mod helper_last_index_of;
 mod helper_limits;
+mod helper_line_text;
 mod helper_linger_net;
 mod helper_linger_tls;
 mod helper_match_path;
-mod helper_multipart_boundary;
+mod helper_mime_param;
 mod helper_normalize_method;
 mod helper_normalize_path;
 mod helper_parse_multipart;
@@ -491,6 +493,13 @@ pub(crate) fn register(r: &mut Registry) {
                 ty: ParameterType::Integer,
                 description: "",
             },
+            // bug-1822: the complete head carries `Expect: 100-continue`, so the
+            // read loop answers `100 Continue` once while the body is outstanding.
+            RecordProp {
+                name: "expectContinue",
+                ty: ParameterType::Boolean,
+                description: "",
+            },
         ],
     });
     // bug-507: one connection's read outcome — the bytes and the 4xx to answer
@@ -509,6 +518,26 @@ pub(crate) fn register(r: &mut Registry) {
             RecordProp {
                 name: "status",
                 ty: ParameterType::Integer,
+                description: "",
+            },
+        ],
+    });
+    // bug-1664: a served response and the request method it answers, so the
+    // writer can ask `__http_bodylessResponse` (a reply to HEAD has no body).
+    // `method` is "" when no request was parsed (a 400/408/413/431/500).
+    pkg.add_record(RegistryRecord {
+        name: "__http_Served",
+        export: false,
+        description: "",
+        props: vec![
+            RecordProp {
+                name: "resp",
+                ty: ParameterType::named(RESPONSE_TYPE),
+                description: "",
+            },
+            RecordProp {
+                name: "method",
+                ty: ParameterType::String,
                 description: "",
             },
         ],
@@ -576,11 +605,14 @@ pub(crate) fn register(r: &mut Registry) {
     helper_byte_slice::register(&mut pkg);
     helper_last_index_of::register(&mut pkg);
     helper_bytes_to_text::register(&mut pkg);
+    helper_line_text::register(&mut pkg);
+    helper_head_text::register(&mut pkg);
     helper_header_map_from_head::register(&mut pkg);
     helper_request_header_map::register(&mut pkg);
     helper_framing_length::register(&mut pkg);
     helper_request_framing::register(&mut pkg);
     helper_status_of_head::register(&mut pkg);
+    helper_final_head_start::register(&mut pkg);
     helper_frame_complete::register(&mut pkg);
     helper_chunked_scan::register(&mut pkg);
     helper_chunked_complete::register(&mut pkg);
@@ -591,8 +623,7 @@ pub(crate) fn register(r: &mut Registry) {
     helper_linger_net::register(&mut pkg);
     helper_linger_tls::register(&mut pkg);
     helper_dechunk_bytes::register(&mut pkg);
-    helper_multipart_boundary::register(&mut pkg);
-    helper_disposition_param::register(&mut pkg);
+    helper_mime_param::register(&mut pkg);
     helper_part_header::register(&mut pkg);
     helper_add_part::register(&mut pkg);
     helper_parse_multipart::register(&mut pkg);

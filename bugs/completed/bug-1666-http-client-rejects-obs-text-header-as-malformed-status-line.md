@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid response rejected, misleading error)
 
-Status: Open
-Regression Test: tests/rt-behavior/http/http-client-obs-text-header-valid (suggested)
+Status: Fixed (bug-staging-52, agent B)
+Regression Test: tests/net/rt_http_client_obs_text_header.rs (raw-socket peers: Latin-1 value in one write; head then body in two writes through the drive; a UTF-8 line next to a Latin-1 line; a Latin-1 byte inside a skipped `103` head)
 Found by: bug hunt 2026-11-11 (I)
 
 RFC 9110 §5.5 allows `obs-text` (bytes 0x80–0xFF) in a field value, and real servers send
@@ -58,3 +58,48 @@ on `headStr = ""`, so the read stops at the head even when a body is still comin
 - The repro returns `200`, body `hello`, and a defined value for `x-name`; the spec states how
   a non-UTF-8 header byte is represented.
 - `__http_frameComplete` frames such a response by its `Content-Length` like any other.
+
+## Resolution
+
+Cause note confirmed: `__http_bytesToText` returned `""` for the whole head and
+`__http_frameComplete`'s `headStr = ""` shortcut reported the frame complete at the head, so even
+a body still in flight was cut off (the drive row failed the same way, `77050003`).
+
+The client's response head is now decoded LINE BY LINE by `__http_headText`
+(`src/codegen/builtins/http/helper_head_text.rs`), each line by `__http_lineText`
+(`helper_line_text.rs`): a line that is valid UTF-8 decodes as UTF-8 (unchanged); any other line
+decodes as ISO-8859-1, each byte `0x00..0xFF` the scalar `U+0000..U+00FF`. That is the defined
+value: the doc's lossless Latin-1 reading (browsers, Node), applied only to the line that holds
+the byte, so the doc's UTF-8 contrast (`caf\xc3\xa9` → `café`) is unchanged and `caf\xe9` also
+reads `café` (U+00E9). `__http_frameComplete`, `__http_finalHeadStart` (bug-1661's walk) and
+`__http_parseResponse` all use it; the head end was and is found on bytes. Deleted: the
+`headStr = ""` completion shortcut (with the per-line decode a non-empty head never decodes to
+`""`; an empty head now waits for the close and fails in the parse like any malformed one).
+
+The server's request-head decode (`__http_frameAdvance`, strict, a non-UTF-8 head is a `400`) is
+not touched. Its multipart sibling, which silently drops a part whose head holds a non-UTF-8
+byte, is filed as bug-2190 (measured there).
+
+Docs: `mfb spec stdlib http` §Response Parsing states the decode; `mfb man http read` says a
+non-UTF-8 header value reads as Latin-1, one character per byte.
+
+Tests: `cargo test --release --test rt_http_client_obs_text_header` RED at the bug-1664 commit
+(4/4 `err 77050003 malformed status line`), GREEN with the fix (4/4);
+`rt_http_client_interim_response` re-run by name, 4/4 GREEN (the walk now decodes with the new
+helper). `scripts/test-fast.sh --test rt_http_client_obs_text_header --artifact http`:
+fmt/check/build/skips/release-mfb ok, the binary 4/4 ok; `tests` red only on the 5 `build_replay`
+shards (the 6 fixtures below), `artifact-http` red only on the 6 `http_codegen_cover_rt` goldens
+below (6840 other unit tests pass).
+
+### Expected golden moves (coordinator regenerates)
+
+Every http-importing program's `.ir` and the http `.ncode` sums: two new helpers
+(`#http_headText`, `#http_lineText`), the decode call in `#http_frameComplete`,
+`#http_finalHeadStart` and `#http_parseResponse`, the deleted `headStr = ""` branch, and shifted
+embedded-source line constants (edited comments). Same set as bug-1661:
+
+- `.ir`: `byte-identity/http/http_codegen_cover_rt`, `rt-behavior/http/func_http_response_valid`,
+  `rt-behavior/http/http-tcp-transport-rt`, `rt-behavior/packages/http-process-coexist-rt`,
+  `syntax/http/http_async_stream_valid`, `syntax/resources/resource-state-qualified-import-valid`,
+  `syntax/threads/func_thread_start_self_http_fanout`.
+- `.ncodesum`: `byte-identity/http/http_codegen_cover_rt` on all five targets.

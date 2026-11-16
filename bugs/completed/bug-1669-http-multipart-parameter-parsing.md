@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness
 
-Status: Open
-Regression Test: tests/rt-behavior/http/http_server_loopback (suggested: three multipart POSTs, one per defect)
+Status: Fixed (bug-staging-52, agent B)
+Regression Test: tests/net/rt_http_multipart_params.rs (raw multipart POSTs: the doc's three rows plus a quoted-pair escape, `name` never matching `filename`, and the quoted-`boundary` contrast)
 Found by: bug hunt 2026-11-11 (I)
 
 `http::Request.parts` is built from a `multipart/form-data` body with string splitting that
@@ -65,3 +65,41 @@ Contrast (correct): `curl -F a=1 -F file=@f.bin;type=application/x-foo` →
 
 - One small MIME-parameter parser used by both helpers; the three rows produce the expected
   values; the curl contrast is unchanged.
+
+## Resolution
+
+Cause note confirmed. One parser, `__http_mimeParam(header, param)`
+(`src/codegen/builtins/http/helper_mime_param.rs`), walks the field value after its leading
+type: `;`-separated `name=value` parameters, the value a token (trimmed) or a quoted-string
+(runs to its closing `"`, so `;` inside is data; quotes removed; a `\`-escaped character taken
+literally). The name matches `param` case-insensitively and whole; the first match wins; an
+absent parameter is `""` (as before). `__http_addPart` asks it for `name`/`filename`, and
+`__http_parseRequest` for `boundary`. Deleted: `__http_dispositionParam` and
+`__http_multipartBoundary` (`grep -rn 'dispositionParam\|multipartBoundary' src` finds nothing
+left; neither was cited by the spec).
+
+Docs: `mfb spec stdlib http` (the request-parsing paragraph) states the parameter syntax;
+`mfb man http handleRequest` (Parsing) says names match in any letter case and a quoted value
+is taken whole.
+
+Tests: `cargo test --release --test rt_http_multipart_params` RED at the bug-1666 commit (first
+row: `parts=a(fn="x,ct=,len=2);`), GREEN with the fix (all 7 rows).
+`scripts/test-fast.sh --test rt_http_multipart_params --artifact http`: fmt/check/build/skips/
+release-mfb ok, the binary ok; `tests` red only on the 5 `build_replay` shards (the 6 fixtures
+below), `artifact-http` red only on the 6 `http_codegen_cover_rt` goldens below (6840 other unit
+tests pass). After that run the test's server loop was changed to stop on a `/stop` request
+instead of counting calls (bug-1141: a foreign local connection can take a call), and the binary
+was re-run by name, GREEN.
+
+### Expected golden moves (coordinator regenerates)
+
+Every http-importing program's `.ir` and the http `.ncode` sums: a new helper
+(`#http_mimeParam`), two deleted ones (`#http_dispositionParam`, `#http_multipartBoundary`), the
+call sites in `#http_addPart` and `#http_parseRequest`, and shifted embedded-source line
+constants. Same set as bug-1661:
+
+- `.ir`: `byte-identity/http/http_codegen_cover_rt`, `rt-behavior/http/func_http_response_valid`,
+  `rt-behavior/http/http-tcp-transport-rt`, `rt-behavior/packages/http-process-coexist-rt`,
+  `syntax/http/http_async_stream_valid`, `syntax/resources/resource-state-qualified-import-valid`,
+  `syntax/threads/func_thread_start_self_http_fanout`.
+- `.ncodesum`: `byte-identity/http/http_codegen_cover_rt` on all five targets.

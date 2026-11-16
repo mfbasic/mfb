@@ -69,7 +69,7 @@ r#"FUNC __http_parseRequest(raw AS List OF Byte) AS Request
   MUT parts AS Map OF String TO RequestPart = Map OF String TO RequestPart {}
   LET ctype AS String = strings::lower(collections::getOr(headers, "content-type", ""))
   IF strings::contains(ctype, "multipart/form-data") THEN
-    LET boundary AS String = __http_multipartBoundary(collections::getOr(headers, "content-type", ""))
+    LET boundary AS String = __http_mimeParam(collections::getOr(headers, "content-type", ""), "boundary")
     IF boundary <> "" THEN
       parts = __http_parseMultipart(boundary, body)
     END IF

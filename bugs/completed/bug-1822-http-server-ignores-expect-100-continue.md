@@ -10,9 +10,9 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (HTTP/1.1 MUST violated; interoperability latency)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/http/http-server-expect-100-continue-rt — raw tcp client sends a POST head with `Expect: 100-continue` and `Content-Length: 5`, waits for `HTTP/1.1 100 Continue\r\n\r\n` (bounded), then sends the body and checks the 200
+Regression Test: tests/net/rt_http_server_expect_continue.rs (plain TCP: Content-Length and chunked bodies with the expectation, a body sent with its head, no expectation, no body; TLS through a Python `ssl` client: with and without the expectation)
 
+Status: Fixed (bug-staging-52, agent B)
 Found by: bug hunt 2026-11-11 (Q)
 
 `mfb man http handleRequest` describes an HTTP/1.1 server that "reads one HTTP/1.1 request"
@@ -177,3 +177,46 @@ Commit: —
 Risk is confined to the server's framing loop (one extra write at one point); everything
 after the head is unchanged. The measured cost today is one full second per request for the
 most common HTTP client.
+
+## Resolution
+
+Cause note confirmed. The point "head complete, body not" now exists in the server read loop:
+`__http_frameAdvance` already parses the head once, when its terminator arrives, with the strict
+`__http_requestHeaderMap`; it now keeps that map and records in a new `__http_FrameState` field,
+`expectContinue`, whether `expect` equals `100-continue` (case-insensitive; the map already trims
+values). `__http_readRequestNet` and `__http_readRequestTls` then, after a read whose frame is
+neither failed (`status`), nor `complete`, nor past the whole-request deadline, write
+`HTTP/1.1 100 Continue\r\n\r\n` once (`continued` flag) and keep reading. So: a body that
+arrived with its head, `Content-Length: 0`, or a request over a cap (413/431 are decided at head
+time, before `complete`/`expectContinue` are consulted) gets no `100`; the deadlines are not reset;
+a failed `100` write is ignored (the next read sees the peer). No second parser: the expectation
+is read from the map that frames the request. Chunked bodies get the `100` too (the doc's open
+decision, recommended yes; RFC 9110 does not distinguish). This is the one interim response the
+server writes; bug-1664's `1xx`-is-not-final rule applies to handler responses only.
+
+Docs: `mfb man http handleRequest` (Reading) and `mfb spec stdlib http` (after the deadline/caps
+paragraph).
+
+Tests: `cargo test --release --test rt_http_server_expect_continue` RED at the bug-1669 commit
+(both: `left: ""`, `right: "HTTP/1.1 100 Continue\r\n\r\n"`, no 100 within 2 s), GREEN with
+the fix (2/2). Runtime proof, the doc's curl row (`curl 8.7.1`, server built from the same
+compiler, `/tmp/bs52b-p1822`): `curl -X POST --data 'hello world'` `time=0.000471`;
+`curl -X POST -H 'Expect: 100-continue' --data 'hello world'` `time=0.000389` (was `1.004471`). `scripts/test-fast.sh --test rt_http_server_expect_continue --test
+rt_http_server_bodyless_responses --test rt_http_multipart_params --artifact http`:
+fmt/check/build/skips/release-mfb ok, all three binaries ok; `tests` red only on the 5
+`build_replay` shards (the 6 fixtures below), `artifact-http` red only on the 6
+`http_codegen_cover_rt` goldens below (6840 other unit tests pass).
+
+### Expected golden moves (coordinator regenerates)
+
+Every http-importing program's `.ir` and the http `.ncode` sums: the `__http_FrameState` record
+gains a ninth field (`expectContinue`), so `#http_frameStart`, `#http_frameAdvance` (the kept
+header map, the expectation, the final constructor and every `WITH st` copy) and both read loops
+(`continued`, the new `ELSEIF` arm and its write) change, plus shifted embedded-source line
+constants. Same set as bug-1661:
+
+- `.ir`: `byte-identity/http/http_codegen_cover_rt`, `rt-behavior/http/func_http_response_valid`,
+  `rt-behavior/http/http-tcp-transport-rt`, `rt-behavior/packages/http-process-coexist-rt`,
+  `syntax/http/http_async_stream_valid`, `syntax/resources/resource-state-qualified-import-valid`,
+  `syntax/threads/func_thread_start_self_http_fanout`.
+- `.ncodesum`: `byte-identity/http/http_codegen_cover_rt` on all five targets.

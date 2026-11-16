@@ -109,7 +109,7 @@ separator) uses it.
 ## Response Parsing
 
 A response is parsed only once it is complete (RFC 9112 §8). The client has one
-completion predicate, `frameComplete(raw, method, closed)`: the head must be
+completion predicate, `frameComplete(raw, method, closed)`: the final head must be
 terminated by `CRLF CRLF`, and then the response is complete when it is
 bodyless, when a `chunked` body has reached its last chunk, when a
 `Content-Length: N` body has `N` bytes, or — for a close-delimited body, which
@@ -124,15 +124,45 @@ success.
 
 [[src/codegen/builtins/http/helper_frame_complete.rs:__http_frameComplete]] [[src/codegen/builtins/http/func_finish.rs:__http_finish]]
 
-The complete byte stream is split at the first `CRLF CRLF` into a head section
+### Interim responses
+
+A server may send any number of `1xx` interim responses before the final one
+(RFC 9110 §15.2). Both `frameComplete` and the parse start from the same walk,
+`finalHeadStart(raw)`: while the head at the current offset is terminated by
+`CRLF CRLF` and its status is in `100..199` and is not `101`, the walk moves past
+that `CRLF CRLF` (an interim response has no body, RFC 9112 §6.3 rule 1). It stops
+at the first head that is not interim, or at a head whose `CRLF CRLF` has not
+arrived, so an interim head alone is never a complete response, and the interim
+heads' status, reason and header fields never reach the `Response`. The status is
+read by `statusOfHead`, which never raises; an unparseable status line ends the
+walk, and the parse then reports it (`77050003`). `101 Switching Protocols` is
+final: HTTP/1.1 ends on the connection after it, so it is returned as the response
+with an empty body and nothing after its head is read as HTTP.
+
+[[src/codegen/builtins/http/helper_final_head_start.rs:__http_finalHeadStart]] [[src/codegen/builtins/http/helper_status_of_head.rs:__http_statusOfHead]] [[src/codegen/builtins/http/helper_parse_response.rs:__http_parseResponse]]
+
+The bytes from the final head on are split at its `CRLF CRLF` into a head section
 and a body section.
 
 ```text
-raw            = head-section  CRLF CRLF  body-section
+raw            = *interim-response  head-section  CRLF CRLF  body-section
+interim-response = head-section  CRLF CRLF   ; status 100..199 except 101
 head-section   = status-line  *( CRLF header-line )
 status-line    = "HTTP/" version SP status [ SP reason ]
 header-line    = field-name ":" field-value
 ```
+
+The head section is bytes until it is decoded, and it is decoded line by line
+(each `CRLF`-separated line on its own): a line that is valid UTF-8 decodes as
+UTF-8, and any other line decodes as ISO-8859-1, each byte `0x00..0xFF` becoming
+the scalar `U+0000..U+00FF`. So a field value carrying RFC 9110 §5.5 `obs-text`
+(`0x80..0xFF`, e.g. Latin-1 `caf\xE9`) changes only its own line: the value is
+`café` (U+00E9), losslessly, and the status line and every other field parse as
+they would without it. The head end is found on bytes (`CRLF CRLF`), never on the
+decoded text, so such a head is framed by its `Content-Length` like any other.
+The same decode feeds `frameComplete`, the interim walk, and the parse.
+
+[[src/codegen/builtins/http/helper_head_text.rs:__http_headText]] [[src/codegen/builtins/http/helper_line_text.rs:__http_lineText]]
 
 Status-line parsing: the token before the first space must start with `HTTP/`;
 the remaining prefix after `HTTP/` becomes `httpVersion`. The text after the
@@ -157,8 +187,9 @@ bodyless(status, method) = method = "HEAD"  OR  100 <= status <= 199
                            OR  status = 204  OR  status = 304
 ```
 
-A bodyless response (RFC 9112 §6.3 rules 1-2) has no body whatever its framing
-headers say: a server answering `HEAD` sends the `Content-Length` the matching
+The interim walk has already consumed every `1xx` but `101`, so the only `1xx` a
+final response can carry here is `101`. A bodyless response (RFC 9112 §6.3 rules
+1-2) has no body whatever its framing headers say: a server answering `HEAD` sends the `Content-Length` the matching
 `GET` would have, and a `204`/`304` may carry framing headers too. `method` is
 the request's normalized verb, recorded in `PendingState.method` when the request
 is sent. The one predicate decides both halves: `frameComplete` reports a bodyless
@@ -321,8 +352,9 @@ parse/match/dispatch/emit core — and accepts one connection per call. Once a
 connection is accepted, it is crash-proof: a failing handler becomes a `500`
 (as does a handler response whose reason phrase or a header name/value
 carries a control byte — it is never serialized, so a reflected `\r\n` cannot
-split the response — and one whose status lies outside `100..599`, which can
-head no valid status line), no matching route a `404`, a malformed request a `400`,
+split the response — and one whose status lies outside `200..599`: outside
+`100..599` it can head no valid status line, and a `1xx` is an interim response
+(RFC 9110 §15.2), never a request's final response), no matching route a `404`, a malformed request a `400`,
 an oversize request (64 MiB cap) a `413`, an over-cap head a `431`, a slow or
 idle client a `408`, and a peer I/O error drops the one connection without
 failing the loop. Every step after the accept is trapped: a malformed request
@@ -348,6 +380,18 @@ the scan walks the head's lines as they arrive, so the line and field caps,
 like the head cap, never wait for the terminator. A request line is no header
 field and is bound only by the head cap.
 [[src/codegen/builtins/http/helper_frame_advance.rs:__http_frameAdvance]]
+
+`Expect: 100-continue` (RFC 9110 §10.1.1) is the one interim response the server
+writes, and a handler never sees it: when the head is complete, passed the caps
+and the strict header parse, carries `expect` equal to `100-continue` (compared
+case-insensitively, from the same header map that frames the request) and the
+body is not yet complete, the read loop writes `HTTP/1.1 100 Continue\r\n\r\n`
+once and keeps reading. A body that arrived with its head, a request with no
+body, or one over a cap (answered `413`/`431` first) gets no `100`; a failed
+`100` write ends nothing (the next read sees the peer's state); the 10 s idle and
+60 s whole-request deadlines are not reset by it. Plain and TLS loops alike. The
+final response and `req.headers` (which keeps `expect`) are unchanged.
+[[src/codegen/builtins/http/helper_read_request_net.rs:__http_readRequestNet]] [[src/codegen/builtins/http/helper_read_request_tls.rs:__http_readRequestTls]]
 
 ```text
 RES s AS tcp::Listener = http::server(8080)
@@ -435,6 +479,19 @@ or a `Transfer-Encoding` whose final coding is not exactly `chunked` is a `400`.
 The body is exactly the framed bytes — truncated to `Content-Length`, or
 de-chunked; a `multipart/form-data` body is split on its boundary into
 `Request.parts`. Malformed framing → `400`; exceeding the 64 MiB cap → `413`.
+
+The `boundary` (from `Content-Type`) and each part's `name` and `filename` (from
+its `Content-Disposition`) are read by one MIME-parameter parser (RFC 2045 §5.1,
+RFC 7578 §4.2): after the leading type, `;`-separated `name=value` parameters
+whose value is a token (trimmed) or a quoted-string. A quoted-string runs to its
+closing `"`, so a `;` inside it is data; the quotes are removed and a
+`\`-escaped character is taken literally (`"q\"x"` is `q"x`). A parameter
+name matches case-insensitively and whole (`BOUNDARY=` is the boundary,
+`xboundary=` is not; `name` never matches `filename`); the first matching
+parameter wins, and an absent one is `""` (no boundary: no parts; no `name`: the
+part is dropped).
+
+[[src/codegen/builtins/http/helper_mime_param.rs:__http_mimeParam]] [[src/codegen/builtins/http/helper_add_part.rs:__http_addPart]]
 The client-side response parser stays lenient (last-wins, no caps): a sloppy
 upstream is not a trust boundary there, and the client always reads to EOF.
 
@@ -470,6 +527,14 @@ outside `root`. An absolute remainder after the one leading `/` is stripped (a
 [[src/codegen/builtins/http/helper_path_escapes_root.rs:__http_pathEscapesRoot]]
 `Content-Length`, the reason phrase, and `Connection: close`
 are always server-supplied on emit; a handler-set `Content-Length` is ignored.
+`Content-Length` is `len(resp.body)` and is omitted for a `204` (and for a
+`1xx`, which the status check never lets through): RFC 9110 §8.6 forbids it
+there. The body bytes are written only when `len(resp.body) > 0` and
+`bodyless(status, method)` (§Body Decoding, the predicate the client uses) is
+false, with `method` the parsed request's normalized verb (`""` when no request
+parsed). So a reply to `HEAD` carries the head the matching `GET` would,
+`Content-Length` included, and no body (RFC 9110 §9.3.2), and a `204`/`304`
+carries no body (§15.3.5, §15.4.5); a `304` keeps `Content-Length: len(resp.body)`.
 The reason phrase is derived from the status by a built-in table (the common
 codes by name, otherwise `OK` below 300, `Redirect` below 400, `Client Error`
 below 500, `Server Error` above), never taken from the handler's `reason`
@@ -477,6 +542,8 @@ field, so the teapot edit above goes out as `HTTP/1.1 418 I'm a teapot`.
 [[src/codegen/builtins/http/helper_serialize_head.rs:__http_serializeHead]]
 [[src/codegen/builtins/http/helper_reason_phrase.rs:__http_reasonPhrase]]
 [[src/codegen/builtins/http/helper_check_response.rs:__http_checkResponse]]
+[[src/codegen/builtins/http/helper_build_response.rs:__http_buildResponse]]
+[[src/codegen/builtins/http/helper_bodyless_response.rs:__http_bodylessResponse]]
 
 [[src/codegen/builtins/http/func_handle_request.rs:__http_handleRequest]] [[src/codegen/builtins/http/helper_match_path.rs:__http_matchPath]]
 

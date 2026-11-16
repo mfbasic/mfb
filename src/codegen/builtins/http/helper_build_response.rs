@@ -13,7 +13,10 @@ r#"' Parse + dispatch, mapping framing errors to 400/413 (the head caps' 431 is
 ' by `dispatch`, so this never fails — the accept loop is crash-proof (§F.5.1).
 ' bug-506 / OS-55: the handler's response is checked for control bytes before
 ' it is returned, so a reflected CR/LF/NUL is a 500, never a split response.
-FUNC __http_buildResponse(raw AS List OF Byte, routes AS List OF Route) AS Response
+' bug-1664: the response travels with the request's normalized method, so the
+' writer can ask `__http_bodylessResponse` (a reply to HEAD carries no body
+' bytes); a request that did not parse answers with method "".
+FUNC __http_buildResponse(raw AS List OF Byte, routes AS List OF Route) AS __http_Served
   MUT parseErr AS Integer = 0
   MUT req AS Request = __http_emptyRequest()
   req = __http_parseRequest(raw) TRAP(e)
@@ -21,12 +24,12 @@ FUNC __http_buildResponse(raw AS List OF Byte, routes AS List OF Route) AS Respo
     RECOVER __http_emptyRequest()
   END TRAP
   IF parseErr = errorCode::ErrOverflow THEN
-    RETURN __http_status(413, "Payload Too Large")
+    RETURN __http_Served[__http_status(413, "Payload Too Large"), ""]
   END IF
   IF parseErr <> 0 THEN
-    RETURN __http_status(400, "Bad Request")
+    RETURN __http_Served[__http_status(400, "Bad Request"), ""]
   END IF
-  RETURN __http_checkResponse(__http_dispatch(req, routes))
+  RETURN __http_Served[__http_checkResponse(__http_dispatch(req, routes)), req.method]
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

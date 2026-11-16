@@ -17,8 +17,11 @@ performs no I/O, and mutates nothing.
 
 `code` is not validated here. Any `Integer` is accepted and stored verbatim —
 including `0`, a negative value, or a number outside the HTTP range. When
-`http::handleRequest` serves a response whose status lies outside `100` to `599`,
+`http::handleRequest` serves a response whose status lies outside `200` to `599`,
 it answers `500 Internal Server Error` instead, as it does for a failing handler.
+A `1xx` status is not a final response, so a handler cannot answer with one.
+A `204` or `304` response is sent without its body, and a `204` without a
+`Content-Length`.
 
 `reason` is left `""`. When the response is served, the reason phrase is
 always derived from the status code, whatever `reason` holds: the common codes

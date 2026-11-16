@@ -17,17 +17,22 @@ r#"' Whether `raw` holds a complete RESPONSE (headers + framed body) -- the
 ' bug-507 / OS-51: a malformed chunk size no longer raises out of the predicate;
 ' it reports the frame complete so the accumulated bytes go to `finish`, whose
 ' de-chunker raises the same `ErrInvalidFormat` as an ordinary result.
+' bug-1661: the head examined is the FINAL one (`__http_finalHeadStart` walks
+' past every complete 1xx interim head other than 101), so an interim head
+' alone is never a complete response.
 FUNC __http_frameComplete(raw AS List OF Byte, method AS String, closed AS Boolean) AS Boolean
-  LET he AS Integer = __http_indexOfBytes(raw, strings::toBytes("\r\n\r\n"), 0)
+  LET headStart AS Integer = __http_finalHeadStart(raw)
+  LET he AS Integer = __http_indexOfBytes(raw, strings::toBytes("\r\n\r\n"), headStart)
   IF he < 0 THEN
     RETURN FALSE
   END IF
-  LET headStr AS String = __http_bytesToText(__http_byteSlice(raw, 0, he))
-  IF headStr = "" THEN
-    RETURN TRUE
-  END IF
+  ' bug-1666: the head end is found on BYTES above; the decode is per line
+  ' (`__http_headText`), so a non-UTF-8 byte in one field value no longer
+  ' empties the head and ends the frame before its body.
+  LET headStr AS String = __http_headText(__http_byteSlice(raw, headStart, he))
   ' bug-858/bug-986: a bodyless response (`__http_bodylessResponse`: a reply
-  ' to HEAD, or 1xx/204/304 -- RFC 9112 §6.3 rules 1-2) is complete at the end
+  ' to HEAD, or 101/204/304 -- the only 1xx left after the interim walk is 101;
+  ' RFC 9112 §6.3 rules 1-2) is complete at the end
   ' of the head, before ANY Content-Length/Transfer-Encoding/close-delimited arm
   ' below -- those headers describe a body that was never sent. `__http_decodeBody`
   ' asks the same predicate, so it discards whatever followed the head.
