@@ -186,7 +186,12 @@ impl CodeBuilder<'_> {
             // is the one function value no holder copies or frees (`_mfb_rt_closure_copy`
             // returns it, `_mfb_rt_closure_drop` skips it). Without this arm every inline
             // `TRAP` on a call returning a function value failed to build.
-            ParameterType::Func(..) => {
+            //
+            // bug-2201: a `MapEntry OF K TO V` takes the same null word. An entry has
+            // no value to make up either — it only ever comes from a map — and the null
+            // slot is the one its owner drop skips (`emit_map_entry_drop`), so the
+            // superseded default is never freed or read.
+            ParameterType::Func(..) | ParameterType::MapEntryOf(..) => {
                 let register = self.allocate_register();
                 self.emit(abi::move_immediate(&register, "Integer", "0"));
                 Ok(ValueResult {
