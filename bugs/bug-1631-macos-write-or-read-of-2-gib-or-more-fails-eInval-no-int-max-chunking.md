@@ -1,5 +1,10 @@
 # bug-1631: on macOS a single write or read of 2 GiB or more fails — `io::print`/`io::write`/`io::writeError`/`fs::writeText` raise ErrWriteFailed and `fs::readText`/`fs::readBytes` raise ErrReadFailed because the length is handed to one `write(2)`/`read(2)` call, which macOS refuses above INT_MAX
 
+> **Cause (coordinator, phase 35).** Rule: no read/write syscall is asked for more than the kernel accepts: macOS rejects `nbyte > INT_MAX` with `EINVAL`, so every transfer loop clamps one request to a maximum chunk and loops.
+> Place: every stdout/file transfer loop passes the whole remaining length: `src/codegen/io/stdout/io_stdout.rs:lower_stdout_drain` and `emit_append_to_buffer` (both direct-write fallbacks), `builtins/io/func_write_error.rs`/`func_print_error` (stderr), `builtins/fs/gen_atomic_write/mod.rs:lower_fs_write_path_helper`, `gen_atomic_write/atomic.rs:lower_fs_atomic_write_helper`, `gen_atomic_write/read_path.rs` (`fs::readText`/`readBytes`), and any other loop the grep of `write`/`read` call sites finds.
+> Fix: ONE clamp emitter (`min(remaining, MAX_IO_CHUNK)` with a per-target constant: `0x7fff_f000` on macOS, unchanged elsewhere) called by every such loop; the doc lists the sites, `grep` for the rest. Test: a 2^31+ byte write to /dev/null and a file on macOS (the doc's repro); other targets byte-identical unless a golden says otherwise (record which move).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-1622: `process::spawn` / `process::shell` silently truncate an argument, command, `cwd` or env value at an embedded NUL
 
+> **Cause (coordinator, phase 35).** Rule: `process::spawn`/`shell` pass exactly the String they were given or fail: a NUL cannot be represented in a C string, so an argv entry, command, `cwd` or env value containing one is `ErrInvalidArgument` (bug-1621's `ErrInvalidArgument` for an unrepresentable env name is the sibling), never silently truncated.
+> Place: `src/codegen/builtins/process/gen_unix/spawn.rs:emit_copy_to_cstring` copies `len` bytes and appends a NUL without scanning; `func_spawn.rs` and `gen_unix/spawn.rs` build argv and the cwd through it, `func_shell.rs:lower_process_shell_helper_posix` copies the `sh -c` operand with its own inline loop, and the env builder (bug-1608's parent-side build) passes the map Strings.
+> Fix: ONE NUL check in the parent before anything is built, over every String that becomes a C string (argv entries, command, cwd, env values), raising `ErrInvalidArgument` with the existing wording style; the Windows builders (UTF-16 `CreateProcessW`) are checked by the same pre-scan if they share the parent-side entry. Document in `mfb man process spawn`/`shell` and the spec.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-1629: `process::receive` cuts a line longer than 1 MiB at a byte boundary, so valid UTF-8 output that straddles the cap raises `ErrEncoding` and is lost
 
+> **Cause (coordinator, phase 35).** Rule: `process::receive` returns valid UTF-8 or ErrEncoding for genuinely invalid bytes; a line longer than the 1 MiB cap is cut at a scalar boundary, and the cut-off tail stays for the next call (the doc's Goal says which).
+> Place: `src/codegen/builtins/process/func_receive.rs:lower_process_receive_helper_posix` (`const CAP: usize = 1048576`) stops at CAP bytes and validates the whole accumulator; `lower_process_receive_helper_win` has the same CAP and validate call (read, not measured).
+> Fix: when the cap is reached, back the cut off to the previous scalar boundary (at most 3 bytes) and keep those tail bytes for the next call through the helper's existing carry/unread state (bug-1633 is the sibling in `io::readLine`); read the doc's Goal for the exact result and the man/spec text; both POSIX and Windows through one shared helper if the file has one.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

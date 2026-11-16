@@ -16,7 +16,7 @@ Check that every open bug has exactly one row:
 python3 -c "import re,glob;a=[re.search(r'bug-(\d+)',f).group(1) for f in glob.glob('bugs/bug-*.md')];b=re.findall(r'^\|\s*\[.\]\s*\|\s*(\d+)\s',open('bugs/status.md').read(),re.M);print(len(a),sorted(set(a)^set(b))+[n for n in set(b) if b.count(n)>1])"
 ```
 
-## Phases (bug-staging-53)
+## Phases (bug-staging-54)
 
 The list of a running phase is fixed when its first agent starts; nothing joins it.
 Bugs found during a phase are filed into a later phase. Order is High to Low, top to bottom.
@@ -234,6 +234,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   handler's status 100; bug-1664 made a 1xx a 500; the one assertion corrected with the four-question proof). Gate:
   artifact-gate all 10 diffs proven (thread and resource-xfer-slots covers, the `thread::transfer` call sites), then 0;
   test-accept 1903 passed, man 1146 passed, check-generated ok, clippy: no warning on an added line. Filed: 2200, 2201.
+* **Phase 35 (bug-staging-54, list fixed when its first agent starts):** MED in table order (owner, perf, hardware and
+  design rows skipped: 1610 and 1617 need a live-handle registry design, 2190 says "the owner picks the rule"). A (process,
+  io): 1612, 1613, 1622, 1627, 1629. B: 1631, 1633, 1680, 1604, 1749. Agent numbers: A 2220-2229, B 2230-2239.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what

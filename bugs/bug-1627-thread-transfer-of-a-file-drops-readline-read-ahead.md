@@ -1,5 +1,10 @@
 # bug-1627: `thread::transfer` of an `fs::File` after `fs::readLine` loses the read-ahead — the receiver starts past bytes nobody read
 
+> **Cause (coordinator, phase 35).** Rule: a `thread::transfer` of an `fs::File` hands the receiver the file at the position the sender logically stands at: read-ahead bytes the sender's `readLine` buffered are not consumed bytes (bug-1625's settle rule for the write side; the read side must reconcile too).
+> Place: `src/codegen/cleanup/thread/builder_thread_cleanup.rs:emit_transfer_file_drain` (bug-1121) drains the WRITE buffer only; the read cache (`FILE_OFFSET_READ_POS`/`FILE_OFFSET_READ_FILL`, filled by `fs/gen_read_write/line.rs:lower_fs_read_line_helper`) is never reconciled: `line.rs:emit_reconcile_read_buffer` runs only from the whole-file read/write helpers.
+> Fix: the transfer's file settle also runs the read-buffer reconcile (seek the fd back by the unread count and clear the cache), through the existing `emit_reconcile_read_buffer`, in that one drain hook; the receiver then reads the next line. Test: the doc's repro (a file with several lines, sender reads one, transfers, receiver reads the next); `fs::eof`/`seek` unchanged.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

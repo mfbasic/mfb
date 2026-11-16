@@ -1,5 +1,10 @@
 # bug-1749: on Linux (OpenSSL) `tls::poll` never reports readiness after the peer's `close_notify` while the TCP connection stays open — `poll(sock, 1000)` waits the full second and returns FALSE although the next `tls::read` raises ErrConnectionClosed at once
 
+> **Cause (coordinator, phase 35).** Rule: `tls::poll` reports ready for every terminal state: peer close_notify already received, an error, as well as pending application data (bug-1606's non-goal: "Terminal states (peer close, error) still report TRUE").
+> Place: `src/codegen/builtins/tls/gen_openssl/io.rs:lower_tls_poll_openssl` (bug-1606 added the application-data probe): readiness = `SSL_pending > 0`, else `poll(fd, POLLIN)`; after the peer's close_notify was read, `SSL_pending` is 0 and the fd is quiet, but `SSL_get_shutdown(ssl) & SSL_RECEIVED_SHUTDOWN` (and the closed flag `tls::read` sets on ErrConnectionClosed) say terminal.
+> Fix: consult the shutdown state (and the closed flag) first: terminal -> TRUE immediately, also in the list form; the existing fast path and the bug-1606 probe unchanged. Linux (OpenSSL) only: prove with the doc's repro on ONE Linux box (poll0=TRUE, poll1000=TRUE immediately; the List OF RES tls::Socket form returns the socket as ready); macOS/Windows untouched.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

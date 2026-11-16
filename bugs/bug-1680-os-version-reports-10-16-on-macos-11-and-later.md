@@ -1,5 +1,10 @@
 # bug-1680: `os::version` returns `10.16` on macOS 11 and later, because the Mach-O `LC_BUILD_VERSION` records SDK 0
 
+> **Cause (coordinator, phase 35).** Rule: a macOS executable records the SDK it was linked against; libSystem reports the real OS version (not the `10.16` compatibility value) only to a binary whose SDK is 11.0 or later.
+> Place: `src/os/macos/link/commands.rs:build_version` writes `LC_BUILD_VERSION` with `minos = 11.0` and `sdk = 0`; `os::version` (`builtins/os/func_version.rs:lower_version`, macOS arm, `kern.osproductversion`) is right.
+> Fix: write a real SDK version (>= 11.0; use the constant the project's other macOS metadata already states, or a named constant with a comment on why 11.0+ is required), in that one field. The Mach-O header bytes change in EVERY macOS executable: record the goldens expected to move (macOS `.nobj`/`.ncode` sums of fixtures that dump the link) and measure `mfb run` of `os::version` on this macOS 15 host (prints 15.x). Check ad-hoc code signing / `codesign --verify` still pass and `mfb dbg` still attaches.
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

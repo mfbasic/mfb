@@ -1,5 +1,10 @@
 # bug-1612: a SIGINT/SIGTERM that lands just after a buffered-stdout drain's `write` writes that 4 KiB block a second time — the program's output ends with a duplicated chunk
 
+> **Cause (coordinator, phase 35).** Rule: the stdout drain is idempotent under interruption: a block already written is never written again; `OUT_FILLED` (what is still pending) reflects what the `write` loop has consumed at every instruction a signal handler can observe.
+> Place: `src/codegen/io/stdout/io_stdout.rs:lower_stdout_drain` loops `write(1, cursor, remaining)` and stores `OUT_FILLED = 0` only after the loop; `lower_signal_handler` -> `lower_shutdown` (`os/process/process_lifecycle.rs`) calls the same drain on the main arena, and the shutdown's re-entry gate only guards a second SHUTDOWN, not the shutdown interrupting a drain the program was running.
+> Fix: the drain consumes the buffer incrementally: after each successful `write` it advances the in-arena cursor/`OUT_FILLED` so a re-entered drain (from the handler) writes only what is left; no signal masking added; the buffered-append path stays best-effort as the doc allows. Measure with the doc's `sigbuf.sh` (50/50 runs, exit 130, no duplicate, macOS plus one Linux musl and glibc run).
+> Deletes: nothing.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

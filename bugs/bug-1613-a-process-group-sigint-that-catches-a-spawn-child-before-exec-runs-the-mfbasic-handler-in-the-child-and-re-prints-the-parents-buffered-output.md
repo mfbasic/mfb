@@ -1,5 +1,10 @@
 # bug-1613: a process-group SIGINT/SIGTERM that catches a `process::spawn` child between `fork` and `exec` runs the MFBASIC signal handler inside the child, which drains its copy of the parent's buffered stdout — the parent's pending output is printed twice
 
+> **Cause (coordinator, phase 35).** Rule: a forked `process::spawn` child never runs the parent's MFBASIC signal handler: its SIGINT/SIGTERM disposition is the default from the instant it exists.
+> Place: `src/codegen/builtins/process/gen_unix/spawn.rs:emit_spawn_tail`: `fork` with no signal mask change; the child branch restores only `SIGPIPE` before `execvp` (Linux) and macOS leaves it to `POSIX_SPAWN_SETSIGDEF` at exec time; in between the child still has the handler `lower_program_entry` installed, and `lower_signal_handler` -> `lower_shutdown` drains the child's copy of the parent's buffer to the shared fd 1.
+> Fix: block SIGINT/SIGTERM (and the other handler signals) in the parent before `fork`, restore the default dispositions in the child before anything else, and unblock in both (the standard fork discipline); one helper for the child-side reset, shared by every POSIX path (macOS fork path included). Measure the doc's group-signal repro: `dups=0` 30/30 on macOS and one Linux musl and glibc box each, exit 130; a child signalled before exec dies by the signal.
+> Deletes: the macOS-only reliance on `POSIX_SPAWN_SETSIGDEF` for this, if the shared reset makes it redundant.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

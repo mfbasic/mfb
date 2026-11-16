@@ -1,5 +1,10 @@
 # bug-1633: `io::readLine`/`io::input` silently drop an ill-formed UTF-8 byte that arrived before a timeout — the line `ba\xFFd` comes back as `"bad"` instead of ErrEncoding when it is completed by a later call
 
+> **Cause (coordinator, phase 35).** Rule: the unread state returns EXACTLY the bytes that were consumed; an ill-formed byte is data of the line until the line is complete and then raises ErrEncoding.
+> Place: `src/codegen/builtins/io/gen_read_line_family.rs:lower_read_line_family`: the `bad_in_line`/`bad_resync` block marks `BAD_LINE` in a per-call stack slot and does NOT append the byte to `BUFFER`; the `timeout` block hands `BUFFER`/`LENGTH` to `emit_unread`, so the bad byte exists only as the flag, which dies with the frame; the next call sees only well-formed bytes and returns the shortened line.
+> Fix: append the ill-formed byte to the buffer like any other byte (so `emit_unread` restores it) and decide ErrEncoding when the line completes, by validating the whole line (or keep the byte plus a per-stream "bad" mark in the unread state, whichever the existing `buffer::emit_unread` supports without a new field); `io::input` shares the helper. Test: `ba\xFFd\n` completed by a later call after a timeout raises ErrEncoding; other readLine results unchanged.
+> Deletes: the `BAD_LINE` stack-slot-only mark if the new rule makes it redundant.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,10 @@
 # bug-1604: on Linux, `fs::readText`/`fs::readBytes`/`fs::readAll` of a `/proc` or `/sys` file raise `ErrReadFailed` — or return an empty result with no error — because the read length comes from `lseek(SEEK_END)`
 
+> **Cause (coordinator, phase 35).** Rule: on Linux a whole-file read reads until EOF; `lseek(SEEK_END)`'s length is only a size HINT (procfs/sysfs report 0 or fail).
+> Place: `src/codegen/builtins/fs/gen_atomic_write/read_path.rs:lower_fs_read_text_path_helper` and `lower_fs_read_bytes_path_helper` (`emit_seek_file(.., whence 2)` -> `length`; negative -> `close_and_read_error`; allocates exactly `length`; treats `read() == 0` before `length` as an error and never reads past it) and `src/codegen/builtins/fs/gen_read_write/mod.rs:emit_measure_remainder` for `lower_fs_read_all_helper`/`lower_fs_read_all_bytes_helper`.
+> Fix: read to EOF with a growing buffer when the measured length is untrustworthy (negative, zero, or EOF arrives early); one shared read-to-EOF loop in those helpers (the sized fast path stays for regular files), same 64 MiB-style caps as today; ErrReadFailed only for a real read error. Linux only: prove with the doc's `/proc/self/status`, `/proc/cpuinfo` and a sysfs file on one Linux box (glibc and musl) via scripts/linux-runtime-proof.sh; macOS unchanged byte-for-byte (record goldens expected to move on Linux targets).
+> Deletes: the "read() == 0 before length is an error" branch where the loop makes it redundant.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED
