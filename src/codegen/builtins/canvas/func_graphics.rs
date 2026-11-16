@@ -53,27 +53,16 @@ pub(crate) fn lower_start_graphics(
     ctx: &AbiCtx,
 ) -> Result<ValueResult, String> {
     let symbol = builder.current_symbol.clone();
-    let fail = builder.label("canvas_graphics_alloc_fail");
-    let done = builder.label("canvas_graphics_done");
     let scratch = GraphicsScratch::new(&mut || builder.temporary_vreg());
     emit_start_graphics(
         &symbol,
         &scratch,
-        ctx.arena_global_slots,
         ctx.debug_arena_registry,
         ctx.platform_imports,
         ctx.platform,
         &mut builder.instructions,
         &mut builder.relocations,
-        &fail,
     )?;
-    builder.emit(abi::branch(&done));
-    // Out of memory means no graphics thread, which means the program draws nothing
-    // — but it keeps running, and `canvas::present` still publishes. Failing the
-    // call instead would turn a memory shortage into a program crash on a path the
-    // program never asked to take.
-    builder.emit(abi::label(&fail));
-    builder.emit(abi::label(&done));
     Ok(ok_return(builder, symbol))
 }
 

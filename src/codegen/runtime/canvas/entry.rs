@@ -84,6 +84,34 @@ pub(crate) fn graphics_state_data_object(auto_paint_ms: u64) -> CodeDataObject {
     }
 }
 
+/// The graphics thread's arena-state block (bug-2142): process-global storage, not an
+/// allocation. The graphics thread lives until `_mfb_shutdown` joins it, so its state
+/// must outlive whichever thread made the first `present` — and a `thread::start`
+/// worker's arena slice is decommitted when its control block is released, which
+/// is long before then. Zero-filled like every arena state, and written once: the
+/// thread is started at most once per process.
+pub(crate) const GRAPHICS_ARENA_STATE_SYMBOL: &str = "_mfb_rt_canvas_graphics_arena";
+
+/// The graphics thread's arena-state block: the entry frame's layout
+/// (`ENTRY_GLOBALS_OFFSET + arena_global_slots × 8`), so every global slot lands at
+/// the same offset on every thread (bug-369), all zero.
+pub(crate) fn graphics_arena_state_data_object(arena_global_slots: usize) -> CodeDataObject {
+    let size = graphics_arena_state_size(arena_global_slots);
+    CodeDataObject {
+        symbol: GRAPHICS_ARENA_STATE_SYMBOL.to_string(),
+        kind: "raw".to_string(),
+        layout: "mfb.runtime.canvas_graphics_arena.v1 { arenaState; u64 globals[] }".to_string(),
+        align: 16,
+        size,
+        value: "00".repeat(size),
+    }
+}
+
+/// The bytes of [`GRAPHICS_ARENA_STATE_SYMBOL`].
+pub(crate) fn graphics_arena_state_size(arena_global_slots: usize) -> usize {
+    ENTRY_GLOBALS_OFFSET + arena_global_slots * 8
+}
+
 /// A `--debug` build's GPU frame profile: where a GPU frame's time goes inside the
 /// backend's own renderer, which `phaseRenderMs` reports as one number.
 ///

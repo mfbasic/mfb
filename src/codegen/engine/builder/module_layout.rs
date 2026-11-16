@@ -591,6 +591,13 @@ pub(super) fn plan_arena_layout(
         + presentation_mode_slots
         + mouse_state_slots
         + input_state_slots;
+    // bug-2142: the graphics thread's arena state, sized from this same number and
+    // process-global because that thread outlives the one that starts it.
+    if module_uses_canvas(module) {
+        data_objects.push(
+            crate::codegen::runtime::canvas::graphics_arena_state_data_object(arena_global_slots),
+        );
+    }
     let link_init_symbol = if link_count > 0 {
         Some(nir::LINK_INIT_SYMBOL)
     } else {

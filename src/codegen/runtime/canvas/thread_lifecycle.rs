@@ -486,22 +486,20 @@ pub(crate) fn emit_stop_graphics(
 /// whose initializer carries a signature word. Initializing both primitives here,
 /// before the thread that uses them exists, is the ordering that makes them safe.
 ///
-/// The child arena state is allocated from the *caller's* arena and handed over. That
-/// is the same thing `thread::start` does, and it is why the graphics thread must
-/// never free it: an arena is per-thread.
+/// The child arena state is the process-global [`GRAPHICS_ARENA_STATE_SYMBOL`] block,
+/// never an allocation from the caller's arena (bug-2142): the graphics thread outlives
+/// a `thread::start` worker that makes the first `present`, and that worker's arena
+/// slice is decommitted when its control block is released.
 pub(crate) fn emit_start_graphics(
     symbol: &str,
     scratch: &GraphicsScratch,
-    arena_global_slots: usize,
     debug_arena_registry: bool,
     platform_imports: &HashMap<String, String>,
     platform: &dyn CodegenPlatform,
     instructions: &mut Vec<CodeInstruction>,
     relocations: &mut Vec<CodeRelocation>,
-    alloc_fail: &str,
 ) -> Result<(), String> {
     let done = format!("{symbol}_graphics_running");
-    let zero_loop = format!("{symbol}_graphics_zero");
 
     state_base(symbol, &scratch.base, instructions, relocations);
     instructions.push(abi::load_u64(
@@ -531,31 +529,20 @@ pub(crate) fn emit_start_graphics(
         emit_thread_external_call(&mut ctx, call)?;
     }
 
-    // The child's arena state: the same layout the entry frame reserves, so every
-    // global slot lands at the same offset on both paths (bug-369).
-    let child_arena_size = ENTRY_GLOBALS_OFFSET + arena_global_slots * 8;
-    instructions.push(abi::move_immediate(
-        abi::return_register(),
-        "Integer",
-        &child_arena_size.to_string(),
-    ));
-    instructions.push(abi::move_immediate(abi::c_arg(1), "Integer", "1"));
-    emit_alloc(symbol, instructions, relocations, alloc_fail);
-    instructions.push(abi::move_register(&scratch.arena, abi::mfb_return(1)));
-
-    // Zero it: arena memory is not zero-filled, and an uninitialized global slot is a
-    // garbage pointer the first global access dereferences.
-    instructions.push(abi::move_register(&scratch.cursor, &scratch.arena));
-    instructions.push(abi::add_immediate(
-        &scratch.end,
+    // The child's arena state (bug-2142): the process-global block, not an allocation
+    // from the caller's arena. The caller may be a `thread::start` worker, whose arena
+    // slice is decommitted when its control block is released, while the graphics
+    // thread runs until `_mfb_shutdown` joins it. The block is zero from the image and
+    // this path runs once (`started`), so it needs no zeroing; it has the entry
+    // frame's layout, so every global slot lands at the same offset on every path
+    // (bug-369).
+    push_symbol_address(
+        symbol,
+        GRAPHICS_ARENA_STATE_SYMBOL,
         &scratch.arena,
-        child_arena_size,
-    ));
-    instructions.push(abi::label(&zero_loop));
-    instructions.push(abi::store_u64(abi::ZERO, &scratch.cursor, 0));
-    instructions.push(abi::add_immediate(&scratch.cursor, &scratch.cursor, 8));
-    instructions.push(abi::compare_registers(&scratch.cursor, &scratch.end));
-    instructions.push(abi::branch_lo(&zero_loop));
+        instructions,
+        relocations,
+    );
     // plan-183-B: the graphics thread's arena commits from slice 1 of the startup
     // reservation, `base + 1 × sliceSize`, with nothing committed yet. It lives until
     // the process exits, so nothing hands the slice back.

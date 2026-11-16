@@ -33,6 +33,13 @@ Each thread pins `ARENA_STATE_REGISTER` (`x19`) to **its own** block:
 * A thread spawned by `thread::start` arena-allocates a child block of
   `ENTRY_GLOBALS_OFFSET + arena_global_slots * 8` and zeroes it
   (`lower_thread_start_helper`).
+* The graphics thread runs on the process-global `GRAPHICS_ARENA_STATE_SYMBOL` block
+  (bug-2142), never a block from the arena of the thread that made the first
+  `present`. That thread may be a `thread::start` worker, whose arena slice is
+  decommitted when its control block is released, while the graphics thread runs on
+  until `_mfb_shutdown` joins it; a block carved from the worker's arena faulted
+  (SIGBUS) on the render loop's next global access. State a thread runs on must
+  outlive the thread, not the spawner.
 
 Everything addressed off `x19` is therefore **thread-local**: module-level globals,
 the `term::` state and the presentation-mode word. The canvas scene region WAS there
