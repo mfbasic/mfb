@@ -286,7 +286,7 @@ pub(super) fn emit_windows_sign(
     rel: &mut Vec<CodeRelocation>,
 ) -> Result<(), String> {
     let field = curve.field_len();
-    let priv_raw = 1 + 3 * field;
+    let priv_raw = curve.private_len();
     const PRIVCOLL: usize = 0;
     const MSGCOLL: usize = 8;
     const PRIVBUF: usize = 16;
@@ -343,12 +343,7 @@ pub(super) fn emit_windows_sign(
         ins,
         rel,
     );
-    // priv len must be the SEC1 private (point ‖ scalar).
-    ins.extend([
-        abi::load_u64(&sc.v9, abi::stack_pointer(), PRIVLEN),
-        abi::compare_immediate(&sc.v9, &priv_raw.to_string()),
-        abi::branch_ne(&invalid),
-    ]);
+    emit_private_len_check(curve, PRIVLEN, &sc.v9, &invalid, ins);
     // Allocate the CNG blob + rs + der buffers.
     for (cap, slot) in [(blobcap, BLOB), (2 * 66, RS), (16 + 4 * 66, DERBUF)] {
         ins.extend([

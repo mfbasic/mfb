@@ -1,0 +1,39 @@
+' bug-1760: crypto::sign validates a NIST private key against the requested curve on
+' every platform. A key of another curve's SEC1 length, and a key of the right length
+' whose scalar is 0 or not below the curve order, raise ErrInvalidArgument (77050002)
+' instead of signing (macOS signed a P-256 key with the P-384 digest) or reporting
+' ErrUnknown.
+IMPORT crypto
+IMPORT io
+IMPORT strings
+IMPORT collections
+
+FUNC trySign(label AS String, c AS crypto::Certificate, key AS List OF Byte) AS Nothing
+  LET sig AS List OF Byte = crypto::sign(c, key, strings::toBytes("m"))
+  io::print(label & ": signed")
+  RETURN
+  TRAP(err)
+    io::print(label & ": error " & toString(err.code))
+    RETURN
+  END TRAP
+END FUNC
+
+FUNC main() AS Nothing
+  LET k256 AS crypto::KeyPair = crypto::generate(crypto::Certificate.P256)
+  LET k384 AS crypto::KeyPair = crypto::generate(crypto::Certificate.P384)
+  LET k521 AS crypto::KeyPair = crypto::generate(crypto::Certificate.P521)
+  trySign("P384 with a P256 key", crypto::Certificate.P384, k256.privateKey)
+  trySign("P521 with a P256 key", crypto::Certificate.P521, k256.privateKey)
+  trySign("P256 with a P384 key", crypto::Certificate.P256, k384.privateKey)
+  trySign("P521 with a P384 key", crypto::Certificate.P521, k384.privateKey)
+  trySign("P256 with a P521 key", crypto::Certificate.P256, k521.privateKey)
+  trySign("P384 with a P521 key", crypto::Certificate.P384, k521.privateKey)
+  trySign("P256 with d = 0", crypto::Certificate.P256, collections::append(k256.publicKey, collections::repeat([], toByte(0), 32)))
+  trySign("P256 with d = 2^256 - 1", crypto::Certificate.P256, collections::append(k256.publicKey, collections::repeat([], toByte(255), 32)))
+  trySign("P384 with d = 0", crypto::Certificate.P384, collections::append(k384.publicKey, collections::repeat([], toByte(0), 48)))
+  trySign("P521 with d = 0", crypto::Certificate.P521, collections::append(k521.publicKey, collections::repeat([], toByte(0), 66)))
+  ' The matching curve still signs.
+  trySign("P256 with its own key", crypto::Certificate.P256, k256.privateKey)
+  trySign("P384 with its own key", crypto::Certificate.P384, k384.privateKey)
+  trySign("P521 with its own key", crypto::Certificate.P521, k521.privateKey)
+END FUNC

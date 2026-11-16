@@ -128,12 +128,7 @@ pub(super) fn emit_linux_sign(
         ins,
         rel,
     );
-    // priv len must be the SEC1 private (point ‖ scalar).
-    ins.extend([
-        abi::load_u64(&v9, abi::stack_pointer(), PRIVLEN),
-        abi::compare_immediate(&v9, &(point_len + field_len).to_string()),
-        abi::branch_ne(&invalid_fail),
-    ]);
+    emit_private_len_check(curve, PRIVLEN, &v9, &invalid_fail, ins);
 
     gen_cert::dlopen_libcrypto(symbol, tag, HANDLE, &load_fail, imports, platform, ins, rel)?;
 

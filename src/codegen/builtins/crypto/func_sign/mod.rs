@@ -73,6 +73,11 @@ impl SignCurve {
             SignCurve::P521 => 133,
         }
     }
+    /// The SEC1 private-key length a `privateKey` of this curve has: the
+    /// uncompressed point (`0x04 ‖ X ‖ Y`) followed by the scalar.
+    fn private_len(self) -> usize {
+        self.point_len() + self.field_len()
+    }
     /// The macOS `SecKeyAlgorithm` constant (a CFString) for ECDSA over a message.
     fn macos_algorithm(self) -> &'static str {
         match self {
@@ -146,6 +151,26 @@ impl SignCurve {
             SignCurve::P521 => "911426373", // 0x36534345 'ECS6'
         }
     }
+}
+
+/// Branch to `invalid` unless the private key's byte length, stored at
+/// `[sp + len_slot]`, is `curve`'s SEC1 private length. Every platform sequence runs
+/// it before the platform sees the key: the three NIST sizes differ, so a key of
+/// another curve is refused here, and no platform's own import decides it
+/// (Security.framework infers the curve from the length, so without this a P-256 key
+/// imports for a P-384 request and signs with the P-384 digest: bug-1760).
+fn emit_private_len_check(
+    curve: SignCurve,
+    len_slot: usize,
+    scratch: &VirtualRegister,
+    invalid: &str,
+    ins: &mut Vec<CodeInstruction>,
+) {
+    ins.extend([
+        abi::load_u64(scratch, abi::stack_pointer(), len_slot),
+        abi::compare_immediate(scratch, &curve.private_len().to_string()),
+        abi::branch_ne(invalid),
+    ]);
 }
 
 /// The body's sp-relative scratch size — the max over the three platform layouts
@@ -440,7 +465,9 @@ internally) and the result is the fixed **64-byte** raw `R‖S`. For `Ed448` it 
 **Boundary and errors.** A `privateKey` whose length is not the exact SEC1 size
 for the chosen curve, or an `Ed25519` key that is not 32 bytes, or an `Ed448` key
 that is not 57 bytes, or an otherwise
-malformed key the platform import rejects, raises `ErrInvalidArgument`; `message`
+malformed key the platform rejects (when it reads the key, or when it refuses to sign
+with it, as for a NIST scalar of 0 or one not below the curve's order), raises
+`ErrInvalidArgument`; `message`
 may be any length, including empty. `X25519` and `X448` are key-agreement keys and
 cannot sign — they raise `ErrInvalidArgument`. Within a size, though, the curve of
 `privateKey` is not checked and cannot be: every distinct signing curve here has a

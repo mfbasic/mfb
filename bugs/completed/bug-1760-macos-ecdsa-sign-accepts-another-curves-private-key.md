@@ -10,8 +10,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (crypto input validation; platform divergence)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/crypto/crypto-sign-wrong-curve-key-invalid — one TRAP per cross-curve pairing plus a d = 0 key, asserting `ErrInvalidArgument` each time
+Status: Fixed (bs52 agent A; macOS)
+Regression Test: tests/rt-behavior/crypto/crypto-sign-wrong-curve-key-invalid — one TRAP per cross-curve pairing (all six), d = 0 on each curve and d = 2^256 - 1 on P-256, each asserting 77050002, plus each curve signing with its own key
 
 Found by: bug hunt 2026-11-11 (N)
 
@@ -143,3 +143,54 @@ case (no remote boxes in this hunt).
 - `func_verify/macos.rs` — has the length check (contrast case); unaffected.
 - `gen_cert`-based TLS key import on macOS (`tls::listen`) — not measured. Guess: it
   takes PKCS#8 or PEM, not this raw form, so it is unaffected.
+
+## Fix (bs52 agent A)
+
+1. **One length rule, shared.** `func_sign/mod.rs` gains `SignCurve::private_len`
+   (`point_len + field_len`) and `emit_private_len_check(curve, len_slot, scratch,
+   invalid, ins)`, the load / `cmp_imm` / `b.ne invalid` the Linux and Windows emitters
+   each spelled inline. All three emitters call it; Windows' `priv_raw` is
+   `curve.private_len()`. The Linux and Windows instruction streams are unchanged
+   (`scripts/test-fast.sh --artifact crypto`: of `byte-identity/crypto`'s 7 goldens only
+   `crypto_codegen_cover_rt.macos-aarch64.ncode` differs).
+2. **macOS degenerate scalar.** Measured with a C probe against Security.framework on this
+   Mac (`/tmp/bs52a-1760/probe.c`): a P-256 key whose scalar is 0, the curve order n, or
+   2^256 - 1 imports through `SecKeyCreateWithData`, and `SecKeyCreateSignature` then fails
+   with `NSOSStatusErrorDomain` -50 (`errSecParam`, "X962 signing failed (ccerr -1)"); a
+   valid key signs, and d = 1 with a mismatched point signs. So the macOS emitter now passes
+   `&sigErr` to `SecKeyCreateSignature` (resolving `CFErrorGetCode` first, so classification
+   adds no failure point), and on a NULL signature reads the code, releases the error, and
+   raises `ErrInvalidArgument` for `errSecParam`, `ErrUnknown` for anything else. The error
+   slots live in the `SCRATCH` region `build_dict2` is done with; `LOCAL_SIZE` (shared by
+   all three platforms) is unchanged. `CFErrorGetCode` joins `gen_cert::MAC_SYMBOLS`.
+
+Runtime (macOS aarch64, `target/release/mfb build -q` + run): before the fix the fixture
+printed `signed` for all six pairings and `error 77050000` for the four degenerate keys;
+after, `error 77050002` for all ten and `signed` for each own-curve key, at -O0, -O1 (the
+default), -O2 and -O3 (identical md5 of the output). `crypto-ec-valid`'s program output is
+unchanged (diffed against its `build.log`).
+
+Linux and Windows are not measured (brief: macOS only). Their length check is the shared
+one, byte-identical to before. Whether OpenSSL / CNG refuse a d = 0 key as
+`ErrInvalidArgument` is still unmeasured; the new fixture's d = 0 rows will show it on the
+first Linux/Windows run of that fixture.
+
+Doc sync: `mfb man crypto sign` ("Boundary and errors": a key the platform refuses to sign
+with, as for a NIST scalar of 0 or not below the order, raises `ErrInvalidArgument`); spec
+`stdlib crypto` (the shared length check and the macOS `errSecParam` mapping).
+
+## Goldens expected to move (the coordinator proves and regenerates)
+
+- `tests/byte-identity/crypto/golden/crypto_codegen_cover_rt.macos-aarch64.ncodesum`:
+  `crypto::sign`'s macOS sequence (the length check, the `CFErrorGetCode` dlsym, the
+  `&sigErr` argument and the classified refusal path) and the new `CFErrorGetCode` name
+  data object (measured: the only diff of `--artifact crypto`).
+- `tests/rt-behavior/crypto/crypto-ec-valid/golden/crypto-ec-valid.macos-aarch64.ncodesum`:
+  the same two reasons (it calls `crypto::sign`).
+- No Linux/Windows/riscv64 golden (byte-identical, measured by the artifact gate above), no
+  `.ir` (the change is in native lowering).
+
+test-fast (`--artifact crypto --accept crypto-sign-wrong-curve-key-invalid`): fmt, check,
+build, skips, release-mfb, accept ok; artifact-crypto red only on the macOS golden above;
+`tests` red only on `build_replay` shards naming bug-1646's 21 `.ir` goldens (no crypto
+fixture among them).

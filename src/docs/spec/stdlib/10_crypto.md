@@ -56,6 +56,17 @@ Two categories bind the platform instead of computing in source:
     133 bytes);
   - signatures = ASN.1 DER `Ecdsa-Sig-Value` (X9.62).
 
+  `crypto::sign` checks `privateKey`'s length against the requested curve's
+  `point + field` bytes before any platform call, in one check every backend
+  shares; the three NIST sizes differ, so a key of another curve raises
+  `ErrInvalidArgument` everywhere (Security.framework would otherwise infer the
+  curve from the length and sign with the requested curve's digest).
+  [[src/codegen/builtins/crypto/func_sign/mod.rs:emit_private_len_check]] On
+  macOS a length-correct key whose scalar is 0 or not below the curve order
+  imports, and `SecKeyCreateSignature` then refuses it with `errSecParam`
+  (-50); that code raises `ErrInvalidArgument`, any other signing failure
+  `ErrUnknown`. [[src/codegen/builtins/crypto/func_sign/macos.rs:ERR_SEC_PARAM]]
+
   Two of those three are also **externally** interoperable, and one is not. The
   public key is the standard SEC1 / X9.62 uncompressed point and the signature is
   the standard X9.62 DER structure, so OpenSSL and pyca read both as they stand.

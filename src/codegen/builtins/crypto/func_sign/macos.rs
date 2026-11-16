@@ -3,6 +3,12 @@
 
 use super::*;
 
+/// Security.framework's `errSecParam` OSStatus, the `CFErrorGetCode` of a refused
+/// signature whose key Security judged invalid (measured: a P-256 key with d = 0,
+/// d = n or d = 2^256 - 1 imports, then `SecKeyCreateSignature` fails with
+/// `NSOSStatusErrorDomain` -50, "X962 signing failed").
+const ERR_SEC_PARAM: i64 = -50;
+
 /// Emit the macOS SecKey ECDSA sign sequence for `curve`, self-contained. The two
 /// argument collection pointers arrive in `priv_op`/`msg_op`. Success leaves the DER
 /// signature `List OF Byte` in the result registers and branches `done`; failure
@@ -40,15 +46,24 @@ pub(super) fn emit_macos_sign(
     const BYTELEN: usize = 136;
     const COLL: usize = 144;
     const SCRATCH: usize = 152; // 6 slots: 152..200
+                                // After `build_dict2` is done with `SCRATCH`, its first three slots hold the
+                                // `CFErrorRef` `SecKeyCreateSignature` reports through, the `CFErrorGetCode`
+                                // pointer, and the code read from it. Only the refused-signature path reads
+                                // them, and it releases the error itself, so the shared cleanup never sees them.
+    const SIGERR: usize = SCRATCH;
+    const ERRCODE_FN: usize = SCRATCH + 8;
+    const ERRCODE: usize = SCRATCH + 16;
     const CONST_SCRATCH: usize = 200;
 
     let load_fail = format!("{symbol}_{tag}_load_fail");
     let invalid_fail = format!("{symbol}_{tag}_invalid_fail");
     let sign_fail = format!("{symbol}_{tag}_sign_fail");
+    let sign_unknown = format!("{symbol}_{tag}_sign_unknown");
     let alloc_fail = format!("{symbol}_{tag}_alloc_fail");
 
     let mut vregs = Vregs::new();
     let v9 = vregs.next();
+    let v10 = vregs.next();
 
     // Stash the two collection arguments before anything clobbers the arg registers.
     ins.extend([
@@ -87,6 +102,7 @@ pub(super) fn emit_macos_sign(
         ins,
         rel,
     );
+    emit_private_len_check(curve, PRIVLEN, &v9, &invalid_fail, ins);
 
     gen_cert::dlopen_one(
         symbol,
@@ -193,7 +209,21 @@ pub(super) fn emit_macos_sign(
         rel,
     )?;
 
-    // sigData = SecKeyCreateSignature(key, algo, msgData, NULL)
+    // sigData = SecKeyCreateSignature(key, algo, msgData, &sigErr); CFErrorGetCode
+    // is resolved first so the refused path can classify the error without a
+    // further failure point.
+    gen_cert::dlsym_into(
+        symbol,
+        CF,
+        "CFErrorGetCode",
+        ERRCODE_FN,
+        &load_fail,
+        imports,
+        platform,
+        ins,
+        rel,
+    )?;
+    ins.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), SIGERR));
     gen_cert::dlsym_into(
         symbol,
         SEC,
@@ -209,7 +239,7 @@ pub(super) fn emit_macos_sign(
         abi::load_u64(abi::return_register(), abi::stack_pointer(), KEY),
         abi::load_u64(abi::c_arg(1), abi::stack_pointer(), ALGO),
         abi::load_u64(abi::c_arg(2), abi::stack_pointer(), MSGDATA),
-        abi::move_immediate(abi::c_arg(3), "Integer", "0"),
+        abi::add_immediate(abi::c_arg(3), abi::stack_pointer(), SIGERR),
     ]);
     gen_cert::call_fn(FN, &v9, ins);
     ins.extend([
@@ -277,7 +307,33 @@ pub(super) fn emit_macos_sign(
     ins.push(abi::label(&load_fail));
     cleanup(ins, &mut vregs, &format!("{tag}lf"));
     emit_fail(symbol, "ErrUnknown", ins, rel, done);
+    // A refused signature is the key's fault when Security says so: an imported key
+    // of the checked length whose scalar is 0 or not below the curve order fails
+    // here with `errSecParam` ("one or more parameters passed to a function were not
+    // valid"), which is the malformed key `ErrInvalidArgument` names. Any other
+    // failure stays `ErrUnknown`.
     ins.push(abi::label(&sign_fail));
+    ins.extend([
+        abi::load_u64(abi::return_register(), abi::stack_pointer(), SIGERR),
+        abi::compare_immediate(abi::return_register(), "0"),
+        abi::branch_eq(&sign_unknown),
+    ]);
+    gen_cert::call_fn(ERRCODE_FN, &v9, ins);
+    ins.push(abi::store_u64(
+        abi::c_return(0),
+        abi::stack_pointer(),
+        ERRCODE,
+    ));
+    gen_cert::cf_release(RELEASE, SIGERR, &v9, ins);
+    ins.extend([
+        abi::load_u64(&v9, abi::stack_pointer(), ERRCODE),
+        // `mov_imm` takes the 64-bit pattern, so the negative code goes as its
+        // two's-complement bits.
+        abi::move_immediate(&v10, "Integer", &(ERR_SEC_PARAM as u64).to_string()),
+        abi::compare_registers(&v9, &v10),
+        abi::branch_eq(&invalid_fail),
+    ]);
+    ins.push(abi::label(&sign_unknown));
     cleanup(ins, &mut vregs, &format!("{tag}sf"));
     emit_fail(symbol, "ErrUnknown", ins, rel, done);
     ins.push(abi::label(&invalid_fail));

@@ -66,6 +66,7 @@ const MAC_SYMBOLS: &[&str] = &[
     "CFDataCreate",
     "SecKeyCreateWithData",
     "SecKeyCreateSignature",
+    "CFErrorGetCode",
     "SecKeyVerifySignature",
     "kSecAttrKeyClass",
     "kSecAttrKeyClassPrivate",
