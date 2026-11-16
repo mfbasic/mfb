@@ -121,16 +121,134 @@ pub(crate) fn branch_if_reaped(
     ]
 }
 
-/// bug-1621: refuse an environment map the host cannot represent, before any
-/// child exists. A name that is empty or contains `=` has no `name=value` form
-/// (the host splits an entry at its first `=`), so `process::spawn` raises
-/// `ErrInvalidArgument` for it — the rule `os::setEnv` applies — instead of
-/// dropping it in the child. One walk for Unix and Windows: it reads only the
-/// `Map OF String TO String` layout and makes no call, so the Windows arm can
-/// hand it fixed registers. Branches to `invalid` on the first bad name.
-/// `map` holds the map pointer on entry and is clobbered (it becomes the walk's
-/// end-of-entries / key-data base), as are the four `scratch` registers.
-pub(crate) fn emit_validate_env_names(
+// --- The parent-side pre-scan: Strings the host cannot represent -------------
+//
+// Everything `process::spawn`/`shell` hands a child crosses as a C string (an argv
+// entry, the `sh -c` / `cmd /C` command, the working directory, each environment
+// `name=value`), and a C string ends at its first NUL. A String holding one would
+// reach the child shortened, so the spawn refuses it with `ErrInvalidArgument`
+// before anything is built or forked (bug-1622). The walks below make no call and
+// take their scratch as plain registers, so the Windows arms, which run with no
+// vregs, hand them fixed ones; every spawn body runs the ones its inputs need
+// first thing.
+
+/// Branch to `invalid` when a byte in `[p, end)` is NUL; fall through otherwise.
+/// `p` and `byte` are clobbered.
+fn emit_branch_on_nul_byte(
+    p: Reg,
+    end: Reg,
+    byte: Reg,
+    invalid: &str,
+    scan: &str,
+    done: &str,
+    instructions: &mut Vec<CodeInstruction>,
+) {
+    instructions.extend([
+        abi::label(scan),
+        abi::compare_registers(p, end),
+        abi::branch_eq(done),
+        abi::load_u8(byte, p, 0),
+        abi::compare_immediate(byte, "0"),
+        abi::branch_eq(invalid),
+        abi::add_immediate(p, p, 1),
+        abi::branch(scan),
+        abi::label(done),
+    ]);
+}
+
+/// bug-1622: branch to `invalid` when the MFB `String` at `string` (length@0,
+/// bytes@8) holds a NUL. `string` is preserved; the three `scratch` registers are
+/// clobbered. `tag` disambiguates the labels.
+pub(crate) fn emit_reject_nul_in_string(
+    symbol: &str,
+    tag: &str,
+    string: impl Into<Reg>,
+    scratch: [Reg; 3],
+    invalid: &str,
+    instructions: &mut Vec<CodeInstruction>,
+) {
+    let string: Reg = string.into();
+    let [p, end, byte] = scratch;
+    instructions.extend([
+        abi::load_u64(end, string, 0),
+        abi::add_immediate(p, string, 8),
+        abi::add_registers(end, p, end),
+    ]);
+    emit_branch_on_nul_byte(
+        p,
+        end,
+        byte,
+        invalid,
+        &format!("{symbol}_{tag}_nul_scan"),
+        &format!("{symbol}_{tag}_nul_done"),
+        instructions,
+    );
+}
+
+/// bug-1622: branch to `invalid` when any element of the `List OF String` at
+/// `list` holds a NUL (the argv list: the program name and every argument). The
+/// list's entries `[0, count)` are walked last to first; each element's bytes live
+/// at `data base + its value offset`, the data region starting after the
+/// capacity-sized entry array. `list` is preserved; the four `scratch` registers
+/// are clobbered.
+pub(crate) fn emit_reject_nul_in_list(
+    symbol: &str,
+    list: impl Into<Reg>,
+    scratch: [Reg; 4],
+    invalid: &str,
+    instructions: &mut Vec<CodeInstruction>,
+) {
+    let list: Reg = list.into();
+    let [entry, p, end, byte] = scratch;
+    let entry_loop = format!("{symbol}_argv_nul_entry");
+    let entries_done = format!("{symbol}_argv_nul_done");
+    let entry_size = COLLECTION_ENTRY_SIZE.to_string();
+    instructions.extend([
+        // entry = list + HEADER + count * ENTRY (one past the last element)
+        abi::load_u64(p, list, COLLECTION_OFFSET_COUNT),
+        abi::move_immediate(byte, "Integer", &entry_size),
+        abi::multiply_registers(p, p, byte),
+        abi::add_registers(entry, list, p),
+        abi::add_immediate(entry, entry, COLLECTION_HEADER_SIZE),
+        abi::label(&entry_loop),
+        abi::subtract_registers(p, entry, list),
+        abi::compare_immediate(p, &COLLECTION_HEADER_SIZE.to_string()),
+        abi::branch_eq(&entries_done),
+        abi::subtract_immediate(entry, entry, COLLECTION_ENTRY_SIZE),
+        // p = data base = list + HEADER + capacity * ENTRY
+        abi::load_u64(p, list, COLLECTION_OFFSET_CAPACITY),
+        abi::move_immediate(byte, "Integer", &entry_size),
+        abi::multiply_registers(p, p, byte),
+        abi::add_registers(p, list, p),
+        abi::add_immediate(p, p, COLLECTION_HEADER_SIZE),
+        abi::load_u64(end, entry, COLLECTION_ENTRY_OFFSET_VALUE_OFFSET),
+        abi::add_registers(p, p, end),
+        abi::load_u64(end, entry, COLLECTION_ENTRY_OFFSET_VALUE_LENGTH),
+        abi::add_registers(end, p, end),
+    ]);
+    emit_branch_on_nul_byte(
+        p,
+        end,
+        byte,
+        invalid,
+        &format!("{symbol}_argv_nul_scan"),
+        &format!("{symbol}_argv_nul_scanned"),
+        instructions,
+    );
+    instructions.extend([abi::branch(&entry_loop), abi::label(&entries_done)]);
+}
+
+/// bug-1621 / bug-1622: refuse an environment map the host cannot represent,
+/// before any child exists. A name that is empty or contains `=` has no
+/// `name=value` form (the host splits an entry at its first `=`), and a name or
+/// value holding a NUL would reach the child cut short, so `process::spawn`
+/// raises `ErrInvalidArgument` for either — the name rule is the one `os::setEnv`
+/// applies — instead of passing something else. One walk for Unix and Windows: it
+/// reads only the `Map OF String TO String` layout and makes no call, so the
+/// Windows arm can hand it fixed registers. Branches to `invalid` on the first bad
+/// entry. `map` holds the map pointer on entry and is clobbered (it becomes the
+/// walk's end-of-entries / data base), as are the four `scratch` registers.
+pub(crate) fn emit_validate_env_map(
     symbol: &str,
     map: impl Into<Reg>,
     scratch: [Reg; 4],
@@ -169,10 +287,28 @@ pub(crate) fn emit_validate_env_names(
         abi::load_u8(byte, p, 0),
         abi::compare_immediate(byte, EQUALS),
         abi::branch_eq(invalid),
+        abi::compare_immediate(byte, "0"),
+        abi::branch_eq(invalid),
         abi::add_immediate(p, p, 1),
         abi::subtract_immediate(len, len, 1),
         abi::compare_immediate(len, "0"),
         abi::branch_ne(&byte_loop),
+        // The value: any byte, but no NUL.
+        abi::load_u64(p, entry, COLLECTION_ENTRY_OFFSET_VALUE_OFFSET),
+        abi::add_registers(p, end, p),
+        abi::load_u64(len, entry, COLLECTION_ENTRY_OFFSET_VALUE_LENGTH),
+        abi::add_registers(len, p, len),
+    ]);
+    emit_branch_on_nul_byte(
+        p,
+        len,
+        byte,
+        invalid,
+        &format!("{symbol}_envvalue_nul_scan"),
+        &format!("{symbol}_envvalue_nul_done"),
+        instructions,
+    );
+    instructions.extend([
         abi::label(&entry_next),
         abi::add_immediate(entry, entry, COLLECTION_ENTRY_SIZE),
         abi::branch(&entry_loop),

@@ -12,12 +12,13 @@ use crate::codegen::engine::types::*;
 use crate::codegen::engine::util::*;
 use std::collections::HashMap;
 
-use super::gen_shared::ProcBodyParts;
+use super::gen_shared::{emit_reject_nul_in_string, ProcBodyParts};
 use crate::codegen::error::emission::emit_fail;
 use crate::codegen::registry::{
     Body, DefaultValue, Implementation, Parameter, RegistryFunction, RegistryPackage,
 };
 use crate::target::shared::abi;
+use crate::target::shared::abi::Reg;
 use crate::types::ParameterType;
 
 use super::gen_unix::*;
@@ -35,6 +36,10 @@ Windows. The string is handed over unchanged — `shell` does not translate betw
 dialects, so a command line has to be written for the shell that will read it.
 `echo hi | sort` works on both; `ls -l` and `dir` do not. When a program must run
 on both and the command is simple, `process::spawn` avoids the question entirely.
+
+A command line that contains a NUL character (`\0`) cannot be handed to the shell
+intact — the shell would see only the part before it — so `shell` raises
+`ErrInvalidArgument` before any child is created.
 
 On Windows a line is wrapped in quotes before `cmd` sees it and `/S` makes `cmd`
 strip exactly that wrap, so a command line containing quotes — or starting with
@@ -136,7 +141,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 default: DefaultValue::None,
             }],
             return_type: ParameterType::named(super::PROCESS_TYPE_ID),
-            errors: vec!["ErrOutOfMemory", "ErrSpawnFailed"],
+            errors: vec!["ErrInvalidArgument", "ErrOutOfMemory", "ErrSpawnFailed"],
             body: Body::abi_function(lower_shell),
         }],
     });
@@ -164,14 +169,25 @@ pub(crate) fn lower_process_shell_helper_posix(
     let copy_loop = format!("{symbol}_copy_loop");
     let copy_done = format!("{symbol}_copy_done");
     let fork_fail = format!("{symbol}_fork_fail");
+    let invalid = format!("{symbol}_invalid");
     let done = format!("{symbol}_done");
 
-    let mut instructions = vec![
-        abi::move_register(&cmdstr, abi::return_register()),
+    let mut instructions = vec![abi::move_register(&cmdstr, abi::return_register())];
+    // bug-1622: a command line holding a NUL would reach `sh -c` cut short (a
+    // different command), so it is refused before anything is built.
+    emit_reject_nul_in_string(
+        symbol,
+        "cmd",
+        &cmdstr,
+        [v.next(), v.next(), v.next()].map(Reg::from),
+        &invalid,
+        &mut instructions,
+    );
+    instructions.extend([
         // argv = alloc(4*8, 8)  ["/bin/sh", "-c", cmd, NULL]
         abi::move_immediate(abi::return_register(), "Integer", "32"),
         abi::move_immediate(abi::c_arg(1), "Integer", "8"),
-    ];
+    ]);
     let mut relocations = Vec::new();
     emit_alloc(symbol, &mut instructions, &mut relocations, &alloc_fail);
     instructions.push(abi::move_register(&argv, abi::mfb_return(1)));
@@ -243,6 +259,14 @@ pub(crate) fn lower_process_shell_helper_posix(
         &mut relocations,
         &done,
     );
+    instructions.push(abi::label(&invalid));
+    emit_fail(
+        symbol,
+        "ErrInvalidArgument",
+        &mut instructions,
+        &mut relocations,
+        &done,
+    );
     instructions.push(abi::label(&alloc_fail));
     emit_fail(
         symbol,
@@ -299,6 +323,7 @@ pub(crate) fn lower_process_shell_helper_win(
 
     let alloc_fail = format!("{symbol}_alloc_fail");
     let spawn_fail = format!("{symbol}_spawn_fail");
+    let invalid = format!("{symbol}_invalid");
     let copy_loop = format!("{symbol}_copy_loop");
     let copy_done = format!("{symbol}_copy_done");
     let done = format!("{symbol}_done");
@@ -309,12 +334,25 @@ pub(crate) fn lower_process_shell_helper_win(
         // The command String arrives in the return register.
         abi::store_u64(abi::return_register(), sp, SRC),
         abi::load_u64(abi::mfb_arg(0), sp, SRC),
+    ];
+    // bug-1622: a command line holding a NUL would reach `cmd /C` cut short, so it
+    // is refused before anything is built (the walk shared with the Unix arm; no
+    // call inside, `mfb_arg(0)` preserved).
+    emit_reject_nul_in_string(
+        symbol,
+        "cmd",
+        abi::mfb_arg(0),
+        [1, 2, 3].map(abi::mfb_arg),
+        &invalid,
+        &mut instructions,
+    );
+    instructions.extend([
         abi::load_u64(abi::mfb_arg(2), abi::mfb_arg(0), 0),
         abi::store_u64(abi::mfb_arg(2), sp, LEN),
         // cmd = arena_alloc(PREFIX + len + closing quote + NUL, align 1)
         abi::add_immediate(abi::return_register(), abi::mfb_arg(2), PREFIX.len() + 2),
         abi::move_immediate(abi::mfb_arg(1), "Integer", "1"),
-    ];
+    ]);
     emit_alloc(symbol, &mut instructions, &mut relocations, &alloc_fail);
     instructions.extend([
         abi::store_u64(abi::mfb_return(1), sp, WIN_SPAWN_CMD),
@@ -371,6 +409,14 @@ pub(crate) fn lower_process_shell_helper_win(
     emit_fail(
         symbol,
         "ErrSpawnFailed",
+        &mut instructions,
+        &mut relocations,
+        &done,
+    );
+    instructions.push(abi::label(&invalid));
+    emit_fail(
+        symbol,
+        "ErrInvalidArgument",
         &mut instructions,
         &mut relocations,
         &done,

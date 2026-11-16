@@ -363,7 +363,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1604   | MED      | on Linux `fs::readText`/`readBytes`/`readAll` size the read with `lseek(SEEK_END)`, so `/proc` and `/sys` files raise ErrReadFailed and `/proc/self/cmdline` comes back `""` with no error |
 | [ ]  | 1610   | MED      | a program ended by SIGTERM or SIGINT leaves its non-detached spawned children running (the handler's `_mfb_shutdown` never kills them); every other exit path kills them as documented |
 | [ ]  | 1617   | MED      | a program stopped by SIGINT/SIGTERM drops a buffered `fs::File`'s pending bytes while still draining buffered stdout; `os::exit` keeps them (same mechanism as bug-1610) |
-| [ ]  | 1622   | MED      | `process::spawn`/`shell` cut an argv entry, the shell command, `cwd` or an env value at an embedded NUL (`"echo kept\0; echo dropped"` runs only `echo kept`) instead of raising ErrInvalidArgument |
 | [ ]  | 1624   | MED      | a worker reading stdin hangs forever after `stdinLogCap` (4 MiB) when `main` never reads, because `main`'s automatic stdin subscription never advances |
 | [ ]  | 1627   | MED      | `thread::transfer` of an `fs::File` after `fs::readLine` loses the read-ahead, so the receiver gets ErrEndOfFile instead of the next line (the read-side twin of bug-1121) |
 | [ ]  | 1629   | MED      | `process::receive`'s 1 MiB line cap cuts inside a multi-byte character, so valid UTF-8 output raises ErrEncoding and the whole line is lost |
