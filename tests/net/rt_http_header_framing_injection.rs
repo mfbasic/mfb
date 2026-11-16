@@ -216,8 +216,10 @@ fn well_formed_request_reply_is_byte_identical() {
 /// bug-865: the reason phrase is server-supplied on emit — derived from the
 /// status, never the handler's `reason` field, so the spec's own teapot edit of
 /// `http::responseDefault()` (`reason = "OK"`) goes out as `418 I'm a teapot` —
-/// and a status outside `100..599` is no status line at all: the handler defect
-/// is answered with the built-in 500, like a control byte in a header.
+/// and a status outside `200..599` is no status line at all: the handler defect
+/// is answered with the built-in 500, like a control byte in a header. bug-1664
+/// moved the lower bound from 100 to 200: a `1xx` is an interim response (RFC
+/// 9110 section 15.2), never a handler's final response.
 #[test]
 fn status_line_reason_is_derived_and_status_is_range_checked() {
     let srv = spawn_server("status_line");
@@ -230,9 +232,8 @@ fn status_line_reason_is_derived_and_status_is_range_checked() {
     assert_eq!(line("/?status=418"), "HTTP/1.1 418 I'm a teapot");
     assert_eq!(line("/?status=418&reason=OK"), "HTTP/1.1 418 I'm a teapot");
     assert_eq!(line("/?status=404&reason=Fine"), "HTTP/1.1 404 Not Found");
-    assert_eq!(line("/?status=100"), "HTTP/1.1 100 OK");
     assert_eq!(line("/?status=599"), "HTTP/1.1 599 Server Error");
-    for status in ["0", "-5", "99", "600", "1000"] {
+    for status in ["0", "-5", "99", "100", "103", "199", "600", "1000"] {
         assert_eq!(
             line(&format!("/?status={status}")),
             "HTTP/1.1 500 Internal Server Error",
