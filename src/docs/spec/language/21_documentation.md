@@ -40,8 +40,10 @@ END DOC
   `PUBLIC`/`EXPORT` overload of the name, a header that selects that overload — by
   its parameter types, or a bare header — keeps the source name and documents the
   `PUBLIC`/`EXPORT` overload. [[src/ast/scope_privates.rs:rename_doc_headers]]
-  `mfb doc <project>` validates without the file-scope rename, so there a header
-  resolves by its source name across the project. [[src/cli/doc.rs:build_source_doc_page]]
+  `mfb doc <project>` runs the same file-scope rename before resolving, so a header
+  binds its own file's `PRIVATE` declaration there too and reports the same
+  diagnostics as the build (and the `PRIVATE_SHADOWS_PUBLIC` warning); the page names
+  a renamed declaration as written. [[src/cli/doc.rs:build_source_doc_page]] [[src/doc/mod.rs:from_source]]
 - **`DESC`/`INFO`/`WARN`/`SEC`** are prose lines: consecutive lines of one kind
   concatenate into a block, and a blank line of that kind ends it. They interleave
   in source order, so a callout can sit between two paragraphs. `DESC` renders as

@@ -114,13 +114,18 @@ pub fn from_source(ast: &AstProject) -> DocPage {
                 .map(|(n, _)| n.clone())
                 .unwrap_or_default();
             let title = group_title(kind_str, &group);
+            // A PRIVATE declaration carries its file-unique internal name by now
+            // (`ast::scope_privates`, run by `mfb doc` as `mfb build` does); the page
+            // names it as the author wrote it. The anchor dedup below tells two
+            // files' same-named declarations apart.
+            let shown_name = crate::internal_name::display_text(&doc.header_name).into_owned();
             let entry = DocDecl {
-                anchor: anchor(&doc.header_name, &mut used),
+                anchor: anchor(&shown_name, &mut used),
                 kind_label: kind_label(kind_str),
                 badge_class: badge_class(kind_str),
                 member_label: member_label(kind_str),
-                name: doc.header_name.clone(),
-                signature,
+                name: shown_name,
+                signature: crate::internal_name::display_text(&signature).into_owned(),
                 desc: doc
                     .desc
                     .iter()
