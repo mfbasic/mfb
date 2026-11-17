@@ -1,5 +1,7 @@
 # bug-1842: under `IMPORT json AS j`, the bare payload-less arm `CASE j::JsonNull` is refused with the false diagnostic `SYMBOL_UNKNOWN_IMPORT: Package `json` is used but not imported in this file.` — the file does import json (as `j`); the bound arm `CASE j::JsonNull(n)` and the plain-import bare arm `CASE json::JsonNull` are accepted
 
+> **Cause (coordinator, phase 39).** `normalize_qualified_builtin_type` rewrites `j.JsonNull` to the package spelling `json.JsonNull` (the author's binding is lost), then `resolve_identifier` asks `imports.get("json")` and reports a false `SYMBOL_UNKNOWN_IMPORT`. Same family as 1841/1840 (written spelling vs canonical identity under `IMPORT ... AS`): the resolution step must decide on the spelling the author wrote or on the canonical identity consistently, not mix them.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

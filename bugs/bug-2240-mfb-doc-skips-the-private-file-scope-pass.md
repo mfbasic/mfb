@@ -1,5 +1,7 @@
 # bug-2240: `mfb doc` on a project resolves without the PRIVATE file-scope rename — a project that builds fails `mfb doc` when two files declare the same PRIVATE name, and DOC blocks bind differently from `mfb build`
 
+> **Cause (coordinator, phase 39).** `cli/doc.rs:build_source_doc_page` (directory branch) never calls `ast::scope_privates::scope_privates`, so two files' same-named PRIVATE FUNCs collide and DOC blocks bind differently than in `mfb build`. Fix: run the pass as the build does and render a mangled name through `internal_name::display_name` where `doc/mod.rs:from_source` takes a page name or anchor; show its `PRIVATE_SHADOWS_PUBLIC` warnings as the build does.
+
 Last updated: 2026-11-16
 Effort: small (<1h)
 Severity: MED
