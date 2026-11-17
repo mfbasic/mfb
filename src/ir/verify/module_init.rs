@@ -16,8 +16,10 @@
 //! by being stored, and the entry `thread::start` is given runs on the new
 //! thread, not here, so neither is an edge. A call through a parameter or a
 //! local names no project function, so it is not mistaken for one that shares
-//! its name. An imported function's body is not in the source-path IR; the
-//! merged project the native back end verifies (`verify_semantics`) holds every
+//! its name; but it may run any function value the body holds (a lambda bound to
+//! a local, a function in a list), so a body that makes such a call reaches every
+//! project function or lambda it holds (bug-1764). An imported function's body is
+//! not in the source-path IR; the merged project the native back end verifies (`verify_semantics`) holds every
 //! body, so a start reached through a package is refused there.
 //!
 //! bug-1560: a module-level initializer may read only the top-level bindings
@@ -46,6 +48,14 @@ struct Reach {
     starts: bool,
     calls: Vec<String>,
     globals: BTreeSet<String>,
+    /// Every project function or lambda this code holds as a value, anywhere (bound,
+    /// listed, returned), except the entries it hands to `thread::start`.
+    held: Vec<String>,
+    /// The entries this code hands to `thread::start`; they run on the new thread.
+    entries: Vec<String>,
+    /// Whether this code calls through one of its own parameters or locals: it may then
+    /// run any function value it holds.
+    indirect: bool,
 }
 
 impl Reach {
@@ -61,21 +71,53 @@ impl Reach {
                 self.globals.insert(name.clone());
                 return;
             }
+            IrValue::FunctionRef { name, .. } | IrValue::Closure { name, .. } => {
+                if declared.contains(name.as_str()) {
+                    self.held.push(name.clone());
+                }
+                return;
+            }
             _ => return,
         };
         let creates = creates_thread(target);
         if creates {
             self.starts = true;
-        } else if declared.contains(target.as_str()) && !shadowed.contains(target.as_str()) {
+            // The entry handed to `thread::start` runs on the new thread.
+            if let Some(IrValue::FunctionRef { name, .. } | IrValue::Closure { name, .. }) =
+                args.first()
+            {
+                self.entries.push(name.clone());
+            }
+        } else if shadowed.contains(target.as_str()) {
+            self.indirect = true;
+        } else if declared.contains(target.as_str()) {
             self.calls.push(target.clone());
         }
-        // The entry handed to `thread::start` runs on the new thread.
         let handed = args.iter().skip(usize::from(creates));
         for arg in handed {
             if let IrValue::FunctionRef { name, .. } | IrValue::Closure { name, .. } = arg {
                 if declared.contains(name.as_str()) {
                     self.calls.push(name.clone());
                 }
+            }
+        }
+    }
+
+    /// Close the reach once every value has been noted: a body that calls through a
+    /// parameter or a local may run any function value it holds, so each is an edge. A
+    /// value only stored (no such call) is not run by being stored, and an entry given to
+    /// `thread::start` is never an edge.
+    fn settle(&mut self) {
+        if !self.indirect {
+            return;
+        }
+        let mut entries = std::mem::take(&mut self.entries);
+        for name in std::mem::take(&mut self.held) {
+            match entries.iter().position(|entry| *entry == name) {
+                Some(at) => {
+                    entries.swap_remove(at);
+                }
+                None => self.calls.push(name),
             }
         }
     }
@@ -139,6 +181,7 @@ impl InitializerReach {
                 for_each_value_in_ops(&function.body, &mut |value| {
                     reach.note(value, &declared_refs, &shadowed)
                 });
+                reach.settle();
                 (function.name.as_str(), reach)
             })
             .collect();
@@ -232,6 +275,7 @@ impl InitializerReach {
         crate::ir::value::visit_value(value, &mut |node| {
             reach.note(node, &declared, &HashSet::new())
         });
+        reach.settle();
         reach
     }
 }

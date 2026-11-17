@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (invalid program accepted; runaway thread chain at run time)
 
-Status: Open
-Regression Test: (proposed) a case in src/ir/verify/tests/module_init_thread_start.rs, `LET G = viaLambda(2)` where `viaLambda` binds `LAMBDA(x) -> startIt(x)` to a local and calls it, must report TYPE_MODULE_INIT_STARTS_THREAD; plus tests/syntax/threads/module-init-thread-start-via-lambda-invalid
+Status: Fixed
+Regression Test: `src/ir/verify/tests/module_init_thread_start.rs` (`a_thread_start_reached_through_a_lambda_held_in_a_local_and_called_is_refused`, with the control `a_lambda_held_in_a_local_and_never_called_is_not_run`) and `tests/syntax/threads/thread-start-module-level-via-lambda-invalid` (`viaLambda` and `viaList` refused at their bindings; `storesOnly`, which binds the lambda and never calls it, is not)
 
 Found by: bug hunt 2026-11-11 (N)
 
@@ -125,3 +125,11 @@ false positives, for initializers that store a starter they never run.
   collections::get(fs, 0); RETURN g(n)` with `LET G AS Integer = viaList(4)` builds
   and runs the same `ErrThreadLimit` chain. A starter in a record field is
   unmeasured. Guess: it is the same.
+
+## Fix (bs57)
+
+The spec's own rule (`mfb spec threading isolation`) settles the semantics: a stored function value is not run by being stored, and the entry handed to `thread::start` runs on the new thread. What the hole is: a body that CALLS THROUGH one of its own locals or parameters may run any function value it holds, and `Reach` never connected the two. `Reach::note` now collects, for each body, every project function or lambda it holds as a value anywhere (`held`), the entries it hands to `thread::start` (`entries`) and whether it calls through a bound name (`indirect`); `Reach::settle` then makes each held value an edge when `indirect` (minus the `thread::start` entries, matched one for one). No new enumeration of statement shapes: `held` is every `FunctionRef`/`Closure` node the existing `for_each_value_in_ops` visit reaches, so a lambda bound to a local, a named function in a list or a record field all count. The conservative alternative the doc proposed (every occurrence is an edge) was not taken: it would refuse `storesOnly` and the existing `storing_a_function_that_starts_a_thread_is_not_starting_one`, which the spec keeps legal.
+
+Measured: `mfb build -ast -ir` with the fixed compiler over the 139 committed projects that mention `thread::start` (`grep -rl "thread::start" tests examples packages repository --include='*.mfb'`, project root per file) reports `2-203-0151` only for the two fixtures meant to (`thread-start-module-level-invalid`, this bug's new fixture). The unit test was seen RED with `settle` not called (`expected TYPE_MODULE_INIT_STARTS_THREAD, got []`) and GREEN with it; the fixture was seen RED (`Wrote executable`, no diagnostic) before the change.
+
+Side effect, same rule: the globals-read fixpoint of bug-1560 (`init_order`) follows the same `calls` edges, so an initializer that reads a later top-level binding through a function value its function binds to a local and calls is now refused too (read off the code in `InitializerReach::solve`, not exercised by a test). Spec: `threading isolation`, `language threads`. Existing goldens expected to move: none (the 139-project scan above).

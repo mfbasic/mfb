@@ -1,0 +1,45 @@
+' bug-1764: a module-level initializer that can reach `thread::start` is refused
+' (bug-1155), including when the start is reached through a function value the
+' initializer's function binds to a local and calls: a lambda (`viaLambda`) or a
+' named function held in a list (`viaList`). `starts` below only STORES such a value and
+' never calls it, so it stays legal, as does `main`.
+IMPORT io
+IMPORT thread
+IMPORT collections
+
+ISOLATED FUNC w(t AS ThreadWorker OF Nothing TO Integer, n AS Integer) AS Integer
+  io::print("worker ran " & toString(n))
+  RETURN n
+END FUNC
+
+FUNC startIt(n AS Integer) AS Integer
+  RES a = thread::start(w, n)
+  RETURN thread::waitFor(a)
+END FUNC
+
+FUNC viaLambda(n AS Integer) AS Integer
+  LET f = LAMBDA(x AS Integer) -> startIt(x)
+  RETURN f(n)
+END FUNC
+
+FUNC viaList(n AS Integer) AS Integer
+  LET fs AS List OF FUNC(Integer) AS Integer = [startIt]
+  LET g AS FUNC(Integer) AS Integer = collections::get(fs, 0)
+  RETURN g(n)
+END FUNC
+
+FUNC storesOnly(n AS Integer) AS Integer
+  LET f = LAMBDA(x AS Integer) -> startIt(x)
+  RETURN n
+END FUNC
+
+LET A AS Integer = viaLambda(2)
+
+LET B AS Integer = viaList(4)
+
+LET C AS Integer = storesOnly(6)
+
+FUNC main AS Integer
+  io::print("A=" & toString(A) & " B=" & toString(B) & " C=" & toString(C))
+  RETURN 0
+END FUNC

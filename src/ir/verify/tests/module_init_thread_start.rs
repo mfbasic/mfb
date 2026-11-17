@@ -154,3 +154,79 @@ fn a_package_callee_is_named_as_its_author_spells_it() {
     );
     assert!(detail.contains("(through `spawner::spawn`)"), "{detail}");
 }
+
+/// bug-1764: `viaLambda(n)` binds a lambda that calls `spawn` to a local and calls the local.
+/// The call names a local, not a project function, so the lambda is reached only because the
+/// body that calls through a local holds it.
+fn lambda_functions(call_the_local: bool) -> Vec<IrFunction> {
+    let callable = format!("FUNC() AS {THREAD}");
+    let mut functions = entry_and_spawner();
+    functions.push(func_returns(
+        "lambda0",
+        THREAD,
+        vec![],
+        vec![ret(call("spawn", vec![], THREAD))],
+    ));
+    let held = IrValue::Closure {
+        name: "lambda0".to_string(),
+        type_: ParameterType::parse(&callable),
+        captures: vec![],
+    };
+    let tail = if call_the_local {
+        ret(call("f", vec![], THREAD))
+    } else {
+        ret(call("spawn", vec![], THREAD))
+    };
+    functions.push(func_returns(
+        "viaLambda",
+        THREAD,
+        vec![],
+        vec![bind("f", &callable, Some(held), true, false), tail],
+    ));
+    functions
+}
+
+#[test]
+fn a_thread_start_reached_through_a_lambda_held_in_a_local_and_called_is_refused() {
+    let p = with_binding(
+        lambda_functions(true),
+        THREAD,
+        call("viaLambda", vec![], THREAD),
+    );
+    let diags = collect_diagnostics(&p);
+    let diag = diags
+        .iter()
+        .find(|d| d.rule == RULE)
+        .unwrap_or_else(|| panic!("expected {RULE}, got {:?}", rules(&p)));
+    assert!(diag.detail.contains("`viaLambda`"), "{}", diag.detail);
+}
+
+#[test]
+fn a_lambda_held_in_a_local_and_never_called_is_not_run() {
+    // The same body, but it calls `spawn` directly instead of the local: it still starts a
+    // thread, so this is refused for that call. The control is the body that stores the
+    // lambda and calls nothing that starts one.
+    let mut functions = lambda_functions(false);
+    let callable = format!("FUNC() AS {THREAD}");
+    functions.push(func_returns(
+        "storesOnly",
+        "Integer",
+        vec![],
+        vec![
+            bind(
+                "f",
+                &callable,
+                Some(IrValue::Closure {
+                    name: "lambda0".to_string(),
+                    type_: ParameterType::parse(&callable),
+                    captures: vec![],
+                }),
+                true,
+                false,
+            ),
+            ret(int_const("1")),
+        ],
+    ));
+    let p = with_binding(functions, "Integer", call("storesOnly", vec![], "Integer"));
+    expect_no_rule(&p, RULE);
+}

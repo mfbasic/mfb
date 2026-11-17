@@ -40,7 +40,12 @@ through a function or lambda it hands to a call — with
 `TYPE_MODULE_INIT_STARTS_THREAD` at the binding's line, naming the function the
 start is reached through. Merely storing a function value that starts a thread
 is not starting one, and a call through a parameter is not taken for a call to
-a same-named function. A start reached through an imported package's function
+a same-named function. A function that calls through a parameter or a local
+may run any function value it holds, though, so one that binds a lambda (or a
+function in a list) to a local and calls the local reaches what that value
+starts: `LET f = LAMBDA(x AS Integer) -> startIt(x)` then `f(n)`. The entry
+handed to `thread::start` itself is never counted, it runs on the new thread.
+[[src/ir/verify/module_init.rs:settle]] A start reached through an imported package's function
 is refused on the merged project the native back end verifies, where every body
 is present; that diagnostic carries no source line. Start the thread from
 `main`, or from any function, instead.
