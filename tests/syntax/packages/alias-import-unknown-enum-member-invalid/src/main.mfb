@@ -1,0 +1,21 @@
+IMPORT io
+IMPORT zoo AS z
+
+' bug-1840: `Joker` is not a member of `zoo.Suit`; each use below is a located
+' TYPE_UNKNOWN_ENUM_MEMBER. The declared `Hearts` lines are accepted.
+FUNC main() AS Integer
+  LET ok AS z::Suit = z::Suit.Hearts
+  LET s AS z::Suit = z::Suit.Joker
+  MATCH ok
+    CASE z::Suit.Joker
+      io::print("joker")
+    CASE z::Suit.Hearts
+      io::print("hearts")
+    CASE ELSE
+      io::print("other")
+  END MATCH
+  io::print(toString(z::Suit.Joker = z::Suit.Hearts))
+  io::print(z::suitName(z::Suit.Joker))
+  io::print(z::suitName(z::Suit.Hearts))
+  RETURN 0
+END FUNC

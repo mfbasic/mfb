@@ -366,8 +366,8 @@ pub(in crate::ir) fn expression_type(
                     return Some(ParameterType::declared(type_name));
                 }
             }
-            if let Some(bare) = qualified_imported_enum(target, member, context) {
-                return Some(ParameterType::declared(&bare));
+            if let Some(enum_type) = qualified_imported_enum(target, member, context) {
+                return Some(enum_type);
             }
             let target_type = expression_type(target, locals, context)?;
             // `s.state` on a `RES` value yields its `STATE` record type, split
@@ -687,12 +687,35 @@ pub(super) fn thread_resource_plane_target(name: &str) -> &str {
 /// Deliberately fails CLOSED: the prefix must be a live `IMPORT` binding, the
 /// leaf must be a single segment, and the qualified name must already be a known
 /// enum **declaring this very member**. Anything else keeps the spelling as
-/// written, so resolution still reports it.
+/// written. This is the TYPING question (is the read a value of the enum); the
+/// head a read LOWERS to is [`qualified_imported_enum_head`], which does not ask
+/// whether the member exists.
 pub(super) fn qualified_imported_enum(
     target: &HirExpression,
     member: &str,
     context: &LowerContext<'_>,
-) -> Option<String> {
+) -> Option<ParameterType> {
+    qualified_imported_enum_head(target, context).filter(|enum_type| {
+        context
+            .type_index
+            .enums
+            .get(enum_type)
+            .is_some_and(|members| members.iter().any(|name| name == member))
+    })
+}
+
+/// bug-1840: the canonical identity of the imported enum a member read names, or
+/// `None` when the target is not an imported enum's head. The written binding is
+/// mapped to the enum's `<package>.<Name>` regardless of whether the member the
+/// author wrote exists, so an undeclared member reaches `ir::verify`'s
+/// `check_member_access` against a head its `enums` table can find and is reported
+/// as `TYPE_UNKNOWN_ENUM_MEMBER`, exactly as under a plain `IMPORT` (where the
+/// written spelling already is the canonical one) — never as an unresolved
+/// `z.Suit` local that only NIR notices.
+pub(super) fn qualified_imported_enum_head(
+    target: &HirExpression,
+    context: &LowerContext<'_>,
+) -> Option<ParameterType> {
     let HirExpression::Identifier(type_name) = target else {
         return None;
     };
@@ -701,13 +724,12 @@ pub(super) fn qualified_imported_enum(
         return None;
     }
     let package = context.current_imports.get(binding)?;
-    let qualified = format!("{package}.{leaf}");
+    let enum_type = ParameterType::declared(&format!("{package}.{leaf}"));
     context
         .type_index
         .enums
-        .get(&ParameterType::declared(&qualified))
-        .is_some_and(|members| members.iter().any(|name| name == member))
-        .then_some(qualified)
+        .contains_key(&enum_type)
+        .then_some(enum_type)
 }
 
 pub(super) fn canonical_import_type(

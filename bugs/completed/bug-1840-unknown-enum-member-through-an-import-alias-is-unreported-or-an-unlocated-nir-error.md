@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (diagnostic missing / replaced by an unlocated internal error; the plain-import twin is correct)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/packages/alias-import-unknown-enum-member-invalid — a `file:` package exporting `ENUM Suit = Clubs, Diamonds, Hearts, Spades`; the consumer imports it `AS z` and writes `z::Suit.Joker` once as a LET initializer, once as a `CASE` arm, once as a call argument; golden `build.log` carries one located `TYPE_UNKNOWN_ENUM_MEMBER` per use and no NIR line
+Status: Fixed (bug-staging-58, agent B)
+Regression Test: tests/syntax/packages/alias-import-unknown-enum-member-invalid (golden `build.log`: located `TYPE_UNKNOWN_ENUM_MEMBER` at the LET, the MATCH arm, the comparison and the call argument; no NIR line)
 
 Found by: bug hunt 2026-11-11 (R)
 
@@ -143,3 +143,10 @@ that `zoo` exports `Suit`, never the member.
 - `src/ir/lower/typing.rs:qualified_imported_enum` + `src/ir/verify/members.rs:check_member_access` — fixed by this bug (either canonicalize the head regardless of member existence, or make the verifier canonicalize through the file's import bindings before the `enums` lookup).
 - `src/ir/verify/matching.rs:check_match_exhaustive` — same written-vs-canonical mismatch for a bare `CASE alias::Variant` arm; already filed as bug-1703, out of scope here.
 - `src/ir/lower/typing.rs:expression_type` (`MemberAccess` arm, line ~299 `canonical_import_name(value, …)`) — canonicalizes the head for TYPING; unaffected, but it is why the LET case reaches `TYPE_UNKNOWN_VALUE` rather than nothing.
+
+## Outcome
+
+- RED at the branch base: LET initializer only `TYPE_UNKNOWN_VALUE`; the MATCH arm, comparison and call-argument uses died with the unlocated `NIR local reference 'z.Suit' does not resolve`.
+- Fix: `src/ir/lower/typing.rs:qualified_imported_enum_head` maps the written binding to the enum's canonical `<package>.<Name>` identity whenever that enum exists, member or not; lowering (`HirExpression::MemberAccess` arm of `lower_expression_with_expected`) uses it, so `ir::verify::check_member_access` finds the enum and reports `TYPE_UNKNOWN_ENUM_MEMBER`. TYPING (`expression_type`) keeps asking `qualified_imported_enum`, which still requires the member to exist, so a LET of an undeclared member still gets `TYPE_UNKNOWN_VALUE` as the plain import does (the plain-import twin prints both).
+- Spec: `mfb spec language modules-and-packages` (same bullet).
+- Existing goldens expected to move: none.

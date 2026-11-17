@@ -1,0 +1,19 @@
+{
+  "name": "alias_import_unknown_enum_member_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1840: through `IMPORT zoo AS z`, an undeclared enum member `z::Suit.Joker` is a located TYPE_UNKNOWN_ENUM_MEMBER in a LET initializer, a MATCH arm, a comparison operand and a call argument, exactly as under a plain import; the declared member keeps working.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "packages": [
+    {
+      "name": "zoo",
+      "version": "=0.1.0",
+      "source": "file:packages/zoo",
+      "direct": true,
+      "requiredBy": []
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

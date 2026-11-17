@@ -1,0 +1,7 @@
+EXPORT ENUM Suit
+  Clubs, Diamonds, Hearts, Spades
+END ENUM
+
+EXPORT FUNC suitName(s AS Suit) AS String
+  RETURN toString(s)
+END FUNC
