@@ -1,0 +1,246 @@
+{
+  "project": "nested_bare_trap_propagate_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "boom",
+      "line": 12,
+      "params": [
+      { "name": "code", "type": "Integer", "default": null, "line": 12 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "fail", "error": { "kind": "call", "callee": "error", "arguments": [{ "kind": "identifier", "value": "code" }, { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "boom " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "code" }] } }] }, "line": 13 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 14 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "inlineInInline",
+      "line": 18,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "n", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "#err",
+        "line": 19,
+        "expression": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "1" }] },
+        "handler": [
+        { "kind": "binding", "mutable": false, "name": "k", "type": null, "value": {
+          "kind": "trapped",
+          "binding": "#err1",
+          "line": 20,
+          "expression": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "3" }] },
+          "handler": [
+          { "kind": "propagate", "line": 21 }
+          ]
+        }, "line": 20 },
+        { "kind": "recover", "value": { "kind": "identifier", "value": "k" }, "line": 23 }
+        ]
+      }, "line": 19 },
+      { "kind": "return", "value": { "kind": "identifier", "value": "n" }, "line": 25 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "inlineInFunction",
+      "line": 29,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "1" }] }, "line": 30 }
+      ],
+      "trap": {
+      "name": "#err",
+      "line": 31,
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "k", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "#err1",
+        "line": 32,
+        "expression": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "3" }] },
+        "handler": [
+        { "kind": "propagate", "line": 33 }
+        ]
+      }, "line": 32 },
+      { "kind": "return", "value": { "kind": "identifier", "value": "k" }, "line": 35 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "bareNamedBare",
+      "line": 40,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "n", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "#err",
+        "line": 41,
+        "expression": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "1" }] },
+        "handler": [
+        { "kind": "binding", "mutable": false, "name": "m", "type": null, "value": {
+          "kind": "trapped",
+          "binding": "mid",
+          "line": 42,
+          "expression": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "2" }] },
+          "handler": [
+          { "kind": "binding", "mutable": false, "name": "k", "type": null, "value": {
+            "kind": "trapped",
+            "binding": "#err2",
+            "line": 43,
+            "expression": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "3" }] },
+            "handler": [
+            { "kind": "propagate", "line": 44 }
+            ]
+          }, "line": 43 },
+          { "kind": "recover", "value": { "kind": "identifier", "value": "k" }, "line": 46 }
+          ]
+        }, "line": 42 },
+        { "kind": "recover", "value": { "kind": "identifier", "value": "m" }, "line": 48 }
+        ]
+      }, "line": 41 },
+      { "kind": "return", "value": { "kind": "identifier", "value": "n" }, "line": 50 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "statements",
+      "line": 54,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": {
+        "kind": "trapped",
+        "binding": "#err",
+        "line": 55,
+        "expression": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "1" }] },
+        "handler": [
+        { "kind": "expression", "expression": {
+          "kind": "trapped",
+          "binding": "#err1",
+          "line": 56,
+          "expression": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "3" }] },
+          "handler": [
+          { "kind": "propagate", "line": 57 }
+          ]
+        }, "line": 56 },
+        { "kind": "recover", "value": { "kind": "number", "value": "0" }, "line": 59 }
+        ]
+      }, "line": 55 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "innerRecovers",
+      "line": 64,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "n", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "#err",
+        "line": 65,
+        "expression": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "1" }] },
+        "handler": [
+        { "kind": "binding", "mutable": false, "name": "k", "type": null, "value": {
+          "kind": "trapped",
+          "binding": "#err1",
+          "line": 66,
+          "expression": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "3" }] },
+          "handler": [
+          { "kind": "recover", "value": { "kind": "number", "value": "11" }, "line": 67 }
+          ]
+        }, "line": 66 },
+        { "kind": "recover", "value": { "kind": "identifier", "value": "k" }, "line": 69 }
+        ]
+      }, "line": 65 },
+      { "kind": "return", "value": { "kind": "identifier", "value": "n" }, "line": 71 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "report",
+      "line": 74,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 74 },
+      { "name": "run", "type": "FUNC() AS Integer", "default": null, "line": 74 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "v", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 75,
+        "expression": { "kind": "call", "callee": "run", "arguments": [] },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " raised " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 76 },
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }, "line": 77 }
+        ]
+      }, "line": 75 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " value " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "v" }] } }] }, "line": 79 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "runStatements",
+      "line": 82,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "statements", "arguments": [] }, "line": 83 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 84 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 87,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "inline-in-inline  " }, { "kind": "identifier", "value": "inlineInInline" }] }, "line": 88 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "inline-in-function" }, { "kind": "identifier", "value": "inlineInFunction" }] }, "line": 89 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "bare-named-bare   " }, { "kind": "identifier", "value": "bareNamedBare" }] }, "line": 90 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "statements        " }, { "kind": "identifier", "value": "runStatements" }] }, "line": 91 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "inner-recovers    " }, { "kind": "identifier", "value": "innerRecovers" }] }, "line": 92 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 93 }
+      ]
+    }
+    ]
+  }
+  ]
+}

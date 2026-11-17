@@ -790,7 +790,7 @@ impl TypeEnv {
                     self.current_line.set(line);
                     // A bare `TRAP` synthesizes a `#`-sentinel name the user
                     // never wrote; keep it out of diagnostics.
-                    let trap_label = if name == crate::ast::SYNTHETIC_TRAP_BINDING {
+                    let trap_label = if crate::ast::is_synthetic_trap_binding(name) {
                         "the TRAP handler".to_string()
                     } else {
                         format!("TRAP `{name}`")

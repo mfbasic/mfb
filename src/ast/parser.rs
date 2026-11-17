@@ -12,7 +12,30 @@ pub(super) struct ParsedFile {
 /// caught `Error` stays internally bound to this name, so `PROPAGATE` and the
 /// slot-keyed scope-drop cleanup work identically to a named-but-unused
 /// `TRAP(e)`; the user simply has no name for it.
-pub const SYNTHETIC_TRAP_BINDING: &str = "#err";
+const SYNTHETIC_TRAP_BINDING: &str = "#err";
+
+/// The synthesized error binding of a bare `TRAP` written inside `enclosing` other
+/// handlers (function-level or inline, named or bare). A handler's error binding is a
+/// local of the handler's own scope, and a nested handler is inside the scope of every
+/// handler around it, so a bare handler needs a name no enclosing handler uses — the
+/// duplicate-local rule that stops two NAMED nested handlers sharing a name applies to
+/// the names the user never wrote just the same. The outermost bare handler keeps
+/// [`SYNTHETIC_TRAP_BINDING`] itself; each level inside it appends its depth, so
+/// handlers that are not nested (siblings) share a name exactly as before.
+pub(super) fn synthetic_trap_binding(enclosing: usize) -> String {
+    if enclosing == 0 {
+        SYNTHETIC_TRAP_BINDING.to_string()
+    } else {
+        format!("{SYNTHETIC_TRAP_BINDING}{enclosing}")
+    }
+}
+
+/// Whether `name` is a bare `TRAP`'s synthesized binding at any nesting depth
+/// ([`synthetic_trap_binding`]). The `#` prefix is lexically impossible in a user
+/// identifier, so the prefix test cannot match a name the user wrote.
+pub fn is_synthetic_trap_binding(name: &str) -> bool {
+    name.starts_with(SYNTHETIC_TRAP_BINDING)
+}
 
 /// Collect `binding -> package` for every `IMPORT` in a token stream (bug-480).
 ///
@@ -118,6 +141,9 @@ pub(super) struct FileParser<'a> {
     /// `ir::verify::check_value_depth`, so nothing that verified before is
     /// rejected now.
     pub(super) expr_tree_depth: usize,
+    /// How many `TRAP` handlers (function-level or inline) enclose the statement being
+    /// parsed; names a bare handler's synthesized binding (`synthetic_trap_binding`).
+    pub(super) trap_handler_depth: usize,
     /// This file's import BINDINGS — `binding -> package` for every `IMPORT p`
     /// (binding == package) and `IMPORT p AS b` (binding `b`).
     ///
@@ -181,6 +207,7 @@ impl<'a> FileParser<'a> {
             type_list_depth: 0,
             depth_exceeded: false,
             expr_tree_depth: 0,
+            trap_handler_depth: 0,
             import_bindings,
             package_type_names: HashMap::new(),
             builtin_package,
