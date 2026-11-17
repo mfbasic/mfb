@@ -260,6 +260,15 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   skipped: 1761 awaits the templates-vs-threads ruling, 1507 asks whether computed CASE values are legal). A (inline
   TRAP lowering): 1565 + 1721 (one rule: the raw call path mirrors `lower_call`), 1722, 1967, 1517. B (monomorph
   typing): 1767 + 1972 (one fix), 1561, 1563, 1514. Agent numbers: A 2260-2269, B 2270-2279.
+  Landed: 1565, 1721, 1722, 1967, 1517, 1767, 1972, 1561 (partly: the member-of-a-union case is bug-2270), 1563, 1514.
+  Cause notes held. 1967 names a bare handler `#err` plus the number of bare handlers around it (a first rule that
+  counted named ones too moved an existing golden for no collision; narrowed on review). 1561 reports an
+  uninferrable constructor as `TYPE_CALL_ARGUMENT_MISMATCH`, and 1563 lets a template constructor take the expected
+  type at an argument, `RETURN`, map and `WITH` position (spec expected-type table updated): both are recorded in the
+  docs as defaults for the owner to confirm. Gate: artifact-gate all 0 diffs (1887 tests), test-fast with the
+  trap/monomorph/template/codegen/vector test binaries ok, test-accept 1925 ran with the one mismatch environmental
+  (`openFileNoFollow` refuses the symlinked `target/` of a staging worktree; passes with a real `target/`), man 1146
+  passed, check-generated ok. Filed: 2260, 2270.
 * **Phase 38 (bug-staging-57, list fixed when its first agent starts, started while phase 37 was in agent B's hands):**
   MED walkers and verifiers: 1506, 1508, 1510, 1513, 1764. Agent numbers 2280-2289.
 * **Phase 39 (bug-staging-58, list fixed when its first agent starts, started while phase 37 was gating):** MED, imports
