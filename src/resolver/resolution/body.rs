@@ -383,7 +383,7 @@ impl Resolver<'_> {
             }
             HirExpression::MemberAccess { target, .. } => {
                 if let HirExpression::Identifier(name) = target.as_ref() {
-                    if self.types.contains(&ParameterType::declared(name)) {
+                    if self.is_declared_type_name(name) {
                         return;
                     }
                 }
@@ -568,6 +568,11 @@ impl Resolver<'_> {
         }
     }
 
+    /// Whether the project or an imported package declares a type spelled `name`.
+    fn is_declared_type_name(&self, name: &str) -> bool {
+        self.types.contains(&ParameterType::declared(name))
+    }
+
     fn resolve_identifier(
         &mut self,
         file: &HirFile,
@@ -577,6 +582,13 @@ impl Resolver<'_> {
         locals: &HashMap<String, Symbol>,
     ) {
         if name.contains('.') {
+            // bug-1842: a builtin value type named in an expression (`CASE j::JsonNull`
+            // under `IMPORT json AS j`) reaches here already rewritten by the parser to
+            // its canonical `json.JsonNull`; it resolves where the file imports the
+            // package under any binding, as the type-position leaf does.
+            if roots_at_imported_package(name, imports) && self.is_declared_type_name(name) {
+                return;
+            }
             self.resolve_package_qualified_name(file, name, line, imports);
         } else if !locals.contains_key(name)
             && !self.top_level_visible_in_file(file, name)
