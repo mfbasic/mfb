@@ -1,5 +1,7 @@
 # bug-1508: the native plan's runtime-symbol and platform-import walkers never visit a MATCH `CASE` value — `fs::isBuffered(f)`, `io::readLine()` in `CASE a, <expr>` fail the build unlocated ("internal relocation target '_mfb_rt_fs_fs_isBuffered' is not defined")
 
+> **Cause (coordinator, phase 38).** `plan/symbols.rs` (`collect_runtime_symbols_from_ops_with_constants`, `collect_platform_imports_from_ops`) and `validate/capabilities.rs` walk a Match's scrutinee, guard and body but not `case.pattern` values. Same class as 1506/1510 (and 1517, done): visit the pattern values wherever a Match is walked.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

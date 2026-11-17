@@ -1,5 +1,7 @@
 # bug-1764: `TYPE_MODULE_INIT_STARTS_THREAD` misses a thread start reached through a lambda held in a local, and the program runs a chain of nested workers into `ErrThreadLimit`
 
+> **Cause (coordinator, phase 38).** `ir/verify/module_init.rs:Reach::note` records an edge only for a call to a declared function and for a `FunctionRef`/`Closure` passed as a call argument; a lambda bound to a local and then called through that local has no edge. Fix: a stored closure or function reference that the function calls through its binding counts as reached (the doc proposes the conservative every-occurrence edge; measure which the spec's rule needs).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

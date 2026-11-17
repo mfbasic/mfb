@@ -1,5 +1,7 @@
 # bug-1506: a gated builtin (`compress::crc32`, `strings::lineBreaks`, …) called only in a MATCH guard, a CASE value, a function-level `TRAP` body or a parameter default fails the build unlocated — "NIR call target '#compress_crc32' does not resolve"
 
+> **Cause (coordinator, phase 38).** Two hand-written twin walkers (`registry/ast_scan.rs:item_callees` and `hir_scan.rs:hir_item_callees`, plus their `item_types` twins) skip the same positions: `Function.trap`, `Param.default`, `MatchCase.guard`, and match pattern values. Same defect class as 1508 and 1510: a walker of a Match op that omits part of what the op evaluates. Fix: every walker visits every expression a Match / Function carries.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

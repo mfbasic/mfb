@@ -1,5 +1,7 @@
 # bug-1513: a `CASE` value that reads a record field (`CASE r.x`, `CASE 1, mkBox(5).v`) is lowered as an enum-member pattern and fails the build unlocated ("native code enum member 'r.x' does not resolve while lowering match")
 
+> **Cause (coordinator, phase 38).** `builder_value_semantics/mod.rs:match_member_key` classifies a CASE pattern by NIR shape alone: every `MemberAccess` becomes an enum-member key, even when its target is a record value (`r.x`, `mkBox(5).v`). Fix: decide whether the target names an enum TYPE (resolver/type model) or a value, and treat the latter as an ordinary value pattern. STOP if the spec says CASE values must be literals.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
