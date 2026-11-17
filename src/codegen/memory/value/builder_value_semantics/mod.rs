@@ -212,21 +212,27 @@ impl CodeBuilder<'_> {
     /// The key a member pattern compares: an enum member's ordinal
     /// (`Type.Member`) or a union member's tag word (`Member`). `None` for any
     /// other pattern (a literal or record, compared by value); `Err` for a
-    /// member pattern that does not resolve. The one resolution both `MATCH`
-    /// lowerings use: the compare chain here and the jump table
+    /// member pattern that does not resolve (a member the enum type lacks). The one
+    /// resolution both `MATCH` lowerings use: the compare chain here and the jump table
     /// (plan-171-F, `builder_control/match_table.rs`).
     pub(crate) fn match_member_key(&self, pattern: &NirValue) -> Option<Result<MatchKey, String>> {
         match pattern {
             NirValue::MemberAccess { target, member } => {
+                // An enum arm is classified by its qualifier alone: the target must
+                // NAME an enum type (`Color.Red`). Any other member access reads a
+                // value (`r.x`, `mkBox(5).v`) and is compared with `=` like every
+                // other value arm (bug-1513).
                 let NirValue::Local(type_name) = target.as_ref() else {
-                    return Some(Err(
-                        "native code enum match pattern must name enum type".to_string()
-                    ));
+                    return None;
                 };
+                let enum_type = ParameterType::declared(type_name);
+                if !self.is_enum_type(&enum_type) {
+                    return None;
+                }
                 Some(
                     self.type_model
                         .enum_members
-                        .get(&(ParameterType::declared(type_name), member.clone()))
+                        .get(&(enum_type, member.clone()))
                         .copied()
                         .map(MatchKey::Enum)
                         .ok_or_else(|| {

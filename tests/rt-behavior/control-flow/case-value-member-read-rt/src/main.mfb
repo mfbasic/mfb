@@ -1,0 +1,49 @@
+' bug-1513: a `CASE` value that reads a record field is an ordinary value compared with `=`;
+' only a member access whose qualifier names an ENUM type (`Color.Red`) is an enum arm.
+IMPORT io
+
+TYPE R
+  x AS Integer
+END TYPE
+
+TYPE Box OF T
+  v AS T
+END TYPE
+
+ENUM Color
+  Red, Green
+END ENUM
+
+FUNC mkBox OF T(x AS T) AS Box OF T
+  RETURN Box[x]
+END FUNC
+
+FUNC shade(c AS Color) AS String
+  MATCH c
+    CASE Color.Red : RETURN "red"
+    CASE Color.Green : RETURN "green"
+  END MATCH
+END FUNC
+
+FUNC main() AS Nothing
+  LET r = R[3]
+  LET n = 3
+  MATCH n
+    CASE r.x : io::print("field")
+    CASE ELSE : io::print("else")
+  END MATCH
+  MATCH n
+    CASE 1, r.x : io::print("one-of field")
+    CASE ELSE : io::print("else")
+  END MATCH
+  MATCH n
+    CASE -100, mkBox(3).v : io::print("call field")
+    CASE ELSE : io::print("else")
+  END MATCH
+  MATCH n
+    CASE 1, 2 : io::print("miss")
+    CASE ELSE : io::print("else")
+  END MATCH
+  io::print(shade(Color.Green))
+  io::print(shade(Color.Red))
+END FUNC

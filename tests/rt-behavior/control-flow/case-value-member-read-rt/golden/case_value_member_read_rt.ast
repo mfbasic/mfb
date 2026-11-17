@@ -1,0 +1,201 @@
+{
+  "project": "case_value_member_read_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 3 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "R",
+      "line": 5,
+      "fields": [
+      { "visibility": null, "name": "x", "type": "Integer", "line": 6 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Box",
+      "templateParams": ["T"],
+      "line": 9,
+      "fields": [
+      { "visibility": null, "name": "v", "type": "T", "line": 10 }
+      ]
+    },
+    {
+      "kind": "enum",
+      "visibility": "public",
+      "name": "Color",
+      "line": 13,
+      "members": [
+      { "name": "Red", "line": 14 },
+      { "name": "Green", "line": 14 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mkBox",
+      "templateParams": ["T"],
+      "line": 17,
+      "params": [
+      { "name": "x", "type": "T", "default": null, "line": 17 }
+      ],
+      "returnType": "Box OF T",
+      "body": [
+      { "kind": "return", "value": { "kind": "constructor", "type": "Box", "arguments": [{ "kind": "identifier", "value": "x" }] }, "line": 18 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "shade",
+      "line": 21,
+      "params": [
+      { "name": "c", "type": "Color", "default": null, "line": 21 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "c" },
+        "line": 22,
+        "cases": [
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Red" } },
+          "guard": null,
+          "line": 23,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "red" }, "line": 23 }
+          ]
+        },
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Green" } },
+          "guard": null,
+          "line": 24,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "green" }, "line": 24 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 28,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "r", "type": null, "value": { "kind": "constructor", "type": "R", "arguments": [{ "kind": "number", "value": "3" }] }, "line": 29 },
+      { "kind": "binding", "mutable": false, "name": "n", "type": null, "value": { "kind": "number", "value": "3" }, "line": 30 },
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "n" },
+        "line": 31,
+        "cases": [
+        {
+          "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "x" } },
+          "guard": null,
+          "line": 32,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "field" }] }, "line": 32 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 33,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "else" }] }, "line": 33 }
+          ]
+        }
+        ]
+      },
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "n" },
+        "line": 35,
+        "cases": [
+        {
+          "pattern": { "kind": "oneOf", "patterns": [{ "kind": "number", "value": "1" }, { "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "x" }] },
+          "guard": null,
+          "line": 36,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "one-of field" }] }, "line": 36 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 37,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "else" }] }, "line": 37 }
+          ]
+        }
+        ]
+      },
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "n" },
+        "line": 39,
+        "cases": [
+        {
+          "pattern": { "kind": "oneOf", "patterns": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "100" } }, { "kind": "memberAccess", "target": { "kind": "call", "callee": "mkBox", "arguments": [{ "kind": "number", "value": "3" }] }, "member": "v" }] },
+          "guard": null,
+          "line": 40,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "call field" }] }, "line": 40 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 41,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "else" }] }, "line": 41 }
+          ]
+        }
+        ]
+      },
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "n" },
+        "line": 43,
+        "cases": [
+        {
+          "pattern": { "kind": "oneOf", "patterns": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }] },
+          "guard": null,
+          "line": 44,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "miss" }] }, "line": 44 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 45,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "else" }] }, "line": 45 }
+          ]
+        }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "shade", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Green" }] }] }, "line": 47 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "shade", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "Color" }, "member": "Red" }] }] }, "line": 48 }
+      ]
+    }
+    ]
+  }
+  ]
+}

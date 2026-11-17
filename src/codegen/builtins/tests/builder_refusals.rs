@@ -150,7 +150,9 @@ fn an_enum_pattern_must_name_an_enum_member() {
             builder.lower_match_compare(&matched, &not_a_type, "hit"),
             "a member read off a constant as a pattern",
         );
-        assert!(error.contains("must name enum type"), "{error}");
+        // Not an enum arm (bug-1513: only a qualifier that names an enum TYPE makes
+        // one), so it is a value read, and a member read off a constant is refused as one.
+        assert!(error.contains("is not a record or variant"), "{error}");
         let no_member = NirValue::MemberAccess {
             target: Box::new(NirValue::Local("Color".to_string())),
             member: "Purple".to_string(),

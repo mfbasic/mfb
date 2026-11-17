@@ -111,6 +111,7 @@ mod lowering_targets;
 mod malformed_call_refusals;
 mod marshal_record;
 mod marshal_record_refusals;
+mod match_case_value_member;
 mod math;
 mod math_dispatch;
 mod mfb_body_declared_errors;
