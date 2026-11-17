@@ -166,13 +166,44 @@ impl<'a> FileParser<'a> {
         }
     }
 
+    /// bug-1841: the root a package-qualified name is WRITTEN with must be an import
+    /// BINDING of this file. `IMPORT zoo AS z` binds `z` only; the original `zoo`
+    /// is not also introduced (`mfb spec language modules-and-packages`).
+    ///
+    /// This is the one place the written root is still visible for every
+    /// qualified spelling (type, constructor, pattern, enum head, call, constant,
+    /// function value, `CLOSE BY`, function alias). The normalizers above map a
+    /// binding to its package, and the canonical identity of an imported type is
+    /// spelled with the PACKAGE (`zoo.Point`, bug-632) — exactly what an author
+    /// writes who skipped the alias — so past this point `z::Point` and
+    /// `zoo::Point` are indistinguishable and the resolver can only ask whether
+    /// the file imports the package at all. A root that is no binding but names
+    /// the package some other binding aliases is refused here, with the diagnostic
+    /// a package that is not imported at all gets from name resolution.
+    fn check_written_package_root(&mut self, root: &str, root_at: usize) {
+        if self.import_bindings.contains_key(root)
+            || !self.import_bindings.values().any(|package| package == root)
+            || !self.refused_package_roots.insert(root_at)
+        {
+            return;
+        }
+        let token = self.tokens[root_at].clone();
+        self.report(
+            "SYMBOL_UNKNOWN_IMPORT",
+            &format!("Package `{root}` is used but not imported in this file."),
+            &token,
+        );
+    }
+
     pub(in crate::ast) fn parse_qualified_name(&mut self, detail: &str) -> Option<String> {
         let name = self.consume_identifier(detail)?;
         self.finish_qualified_name(name)
     }
 
     pub(in crate::ast) fn finish_qualified_name(&mut self, mut name: String) -> Option<String> {
+        let root_at = self.current.saturating_sub(1);
         if self.match_kind(TokenKind::DoubleColon) {
+            self.check_written_package_root(&name, root_at);
             let part = self.consume_qualified_identifier_part()?;
             name.push('.');
             name.push_str(&part);

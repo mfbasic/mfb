@@ -1,0 +1,19 @@
+{
+  "name": "alias_import_original_name_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1841: under `IMPORT zoo AS z` alone the original spelling `zoo::` is refused with SYMBOL_UNKNOWN_IMPORT in every position (type, constructor, enum member, CASE pattern, call, constant, function value), as is `json::` under `IMPORT json AS j`; the alias spellings keep working.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "packages": [
+    {
+      "name": "zoo",
+      "version": "=0.1.0",
+      "source": "file:packages/zoo",
+      "direct": true,
+      "requiredBy": []
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

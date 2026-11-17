@@ -169,6 +169,11 @@ pub(super) struct FileParser<'a> {
     /// The built-in package this file is the injected companion of, or `None` for
     /// user source. See [`builtin_package_of`].
     pub(super) builtin_package: Option<String>,
+    /// Token indexes of written package roots already refused by
+    /// [`check_written_package_root`](FileParser::check_written_package_root), so a
+    /// speculative parse that backtracks (a union `CASE` probe) and then re-reads the
+    /// same name reports it once.
+    pub(super) refused_package_roots: HashSet<usize>,
 }
 
 #[derive(Clone, Copy)]
@@ -211,6 +216,7 @@ impl<'a> FileParser<'a> {
             import_bindings,
             package_type_names: HashMap::new(),
             builtin_package,
+            refused_package_roots: HashSet::new(),
         }
     }
 

@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (invalid program accepted; the import-binding rule is enforced for some positions and not others)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/packages/alias-import-original-name-invalid — a `file:` package exporting `TYPE Point`, `UNION Shape`, `ENUM Suit`; the consumer has `IMPORT zoo AS z` only and writes `zoo::Point` as a parameter type, a `TYPE` field, a `UNION` member, a constructor head, `zoo::Suit.Hearts`, and `CASE zoo::Circle(c)`; golden `build.log` carries one `SYMBOL_UNKNOWN_IMPORT` per line and no executable. Builtin twin: `IMPORT json AS j` with `LET v AS json::Json = …`.
+Status: Fixed (bug-staging-58, agent B)
+Regression Test: tests/syntax/packages/alias-import-original-name-invalid (golden `build.log`: one located `SYMBOL_UNKNOWN_IMPORT` per `zoo::`/`json::` spelling, none for `z::`/`j::`); unit tests `src/ast/tests/written_package_root.rs`
 
 Found by: bug hunt 2026-11-11 (R)
 
@@ -184,3 +184,11 @@ it alone among the patterns is refused.
 - `src/ir/lower/typing.rs:qualified_imported_enum` — same binding-vs-package blind spot for the enum head; will stop being reachable with the un-imported spelling once the resolver refuses it.
 - `src/resolver/resolution/body.rs:resolve_callable` / `resolve_identifier` — correct today; the regression test must keep asserting they still refuse `zoo::double` / `zoo::Base`.
 - Two-file projects: `a.mfb` with `IMPORT zoo AS z` and `main.mfb` with no import — `z::Point` and `zoo::Point` in `main.mfb` are both refused today (measured), so the leak is strictly within the aliasing file.
+
+## Outcome
+
+- RED at the branch base (old `target/release/mfb build -q` over a copy of the fixture): `SYMBOL_UNKNOWN_IMPORT` only on the call/constant/function-value/bare-arm lines (45-47, 27); every type position, constructor, `WITH`, enum read and `CASE zoo::Point(p)` built.
+- Cause note, measured against the code: the note's fix for bug-1841 (make `resolve_leaf` ask whether the WRITTEN root is a binding) cannot be made in `resolve_leaf`: the parser has already rewritten `z::Point` to `zoo.Point` (`normalize_qualified_type_name`), so the resolver receives the identical canonical type for `z::Point` and `zoo::Point` (the committed golden `tests/rt-behavior/packages/alias-import-bare-case-arm-rt/golden/alias_import_bare_case_arm_rt.ast` carries `shapes.Circle` for both `CASE s::Circle(c)` and `CASE shapes::Circle(c)`). The written root is visible in exactly one place for every spelling, `FileParser::finish_qualified_name`, so the one rule lives there: `check_written_package_root` refuses a root that is no binding of the file but is the package some alias binding maps to, with the `SYMBOL_UNKNOWN_IMPORT` text name resolution gives an un-imported package. The three docs (1841, 1842, 1840) do NOT share one code site, but they share one rule: a written name is mapped to its canonical identity once, and the canonical identity (not the spelling) is what later stages ask about. 1841 = the written root is vetted where it is read (parser); 1842 = the resolver's identifier path accepts the canonical `package.Name` type identity the parser produced (`is_imported_canonical_type`, shared with `resolve_leaf`); 1840 = lowering maps the written enum head to its canonical identity whether or not the member exists (`qualified_imported_enum_head`).
+- Fix: `src/ast/expr/type_names.rs:check_written_package_root`, called from `finish_qualified_name` (every `name::member` the parser reads: types, constructors, patterns, enum heads, calls, constants, function values, `CLOSE BY`, function aliases). A speculative union-`CASE` probe that backtracks is deduplicated by token index (`FileParser::refused_package_roots`). A file that imports the package twice (`IMPORT zoo` and `IMPORT zoo AS z`) keeps both spellings; an un-imported root is still name resolution's.
+- Spec: `mfb spec language modules-and-packages` (the `IMPORT ... AS` bullet).
+- Existing goldens expected to move: none (grep of every `.mfb` under tests/examples/packages/repository/benchmark/tools for a file that aliases a package and also writes its original name: only the new fixture).
