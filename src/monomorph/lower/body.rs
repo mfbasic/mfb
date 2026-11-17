@@ -518,30 +518,18 @@ impl<'a> Monomorphizer<'a> {
             }
             HirExpression::Constructor { type_, arguments } => {
                 let type_name = type_.name().into_owned();
-                let mut concrete_type = None;
-                // plan-105-B: read the expected type's template head/arguments off
-                // `UserOf` instead of re-splitting its rendered name.
-                if let Some(ParameterType::UserOf(expected_name, expected_args)) = expected_type {
-                    if expected_name.resolve() == type_name {
-                        // Each type argument goes through `concrete_type_name` — the
-                        // same walk `instantiate_type`'s other caller uses — so a
-                        // nested user generic is instantiated to its MANGLED name
-                        // before it becomes part of this instantiation's key.
-                        // Passing the raw spelling instead made the two callers
-                        // disagree: `Holder OF Holder OF Integer` mangled as
-                        // `Holder$Holder$Integer` at the declaration and
-                        // `Holder$Holder$OF$Integer` here, so the constructor's type
-                        // failed to match its own binding (TYPE_BINDING_MISMATCH).
-                        let mut args = Vec::with_capacity(expected_args.len());
-                        for arg in expected_args {
-                            args.push(self.concrete_type(arg, substitutions));
-                        }
-                        concrete_type = Some(self.instantiate_type(expected_name.resolve(), &args));
-                    }
-                }
-                // The written nominal: the record whose fields a non-generic
-                // constructor fills, and the key of a generic one's template.
+                // The written nominal: the key of a generic constructor's template.
                 let template_key = ParameterType::declared(&type_name);
+                // The instantiation the context names — a constructor under an
+                // expected type of its own template, or of a union that carries it
+                // (bug-1563) — wins over inference from the arguments.
+                let mut concrete_type = self.expected_constructor_instantiation(
+                    expected_type,
+                    &template_key,
+                    substitutions,
+                );
+                // The record whose fields the arguments fill: the instantiation, or
+                // the written nominal for a non-generic constructor.
                 let field_types = concrete_type
                     .clone()
                     .or_else(|| Some(template_key.clone()))

@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (valid program rejected)
 
-Status: Open
-Regression Test: tests/syntax/monomorph/template-union-member-constructor-expected-valid (binding, argument, by-field, nested `Opt OF Opt OF Integer`; rt golden runs the MATCHes)
+Status: Fixed (bs56-agent-b)
+Regression Test: tests/syntax/monomorph/template-union-member-constructor-expected-valid (binding, argument, by-field, record field, nested `Opt OF Opt OF Integer`, recursive `Tree OF Integer`; the golden runs the MATCHes)
 
 Found by: bug hunt 2026-11-11 (D)
 
@@ -198,3 +198,30 @@ Commit: —
 The risk is in the argument lowering order: the expected field types must come from the
 *instantiated* member (`Some OF Shape`) before the inner constructor is lowered, or the
 inner `Circle[1.0]` still types as `Circle` and inference re-binds `T`.
+
+## Fix (bs56-agent-b)
+
+The Cause note held, with one addition the doc's own repro needs. `Monomorphizer::expected_constructor_instantiation`
+(`src/monomorph/lower/types.rs`) is the one rule for "the instantiation the context names": the expected type
+(mapped through `template_view`, since a field or parameter of a lowered declaration arrives as its
+mangled nominal `Opt$Shape`) is either an instantiation of the constructor's own template (the earlier
+behaviour) or a template UNION instantiation that `collect_union_instantiations` finds exactly one
+instantiation of the constructor's template in (the rule `union_pattern_type` applies to `CASE Some(s)`);
+anything else, including a union carrying it more than once, leaves inference to the arguments. The
+`Constructor` arm lowers its arguments against the instantiated fields, so `Circle[1.0]` is wrapped into
+`Shape`. Together with bug-1561's `template_view` of the actuals this is one arm, two inputs (the
+expected type, the argument types), no per-shape cases.
+
+The addition: a constructor passed as a call argument, a `RETURN` value, a map key/value or a `WITH`
+update never received an expected type (`consults_expected` admitted only a call or a bare name), so
+`show(Some[Rect[2.0]])` could not take the parameter's `Opt OF Shape`. `consults_expected`
+(`src/monomorph/helpers.rs`) now admits a constructor. A constructor of a non-template type ignores the
+expected type (the arm reads it only for a template), so only template constructors in those positions
+change; the doc's repro lines `show(Some[Rect[2.0]])` and `depth(Some[None[]])` require it.
+
+Goldens expected to move: none measured. `bash scripts/test-fast.sh --test rt_monomorph_diagnostic_order
+--accept template-union-member-constructor-expected-valid --accept 'rt-behavior/generics/*' --accept 'syntax/monomorph/*'`
+is green: its `tests` step replays every `syntax/*` fixture's golden through `mfb build`
+(`build_replay`) and the accept step ran the generics and monomorph fixtures. A fixture outside those
+(rt-behavior/rt-error goldens, byte-identity, the acceptance app) was not run (guess: unchanged; the
+coordinator's full gates prove it).

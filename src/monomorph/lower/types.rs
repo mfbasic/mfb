@@ -325,6 +325,76 @@ impl<'a> Monomorphizer<'a> {
         pattern.clone()
     }
 
+    /// The instantiation a template constructor builds when its expected type names
+    /// it, else `None` (the arguments then decide).
+    ///
+    /// Two expected types do. One is an instantiation of the constructor's own
+    /// template (`LET w AS Wrap OF Integer = Wrap[1]`). The other is a template
+    /// UNION instantiation carrying exactly one instantiation of it (bug-1563):
+    /// `Some[Circle[1.0]]` under `Opt OF Shape` is `Some OF Shape`, found as a
+    /// `CASE Some(s)` over that union finds it (`union_pattern_type`), so its
+    /// argument is lowered against the instantiated field and wrapped into `Shape`
+    /// like any record field. A union carrying the template more than once, or not
+    /// at all, leaves inference to the arguments.
+    pub(super) fn expected_constructor_instantiation(
+        &mut self,
+        expected_type: Option<&ParameterType>,
+        template_key: &ParameterType,
+        substitutions: &HashMap<crate::intern::Symbol, crate::types::ParameterType>,
+    ) -> Option<ParameterType> {
+        // The expected type of a field or parameter of an already-lowered declaration
+        // arrives as its mangled nominal (`Opt$Shape`); the template spelling is the
+        // one whose head and arguments can be read.
+        let expected_type = self.template_view(expected_type?);
+        let ParameterType::UserOf(expected_name, expected_args) = &expected_type else {
+            return None;
+        };
+        // Each type argument goes through `concrete_type` — the same walk
+        // `instantiate_type`'s other caller uses — so a nested user generic is
+        // instantiated to its MANGLED name before it becomes part of this
+        // instantiation's key. Passing the raw spelling made the two callers
+        // disagree: `Holder OF Holder OF Integer` mangled as `Holder$Holder$Integer`
+        // at the declaration and `Holder$Holder$OF$Integer` here, so the
+        // constructor's type failed to match its own binding (TYPE_BINDING_MISMATCH).
+        let args = expected_args
+            .iter()
+            .map(|arg| self.concrete_type(arg, substitutions))
+            .collect::<Vec<_>>();
+        let ParameterType::Named(constructed) = template_key else {
+            return None;
+        };
+        let head = expected_name.resolve();
+        if expected_name == constructed {
+            return Some(self.instantiate_type(head, &args));
+        }
+        let kind_of = |this: &Self, name: ParameterType| {
+            this.type_templates
+                .get(&name)
+                .map(|template| template.kind.clone())
+        };
+        if !matches!(
+            kind_of(self, ParameterType::Named(*expected_name)),
+            Some(TypeDeclKind::Union)
+        ) || !matches!(
+            kind_of(self, template_key.clone()),
+            Some(TypeDeclKind::Type)
+        ) {
+            return None;
+        }
+        let union = self.instantiate_type(head, &args);
+        let mut found = Vec::new();
+        self.collect_union_instantiations(
+            &union,
+            constructed.resolve(),
+            &mut found,
+            &mut HashSet::new(),
+        );
+        match found.as_slice() {
+            [only] => Some(only.clone()),
+            _ => None,
+        }
+    }
+
     fn collect_union_instantiations(
         &self,
         union: &ParameterType,

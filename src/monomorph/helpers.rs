@@ -27,11 +27,16 @@ pub(super) fn opt_type_name(type_: &ParameterType) -> Option<String> {
 /// (contextual) type: a call, where a return-type overload set needs the context
 /// to resolve (plan-01-overload.md §F.2), or a bare name, which may reference an
 /// overloaded function as a value and select the member of that callable type
-/// (bug-822). Other operands keep their own inferred typing.
+/// (bug-822), or a constructor, whose template instantiation the destination
+/// type can name (`show(Some[Rect[2.0]])` for `show(o AS Opt OF Shape)`, bug-1563;
+/// a non-template constructor ignores the expected type). Other operands keep
+/// their own inferred typing.
 pub(super) fn consults_expected(value: &HirExpression) -> bool {
     matches!(
         value,
-        HirExpression::Call { .. } | HirExpression::Identifier(_)
+        HirExpression::Call { .. }
+            | HirExpression::Identifier(_)
+            | HirExpression::Constructor { .. }
     )
 }
 
