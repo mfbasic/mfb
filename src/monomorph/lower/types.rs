@@ -368,9 +368,7 @@ impl<'a> Monomorphizer<'a> {
             return Some(self.instantiate_type(head, &args));
         }
         let kind_of = |this: &Self, name: ParameterType| {
-            this.type_templates
-                .get(&name)
-                .map(|template| template.kind.clone())
+            this.type_templates.get(&name).map(|template| template.kind)
         };
         if !matches!(
             kind_of(self, ParameterType::Named(*expected_name)),
