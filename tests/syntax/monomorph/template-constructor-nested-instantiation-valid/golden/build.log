@@ -1,0 +1,13 @@
+$ mfb build -ast -ir tests/syntax/monomorph/template-constructor-nested-instantiation-valid
+Wrote AST to tests/syntax/monomorph/template-constructor-nested-instantiation-valid/template_constructor_nested_instantiation_valid.ast
+Wrote IR to tests/syntax/monomorph/template-constructor-nested-instantiation-valid/template_constructor_nested_instantiation_valid.ir
+[exit 0]
+$ mfb build tests/syntax/monomorph/template-constructor-nested-instantiation-valid
+Wrote executable to tests/syntax/monomorph/template-constructor-nested-instantiation-valid/build/template_constructor_nested_instantiation_valid.out
+[exit 0]
+$ tests/syntax/monomorph/template-constructor-nested-instantiation-valid/build/template_constructor_nested_instantiation_valid.out
+node 1
+nested 2
+many 1
+cell some 4
+[exit 0]

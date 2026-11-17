@@ -193,7 +193,15 @@ field types against the constructor argument types by the template binding rule:
 each argument against the field it fills — the field it names (a by-field
 constructor, written in any order: `Duo[second := "x", first := 7]` is a
 `Duo OF (Integer, String)`) or, positionally, the field at its index.
-[[src/monomorph/helpers.rs:constructor_arg_field_type]]
+[[src/monomorph/helpers.rs:constructor_arg_field_type]] Each argument type reaches
+the binder through `template_view`, as a call's actuals do, so a field that is
+itself a template instantiation over the record's parameter (`kid AS Wrap OF T`,
+`kids AS List OF Wrap OF T`) binds `T` from an argument already lowered to its
+mangled nominal (`Node[w]` with `w AS Wrap OF Integer`, bug-1561). A constructor
+whose parameters no argument binds is `TYPE_CALL_ARGUMENT_MISMATCH` at the
+constructor (`Constructor `Box` cannot infer template argument(s) `T` from its
+arguments`), the rule an uninferrable template call reports, never an unknown type
+for the declared template.
 
 ### Where an instantiation is emitted
 

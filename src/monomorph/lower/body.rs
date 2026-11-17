@@ -593,8 +593,13 @@ impl<'a> Monomorphizer<'a> {
                         .enumerate()
                         .filter_map(|(index, argument)| {
                             let field = constructor_arg_field_type(argument, index, Some(&fields))?;
-                            let actual =
-                                self.expression_type(constructor_arg_value(argument), context)?;
+                            // The argument's type may be an instantiation already
+                            // lowered to its mangled nominal (`Wrap$Integer`); the
+                            // binder matches the template spelling (`Wrap OF Integer`)
+                            // a call's actuals are given in (bug-1561).
+                            let actual = self.template_view(
+                                &self.expression_type(constructor_arg_value(argument), context)?,
+                            );
                             Some((field, actual))
                         })
                         .collect();
@@ -624,7 +629,37 @@ impl<'a> Monomorphizer<'a> {
                         .map(|param| inferred.get(&crate::intern::Symbol::intern(param)).cloned())
                         .collect::<Option<Vec<_>>>();
                     if let Some(args) = args {
+                        // A bound argument is in the template spelling (`Opt OF
+                        // Integer`, from `template_view`); the instantiation key is
+                        // built from the concrete, mangled one, as the expected-type
+                        // path builds it.
+                        let args = args
+                            .iter()
+                            .map(|arg| self.concrete_type(arg, &HashMap::new()))
+                            .collect::<Vec<_>>();
                         concrete_type = Some(self.instantiate_type(&type_name, &args));
+                    } else if matches!(template.kind, TypeDeclKind::Type) {
+                        // The bare template name must not survive: the post-monomorph
+                        // resolve would misreport it as an unknown type. Report the
+                        // rule an uninferrable template call reports, here.
+                        let unbound = template
+                            .template_params
+                            .iter()
+                            .filter(|param| {
+                                !inferred.contains_key(&crate::intern::Symbol::intern(param))
+                            })
+                            .cloned()
+                            .collect::<Vec<_>>();
+                        self.report(
+                            "TYPE_CALL_ARGUMENT_MISMATCH",
+                            &format!(
+                                "Constructor `{type_name}` cannot infer template argument(s) \
+                                 `{}` from its arguments. Declare the binding's type with \
+                                 `AS`, or give a field that names them an argument.",
+                                unbound.join(", ")
+                            ),
+                            line,
+                        );
                     }
                 }
                 HirExpression::Constructor {

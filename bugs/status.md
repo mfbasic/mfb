@@ -414,7 +414,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1514   | MED      | a generic function called in a parameter default is rejected with "Callable `firstOf` is not a top-level function": `monomorph/lower/instantiate.rs:lower_function_inner` never lowers `param.default` |
-| [ ]  | 1561   | MED      | a bare constructor of a template record whose field is a nested instantiation (`kid AS Wrap OF T`, `List OF Tree OF T`) cannot bind `T` and is misreported as `SYMBOL_UNKNOWN_TYPE` |
 | [ ]  | 1563   | MED      | a template-union member constructor under an expected template union (`LET g AS Opt OF Shape = Some[Circle[1.0]]`) infers `Some OF Circle` instead of the union's instantiation and is rejected |
 | [ ]  | 1727   | MED      | compile time is about quartic in nested generic instantiation depth: `type_reaches_cycle`/`type_participates_in_cycle` and `flatness_walk` clone and hash deep `List OF List OF …` trees per query (depth 100: 5.8 s, 200: 78 s) |
 | [ ]  | 1761   | MED      | a thread entry declared `AS Nothing` (`ThreadWorker OF Msg TO Nothing`) is rejected by `thread::start`/`waitFor` with a `TYPE_CALL_ARGUMENT_MISMATCH` whose printed signature matches (`unify.rs` refuses `Nothing` at the result slots; owner decision: templates spec vs threads spec) |
