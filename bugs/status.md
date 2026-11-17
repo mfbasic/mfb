@@ -454,6 +454,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1528   | LOW      | an inline `TRAP` around a String call that codegen folds to a constant (`toString(7)`, `strings::upper` of a literal, …) leaks one 16-byte block per evaluation at -O0..-O3; without the TRAP, or with a run-time argument, it does not leak |
 | [ ]  | 1597   | LOW      | LINK runtime errors use fixed per-code messages: a failed `ERROR_ON` is reported as "failed its `SUCCESS_ON` gate", and 77030007 names neither the library nor the symbol, the same for a missing library and a missing symbol |
+| [ ]  | 2260   | LOW      | an inline `TRAP` on a `general` predicate (`isPositive`, `isEven`, `isEmpty`, `isNumeric`, ...) draws no `TYPE_INLINE_TRAP_DEAD_HANDLER` advisory although the predicate never fails (owner decision: census guard rows vs documenting them unflagged) |
 
 ## Lambdas, native wrappers and function values
 
