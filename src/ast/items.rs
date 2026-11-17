@@ -438,7 +438,7 @@ impl<'a> FileParser<'a> {
 
     pub(super) fn parse_union_variant(&mut self) -> Option<UnionVariant> {
         let line = self.peek().line;
-        // A union variant nameS another declared type, possibly a template
+        // A union variant NAMES another declared type, possibly a template
         // instantiation (`Some OF T`, `Box OF Integer`), so it is read by the one
         // type grammar every other type position uses (bug-680). The head of the
         // path is normalized there like any other type reference: a qualified
