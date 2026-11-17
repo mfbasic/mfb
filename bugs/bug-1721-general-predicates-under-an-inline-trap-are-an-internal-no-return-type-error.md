@@ -1,5 +1,7 @@
 # bug-1721: every `general` predicate (`isPositive`, `isNegative`, `isZero`, `isEven`, `isOdd`, `isEmpty`, `isNotEmpty`, `isNumeric`) under an inline `TRAP` fails the build with "native runtime call '<name>' has no return type"
 
+> **Cause (coordinator, phase 37).** `lower_call_result_value` has no arm for the eight predicates (`isEven/isOdd/isPositive/isNegative/isZero/isEmpty/isNotEmpty/isNumeric`) that `lower_call` dispatches inline, so they reach the generic helper route with no return type. Same rule as 1565: the raw path mirrors `lower_call`'s dispatch (add the arms, deliver the `Ok` tag as `lower_inline_infallible_raw` does).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

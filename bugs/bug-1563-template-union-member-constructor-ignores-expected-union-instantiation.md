@@ -1,5 +1,7 @@
 # bug-1563: a template member constructor under an expected template-union type infers its instantiation from the argument, not the union — `LET g AS Opt OF Shape = Some[Circle[1.0]]` is `TYPE_BINDING_MISMATCH` ("Some OF Circle, expected Opt OF Shape")
 
+> **Cause (coordinator, phase 37).** The monomorph `Constructor` arm uses the expected type only when its head equals the constructor's own template; an expected union instantiation (`Opt OF Shape`) that carries the member (`Some OF T`) is ignored, so `T` binds from the argument. Fix: derive the member's instantiation from the expected union as `union_pattern_type`/`collect_union_instantiations` do for MATCH.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

@@ -1,5 +1,7 @@
 # bug-1967: a bare inline `TRAP` whose handler uses `PROPAGATE`, nested inside another bare `TRAP` handler (inline or function-level), fails the build with the unlocated `NIR local '#err' is declared more than once`
 
+> **Cause (coordinator, phase 37).** Every bare handler (inline in `ast/stmt.rs`, function-level in `ast/items.rs`) gets the one name `SYNTHETIC_TRAP_BINDING` (`#err`); a nested bare handler that uses PROPAGATE materializes a second `#err` local in one function. Fix: mint a unique synthetic name per bare handler and make `ir/verify/ops.rs` recognize the family (prefix), not the one string.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,7 @@
 # bug-1767: a lambda whose body calls a `FUNC`-typed value (`LAMBDA(x AS Float) -> k(x)`) has no inferable result type, so `collections::sortBy` and every user template with a return-type parameter reject it ("cannot infer template argument(s) `U`")
 
+> **Cause (coordinator, phase 37).** `monomorph/lower/types.rs:expression_type`, `HirExpression::Call` arm, answers only for `concrete_functions`, imported and builtin callees, so a call through a local/parameter of type `Func(_, ret, _)` has no type; the lambda and any `LET s = f(1)` are untyped. Same cause as 1972, one fix: type that call as the function value's declared result.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

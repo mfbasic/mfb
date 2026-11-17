@@ -1,5 +1,7 @@
 # bug-1722: a `vector::*` record constructor as the value of an inline `TRAP` panics the compiler ("`%%vecnative:N` is not a register operand")
 
+> **Cause (coordinator, phase 37).** `inline_calls.rs` delivers a trapped value with `move_register(RESULT_VALUE_REGISTER, &success.location)`; a register-native vector literal's location is the `%%vecnative:N` marker, which is not a register, so it panics. Fix: `vector_value_as_block(value)` before the move at every such site in the file (as `lower_abi_inline_args` does), not only `lower_checked_value`.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

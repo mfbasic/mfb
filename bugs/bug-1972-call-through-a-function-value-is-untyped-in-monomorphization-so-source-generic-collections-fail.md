@@ -1,5 +1,7 @@
 # bug-1972: a call through a function-valued binding (`f(1)` with `f AS FUNC(Integer) AS String`) has no type in the monomorphizer — `collections::take/drop/sort/distinct([f(1)])` die unlocated in native lowering or report a false `TYPE_UNKNOWN_VALUE`
 
+> **Cause (coordinator, phase 37).** Same cause as 1767: `expression_type`'s Call arm has no case for a callee that is a `Func`-typed local, parameter or top-level binding, so `[f(1)]` is `List OF Unknown` and a local bound from the call is untyped. One fix with 1767; the top-level LET case needs the global's declared type.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,7 @@
 # bug-1561: a bare constructor of a template record whose field is itself a template instantiation (`kid AS Wrap OF T`) cannot bind `T` and is misreported as `SYMBOL_UNKNOWN_TYPE`
 
+> **Cause (coordinator, phase 37).** The monomorph `Constructor` arm binds `T` from `expression_type(arg)`, which for a user-generic argument is the mangled nominal (`Wrap$Integer`); `unify_at`'s user-generic arm only matches a `UserOf`, so `T` stays unbound. `instantiate_function` rewrites each actual through `template_view` first; the constructor path does not. Fix: call `template_view` on the argument types before binding in the constructor arm.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

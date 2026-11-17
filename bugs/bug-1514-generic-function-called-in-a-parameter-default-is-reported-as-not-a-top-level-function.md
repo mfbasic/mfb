@@ -1,5 +1,7 @@
 # bug-1514: a generic (`OF T`) function called in a parameter default is rejected — "Callable `firstOf` is not a top-level function" — because the default is never monomorphized
 
+> **Cause (coordinator, phase 37).** `monomorph/lower/instantiate.rs:lower_function_inner` lowers each parameter's type and the body/trap but never `param.default`, so a generic call in a default keeps the template's source name after the template is replaced by its instances. Fix: lower the default through the same expression lowering, with the parameter type as the expected type.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

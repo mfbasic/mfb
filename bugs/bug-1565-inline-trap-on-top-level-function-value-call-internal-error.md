@@ -1,5 +1,7 @@
 # bug-1565: an inline `TRAP` on a call through a top-level `FUNC` value (`LET r = g(0) TRAP(e) …` with `LET g AS FUNC(Integer) AS Integer = …` at top level) is an internal compiler error — "native raw result call 'g' has no return type"
 
+> **Cause (coordinator, phase 37).** The raw call path `lower_call_result_value` (CallResult for an inline TRAP) has no `self.globals` branch for a FUNC-typed top-level binding, which the plain `lower_call` has. One rule with 1721: the raw path must mirror `lower_call`'s dispatch. Fix: add the global branch (load the closure with `load_global_address`).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -256,6 +256,10 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   or treat a malformed `MFB_CANVAS_*` knob as unset). Gate: artifact-gate all 14 diffs proven (host-to-String
   validation call sites), then 0; test-accept 1914 passed, man 1146 passed, check-generated ok, test-fast with 270
   related test binaries ok. Filed: 2240, 2241, 2250, 2251, 2252.
+* **Phase 37 (bug-staging-56, list fixed when its first agent starts):** MED, the rows not yet reached (owner rows
+  skipped: 1761 awaits the templates-vs-threads ruling, 1507 asks whether computed CASE values are legal). A (inline
+  TRAP lowering): 1565 + 1721 (one rule: the raw call path mirrors `lower_call`), 1722, 1967, 1517. B (monomorph
+  typing): 1767 + 1972 (one fix), 1561, 1563, 1514. Agent numbers: A 2260-2269, B 2270-2279.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what

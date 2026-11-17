@@ -1,5 +1,7 @@
 # bug-1517: an inline `TRAP(e)` handler that reads `e` only in a MATCH `CASE` value fails the build unlocated — "NIR local reference 'e' does not resolve"
 
+> **Cause (coordinator, phase 37).** `inline_trap.rs:ops_read_local` walks Match scrutinee, guard and body but not `case.pattern` (`Literal`/`OneOf`), so a handler that reads `e` only in a CASE value drops the `e` binding. Fix: walk the pattern values in that walker. Other walkers with the same omission (1506/1507/1508/1513) are separate rows, not in this phase.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
