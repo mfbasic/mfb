@@ -519,11 +519,7 @@ impl CodeBuilder<'_> {
         self.emit(abi::load_u64(scratch9, abi::stack_pointer(), value_slot));
         self.emit(abi::store_u64(scratch9, abi::stack_pointer(), payload_slot));
         let ok_result = self.emit_build_result_inline(tag_slot, &return_type, payload_slot)?;
-        self.emit(abi::store_u64(
-            &ok_result,
-            abi::stack_pointer(),
-            result_slot,
-        ));
+        self.emit(abi::store_u64(ok_result, abi::stack_pointer(), result_slot));
         self.emit(abi::branch(&have_payload_label));
         self.emit(abi::label(&wrap_error_label));
         // bug-565: adopt a parked `ERR_BLOCK` instead of orphaning
@@ -541,10 +537,10 @@ impl CodeBuilder<'_> {
             TrappedErrorSource::CalleeRegister,
         )?;
         self.emit(abi::label(&have_payload_label));
-        return Ok(self.fresh_trapped_result_value(
+        Ok(self.fresh_trapped_result_value(
             result_slot,
             return_type.clone(),
             format!("callResult {target}"),
-        ));
+        ))
     }
 }
