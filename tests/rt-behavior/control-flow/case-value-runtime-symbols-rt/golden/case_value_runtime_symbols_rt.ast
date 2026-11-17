@@ -1,0 +1,77 @@
+{
+  "project": "case_value_runtime_symbols_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 5 },
+    { "module": "fs", "line": 6 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 8,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "path", "type": "String", "value": { "kind": "string", "value": "tests/rt-behavior/control-flow/case-value-runtime-symbols-rt/data/input.txt" }, "line": 9 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "f", "type": "fs.File", "value": { "kind": "call", "callee": "fs.openFile", "arguments": [{ "kind": "identifier", "value": "path" }] }, "line": 10 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": null, "value": { "kind": "boolean", "value": false }, "line": 11 },
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "b" },
+        "line": 12,
+        "cases": [
+        {
+          "pattern": { "kind": "oneOf", "patterns": [{ "kind": "boolean", "value": true }, { "kind": "call", "callee": "fs.isBuffered", "arguments": [{ "kind": "identifier", "value": "f" }] }] },
+          "guard": null,
+          "line": 13,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "file" }] }, "line": 13 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 14,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "else" }] }, "line": 14 }
+          ]
+        }
+        ]
+      },
+      { "kind": "binding", "mutable": false, "name": "found", "type": null, "value": { "kind": "boolean", "value": true }, "line": 16 },
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "found" },
+        "line": 17,
+        "cases": [
+        {
+          "pattern": { "kind": "oneOf", "patterns": [{ "kind": "boolean", "value": false }, { "kind": "call", "callee": "fs.exists", "arguments": [{ "kind": "identifier", "value": "path" }] }] },
+          "guard": null,
+          "line": 18,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "exists" }] }, "line": 18 }
+          ]
+        },
+        {
+          "pattern": { "kind": "else" },
+          "guard": null,
+          "line": 19,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "else" }] }, "line": 19 }
+          ]
+        }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "fs.close", "arguments": [{ "kind": "identifier", "value": "f" }] }, "line": 21 }
+      ]
+    }
+    ]
+  }
+  ]
+}

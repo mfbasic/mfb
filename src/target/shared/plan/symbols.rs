@@ -3,6 +3,7 @@ use super::*;
 use std::collections::HashMap;
 
 use super::nir::constfold::native_constant_value;
+use super::nir::visit::NirVisitor;
 use crate::types::ParameterType;
 
 /// Whether the module uses `enableMouse`/`pollMouse` from either package.
@@ -603,194 +604,89 @@ pub(super) fn ops_have_thread_owner(ops: &[NirOp]) -> bool {
     })
 }
 
+/// The platform imports the runtime calls in `ops` need.
+///
+/// A [`NirVisitor`] overriding only what is specific to imports, so every value a statement
+/// evaluates is reached by the one traversal ([`nir::visit::walk_op`]) and never by a list
+/// kept here (bug-1508: this walk once skipped a `CASE` value).
 pub(super) fn collect_platform_imports_from_ops(
     platform: &dyn NativePlanPlatform,
     required_by: &str,
     ops: &[NirOp],
     imports: &mut Vec<PlatformImport>,
 ) {
-    for op in ops {
-        match op {
-            NirOp::Bind { value, type_, .. } => {
-                // A `RES` binding drops its resource at scope end, which emits the
-                // registered close helper. Collect that close's platform imports —
-                // mirroring `collect_runtime_symbols`, which adds the close symbol.
-                // Without this an implicitly-dropped resource whose close needs a
-                // unique import (e.g. audio's `_munmap`) links with it missing.
-                if let Some(close) = crate::codegen::builtins::resource_close_function(&type_) {
-                    for import in platform_imports_for_runtime_call(platform, close) {
-                        push_platform_import(imports, import);
-                    }
-                }
-                if let Some(value) = value {
-                    collect_platform_imports_from_value(platform, required_by, value, imports);
-                }
-            }
-            NirOp::StoreGlobal { value, .. } | NirOp::Return { value } => {
-                if let Some(value) = value {
-                    collect_platform_imports_from_value(platform, required_by, value, imports);
-                }
-            }
-            NirOp::ExitLoop { .. } | NirOp::ContinueLoop { .. } => {}
-            NirOp::ExitProgram { code } => {
-                collect_platform_imports_from_value(platform, required_by, code, imports);
-                for import in platform.program_exit_imports(required_by) {
-                    push_platform_import(imports, import);
-                }
-            }
-            NirOp::Fail { error } => {
-                collect_platform_imports_from_value(platform, required_by, error, imports);
-            }
-            NirOp::Assign { value, .. }
-            | NirOp::StateAssign { value, .. }
-            | NirOp::Eval { value } => {
-                collect_platform_imports_from_value(platform, required_by, value, imports);
-            }
-            NirOp::If {
-                condition,
-                then_body,
-                else_body,
-            } => {
-                collect_platform_imports_from_value(platform, required_by, condition, imports);
-                collect_platform_imports_from_ops(platform, required_by, then_body, imports);
-                collect_platform_imports_from_ops(platform, required_by, else_body, imports);
-            }
-            NirOp::Match { value, cases } => {
-                collect_platform_imports_from_value(platform, required_by, value, imports);
-                for case in cases {
-                    // A guard may call a builtin that needs a platform import
-                    // (e.g. `fs::exists` → `_access`); walk it like the case body
-                    // so the import is not missing at link (bug-118).
-                    if let Some(guard) = &case.guard {
-                        collect_platform_imports_from_value(platform, required_by, guard, imports);
-                    }
-                    collect_platform_imports_from_ops(platform, required_by, &case.body, imports);
-                }
-            }
-            NirOp::While {
-                condition, body, ..
-            } => {
-                collect_platform_imports_from_value(platform, required_by, condition, imports);
-                collect_platform_imports_from_ops(platform, required_by, body, imports);
-            }
-            NirOp::For {
-                start,
-                end,
-                step,
-                body,
-                ..
-            } => {
-                collect_platform_imports_from_value(platform, required_by, start, imports);
-                collect_platform_imports_from_value(platform, required_by, end, imports);
-                collect_platform_imports_from_value(platform, required_by, step, imports);
-                collect_platform_imports_from_ops(platform, required_by, body, imports);
-            }
-            NirOp::DoUntil { body, condition } => {
-                collect_platform_imports_from_ops(platform, required_by, body, imports);
-                collect_platform_imports_from_value(platform, required_by, condition, imports);
-            }
-            NirOp::ForEach { iterable, body, .. } => {
-                collect_platform_imports_from_value(platform, required_by, iterable, imports);
-                collect_platform_imports_from_ops(platform, required_by, body, imports);
-            }
-            NirOp::Trap { body, .. } => {
-                collect_platform_imports_from_ops(platform, required_by, body, imports);
-            }
+    PlatformImportScan {
+        platform,
+        required_by,
+        imports,
+    }
+    .visit_ops(ops);
+}
+
+struct PlatformImportScan<'a> {
+    platform: &'a dyn NativePlanPlatform,
+    required_by: &'a str,
+    imports: &'a mut Vec<PlatformImport>,
+}
+
+impl PlatformImportScan<'_> {
+    fn push_all(&mut self, imports: Vec<PlatformImport>) {
+        for import in imports {
+            push_platform_import(self.imports, import);
         }
     }
 }
 
-pub(super) fn collect_platform_imports_from_value(
-    platform: &dyn NativePlanPlatform,
-    required_by: &str,
-    value: &NirValue,
-    imports: &mut Vec<PlatformImport>,
-) {
-    match value {
-        NirValue::RuntimeCall { target, args, .. } => {
-            if target != "typeName" && !runtime::is_native_direct_call(target) {
-                for import in platform_imports_for_runtime_call(platform, target) {
-                    push_platform_import(imports, import);
+impl NirVisitor for PlatformImportScan<'_> {
+    fn visit_op(&mut self, op: &NirOp) {
+        match op {
+            // A `RES` binding drops its resource at scope end, which emits the
+            // registered close helper. Collect that close's platform imports -
+            // mirroring `collect_runtime_symbols`, which adds the close symbol.
+            // Without this an implicitly-dropped resource whose close needs a
+            // unique import (e.g. audio's `_munmap`) links with it missing.
+            NirOp::Bind { type_, .. } => {
+                if let Some(close) = crate::codegen::builtins::resource_close_function(type_) {
+                    let imports = platform_imports_for_runtime_call(self.platform, close);
+                    self.push_all(imports);
+                }
+                nir::visit::walk_op(self, op);
+            }
+            NirOp::ExitProgram { .. } => {
+                nir::visit::walk_op(self, op);
+                let imports = self.platform.program_exit_imports(self.required_by);
+                self.push_all(imports);
+            }
+            _ => nir::visit::walk_op(self, op),
+        }
+    }
+
+    fn visit_value(&mut self, value: &NirValue) {
+        match value {
+            NirValue::RuntimeCall { target, .. } => {
+                if target != "typeName" && !runtime::is_native_direct_call(target) {
+                    let imports = platform_imports_for_runtime_call(self.platform, target);
+                    self.push_all(imports);
                 }
             }
-            for arg in args {
-                collect_platform_imports_from_value(platform, required_by, arg, imports);
-            }
-        }
-        NirValue::Call { target, args, .. } | NirValue::CallResult { target, args, .. } => {
             // A helper-backed `CallResult` (inline `TRAP` on a built-in) pulls in
             // the same platform imports as the equivalent `RuntimeCall`.
-            if target != "typeName"
-                && !runtime::is_native_direct_call(target)
-                && runtime::helper_for_call(target).is_some()
-            {
-                for import in platform_imports_for_runtime_call(platform, target) {
-                    push_platform_import(imports, import);
-                }
-            } else {
-                for import in platform.native_call_imports(target, required_by) {
-                    push_platform_import(imports, import);
-                }
+            NirValue::Call { target, .. } | NirValue::CallResult { target, .. } => {
+                let imports = if target != "typeName"
+                    && !runtime::is_native_direct_call(target)
+                    && runtime::helper_for_call(target).is_some()
+                {
+                    platform_imports_for_runtime_call(self.platform, target)
+                } else {
+                    self.platform.native_call_imports(target, self.required_by)
+                };
+                self.push_all(imports);
             }
-            for arg in args {
-                collect_platform_imports_from_value(platform, required_by, arg, imports);
-            }
-        }
-        NirValue::Constructor { args, .. } => {
-            for arg in args {
-                collect_platform_imports_from_value(platform, required_by, arg, imports);
-            }
-        }
-        NirValue::UnionWrap { value, .. }
-        | NirValue::UnionExtract { value, .. }
-        | NirValue::ResultIsOk { value }
-        | NirValue::ResultValue { value }
-        | NirValue::ResultError { value }
-        | NirValue::Checked { value, .. } => {
-            collect_platform_imports_from_value(platform, required_by, value, imports);
-        }
-        NirValue::WithUpdate {
-            target, updates, ..
-        } => {
-            collect_platform_imports_from_value(platform, required_by, target, imports);
-            for update in updates {
-                collect_platform_imports_from_value(platform, required_by, &update.value, imports);
-            }
-        }
-        NirValue::ListLiteral { values, .. } | NirValue::SetLiteral { values, .. } => {
-            for value in values {
-                collect_platform_imports_from_value(platform, required_by, value, imports);
-            }
-        }
-        NirValue::MapLiteral { entries, .. } => {
-            for (key, value) in entries {
-                collect_platform_imports_from_value(platform, required_by, key, imports);
-                collect_platform_imports_from_value(platform, required_by, value, imports);
-            }
-        }
-        NirValue::MemberAccess { target, .. } => {
-            collect_platform_imports_from_value(platform, required_by, target, imports)
-        }
-        NirValue::Binary { left, right, .. } => {
             // `Float MOD Float` lowers to the in-tree exact `fmod` kernel
             // (builder_numeric::emit_float_fmod), so it no longer imports libm.
-            collect_platform_imports_from_value(platform, required_by, left, imports);
-            collect_platform_imports_from_value(platform, required_by, right, imports);
+            _ => {}
         }
-        NirValue::Unary { operand, .. } => {
-            collect_platform_imports_from_value(platform, required_by, operand, imports)
-        }
-        NirValue::Closure { captures, .. } => {
-            for value in captures {
-                collect_platform_imports_from_value(platform, required_by, value, imports);
-            }
-        }
-        NirValue::Capture { .. }
-        | NirValue::Const { .. }
-        | NirValue::Local(_)
-        | NirValue::LocalRef { .. }
-        | NirValue::Global { .. }
-        | NirValue::FunctionRef { .. } => {}
+        nir::visit::walk_value(self, value);
     }
 }
 
@@ -809,227 +705,101 @@ pub(super) fn collect_runtime_symbols_from_ops(ops: &[NirOp], symbols: &mut Vec<
     collect_runtime_symbols_from_ops_with_constants(ops, symbols, &mut constants);
 }
 
+/// The `_mfb_rt_*` symbols the runtime calls in `ops` need, with `constants` the native
+/// constants known on entry (updated by the top-level ops).
+///
+/// A [`NirVisitor`] that keeps the constant-tracking scope policy and nothing else, so every
+/// value a statement evaluates is reached by the one traversal ([`nir::visit::walk_op`])
+/// and never by a list kept here (bug-1508: this walk once skipped a `CASE` value).
 pub(super) fn collect_runtime_symbols_from_ops_with_constants(
     ops: &[NirOp],
     symbols: &mut Vec<String>,
     constants: &mut HashMap<String, NirValue>,
 ) {
-    for op in ops {
-        match op {
-            NirOp::Bind {
-                name, type_, value, ..
-            } => {
-                if let Some(close) = crate::codegen::builtins::resource_close_function(&type_) {
-                    if let Some(helper) = runtime::helper_for_call(close) {
-                        push_unique(symbols, runtime::symbol_for_call(helper, close));
-                    }
-                }
-                if let Some(value) = value {
-                    collect_runtime_symbols_from_value(value, symbols, constants);
-                    if let Some(constant) = native_constant_value(value, constants) {
-                        constants.insert(name.clone(), constant);
-                    } else {
-                        constants.remove(name);
-                    }
-                } else {
-                    constants.remove(name);
-                }
+    nir::visit::walk_ops(&mut RuntimeSymbolScan { symbols, constants }, ops);
+}
+
+struct RuntimeSymbolScan<'a> {
+    symbols: &'a mut Vec<String>,
+    constants: &'a mut HashMap<String, NirValue>,
+}
+
+impl RuntimeSymbolScan<'_> {
+    /// Record what the binding `name` now holds, when it is a native constant.
+    fn track(&mut self, name: &str, value: &NirValue) {
+        match native_constant_value(value, self.constants) {
+            Some(constant) => {
+                self.constants.insert(name.to_string(), constant);
             }
-            NirOp::StoreGlobal { value, .. } => {
-                if let Some(value) = value {
-                    collect_runtime_symbols_from_value(value, symbols, constants);
-                }
-            }
-            NirOp::Return { value } => {
-                if let Some(value) = value {
-                    collect_runtime_symbols_from_value(value, symbols, constants);
-                }
-            }
-            NirOp::ExitLoop { .. } | NirOp::ContinueLoop { .. } => {}
-            NirOp::ExitProgram { code } => {
-                collect_runtime_symbols_from_value(code, symbols, constants);
-            }
-            NirOp::Fail { error } => {
-                collect_runtime_symbols_from_value(error, symbols, constants);
-            }
-            NirOp::StateAssign { value, .. } => {
-                collect_runtime_symbols_from_value(value, symbols, constants);
-            }
-            NirOp::Assign { name, value } => {
-                collect_runtime_symbols_from_value(value, symbols, constants);
-                if let Some(constant) = native_constant_value(value, constants) {
-                    constants.insert(name.clone(), constant);
-                } else {
-                    constants.remove(name);
-                }
-            }
-            NirOp::Eval { value } => {
-                collect_runtime_symbols_from_value(value, symbols, constants);
-            }
-            NirOp::If {
-                condition,
-                then_body,
-                else_body,
-            } => {
-                collect_runtime_symbols_from_value(condition, symbols, constants);
-                let mut then_constants = constants.clone();
-                let mut else_constants = constants.clone();
-                collect_runtime_symbols_from_ops_with_constants(
-                    then_body,
-                    symbols,
-                    &mut then_constants,
-                );
-                collect_runtime_symbols_from_ops_with_constants(
-                    else_body,
-                    symbols,
-                    &mut else_constants,
-                );
-            }
-            NirOp::Match { value, cases } => {
-                collect_runtime_symbols_from_value(value, symbols, constants);
-                for case in cases {
-                    // A runtime call used only in a `WHEN` guard must have its
-                    // symbol emitted too, mirroring the guard traversal
-                    // `validate_nir` performs (bug-118).
-                    if let Some(guard) = &case.guard {
-                        collect_runtime_symbols_from_value(guard, symbols, constants);
-                    }
-                    let mut case_constants = constants.clone();
-                    collect_runtime_symbols_from_ops_with_constants(
-                        &case.body,
-                        symbols,
-                        &mut case_constants,
-                    );
-                }
-            }
-            NirOp::While {
-                condition, body, ..
-            } => {
-                collect_runtime_symbols_from_value(condition, symbols, constants);
-                let mut body_constants = constants.clone();
-                collect_runtime_symbols_from_ops_with_constants(body, symbols, &mut body_constants);
-            }
-            NirOp::For {
-                start,
-                end,
-                step,
-                body,
-                ..
-            } => {
-                collect_runtime_symbols_from_value(start, symbols, constants);
-                collect_runtime_symbols_from_value(end, symbols, constants);
-                collect_runtime_symbols_from_value(step, symbols, constants);
-                let mut body_constants = constants.clone();
-                collect_runtime_symbols_from_ops_with_constants(body, symbols, &mut body_constants);
-            }
-            NirOp::DoUntil { body, condition } => {
-                let mut body_constants = constants.clone();
-                collect_runtime_symbols_from_ops_with_constants(body, symbols, &mut body_constants);
-                collect_runtime_symbols_from_value(condition, symbols, constants);
-            }
-            NirOp::ForEach { iterable, body, .. } => {
-                collect_runtime_symbols_from_value(iterable, symbols, constants);
-                let mut body_constants = constants.clone();
-                collect_runtime_symbols_from_ops_with_constants(body, symbols, &mut body_constants);
-            }
-            NirOp::Trap { body, .. } => {
-                let mut trap_constants = constants.clone();
-                collect_runtime_symbols_from_ops_with_constants(body, symbols, &mut trap_constants);
+            None => {
+                self.constants.remove(name);
             }
         }
     }
 }
 
-pub(super) fn collect_runtime_symbols_from_value(
-    value: &NirValue,
-    symbols: &mut Vec<String>,
-    constants: &HashMap<String, NirValue>,
-) {
-    match value {
-        NirValue::RuntimeCall {
-            helper,
-            target,
-            args,
-            ..
-        } => {
-            if target != "typeName" && !runtime::is_native_direct_call(target) {
-                push_unique(symbols, runtime::symbol_for_call(*helper, target));
-            }
-            for arg in args {
-                collect_runtime_symbols_from_value(arg, symbols, constants);
-            }
-        }
-        NirValue::CallResult { target, args, .. } => {
-            // A helper-backed `CallResult` (inline `TRAP` on a built-in) invokes
-            // the runtime helper directly, so its symbol must be defined just
-            // like the equivalent `RuntimeCall` — except `typeName`, which folds to a
-            // string constant and owns no helper symbol.
-            if target != "typeName" && !runtime::is_native_direct_call(target) {
-                if let Some(helper) = runtime::helper_for_call(target) {
-                    push_unique(symbols, runtime::symbol_for_call(helper, target));
+impl NirVisitor for RuntimeSymbolScan<'_> {
+    /// A nested block (a branch, a loop, a `TRAP` or a case body) runs in its own scope:
+    /// the constants it learns do not escape it.
+    fn visit_ops(&mut self, ops: &[NirOp]) {
+        let outer = self.constants.clone();
+        nir::visit::walk_ops(self, ops);
+        *self.constants = outer;
+    }
+
+    fn visit_op(&mut self, op: &NirOp) {
+        match op {
+            NirOp::Bind {
+                name, type_, value, ..
+            } => {
+                if let Some(close) = crate::codegen::builtins::resource_close_function(type_) {
+                    if let Some(helper) = runtime::helper_for_call(close) {
+                        push_unique(self.symbols, runtime::symbol_for_call(helper, close));
+                    }
+                }
+                match value {
+                    Some(value) => {
+                        self.visit_value(value);
+                        self.track(name, value);
+                    }
+                    None => {
+                        self.constants.remove(name);
+                    }
                 }
             }
-            for arg in args {
-                collect_runtime_symbols_from_value(arg, symbols, constants);
+            NirOp::Assign { name, value } => {
+                self.visit_value(value);
+                self.track(name, value);
             }
+            _ => nir::visit::walk_op(self, op),
         }
-        NirValue::Call { args, .. } | NirValue::Constructor { args, .. } => {
-            for arg in args {
-                collect_runtime_symbols_from_value(arg, symbols, constants);
+    }
+
+    fn visit_value(&mut self, value: &NirValue) {
+        match value {
+            NirValue::RuntimeCall { helper, target, .. } => {
+                if target != "typeName" && !runtime::is_native_direct_call(target) {
+                    push_unique(self.symbols, runtime::symbol_for_call(*helper, target));
+                }
             }
-        }
-        NirValue::UnionWrap { value, .. }
-        | NirValue::UnionExtract { value, .. }
-        | NirValue::ResultIsOk { value }
-        | NirValue::ResultValue { value }
-        | NirValue::ResultError { value }
-        | NirValue::Checked { value, .. } => {
-            collect_runtime_symbols_from_value(value, symbols, constants);
-        }
-        NirValue::WithUpdate {
-            target, updates, ..
-        } => {
-            collect_runtime_symbols_from_value(target, symbols, constants);
-            for update in updates {
-                collect_runtime_symbols_from_value(&update.value, symbols, constants);
+            // A helper-backed `CallResult` (inline `TRAP` on a built-in) invokes
+            // the runtime helper directly, so its symbol must be defined just
+            // like the equivalent `RuntimeCall` - except `typeName`, which folds to a
+            // string constant and owns no helper symbol.
+            NirValue::CallResult { target, .. } => {
+                if target != "typeName" && !runtime::is_native_direct_call(target) {
+                    if let Some(helper) = runtime::helper_for_call(target) {
+                        push_unique(self.symbols, runtime::symbol_for_call(helper, target));
+                    }
+                }
             }
-        }
-        NirValue::ListLiteral { values, .. } | NirValue::SetLiteral { values, .. } => {
-            for value in values {
-                collect_runtime_symbols_from_value(value, symbols, constants);
-            }
-        }
-        NirValue::MapLiteral { entries, .. } => {
-            for (key, value) in entries {
-                collect_runtime_symbols_from_value(key, symbols, constants);
-                collect_runtime_symbols_from_value(value, symbols, constants);
-            }
-        }
-        NirValue::MemberAccess { target, .. } => {
             // No `.result`-means-Thread heuristic: `Thread.result` was removed
             // from the language, so a `.result` access is always a user
             // record/enum field and must not inject the Thread waitFor symbol
             // (bug-119).
-            collect_runtime_symbols_from_value(target, symbols, constants)
+            _ => {}
         }
-        NirValue::Binary { left, right, .. } => {
-            collect_runtime_symbols_from_value(left, symbols, constants);
-            collect_runtime_symbols_from_value(right, symbols, constants);
-        }
-        NirValue::Unary { operand, .. } => {
-            collect_runtime_symbols_from_value(operand, symbols, constants)
-        }
-        NirValue::Closure { captures, .. } => {
-            for value in captures {
-                collect_runtime_symbols_from_value(value, symbols, constants);
-            }
-        }
-        NirValue::Capture { .. }
-        | NirValue::Const { .. }
-        | NirValue::Local(_)
-        | NirValue::LocalRef { .. }
-        | NirValue::Global { .. }
-        | NirValue::FunctionRef { .. } => {}
+        nir::visit::walk_value(self, value);
     }
 }
 

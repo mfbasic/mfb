@@ -47,3 +47,16 @@ fn a_runtime_call_in_the_exit_code_of_os_exit_is_found() {
         "native backend does not support runtime call 'io.readLine'"
     );
 }
+
+/// bug-1508: a `CASE` value is evaluated when its arm is tried, so a call that only a value
+/// holds is as much a call as one in the arm's body (the body's `io.print` is reached
+/// second, so the first refusal names the value's call).
+#[test]
+fn a_runtime_call_in_a_case_value_is_found() {
+    assert_eq!(
+        refusal_for(
+            "  LET n = 3\n  MATCH n\n    CASE 1, len(io::readLine()) : io::print(\"x\")\n    CASE ELSE : io::print(\"y\")\n  END MATCH\n"
+        ),
+        "native backend does not support runtime call 'io.readLine'"
+    );
+}

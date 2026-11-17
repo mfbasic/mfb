@@ -105,7 +105,8 @@ both directions as hard errors:[[src/target/shared/validate/mod.rs:validate_nir]
   `"NIR declares unused runtime helper"` error.
 
 Capability gating is a separate check. `validate_capabilities` collects every
-runtime call reached from the function bodies, and for each non-native-direct
+runtime call reached from the function bodies (every value an operation evaluates,
+a `MATCH` `CASE` value and `WHEN` guard included), and for each non-native-direct
 call rejects the build if the call is outside the backend's
 `capabilities.runtime_calls` set (`"native backend does not support runtime
 call"`). It additionally rejects any declared helper that is actually used by an

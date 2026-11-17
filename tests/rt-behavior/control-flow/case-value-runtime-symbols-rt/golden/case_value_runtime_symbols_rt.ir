@@ -1,0 +1,140 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "case_value_runtime_symbols_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Nothing",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "main",
+    "line": 8,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "bind", "line": 9, "mutable": false, "name": "path", "type": "String", "value": { "kind": "const", "type": "String", "value": "tests/rt-behavior/control-flow/case-value-runtime-symbols-rt/data/input.txt" } },
+    { "op": "bind", "line": 10, "mutable": false, "name": "f", "type": "fs.File", "value": { "kind": "call", "type": "fs.File", "target": "fs.openFile", "args": [{ "kind": "local", "name": "path" }] } },
+    { "op": "bind", "line": 11, "mutable": false, "name": "b", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 12, "mutable": false, "name": "$match0", "type": "Boolean", "value": { "kind": "local", "name": "b" } },
+    {
+      "op": "match",
+      "line": 12,
+      "value": { "kind": "local", "name": "$match0" },
+      "cases": [
+      {
+        "line": 13,
+        "pattern": { "kind": "oneOf", "values": [{ "kind": "const", "type": "Boolean", "value": "true" }, { "kind": "call", "type": "Boolean", "target": "fs.isBuffered", "args": [{ "kind": "local", "name": "f" }] }] },
+        "guard": null,
+        "body": [
+        { "op": "eval", "line": 13, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "file" }] } }
+        ]
+      },
+      {
+        "line": 14,
+        "pattern": { "kind": "else" },
+        "guard": null,
+        "body": [
+        { "op": "eval", "line": 14, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "else" }] } }
+        ]
+      }
+      ]
+    },
+    { "op": "bind", "line": 16, "mutable": false, "name": "found", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
+    { "op": "bind", "line": 17, "mutable": false, "name": "$match1", "type": "Boolean", "value": { "kind": "local", "name": "found" } },
+    {
+      "op": "match",
+      "line": 17,
+      "value": { "kind": "local", "name": "$match1" },
+      "cases": [
+      {
+        "line": 18,
+        "pattern": { "kind": "oneOf", "values": [{ "kind": "const", "type": "Boolean", "value": "false" }, { "kind": "call", "type": "Boolean", "target": "fs.exists", "args": [{ "kind": "local", "name": "path" }] }] },
+        "guard": null,
+        "body": [
+        { "op": "eval", "line": 18, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "exists" }] } }
+        ]
+      },
+      {
+        "line": 19,
+        "pattern": { "kind": "else" },
+        "guard": null,
+        "body": [
+        { "op": "eval", "line": 19, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "const", "type": "String", "value": "else" }] } }
+        ]
+      }
+      ]
+    },
+    { "op": "eval", "line": 21, "value": { "kind": "call", "type": "Nothing", "target": "fs.close", "args": [{ "kind": "local", "name": "f" }] } }
+    ]
+  }
+  ]
+}

@@ -1,0 +1,22 @@
+' bug-1508: the native plan collects a runtime call's symbol (and its platform imports) from
+' every expression a MATCH evaluates. A CASE value is one: a runtime call written ONLY there
+' still needs its helper defined, or the build stops with "internal relocation target ... is
+' not defined". `fs` is declared by the other uses below, so the helper census passes.
+IMPORT io
+IMPORT fs
+
+FUNC main() AS Nothing
+  LET path AS String = "tests/rt-behavior/control-flow/case-value-runtime-symbols-rt/data/input.txt"
+  RES f AS fs::File = fs::openFile(path)
+  LET b = FALSE
+  MATCH b
+    CASE TRUE, fs::isBuffered(f) : io::print("file")
+    CASE ELSE : io::print("else")
+  END MATCH
+  LET found = TRUE
+  MATCH found
+    CASE FALSE, fs::exists(path) : io::print("exists")
+    CASE ELSE : io::print("else")
+  END MATCH
+  fs::close(f)
+END FUNC

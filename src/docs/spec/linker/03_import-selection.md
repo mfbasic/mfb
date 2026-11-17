@@ -21,7 +21,9 @@ required_by  the internal symbol that caused the import
 
 - the program entry support (process exit, entry error output),
 - each function's operations and values (runtime helpers and native built-in
-  calls),
+  calls), through the one NIR traversal, so every value an operation evaluates
+  counts: a `MATCH` scrutinee, `CASE` value, `WHEN` guard and arm body alike,
+  [[src/target/shared/plan/symbols.rs:collect_platform_imports_from_ops]]
 - thread/resource cleanup and synchronization needed by implicit drops,
   arena registration, and environment access,
 - the native `LINK` load-time initializer, when the module declares `LINK`

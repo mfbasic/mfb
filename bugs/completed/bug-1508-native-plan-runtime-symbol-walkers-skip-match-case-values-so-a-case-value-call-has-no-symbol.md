@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; unlocated internal error)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/control-flow/case-value-runtime-symbols-rt (fs, io stdin and os calls each appearing only in a CASE value, with the helper family declared by another use; golden: the IF twin)
+Status: Fixed
+Regression Test: `src/target/shared/plan/tests/case_value_walk.rs` (`a_runtime_call_only_in_a_case_value_gets_its_symbol`, `..._gets_its_platform_imports`), `src/target/shared/validate/tests/capability_walk.rs:a_runtime_call_in_a_case_value_is_found`, and `tests/rt-behavior/control-flow/case-value-runtime-symbols-rt` (`fs::isBuffered` and `fs::exists` each only in a `CASE TRUE, <call>` value; golden: the values the `IF` twin prints)
 
 Found by: bug hunt 2026-11-11 (a5)
 
@@ -109,3 +109,13 @@ walkers onto `NirVisitor` (overriding only the scope-sensitive arms) removes the
 
 Three missing arms of one shape. Fix together with bug-1507, or the fs repro moves from that
 error to this one.
+
+## Fix (bs57)
+
+As filed. The three walkers (`symbols.rs:collect_runtime_symbols_from_ops_with_constants`, `symbols.rs:collect_platform_imports_from_ops`, `capabilities.rs:collect_runtime_calls_from_ops_with_constants`, each with a hand-written value twin) are now `NirVisitor`s (`nir::visit`, the seam bug-328 made) that override only what is specific to each: the symbol/import/call test at a `RuntimeCall`/`CallResult` value, a `Bind`'s resource close and an `ExitProgram`'s exit imports, and the constant-tracking scope policy (`visit_ops` gives every nested block its own constants; capabilities' loops start from none, as `loop_body_constants` always said). `walk_op` supplies the Match arm, pattern values included, so no hand-listed position remains in these three. Order of collected symbols, imports and calls is unchanged (the visitors keep pre-order and the Bind/ExitProgram sequencing).
+
+Measured, not just argued: `-ncode` of 150 `tests/rt-behavior/{control-flow,fs,io,os,thread,collections}` fixtures built with the fixed compiler and with `/tmp/main-dbg-target/release/mfb` (main) hash identically except the two fixtures this round adds (main cannot build them).
+
+Not fixed here (other open bugs, same chain): the doc's stdin rows (`CASE 1, len(io::readLine())`, p3/p8) now pass the plan, then stop at `error: native code data relocation target '_mfb_rt_stdin_log' is not a data object or defined symbol`, because `codegen/engine/analysis/module_analysis/mod.rs:ops_use_call` (via `module_uses_any_call(STDIN_READER_CALLS)`) skips guards and `NirMatchPattern::OneOf` — bug-1965 lists exactly that walker and arm. The regression fixture therefore uses `fs` calls only; the stdin rows are covered at plan level by the unit tests above.
+
+Spec: `architecture native` (capability collection), `linker import-selection` (platform imports). Existing goldens expected to move: none (measured above for the plan; the full gate is the coordinator's).

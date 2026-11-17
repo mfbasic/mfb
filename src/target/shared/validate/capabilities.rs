@@ -3,6 +3,7 @@ use super::*;
 use super::super::nir::constfold::{
     native_constant_value, native_static_graphemes_value, native_static_string_value,
 };
+use super::super::nir::visit::{walk_op, walk_ops, walk_value, NirVisitor};
 
 pub(crate) fn validate_capabilities(
     module: &NirModule,
@@ -153,238 +154,133 @@ pub(super) fn loop_body_constants() -> HashMap<String, NirValue> {
     HashMap::new()
 }
 
+/// The runtime calls in `ops` (`pkg.member` targets), with `constants` the native constants
+/// known on entry (updated by the top-level ops).
+///
+/// A [`NirVisitor`] that keeps the constant-tracking scope policy and nothing else, so every
+/// value a statement evaluates is reached by the one traversal ([`walk_op`]) and never by a
+/// list kept here (bug-1508: this walk once skipped a `CASE` value, so a backend-gated call
+/// written only there escaped capability validation).
 pub(super) fn collect_runtime_calls_from_ops_with_constants(
     ops: &[NirOp],
     calls: &mut Vec<String>,
     constants: &mut HashMap<String, NirValue>,
 ) {
-    for op in ops {
-        match op {
-            NirOp::Bind { name, value, .. } => {
-                if let Some(value) = value {
-                    collect_runtime_calls_from_value(value, calls, constants);
-                    if let Some(constant) = native_constant_value(value, constants) {
-                        constants.insert(name.clone(), constant);
-                    } else {
-                        constants.remove(name);
-                    }
-                } else {
-                    constants.remove(name);
-                }
+    walk_ops(
+        &mut RuntimeCallScan {
+            calls,
+            constants,
+            next_block_empty: false,
+        },
+        ops,
+    );
+}
+
+struct RuntimeCallScan<'a> {
+    calls: &'a mut Vec<String>,
+    constants: &'a mut HashMap<String, NirValue>,
+    /// Set by a loop op for the one block it owns, its body: a loop body starts from no
+    /// constants (see [`loop_body_constants`]).
+    next_block_empty: bool,
+}
+
+impl RuntimeCallScan<'_> {
+    /// Record what the binding `name` now holds, when it is a native constant.
+    fn track(&mut self, name: &str, value: &NirValue) {
+        match native_constant_value(value, self.constants) {
+            Some(constant) => {
+                self.constants.insert(name.to_string(), constant);
             }
-            NirOp::Return { value } => {
-                if let Some(value) = value {
-                    collect_runtime_calls_from_value(value, calls, constants);
-                }
-            }
-            NirOp::ExitLoop { .. } | NirOp::ContinueLoop { .. } => {}
-            NirOp::ExitProgram { code } => {
-                collect_runtime_calls_from_value(code, calls, constants);
-            }
-            NirOp::Fail { error } => {
-                collect_runtime_calls_from_value(error, calls, constants);
-            }
-            NirOp::StateAssign { value, .. } => {
-                collect_runtime_calls_from_value(value, calls, constants);
-            }
-            NirOp::Assign { name, value } => {
-                collect_runtime_calls_from_value(value, calls, constants);
-                if let Some(constant) = native_constant_value(value, constants) {
-                    constants.insert(name.clone(), constant);
-                } else {
-                    constants.remove(name);
-                }
-            }
-            NirOp::StoreGlobal { value, .. } => {
-                if let Some(value) = value {
-                    collect_runtime_calls_from_value(value, calls, constants);
-                }
-            }
-            NirOp::Eval { value } => {
-                collect_runtime_calls_from_value(value, calls, constants);
-            }
-            NirOp::If {
-                condition,
-                then_body,
-                else_body,
-            } => {
-                collect_runtime_calls_from_value(condition, calls, constants);
-                let mut then_constants = constants.clone();
-                let mut else_constants = constants.clone();
-                collect_runtime_calls_from_ops_with_constants(
-                    then_body,
-                    calls,
-                    &mut then_constants,
-                );
-                collect_runtime_calls_from_ops_with_constants(
-                    else_body,
-                    calls,
-                    &mut else_constants,
-                );
-            }
-            NirOp::Match { value, cases } => {
-                collect_runtime_calls_from_value(value, calls, constants);
-                for case in cases {
-                    // A runtime call used only in a `WHEN … WHERE` guard still
-                    // executes when the guard is evaluated, so capability
-                    // validation must see it too — otherwise a backend-gated
-                    // call hidden in a guard slips through unchecked. This is the
-                    // exact traversal bug-118 added to the sibling passes in
-                    // `plan/symbols.rs`; bug-328 makes it uniform. The guard is
-                    // evaluated in the case's scope but before its body binds, so
-                    // it reads the pre-case `constants`.
-                    if let Some(guard) = &case.guard {
-                        collect_runtime_calls_from_value(guard, calls, constants);
-                    }
-                    let mut case_constants = constants.clone();
-                    collect_runtime_calls_from_ops_with_constants(
-                        &case.body,
-                        calls,
-                        &mut case_constants,
-                    );
-                }
-            }
-            NirOp::While {
-                condition, body, ..
-            } => {
-                collect_runtime_calls_from_value(condition, calls, constants);
-                let mut body_constants = loop_body_constants();
-                collect_runtime_calls_from_ops_with_constants(body, calls, &mut body_constants);
-            }
-            NirOp::For {
-                start,
-                end,
-                step,
-                body,
-                ..
-            } => {
-                collect_runtime_calls_from_value(start, calls, constants);
-                collect_runtime_calls_from_value(end, calls, constants);
-                collect_runtime_calls_from_value(step, calls, constants);
-                let mut body_constants = loop_body_constants();
-                collect_runtime_calls_from_ops_with_constants(body, calls, &mut body_constants);
-            }
-            NirOp::DoUntil { body, condition } => {
-                let mut body_constants = loop_body_constants();
-                collect_runtime_calls_from_ops_with_constants(body, calls, &mut body_constants);
-                collect_runtime_calls_from_value(condition, calls, constants);
-            }
-            NirOp::ForEach { iterable, body, .. } => {
-                collect_runtime_calls_from_value(iterable, calls, constants);
-                let mut body_constants = loop_body_constants();
-                collect_runtime_calls_from_ops_with_constants(body, calls, &mut body_constants);
-            }
-            NirOp::Trap { body, .. } => {
-                let mut trap_constants = constants.clone();
-                collect_runtime_calls_from_ops_with_constants(body, calls, &mut trap_constants);
+            None => {
+                self.constants.remove(name);
             }
         }
     }
 }
 
-pub(super) fn collect_runtime_calls_from_value(
-    value: &NirValue,
-    calls: &mut Vec<String>,
-    constants: &HashMap<String, NirValue>,
-) {
-    match value {
-        NirValue::RuntimeCall { target, args, .. } => {
-            if target != "typeName"
-                && native_static_string_value(value, constants).is_none()
-                && native_static_graphemes_value(target, args, constants).is_none()
-                && !calls.contains(target)
-            {
-                calls.push(target.clone());
+impl NirVisitor for RuntimeCallScan<'_> {
+    /// A nested block runs in its own scope: the constants it learns do not escape it.
+    fn visit_ops(&mut self, ops: &[NirOp]) {
+        let scoped = if std::mem::take(&mut self.next_block_empty) {
+            loop_body_constants()
+        } else {
+            self.constants.clone()
+        };
+        let outer = std::mem::replace(self.constants, scoped);
+        walk_ops(self, ops);
+        *self.constants = outer;
+    }
+
+    fn visit_op(&mut self, op: &NirOp) {
+        match op {
+            NirOp::Bind { name, value, .. } => match value {
+                Some(value) => {
+                    self.visit_value(value);
+                    self.track(name, value);
+                }
+                None => {
+                    self.constants.remove(name);
+                }
+            },
+            NirOp::Assign { name, value } => {
+                self.visit_value(value);
+                self.track(name, value);
             }
-            for arg in args {
-                collect_runtime_calls_from_value(arg, calls, constants);
+            NirOp::While { .. }
+            | NirOp::For { .. }
+            | NirOp::DoUntil { .. }
+            | NirOp::ForEach { .. } => {
+                self.next_block_empty = true;
+                walk_op(self, op);
+                self.next_block_empty = false;
             }
+            _ => walk_op(self, op),
         }
-        // A **trapped** fallible runtime call is a `CallResult`, not a
-        // `RuntimeCall`: `canvas::present(x) TRAP(e)` desugars to
-        // `bind $trap_res0 = callResult{target: "canvas.present"}`. Walking only the
-        // args therefore let every trapped call skip capability validation
-        // entirely — the same call built fine wrapped in a TRAP and was correctly
-        // rejected without one. Since a program almost always traps a fallible
-        // call, that is the common case, not the rare one.
-        //
-        // `helper_for_call` is the predicate the sibling pass
-        // (`runtime::usage::push_value_helpers`) already uses to tell a runtime
-        // target from a user function, so the two agree by construction; a user
-        // `FUNC` returning a `Result` does not name a helper family and is not
-        // collected. `Constructor` is split out because its target is a type name,
-        // which could never be a runtime call.
-        NirValue::CallResult { target, args, .. } => {
+    }
+
+    fn visit_value(&mut self, value: &NirValue) {
+        match value {
+            NirValue::RuntimeCall { target, args, .. } => {
+                if target != "typeName"
+                    && native_static_string_value(value, self.constants).is_none()
+                    && native_static_graphemes_value(target, args, self.constants).is_none()
+                    && !self.calls.contains(target)
+                {
+                    self.calls.push(target.clone());
+                }
+            }
+            // A **trapped** fallible runtime call is a `CallResult`, not a
+            // `RuntimeCall`: `canvas::present(x) TRAP(e)` desugars to
+            // `bind $trap_res0 = callResult{target: "canvas.present"}`. Walking only the
+            // args therefore let every trapped call skip capability validation
+            // entirely - the same call built fine wrapped in a TRAP and was correctly
+            // rejected without one. Since a program almost always traps a fallible
+            // call, that is the common case, not the rare one.
+            //
+            // `helper_for_call` is the predicate the sibling pass
+            // (`runtime::usage::push_value_helpers`) already uses to tell a runtime
+            // target from a user function, so the two agree by construction; a user
+            // `FUNC` returning a `Result` does not name a helper family and is not
+            // collected.
+            //
             // Only a **package-qualified** target can be capability-gated: every
             // entry in a backend's `runtime_calls` is `pkg.member`. The bare-named
-            // `general` family (`toString`, `toInteger`, …) also answers to
+            // `general` family (`toString`, `toInteger`, ...) also answers to
             // `helper_for_call`, but it is unconditionally available and appears in
-            // no `runtime_calls` list — collecting it made every program that traps
+            // no `runtime_calls` list - collecting it made every program that traps
             // a conversion fail validation. `NirValue::Call` needs no arm at all:
             // an untrapped runtime call arrives as `RuntimeCall`, so a `Call` is
             // either a user function or a bare general builtin.
-            if target.contains('.')
-                && crate::target::shared::runtime::helper_for_call(target).is_some()
-                && !calls.contains(target)
-            {
-                calls.push(target.clone());
+            NirValue::CallResult { target, .. } => {
+                if target.contains('.')
+                    && crate::target::shared::runtime::helper_for_call(target).is_some()
+                    && !self.calls.contains(target)
+                {
+                    self.calls.push(target.clone());
+                }
             }
-            for arg in args {
-                collect_runtime_calls_from_value(arg, calls, constants);
-            }
+            _ => {}
         }
-        NirValue::Call { args, .. } | NirValue::Constructor { args, .. } => {
-            for arg in args {
-                collect_runtime_calls_from_value(arg, calls, constants);
-            }
-        }
-        NirValue::UnionWrap { value, .. }
-        | NirValue::UnionExtract { value, .. }
-        | NirValue::ResultIsOk { value }
-        | NirValue::ResultValue { value }
-        | NirValue::ResultError { value }
-        | NirValue::Checked { value, .. } => {
-            collect_runtime_calls_from_value(value, calls, constants);
-        }
-        NirValue::WithUpdate {
-            target, updates, ..
-        } => {
-            collect_runtime_calls_from_value(target, calls, constants);
-            for update in updates {
-                collect_runtime_calls_from_value(&update.value, calls, constants);
-            }
-        }
-        NirValue::ListLiteral { values, .. } | NirValue::SetLiteral { values, .. } => {
-            for value in values {
-                collect_runtime_calls_from_value(value, calls, constants);
-            }
-        }
-        NirValue::MapLiteral { entries, .. } => {
-            for (key, value) in entries {
-                collect_runtime_calls_from_value(key, calls, constants);
-                collect_runtime_calls_from_value(value, calls, constants);
-            }
-        }
-        NirValue::MemberAccess { target, .. } => {
-            collect_runtime_calls_from_value(target, calls, constants)
-        }
-        NirValue::Binary { left, right, .. } => {
-            collect_runtime_calls_from_value(left, calls, constants);
-            collect_runtime_calls_from_value(right, calls, constants);
-        }
-        NirValue::Unary { operand, .. } => {
-            collect_runtime_calls_from_value(operand, calls, constants)
-        }
-        NirValue::Closure { captures, .. } => {
-            for value in captures {
-                collect_runtime_calls_from_value(value, calls, constants);
-            }
-        }
-        NirValue::Capture { .. }
-        | NirValue::Const { .. }
-        | NirValue::Local(_)
-        | NirValue::LocalRef { .. }
-        | NirValue::Global { .. }
-        | NirValue::FunctionRef { .. } => {}
+        walk_value(self, value);
     }
 }
