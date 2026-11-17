@@ -140,7 +140,7 @@
     "returns": "Integer",
     "body": [
     { "op": "eval", "line": 29, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "s1: " }, "right": { "kind": "call", "type": "String", "target": "shows", "args": [{ "kind": "call", "type": "List OF String", "target": "#collections_flatten$String", "args": [{ "kind": "list", "type": "List OF List OF String", "values": [{ "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "a" }, { "kind": "const", "type": "String", "value": "bb" }] }, { "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "ccc" }] }, { "kind": "list", "type": "List OF String", "values": [] }, { "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "d" }, { "kind": "const", "type": "String", "value": "e" }, { "kind": "const", "type": "String", "value": "f" }] }] }] }] } }] } },
-    { "op": "eval", "line": 31, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "s2: " }, "right": { "kind": "call", "type": "String", "target": "shows", "args": [{ "kind": "call", "type": "List OF Unknown", "target": "#collections_flatten$Unknown", "args": [{ "kind": "list", "type": "List OF List OF Unknown", "values": [{ "kind": "list", "type": "List OF Unknown", "values": [] }, { "kind": "list", "type": "List OF Unknown", "values": [] }, { "kind": "list", "type": "List OF Unknown", "values": [{ "kind": "const", "type": "String", "value": "x" }] }] }] }] } }] } },
+    { "op": "eval", "line": 31, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "s2: " }, "right": { "kind": "call", "type": "String", "target": "shows", "args": [{ "kind": "call", "type": "List OF String", "target": "#collections_flatten$String", "args": [{ "kind": "list", "type": "List OF List OF String", "values": [{ "kind": "list", "type": "List OF String", "values": [] }, { "kind": "list", "type": "List OF String", "values": [] }, { "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "x" }] }] }] }] } }] } },
     { "op": "bind", "line": 33, "mutable": false, "name": "es", "type": "List OF List OF String", "value": { "kind": "list", "type": "List OF List OF String", "values": [] } },
     { "op": "eval", "line": 34, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "empty outer=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "call", "type": "List OF String", "target": "#collections_flatten$String", "args": [{ "kind": "local", "name": "es" }] }] }] } }] } },
     { "op": "bind", "line": 35, "mutable": false, "name": "allEmpty", "type": "List OF List OF String", "value": { "kind": "list", "type": "List OF List OF String", "values": [{ "kind": "list", "type": "List OF String", "values": [] }, { "kind": "list", "type": "List OF String", "values": [] }, { "kind": "list", "type": "List OF String", "values": [] }] } },
@@ -213,32 +213,6 @@
       "body": [
       { "op": "bind", "line": 234, "mutable": false, "name": "inner", "type": "List OF String", "value": { "kind": "call", "type": "List OF String", "target": "collections.get", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "i" }] } },
       { "op": "assign", "line": 235, "name": "result", "value": { "kind": "call", "type": "List OF String", "target": "collections.append", "args": [{ "kind": "local", "name": "result" }, { "kind": "local", "name": "inner" }] } },
-      { "op": "assign", "line": 236, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
-      ]
-    },
-    { "op": "return", "line": 238, "value": { "kind": "local", "name": "result" } }
-    ]
-  },
-  {
-    "name": "#collections_flatten$Unknown",
-    "line": 230,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "value", "line": 230, "type": "List OF List OF Unknown", "default": null }
-    ],
-    "returns": "List OF Unknown",
-    "body": [
-    { "op": "bind", "line": 231, "mutable": true, "name": "result", "type": "List OF Unknown", "value": { "kind": "list", "type": "List OF Unknown", "values": [] } },
-    { "op": "bind", "line": 232, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
-    {
-      "op": "while",
-      "line": 233,
-      "loop": "while",
-      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "value" }] } },
-      "body": [
-      { "op": "bind", "line": 234, "mutable": false, "name": "inner", "type": "List OF Unknown", "value": { "kind": "call", "type": "List OF Unknown", "target": "collections.get", "args": [{ "kind": "local", "name": "value" }, { "kind": "local", "name": "i" }] } },
-      { "op": "assign", "line": 235, "name": "result", "value": { "kind": "call", "type": "List OF Unknown", "target": "collections.append", "args": [{ "kind": "local", "name": "result" }, { "kind": "local", "name": "inner" }] } },
       { "op": "assign", "line": 236, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
       ]
     },
