@@ -251,6 +251,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   option choice, 1307 and 1524 owner rulings). A (PRIVATE rename misses type positions, `scope_privates.rs`): 2030 +
   1971 (one fix), 1850, 1846, 1847. B (host bytes, resolver, trap): 1623 + 1605 (one fix: validate host bytes into a
   String), 1564, 1644, 2201. Agent numbers: A 2240-2249, B 2250-2259.
+  Landed: 2030, 1971, 1850, 1846, 1847, 1623, 1605, 1564 (also covers the RESOURCE type namespace), 1644, 2201.
+  Cause notes held. 1623/1605 add `ErrEncoding` to nine canvas members' errors tables (bug-2252, owner question: keep,
+  or treat a malformed `MFB_CANVAS_*` knob as unset). Gate: artifact-gate all 14 diffs proven (host-to-String
+  validation call sites), then 0; test-accept 1914 passed, man 1146 passed, check-generated ok, test-fast with 270
+  related test binaries ok. Filed: 2240, 2241, 2250, 2251, 2252.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
