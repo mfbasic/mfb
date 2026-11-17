@@ -1,0 +1,10 @@
+{
+  "name": "empty_literal_seeded_by_declared_type_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1881: a bare `[]` argument to a source-generic collections member takes its element type from the declared type of the position the call sits in (typed LET, MUT assignment, RETURN, inline-TRAP RECOVER), exactly as `LET e AS List OF Integer = []` does.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "entry": "main",
+  "targets": ["native"]
+}

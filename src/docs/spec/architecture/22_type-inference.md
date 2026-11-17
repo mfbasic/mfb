@@ -106,7 +106,17 @@ A call argument is lowered with its parameter type as the expected type, from
    the registry's own overload selection resolves it to from the call's actual
    argument types, with the call's own expected type seeding the unification
    (`resolved_parameter_type`); an ambiguous position — one where the surviving
-   overloads disagree — yields no expected type rather than a guess;
+   overloads disagree — yields no expected type rather than a guess. The
+   source-generic `collections` members (`Body::Mfb`: `sort`, `take`, `drop`,
+   `chunks`, `window`, `distinct`, `toSet`, `zip`, …) are instantiated by the
+   monomorphizer, which binds `T` the same way: the arguments decide first (so a
+   declared union form never re-types a concrete argument), and only a parameter
+   they leave `Unknown` — an empty `[]` binds `T := Unknown` — is seeded by
+   binding the template's return type against the position's expected type, so
+   `LET s AS List OF Integer = collections::sort([])` instantiates
+   `__collections_sort` over `Integer` (a call with no expected type anywhere keeps
+   the `Unknown` instance, bug-1880);
+   [[src/monomorph/lower/instantiate.rs:bind_seeded]]
 4. for an argument whose own type is only partly known (an empty `[]`,
    `List OF Unknown`) at a position the overloads disagree on, the concrete
    parameter type of the overload the call's arguments select under strict

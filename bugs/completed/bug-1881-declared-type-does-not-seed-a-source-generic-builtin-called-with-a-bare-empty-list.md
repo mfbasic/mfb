@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (valid program per spec does not build; spec/implementation disagree)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/collections/empty-literal-seeded-by-declared-type-rt (typed LET, MUT assignment, RETURN and RECOVER forms of `sort([])`, `take([], 1)`, `toSet([])`, `distinct([])`, `chunks([], 2)` each printing `0`)
+Status: Fixed (bug-staging-58, agent B)
+Regression Test: tests/rt-behavior/collections/empty-literal-seeded-by-declared-type-rt (typed LET, MUT assignment, RETURN and inline-TRAP RECOVER over sort/take/drop/chunks/window/distinct/toSet, each printing `0`; `sort([2, 1])` still length 2); unit tests `src/monomorph/lower/tests/expected_type_seeds_template.rs`
 
 Found by: bug hunt 2026-11-11 (T)
 
@@ -186,3 +186,12 @@ Commit: —
 The risk is in making one seeded binding set the single source of truth for argument lowering,
 the monomorph instance key and the shape pass's result type without disturbing bug-989's
 arguments-first ordering. `append` and every call another argument already fixes stay as they are.
+
+## Outcome
+
+- RED at the branch base: every form in the doc reproduces (sort/take/chunks/distinct/toSet/assign/RETURN/RECOVER); `collections::append` and the typed-`e` contrasts build.
+- Cause note, measured against the code: the call's type for a `Body::Mfb` member is decided in the MONOMORPHIZER (`instantiate_function` / `bind_template`: the instance key `__collections_sort<T>`), not in `resolved_parameter_type` (that one only types the literal argument at IR lowering, after the instance is chosen); toSet and zip are `Body::Mfb` too, so the shape pass's `TYPE_BINDING_MISMATCH` disappears once the instance is the seeded one. One place fixes all of them.
+- Fix: `src/monomorph/lower/instantiate.rs:bind_template` now takes the call's expected type; when the arguments leave a bound parameter partly `Unknown` (and every parameter is bound: a parameter only the return type names stays the bug-226 refusal) `bind_seeded` binds the template's return type against the expected type first and the arguments on top, and is used only if it decides every parameter without `Unknown`. Arguments still decide first (bug-989); a call with no expected type keeps the `Unknown` instance (bug-1880 untouched).
+- Spec: `mfb spec architecture type-inference` rule 3.
+- Existing goldens expected to move: `tests/rt-behavior/collections/flatten-inline-rt/golden/flatten_inline_rt.ir` only: line 31, `shows(collections::flatten([[], [], ["x"]]))`, is now the `#collections_flatten$String` instance typed `List OF String` instead of `#collections_flatten$Unknown` (the expected type `List OF String` comes from `shows`'s parameter), and the now-unused `$Unknown` instance function disappears. Measured by `grep -rl '\$Unknown"' tests --include='*.ir'` (this is the only golden naming an `$Unknown` instance) and by the failing `flatten_inline_rt.ir` diff in `scripts/test-accept.sh`; the program's `.run` is unchanged. Not regenerated here.
+- Not fixed, filed: bug-2290 — a NATIVE generic member (`collections::get([], 0)` at `LET g AS Integer`, an `abi_inline` member) is still `TYPE_UNKNOWN_VALUE`: its call type comes from the registry return-type oracle over the argument types, not from a monomorph instance.

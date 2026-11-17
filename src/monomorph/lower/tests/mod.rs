@@ -7,6 +7,7 @@ use crate::types::ParameterType;
 use super::{mangle_name, strip_qualifier_prefixes};
 
 mod enum_member_arguments;
+mod expected_type_seeds_template;
 mod instantiation_overloads_and_inference;
 mod references_and_template_overloads;
 mod structural_helpers;

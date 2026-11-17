@@ -487,7 +487,7 @@ impl<'a> Monomorphizer<'a> {
                 let target = if local_callee {
                     public_callee.clone()
                 } else if let Some(target) =
-                    self.instantiate_function(callee, arguments, &arg_types, line)
+                    self.instantiate_function(callee, arguments, &arg_types, expected_type, line)
                 {
                     target
                 } else if let Some(target) =
