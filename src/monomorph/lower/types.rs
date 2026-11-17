@@ -403,6 +403,15 @@ impl<'a> Monomorphizer<'a> {
         )
     }
 
+    /// The type a call through a binding of type `value` has: the declared result of
+    /// a `FUNC(...) AS R` value, `None` for a binding that is not a function value.
+    fn func_value_result(value: &ParameterType) -> Option<ParameterType> {
+        match value {
+            ParameterType::Func(_, result, _) => Some((**result).clone()),
+            _ => None,
+        }
+    }
+
     /// Monomorph's type oracle: the (pre-instantiation) type of an expression,
     /// or `None` when the environment cannot decide it.
     ///
@@ -485,12 +494,26 @@ impl<'a> Monomorphizer<'a> {
             }
             HirExpression::Call {
                 callee, arguments, ..
-            } => self
-                .concrete_functions
-                .get(callee)
-                .map(|function| function_signature_types(function).0)
-                .or_else(|| self.imported_call_return_type(callee))
-                .or_else(|| self.builtin_call_return_type(callee, arguments, context)),
+            } => {
+                // bug-1767 / bug-1972: a binding shadows a function of its name
+                // (the callee lowering's `local_callee` rule, bug-822), so a callee
+                // that names one is a call through a function VALUE and has the
+                // type that value's `FUNC(...) AS R` declares, `R` — whether the
+                // binding is a local, a parameter or a top-level `LET`. A binding
+                // with no recorded type is untyped, never the same-named function.
+                if let Some(local) = context.locals.get(callee) {
+                    return Self::func_value_result(local);
+                }
+                if context.bound.contains(callee.as_str()) {
+                    return None;
+                }
+                self.concrete_functions
+                    .get(callee)
+                    .map(|function| function_signature_types(function).0)
+                    .or_else(|| self.globals.get(callee).and_then(Self::func_value_result))
+                    .or_else(|| self.imported_call_return_type(callee))
+                    .or_else(|| self.builtin_call_return_type(callee, arguments, context))
+            }
             HirExpression::Lambda {
                 params,
                 body,

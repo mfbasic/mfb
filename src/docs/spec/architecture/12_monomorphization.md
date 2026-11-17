@@ -289,7 +289,7 @@ when a type cannot be determined locally.
 | list literal | `List OF <first element>` else `List OF Unknown` |
 | map literal | `Map OF <key> TO <value>` |
 | member access | an enum member (`Color.Blue`, or an imported package's `pkg::Suit.Clubs`) is its enum type; otherwise the record field's declared type |
-| call | the concrete callee's declared return type; for an imported package's function — `binding.name`, or the `binding.name$Types` member overload resolution selected — its export's package-qualified return type (`imported_call_return_type`, bug-1039), so `ident(pA::make())` binds `T = pA.Thing` and an untyped `LET m = pA::make()` records `pA.Thing` |
+| call | a call through a binding of function type (a local, a parameter, or a top-level `LET` — a binding shadows a function of its name) is the `R` of its `FUNC(...) AS R`, so `LAMBDA(x AS Float) -> k(x)` is `FUNC(Float) AS Float` and `[f(1)]` is `List OF String` (bug-1767, bug-1972) [[src/monomorph/lower/types.rs:func_value_result]]; otherwise the concrete callee's declared return type; for an imported package's function — `binding.name`, or the `binding.name$Types` member overload resolution selected — its export's package-qualified return type (`imported_call_return_type`, bug-1039), so `ident(pA::make())` binds `T = pA.Thing` and an untyped `LET m = pA::make()` records `pA.Thing` |
 | lambda | `FUNC(params) AS <body type>`; assignment-bodied → `AS Nothing` |
 | binary | `Boolean` for comparisons/logicals, `String` for `&`, else numeric promotion |
 | unary | `Boolean` for `NOT`, else the operand type |

@@ -41,6 +41,8 @@ A template call binds its parameters by the same rule as a built-in generic call
 
 A template parameter of a built-in binds `Nothing` like any other type, so `collections::contains(List OF Nothing, NOTHING)` binds `T = Nothing`. Two positions refuse it. The first is a callback's result type (`transform`'s `FUNC(T) AS U`): a `Nothing`-returning callback does not satisfy a value-producing callback parameter (§6). The second is a slot of a thread handle, where a `Nothing` resource plane means "no resource plane". A refused binding is `TYPE_CALL_ARGUMENT_MISMATCH`. [[src/codegen/registry/unify.rs:unify_at]]
 
+A lambda argument's result type is its body's type, so a template parameter that appears only in a callback's result (`sortBy`'s `U`, a user `FUNC pick OF (T, U)(xs AS List OF T, k AS FUNC(T) AS U)`) binds from a body that calls a `FUNC`-typed local, parameter or top-level binding exactly as from a body that calls a named `FUNC`: the call has the result type that binding's `FUNC(...) AS R` declares. [[src/monomorph/lower/types.rs:expression_type]]
+
 A plain `FUNC`-typed callback parameter (`forEach`/`transform`/`filter`/`reduce`/`sortBy`/… , `json::parse`'s reviver) matches an `ISOLATED FUNC` argument of the same shape — isolation widens in one direction, the same rule §6 states for every other callable-type position. A plain `FUNC` argument never satisfies a parameter that itself requires `ISOLATED` (`thread::start`'s worker).
 
 Template predicates such as comparability, copyability, defaultability, or resource restrictions are checked against each concrete instantiation:

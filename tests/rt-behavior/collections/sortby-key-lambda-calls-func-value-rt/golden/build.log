@@ -1,0 +1,16 @@
+$ mfb build -ast -ir tests/rt-behavior/collections/sortby-key-lambda-calls-func-value-rt
+Wrote AST to tests/rt-behavior/collections/sortby-key-lambda-calls-func-value-rt/sortby_key_lambda_calls_func_value_rt.ast
+Wrote IR to tests/rt-behavior/collections/sortby-key-lambda-calls-func-value-rt/sortby_key_lambda_calls_func_value_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/collections/sortby-key-lambda-calls-func-value-rt
+Wrote executable to tests/rt-behavior/collections/sortby-key-lambda-calls-func-value-rt/build/sortby_key_lambda_calls_func_value_rt.out
+[exit 0]
+$ tests/rt-behavior/collections/sortby-key-lambda-calls-func-value-rt/build/sortby_key_lambda_calls_func_value_rt.out
+named ok 0.50
+transform ok 3.00
+direct ok 0.50
+lamcall 0.50
+plus 0.50
+3.00
+2
+[exit 0]
