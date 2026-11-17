@@ -432,6 +432,19 @@ impl CodeBuilder<'_> {
         args: &[NirValue],
     ) -> Result<ValueResult, String> {
         let success = self.lower_infallible_member(target, args)?;
+        self.finish_infallible_raw(target, args, success)
+    }
+
+    /// The always-`Ok` tail of an inline `TRAP` on an infallible inline member:
+    /// `success` is the member's already-lowered value, wrapped as a `Result OF
+    /// <success>`. Shared by [`lower_inline_infallible_raw`](Self::lower_inline_infallible_raw)
+    /// and the inline `general` predicates (`try_inline_general_predicate`).
+    pub(super) fn finish_infallible_raw(
+        &mut self,
+        target: &str,
+        args: &[NirValue],
+        success: ValueResult,
+    ) -> Result<ValueResult, String> {
         // bug-561: same bypass, same abandoned block — see
         // `register_raw_member_result_temp`. This member cannot fail, so the
         // registration is unconditionally on the taken path.

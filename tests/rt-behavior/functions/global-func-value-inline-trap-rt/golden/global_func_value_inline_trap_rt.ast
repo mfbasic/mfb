@@ -1,0 +1,135 @@
+{
+  "project": "global_func_value_inline_trap_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    { "kind": "binding", "visibility": "public", "mutable": false, "name": "inc", "type": "FUNC(Integer) AS Integer", "value": { "kind": "lambda", "params": [
+{ "name": "n", "type": "Integer", "default": null, "line": 8 }], "body": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "number", "value": "1" } } }, "line": 8 },
+    { "kind": "binding", "visibility": "public", "mutable": false, "name": "failing", "type": "FUNC(Integer) AS Integer", "value": { "kind": "lambda", "params": [
+{ "name": "n", "type": "Integer", "default": null, "line": 9 }], "body": { "kind": "binary", "operator": "+", "left": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "x" }] }, "right": { "kind": "identifier", "value": "n" } } }, "line": 9 },
+    { "kind": "binding", "visibility": "public", "mutable": true, "name": "swap", "type": "FUNC(Integer) AS Integer", "value": { "kind": "lambda", "params": [
+{ "name": "n", "type": "Integer", "default": null, "line": 10 }], "body": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "number", "value": "10" } } }, "line": 10 },
+    { "kind": "binding", "visibility": "public", "mutable": true, "name": "counter", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 11 },
+    { "kind": "binding", "visibility": "public", "mutable": true, "name": "runaway", "type": "FUNC(Integer) AS Integer", "value": { "kind": "lambda", "params": [
+{ "name": "n", "type": "Integer", "default": null, "line": 12 }], "body": { "kind": "identifier", "value": "n" } }, "line": 12 },
+    { "kind": "binding", "visibility": "public", "mutable": false, "name": "effect", "type": "FUNC(Integer) AS Nothing", "value": { "kind": "lambda", "params": [
+{ "name": "n", "type": "Integer", "default": null, "line": 13 }], "body": { "kind": "call", "callee": "bump", "arguments": [{ "kind": "identifier", "value": "n" }] } }, "line": 13 },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "bump",
+      "line": 15,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 15 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "assignment", "name": "counter", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "counter" }, "right": { "kind": "identifier", "value": "n" } }, "line": 16 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 19,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "a", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 21,
+        "expression": { "kind": "call", "callee": "inc", "arguments": [{ "kind": "number", "value": "0" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }, "line": 22 }
+        ]
+      }, "line": 21 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "let ok=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "a" }] } }] }, "line": 24 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 27,
+        "expression": { "kind": "call", "callee": "failing", "arguments": [{ "kind": "number", "value": "5" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2" } }, "line": 28 }
+        ]
+      }, "line": 27 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "let recovered=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "b" }] } }] }, "line": 30 },
+      { "kind": "binding", "mutable": true, "name": "c", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 33,
+        "expression": { "kind": "call", "callee": "swap", "arguments": [{ "kind": "number", "value": "4" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "3" } }, "line": 34 }
+        ]
+      }, "line": 33 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "mut=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "c" }] } }] }, "line": 36 },
+      { "kind": "assignment", "name": "c", "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 39,
+        "expression": { "kind": "call", "callee": "swap", "arguments": [{ "kind": "number", "value": "5" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "4" } }, "line": 40 }
+        ]
+      }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "assign=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "c" }] } }] }, "line": 42 },
+      { "kind": "assignment", "name": "swap", "value": { "kind": "lambda", "params": [
+{ "name": "n", "type": "Integer", "default": null, "line": 45 }], "body": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "number", "value": "100" } } }, "line": 45 },
+      { "kind": "assignment", "name": "c", "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 46,
+        "expression": { "kind": "call", "callee": "swap", "arguments": [{ "kind": "number", "value": "6" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "5" } }, "line": 47 }
+        ]
+      }, "line": 46 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "reassigned=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "c" }] } }] }, "line": 49 },
+      { "kind": "assignment", "name": "c", "value": {
+        "kind": "trapped",
+        "binding": "#err",
+        "line": 52,
+        "expression": { "kind": "call", "callee": "failing", "arguments": [{ "kind": "number", "value": "1" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "6" } }, "line": 53 }
+        ]
+      }, "line": 52 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "bare recovered=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "c" }] } }] }, "line": 55 },
+      { "kind": "expression", "expression": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 58,
+        "expression": { "kind": "call", "callee": "effect", "arguments": [{ "kind": "number", "value": "7" }] },
+        "handler": [
+        { "kind": "recover", "value": null, "line": 59 }
+        ]
+      }, "line": 58 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "effect=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "counter" }] } }] }, "line": 61 },
+      { "kind": "assignment", "name": "runaway", "value": { "kind": "lambda", "params": [
+{ "name": "n", "type": "Integer", "default": null, "line": 64 }], "body": { "kind": "call", "callee": "runaway", "arguments": [{ "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "n" }, "right": { "kind": "number", "value": "1" } }] } }, "line": 64 },
+      { "kind": "binding", "mutable": false, "name": "r", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 65,
+        "expression": { "kind": "call", "callee": "runaway", "arguments": [{ "kind": "number", "value": "0" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "7" } }, "line": 66 }
+        ]
+      }, "line": 65 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "recursive=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "r" }] } }] }, "line": 68 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 69 }
+      ]
+    }
+    ]
+  }
+  ]
+}

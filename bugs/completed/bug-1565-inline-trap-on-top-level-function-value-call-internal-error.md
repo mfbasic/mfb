@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (internal error reaches the user; valid program rejected)
 
-Status: Open
-Regression Test: tests/rt-behavior/functions/global-func-value-inline-trap-rt (LET and MUT globals, binding/assignment/bare-statement TRAP forms, and a failing callee whose error is RECOVERed)
+Status: Fixed (2026-11-16)
+Regression Test: tests/rt-behavior/functions/global-func-value-inline-trap-rt (LET and MUT globals; LET/MUT binding, assignment, reassigned-global and bare-expression-statement TRAP forms; a failing callee RECOVERed)
 
 Found by: bug hunt 2026-11-11 (D)
 
@@ -153,3 +153,18 @@ Commit: —
 
 A missing twin branch; risk only in sharing the result-materialization code without
 disturbing the bug-778/bug-841 handling in the local arm.
+
+## Resolution (bug-staging-56)
+
+`lower_call_result_value` now has the `self.globals` arm `lower_call_value` has: it loads the
+closure pointer with `load_global_address` and takes the same result materialization as the local
+arm, which was factored into `lower_function_value_call_result` (the bug-448/778/841 handling moved
+verbatim, one body for local and global). Audit (grep `function_symbols.get` over
+`src/codegen/engine/value`): no other `CallResult` consumer keys on `self.functions` alone.
+
+The recursive-global variant (`rec = LAMBDA(n) -> rec(n + 1)`) builds; its stack overflow is an ordinary
+error, reaches the handler, and `RECOVER` supplies the value (fixture line `recursive=-7`).
+
+Goldens expected to move: none. The only emitted-code change is on a path that was a build
+failure; `lower_call_value`'s predicate dispatch was refactored into a shared helper with identical
+order and emission (see bug-1721).

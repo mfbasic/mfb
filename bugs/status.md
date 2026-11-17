@@ -453,7 +453,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1517   | MED      | an inline TRAP handler that reads `e` only in a CASE value has its binding removed as unused, and the build fails unlocated with "NIR local reference 'e' does not resolve" (`ir/lower/inline_trap.rs:ops_read_local` skips patterns) |
-| [ ]  | 1721   | MED      | every `general` predicate (`isPositive`/`isNegative`/`isZero`/`isEven`/`isOdd`/`isEmpty`/`isNotEmpty`/`isNumeric`) under an inline `TRAP` is an unlocated internal error "native runtime call 'X' has no return type" (`lower_call_result_value` lacks `lower_call`'s predicate dispatch) |
 | [ ]  | 1722   | MED      | a `vector::*` record constructor as an inline-`TRAP` value panics the compiler ("`%%vecnative:N` is not a register operand"): `lower_checked_value` uses `move_register` instead of `vector_value_as_block` first |
 | [ ]  | 1967   | MED      | a bare `TRAP` whose handler uses `PROPAGATE`, nested inside another bare handler (inline or function-level), fails with the unlocated "NIR local '#err' is declared more than once" (every bare handler gets the same synthetic name) |
 | [ ]  | 1528   | LOW      | an inline `TRAP` around a String call that codegen folds to a constant (`toString(7)`, `strings::upper` of a literal, …) leaks one 16-byte block per evaluation at -O0..-O3; without the TRAP, or with a run-time argument, it does not leak |
@@ -464,7 +463,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1510   | MED      | a lambda that captures a MUT inside a WHEN guard or a CASE value is accepted instead of `TYPE_LAMBDA_CAPTURE_UNSUPPORTED` (`ir/verify/mod.rs:op_carries_closure`'s Match arm looks only at the scrutinee) |
-| [ ]  | 1565   | MED      | an inline TRAP on a call through a top-level `FUNC` value is an internal error "native raw result call 'g' has no return type" (the raw path lacks the globals branch) |
 | [ ]  | 1595   | MED      | the NUL-terminated copy made for every `CString` argument and `CString` `BIND IN` field is never freed: 200,000 calls with a 4,000-byte string reach 810 MB RSS |
 | [ ]  | 1596   | MED      | a LINK `AS String` result used as a temporary (`len(n::f())`, `"a" & n::f()`, a discarded call, `FREE` wrappers) is never freed (`call_returns_fresh_string` exempts LINK symbols): 20,000 calls reach 82 MB |
 | [ ]  | 1972   | MED      | a call through a function value (`f(1)` with `f AS FUNC…`), or an unannotated top-level LET, has no type in the monomorphizer: `take/drop/sort/distinct([f(1)])` die unlocated in native lowering or give a false `TYPE_UNKNOWN_VALUE` |

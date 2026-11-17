@@ -1,0 +1,161 @@
+IMPORT io
+
+' An inline `TRAP` on each `general` predicate (isPositive, isNegative, isZero, isEven,
+' isOdd, isEmpty, isNotEmpty, isNumeric), for every argument type the predicate accepts.
+' The predicates cannot fail, so every handler is dead (the build does not yet flag
+' them with TYPE_INLINE_TRAP_DEAD_HANDLER) and the binding holds the predicate's
+' value. Each handler recovers the OPPOSITE of the value its row expects, so a handler
+' that ran would show.
+
+FUNC fi(x AS Integer) AS Integer
+  RETURN x + 0
+END FUNC
+
+FUNC ff(x AS Float) AS Float
+  RETURN x + 0.0
+END FUNC
+
+FUNC fx(x AS Integer) AS Fixed
+  RETURN toFixed(x)
+END FUNC
+
+FUNC fs(x AS String) AS String
+  RETURN x & ""
+END FUNC
+
+FUNC show(label AS String, value AS Boolean) AS Nothing
+  io::print(label & "=" & toString(value))
+END FUNC
+
+FUNC main AS Integer
+  LET k = fi(3)
+  LET n = fi(-4)
+  LET z = fi(0)
+  LET f = ff(2.5)
+  LET fneg = ff(-2.5)
+  LET fzero = ff(0.0)
+  LET d = fx(7)
+  LET dneg = fx(-7)
+  LET s = fs("12")
+  LET blank = fs("")
+  LET text = fs("ab")
+  LET xs AS List OF Integer = [k]
+  LET none AS List OF Integer = []
+  LET unique AS Set OF Integer = Set OF Integer { k }
+  LET table AS Map OF String TO Integer = Map OF String TO Integer { "a" := 1 }
+
+  LET p1 = isPositive(k) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isPositive Integer", p1)
+  LET p2 = isPositive(f) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isPositive Float", p2)
+  LET p3 = isPositive(d) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isPositive Fixed", p3)
+  LET p4 = isPositive(n) TRAP(e)
+    RECOVER TRUE
+  END TRAP
+  show("isPositive negative", p4)
+
+  LET n1 = isNegative(n) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isNegative Integer", n1)
+  LET n2 = isNegative(fneg) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isNegative Float", n2)
+  LET n3 = isNegative(dneg) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isNegative Fixed", n3)
+
+  LET z1 = isZero(z) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isZero Integer", z1)
+  LET z2 = isZero(fzero) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isZero Float", z2)
+  LET z3 = isZero(k) TRAP(e)
+    RECOVER TRUE
+  END TRAP
+  show("isZero nonzero", z3)
+
+  LET e1 = isEven(n) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isEven Integer", e1)
+  LET o1 = isOdd(k) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isOdd Integer", o1)
+  LET o2 = isOdd(n) TRAP(e)
+    RECOVER TRUE
+  END TRAP
+  show("isOdd even", o2)
+
+  LET m1 = isEmpty(blank) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isEmpty String", m1)
+  LET m2 = isEmpty(none) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isEmpty List", m2)
+  LET m3 = isEmpty(unique) TRAP(e)
+    RECOVER TRUE
+  END TRAP
+  show("isEmpty Set", m3)
+  LET m4 = isEmpty(table) TRAP(e)
+    RECOVER TRUE
+  END TRAP
+  show("isEmpty Map", m4)
+
+  LET q1 = isNotEmpty(text) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isNotEmpty String", q1)
+  LET q2 = isNotEmpty(xs) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isNotEmpty List", q2)
+  LET q3 = isNotEmpty(unique) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isNotEmpty Set", q3)
+  LET q4 = isNotEmpty(table) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isNotEmpty Map", q4)
+
+  LET u1 = isNumeric(s) TRAP(e)
+    RECOVER FALSE
+  END TRAP
+  show("isNumeric digits", u1)
+  LET u2 = isNumeric(text) TRAP(e)
+    RECOVER TRUE
+  END TRAP
+  show("isNumeric text", u2)
+
+  ' The predicate need not be the trapped expression's root, and the trap may sit in
+  ' an assignment and a loop body.
+  LET nested = NOT isPositive(k) TRAP(e)
+    RECOVER TRUE
+  END TRAP
+  show("NOT isPositive", nested)
+  MUT acc = 0
+  FOR EACH item IN [1, 2, 3, 4]
+    LET even = isEven(item) TRAP(e)
+      RECOVER FALSE
+    END TRAP
+    IF even THEN acc = acc + item
+  NEXT
+  io::print("even sum=" & toString(acc))
+  RETURN 0
+END FUNC

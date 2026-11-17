@@ -152,8 +152,8 @@ impl CodeBuilder<'_> {
         if target == "toScalar" && args.len() == 1 {
             return self.lower_to_scalar(&args[0]);
         }
-        if target == "isNumeric" && args.len() == 1 {
-            return self.lower_is_numeric(&args[0]);
+        if let Some(result) = self.try_inline_general_predicate(target, args) {
+            return result;
         }
         // `math.*` migrated to the clean-room registry (`Body::abi_inline`),
         // reached above through `try_abi_inline_lower` — no `math.` name
@@ -164,18 +164,6 @@ impl CodeBuilder<'_> {
         // `money.*` migrated to the clean-room registry (`Body::abi_inline`),
         // reached on the `Call` path through `try_abi_inline_lower`; the
         // explicit intrinsics below cover this `RuntimeCall` arm.
-        if target == "isEven" && args.len() == 1 {
-            return self.lower_integer_parity_predicate("isEven", &args[0], false);
-        }
-        if target == "isOdd" && args.len() == 1 {
-            return self.lower_integer_parity_predicate("isOdd", &args[0], true);
-        }
-        if matches!(target, "isPositive" | "isNegative" | "isZero") && args.len() == 1 {
-            return self.lower_numeric_filter_predicate(target, &args[0]);
-        }
-        if matches!(target, "isEmpty" | "isNotEmpty") && args.len() == 1 {
-            return self.lower_empty_filter_predicate(target, &args[0]);
-        }
         let symbol = self
             .function_symbols
             .get(target)
@@ -192,6 +180,32 @@ impl CodeBuilder<'_> {
         result
     }
 
+    /// The `general` predicates `lower_call_value` lowers inline (`isNumeric`, `isEven`,
+    /// `isOdd`, `isPositive`/`isNegative`/`isZero`, `isEmpty`/`isNotEmpty`), each over
+    /// exactly one argument. `None` when `target` over `args` is not one of them. The one
+    /// dispatch both the plain call and the trapped (`CallResult`) call consult, so a
+    /// predicate cannot be inline on one path and unresolved on the other.
+    pub(super) fn try_inline_general_predicate(
+        &mut self,
+        target: &str,
+        args: &[NirValue],
+    ) -> Option<Result<ValueResult, String>> {
+        if args.len() != 1 {
+            return None;
+        }
+        let arg = &args[0];
+        Some(match target {
+            "isNumeric" => self.lower_is_numeric(arg),
+            "isEven" => self.lower_integer_parity_predicate("isEven", arg, false),
+            "isOdd" => self.lower_integer_parity_predicate("isOdd", arg, true),
+            "isPositive" | "isNegative" | "isZero" => {
+                self.lower_numeric_filter_predicate(target, arg)
+            }
+            "isEmpty" | "isNotEmpty" => self.lower_empty_filter_predicate(target, arg),
+            _ => return None,
+        })
+    }
+
     /// Lower a `NirValue::CallResult` (`value`, a call of `target` over `args` whose `Result`
     /// is kept): local and global `FUNC` values, inline conversions and builtins, then the
     /// trapped call. `scratch9` is `lower_value_inner`'s first scratch vreg.
@@ -204,10 +218,6 @@ impl CodeBuilder<'_> {
     ) -> Result<ValueResult, String> {
         if let Some(local) = self.locals.get(target).cloned() {
             if matches!(local.type_, ParameterType::Func(..)) {
-                let return_type_typed = typed_callable_return_type(&local.type_)
-                    .expect("guarded by the Func match above")
-                    .clone();
-                let return_type = return_type_typed.clone();
                 let callable = ValueResult {
                     origin: None,
                     type_: local.type_.clone(),
@@ -222,94 +232,25 @@ impl CodeBuilder<'_> {
                     },
                     text: target.to_string(),
                 };
-                // bug-448: the inline-TRAP machinery consumes a boxed
-                // `Result` (tag/value/error), so materialize one from the
-                // call's standard result registers exactly as the direct
-                // user-function raw path below does — the previous code
-                // returned the raw success *value*, which the machinery
-                // then dereferenced as a `Result`-object pointer and
-                // segfaulted.
-                let tag_slot = self.allocate_stack_object("raw_result_tag", 8);
-                let value_slot = self.allocate_stack_object("raw_result_value", 8);
-                let message_slot = self.allocate_stack_object("raw_result_message", 8);
-                let source_slot = self.allocate_stack_object("raw_result_source", 8);
-                let unboxed = self.unboxed_trap_active.take();
-                self.emit_function_value_call_raw(&callable, args)?;
-                self.emit(abi::store_u64(
-                    RESULT_TAG_REGISTER,
-                    abi::stack_pointer(),
-                    tag_slot,
-                ));
-                self.emit(abi::store_u64(
-                    RESULT_VALUE_REGISTER,
-                    abi::stack_pointer(),
-                    value_slot,
-                ));
-                self.emit(abi::store_u64(
-                    RESULT_ERROR_MESSAGE_REGISTER,
-                    abi::stack_pointer(),
-                    message_slot,
-                ));
-                self.emit(abi::store_u64(
-                    RESULT_ERROR_SOURCE_REGISTER,
-                    abi::stack_pointer(),
-                    source_slot,
-                ));
-                // bug-841: `os::exit` is not the handler's to catch.
-                self.emit_inline_trap_program_exit_passthrough(tag_slot, value_slot)?;
-                // bug-778: an unboxed temporary keeps the callee's block —
-                // an owning `Bind` of the untrapped call owns it too (a
-                // `FUNC` value is never a param borrow, bug-569).
-                if let Some(unboxed) = unboxed {
-                    return self.finish_unboxed_trap_result(
-                        unboxed,
-                        tag_slot,
-                        value_slot,
-                        message_slot,
-                        source_slot,
-                        UnboxedPayloadSource::Owned,
-                        TrappedErrorSource::CalleeRegister,
-                        format!("callResult {target}"),
-                    );
-                }
-                let payload_slot = self.allocate_stack_object("raw_result_payload", 8);
-                let wrap_error_label = self.label("result_wrap_error");
-                let have_payload_label = self.label("result_have_payload");
-                let result_slot = self.allocate_stack_object("raw_result", 8);
-                self.emit(abi::load_u64(scratch9, abi::stack_pointer(), tag_slot));
-                self.emit(abi::compare_immediate(scratch9, RESULT_OK_TAG));
-                self.emit(abi::branch_ne(&wrap_error_label));
-                self.emit(abi::load_u64(scratch9, abi::stack_pointer(), value_slot));
-                self.emit(abi::store_u64(scratch9, abi::stack_pointer(), payload_slot));
-                let ok_result =
-                    self.emit_build_result_inline(tag_slot, &return_type, payload_slot)?;
-                self.emit(abi::store_u64(
-                    &ok_result,
-                    abi::stack_pointer(),
-                    result_slot,
-                ));
-                self.emit(abi::branch(&have_payload_label));
-                self.emit(abi::label(&wrap_error_label));
-                // bug-565: adopt a parked `ERR_BLOCK` instead of orphaning
-                // it, and free the payload the `Result` copied. Shared with
-                // the direct-callee path below and with
-                // `materialize_current_result`.
-                self.emit_trapped_error_result(
-                    scratch9,
-                    tag_slot,
-                    value_slot,
-                    message_slot,
-                    source_slot,
-                    payload_slot,
-                    result_slot,
-                    TrappedErrorSource::CalleeRegister,
-                )?;
-                self.emit(abi::label(&have_payload_label));
-                return Ok(self.fresh_trapped_result_value(
-                    result_slot,
-                    return_type_typed.clone(),
-                    format!("callResult {target}"),
-                ));
+                return self.lower_function_value_call_result(target, &callable, args, scratch9);
+            }
+        }
+        // A top-level (global) binding holding a function value is called through
+        // its closure pointer exactly as a local is: the raw path mirrors
+        // `lower_call_value`'s dispatch, and the only difference is where the
+        // pointer is loaded from (the global's arena slot, not a stack slot).
+        if let Some(global) = self.globals.get(target).cloned() {
+            if matches!(global.type_, ParameterType::Func(..)) {
+                let address = self.load_global_address(target)?;
+                let register = self.allocate_register();
+                self.emit(abi::load_u64(&register, &address, 0));
+                let callable = ValueResult {
+                    origin: None,
+                    type_: global.type_.clone(),
+                    location: Operand::from(register),
+                    text: target.to_string(),
+                };
+                return self.lower_function_value_call_result(target, &callable, args, scratch9);
             }
         }
         // An inline `TRAP` on an inline-lowered conversion built-in
@@ -346,6 +287,14 @@ impl CodeBuilder<'_> {
         // then materialize the `Result OF <success>`.
         if crate::codegen::builtins::inline_builtin_raw_supported(target, &inline_arg_types) {
             return self.lower_inline_builtin_raw(target, args);
+        }
+        // The `general` predicates (`isEven`, `isPositive`, `isEmpty`, `isNumeric`, …) have
+        // no helper and no return type to resolve: `lower_call_value` lowers them
+        // inline, through `try_inline_general_predicate`, before any call is built.
+        // Trapped, they take the same inline lowering and the always-`Ok` wrap the
+        // infallible built-ins do; the handler is dead code.
+        if let Some(predicate) = self.try_inline_general_predicate(target, args) {
+            return self.finish_infallible_raw(target, args, predicate?);
         }
         // An inline `TRAP` on a provably-infallible inline built-in
         // (`len`, `toString`, `typeName`, `bits::*`, the pure-query/growth
@@ -492,5 +441,110 @@ impl CodeBuilder<'_> {
             success_type_typed.clone(),
             format!("callResult {target}"),
         ))
+    }
+
+    /// A call through a function value (a local, a parameter or a top-level binding —
+    /// `callable` is the loaded closure pointer) whose `Result` is kept for an inline
+    /// `TRAP`: invoke it without the auto-propagate branch and materialize a
+    /// `Result OF <the function type's return>` from the call's standard result
+    /// registers. Shared by every binding kind so the raw path cannot answer one of
+    /// them differently from `lower_call_value`.
+    fn lower_function_value_call_result(
+        &mut self,
+        target: &str,
+        callable: &ValueResult,
+        args: &[NirValue],
+        scratch9: &VirtualRegister,
+    ) -> Result<ValueResult, String> {
+        let return_type = typed_callable_return_type(&callable.type_)
+            .expect("callers pass a `FUNC`-typed callable")
+            .clone();
+        // bug-448: the inline-TRAP machinery consumes a boxed
+        // `Result` (tag/value/error), so materialize one from the
+        // call's standard result registers exactly as the direct
+        // user-function raw path below does — the previous code
+        // returned the raw success *value*, which the machinery
+        // then dereferenced as a `Result`-object pointer and
+        // segfaulted.
+        let tag_slot = self.allocate_stack_object("raw_result_tag", 8);
+        let value_slot = self.allocate_stack_object("raw_result_value", 8);
+        let message_slot = self.allocate_stack_object("raw_result_message", 8);
+        let source_slot = self.allocate_stack_object("raw_result_source", 8);
+        let unboxed = self.unboxed_trap_active.take();
+        self.emit_function_value_call_raw(callable, args)?;
+        self.emit(abi::store_u64(
+            RESULT_TAG_REGISTER,
+            abi::stack_pointer(),
+            tag_slot,
+        ));
+        self.emit(abi::store_u64(
+            RESULT_VALUE_REGISTER,
+            abi::stack_pointer(),
+            value_slot,
+        ));
+        self.emit(abi::store_u64(
+            RESULT_ERROR_MESSAGE_REGISTER,
+            abi::stack_pointer(),
+            message_slot,
+        ));
+        self.emit(abi::store_u64(
+            RESULT_ERROR_SOURCE_REGISTER,
+            abi::stack_pointer(),
+            source_slot,
+        ));
+        // bug-841: `os::exit` is not the handler's to catch.
+        self.emit_inline_trap_program_exit_passthrough(tag_slot, value_slot)?;
+        // bug-778: an unboxed temporary keeps the callee's block —
+        // an owning `Bind` of the untrapped call owns it too (a
+        // `FUNC` value is never a param borrow, bug-569).
+        if let Some(unboxed) = unboxed {
+            return self.finish_unboxed_trap_result(
+                unboxed,
+                tag_slot,
+                value_slot,
+                message_slot,
+                source_slot,
+                UnboxedPayloadSource::Owned,
+                TrappedErrorSource::CalleeRegister,
+                format!("callResult {target}"),
+            );
+        }
+        let payload_slot = self.allocate_stack_object("raw_result_payload", 8);
+        let wrap_error_label = self.label("result_wrap_error");
+        let have_payload_label = self.label("result_have_payload");
+        let result_slot = self.allocate_stack_object("raw_result", 8);
+        self.emit(abi::load_u64(scratch9, abi::stack_pointer(), tag_slot));
+        self.emit(abi::compare_immediate(scratch9, RESULT_OK_TAG));
+        self.emit(abi::branch_ne(&wrap_error_label));
+        self.emit(abi::load_u64(scratch9, abi::stack_pointer(), value_slot));
+        self.emit(abi::store_u64(scratch9, abi::stack_pointer(), payload_slot));
+        let ok_result = self.emit_build_result_inline(tag_slot, &return_type, payload_slot)?;
+        self.emit(abi::store_u64(
+            &ok_result,
+            abi::stack_pointer(),
+            result_slot,
+        ));
+        self.emit(abi::branch(&have_payload_label));
+        self.emit(abi::label(&wrap_error_label));
+        // bug-565: adopt a parked `ERR_BLOCK` instead of orphaning
+        // it, and free the payload the `Result` copied. Shared with
+        // the direct-callee path below and with
+        // `materialize_current_result`.
+        self.emit_trapped_error_result(
+            scratch9,
+            tag_slot,
+            value_slot,
+            message_slot,
+            source_slot,
+            payload_slot,
+            result_slot,
+            TrappedErrorSource::CalleeRegister,
+        )?;
+        self.emit(abi::label(&have_payload_label));
+        return Ok(self.fresh_trapped_result_value(
+            result_slot,
+            return_type.clone(),
+            format!("callResult {target}"),
+        ));
     }
 }

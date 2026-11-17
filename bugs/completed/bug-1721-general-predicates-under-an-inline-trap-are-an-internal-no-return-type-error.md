@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; internal error with no location reaches the user)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/errors/inline-trap-general-predicates-rt — one `LET p = <pred>(x) TRAP(e) RECOVER FALSE END TRAP` per predicate, each argument type the predicate accepts (Integer, Float, Fixed; String, List, Set, Map for the emptiness pair)
+Status: Fixed (2026-11-16)
+Regression Test: tests/rt-behavior/trap/inline-trap-general-predicates-rt (every predicate over every argument type it accepts, nested under `NOT`, and in a `FOR EACH` body)
 
 Found by: bug hunt 2026-11-11 (L)
 
@@ -161,3 +161,15 @@ Commit: —
 
 A missing dispatch arm on the inline-`TRAP` (`CallResult`) lowering route; the untrapped
 route is untouched.
+
+## Resolution (bug-staging-56)
+
+The eight predicates' inline dispatch moved from `lower_call_value` into one helper,
+`try_inline_general_predicate`, that both the plain call and `lower_call_result_value` consult. The
+trapped route delivers the value through `finish_infallible_raw` (the tail `lower_inline_infallible_raw`
+already used): `Ok` tag, `materialize_current_result`, unboxed-trap handling included. The proven-total
+census was not widened (see bug-2260: the predicates draw no dead-handler advisory; the report's
+claim that they do was wrong, measured with `grep -c DEAD_HANDLER` on the fixture's build.log).
+
+Goldens expected to move: none (the plain-call dispatch order is unchanged; the trapped route was a
+build failure).
