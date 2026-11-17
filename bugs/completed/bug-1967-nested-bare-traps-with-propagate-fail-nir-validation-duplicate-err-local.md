@@ -115,17 +115,17 @@ scope the declaration per handler, keeping `src/ir/verify/ops.rs`'s
 
 ## Resolution (bug-staging-56)
 
-Both parse sites (inline header in `ast/stmt.rs`, function-level in `ast/items.rs`) now mint the
-binding through `synthetic_trap_binding(enclosing)`: the outermost bare handler keeps `#err`; a bare
-handler inside N handlers is `#errN`. The parser tracks `trap_handler_depth` across a handler's
-statements. This is the rule the named case already follows (a nested handler's binding differs from
-every enclosing one's), not a per-case rename, and sibling handlers keep sharing `#err` as before, so
-no existing AST/IR golden changes. `ir/verify/ops.rs` recognizes the family through
-`ast::is_synthetic_trap_binding` (prefix; `#` cannot start a user identifier).
+Both parse sites (inline header in `ast/stmt.rs`, function-level in `ast/items.rs`) mint the binding
+through `synthetic_trap_binding(enclosing)`: the outermost bare handler keeps `#err`; a bare handler
+inside N BARE handlers is `#errN`. The parser tracks `bare_trap_depth`, bumped only across a bare
+handler's statements: a named enclosing handler's name is the user's and cannot collide with a `#`
+name, so it does not count. This is the rule named bindings follow (a nested handler's binding differs
+from every enclosing one's), not a per-case rename, and sibling handlers keep sharing `#err`.
+`ir/verify/ops.rs` recognizes the family through `ast::is_synthetic_trap_binding` (prefix; `#`
+cannot start a user identifier).
 
-Goldens expected to move (measured with `scripts/test-fast.sh ... --accept` over the trap, bare-trap and
-vector fixtures, 41 fixtures): exactly one fixture, `tests/rt-behavior/trap/inline-trap-handler-routing-rt`
-(`.ast` 1 line and `.ir` 2 lines: `nestedPropagate`'s bare inline handler sits inside the named `TRAP(e)`
-handler, so its binding is now `#err1` instead of `#err`). The other fixtures that embed `#err` are
-depth 0 and unchanged. `cargo test --bin mfb ... build_replay::replay_shard_11` replays the same fixture and
-fails until that golden is regenerated; nothing else in the unit tests moved.
+An earlier version counted named handlers too and moved
+`tests/rt-behavior/trap/inline-trap-handler-routing-rt` (`#err` -> `#err1` for a bare handler inside a
+named one); that rename avoided no collision and was removed, so no existing golden moves.
+
+Goldens expected to move: none (measured: `test-fast.sh --accept inline-trap-handler-routing-rt`).

@@ -177,13 +177,13 @@ impl<'a> FileParser<'a> {
             }
             name
         } else {
-            synthetic_trap_binding(self.trap_handler_depth)
+            synthetic_trap_binding(self.bare_trap_depth)
         };
         self.consume_statement_end("Expected end of statement after TRAP header.");
         self.skip_separators();
 
         let mut body = Vec::new();
-        self.trap_handler_depth += 1;
+        self.bare_trap_depth += usize::from(is_synthetic_trap_binding(&name));
         while !self.is_at_end() && !self.is_end_block(Keyword::Trap) {
             if let Some(statement) = self.parse_statement() {
                 body.push(statement);
@@ -192,7 +192,7 @@ impl<'a> FileParser<'a> {
             }
             self.skip_separators();
         }
-        self.trap_handler_depth -= 1;
+        self.bare_trap_depth -= usize::from(is_synthetic_trap_binding(&name));
         if !self.consume_end_block(Keyword::Trap, "TRAP block must end with END TRAP.") {
             return None;
         }
@@ -438,7 +438,7 @@ impl<'a> FileParser<'a> {
 
     pub(super) fn parse_union_variant(&mut self) -> Option<UnionVariant> {
         let line = self.peek().line;
-        // A union variant NAMES another declared type, possibly a template
+        // A union variant nameS another declared type, possibly a template
         // instantiation (`Some OF T`, `Box OF Integer`), so it is read by the one
         // type grammar every other type position uses (bug-680). The head of the
         // path is normalized there like any other type reference: a qualified

@@ -106,7 +106,7 @@
           "handler": [
           { "kind": "binding", "mutable": false, "name": "k", "type": null, "value": {
             "kind": "trapped",
-            "binding": "#err2",
+            "binding": "#err1",
             "line": 43,
             "expression": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "3" }] },
             "handler": [
