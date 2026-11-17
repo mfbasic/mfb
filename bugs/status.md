@@ -260,6 +260,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   skipped: 1761 awaits the templates-vs-threads ruling, 1507 asks whether computed CASE values are legal). A (inline
   TRAP lowering): 1565 + 1721 (one rule: the raw call path mirrors `lower_call`), 1722, 1967, 1517. B (monomorph
   typing): 1767 + 1972 (one fix), 1561, 1563, 1514. Agent numbers: A 2260-2269, B 2270-2279.
+* **Phase 38 (bug-staging-57, list fixed when its first agent starts, started while phase 37 was in agent B's hands):**
+  MED walkers and verifiers. A: 1506, 1508, 1510, 1513, 1764. B: not started. Agent numbers: A 2280-2289.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what

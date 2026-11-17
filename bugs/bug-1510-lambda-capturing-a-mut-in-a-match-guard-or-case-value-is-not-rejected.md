@@ -1,5 +1,7 @@
 # bug-1510: a lambda that captures a `MUT` local inside a MATCH `WHEN` guard or a `CASE` value is accepted — `TYPE_LAMBDA_CAPTURE_UNSUPPORTED` fires only in the other positions
 
+> **Cause (coordinator, phase 38).** `ir/verify/mod.rs:op_carries_closure`'s `IrOp::Match` arm looks only at the scrutinee, so a closure in a guard or a pattern value leaves `current_muts` stale and the MUT capture check passes. Same class as 1506/1508: the Match arm must cover guard and pattern values.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
