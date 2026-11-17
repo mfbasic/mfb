@@ -403,6 +403,46 @@ impl<'a> Monomorphizer<'a> {
         )
     }
 
+    /// bug-1972: an unannotated top-level binding takes its initializer's type, as
+    /// an unannotated local does, so a global named in a call argument or a list
+    /// literal types like an annotated one instead of leaving the source-generic
+    /// instance over `Unknown`.
+    ///
+    /// A global's initializer may name another unannotated global, so the types
+    /// are settled to a fixpoint: each pass types the initializers that can be
+    /// typed from what is known, and the loop ends when a pass adds nothing (so a
+    /// reference cycle, which no pass can type, terminates untyped).
+    pub(super) fn infer_unannotated_global_types(&mut self) {
+        let pending: Vec<(String, HirExpression)> = self
+            .source
+            .files
+            .iter()
+            .flat_map(|file| &file.items)
+            .filter_map(|item| match item {
+                HirItem::Binding(binding) if !binding.explicit_type => binding
+                    .value
+                    .as_ref()
+                    .map(|value| (binding.name.clone(), value.clone())),
+                _ => None,
+            })
+            .collect();
+        loop {
+            let mut progressed = false;
+            for (name, value) in &pending {
+                if self.globals.contains_key(name) {
+                    continue;
+                }
+                if let Some(type_) = self.expression_type(value, &FunctionContext::default()) {
+                    self.globals.insert(name.clone(), type_);
+                    progressed = true;
+                }
+            }
+            if !progressed {
+                break;
+            }
+        }
+    }
+
     /// The type a call through a binding of type `value` has: the declared result of
     /// a `FUNC(...) AS R` value, `None` for a binding that is not a function value.
     fn func_value_result(value: &ParameterType) -> Option<ParameterType> {

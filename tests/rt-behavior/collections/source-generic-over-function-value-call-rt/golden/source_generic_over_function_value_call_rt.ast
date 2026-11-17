@@ -1,0 +1,74 @@
+{
+  "project": "source_generic_over_function_value_call_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "collections", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Bx",
+      "templateParams": ["T"],
+      "line": 4,
+      "fields": [
+      { "visibility": null, "name": "v", "type": "T", "line": 5 }
+      ]
+    },
+    { "kind": "binding", "visibility": "public", "mutable": false, "name": "glob", "type": null, "value": { "kind": "number", "value": "5" }, "line": 8 },
+    { "kind": "binding", "visibility": "public", "mutable": false, "name": "gf", "type": "FUNC(Integer) AS Integer", "value": { "kind": "lambda", "params": [
+{ "name": "k", "type": "Integer", "default": null, "line": 9 }], "body": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "number", "value": "10" } } }, "line": 9 },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "viaParam",
+      "line": 11,
+      "params": [
+      { "name": "f", "type": "FUNC(Integer) AS String", "default": null, "line": 11 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "v", "type": null, "value": { "kind": "call", "callee": "collections.take", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "f", "arguments": [{ "kind": "number", "value": "1" }] }] }, { "kind": "number", "value": "1" }] }, "line": 12 },
+      { "kind": "return", "value": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "v" }] }, "line": 13 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 16,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "f", "type": "FUNC(Integer) AS String", "value": { "kind": "lambda", "params": [
+{ "name": "p", "type": "Integer", "default": null, "line": 17 }], "body": { "kind": "string", "value": "s" } }, "line": 17 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "take " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "collections.take", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "f", "arguments": [{ "kind": "number", "value": "1" }] }] }, { "kind": "number", "value": "1" }] }] }] } }] }, "line": 18 },
+      { "kind": "binding", "mutable": false, "name": "v", "type": "List OF String", "value": { "kind": "call", "callee": "collections.take", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "f", "arguments": [{ "kind": "number", "value": "1" }] }] }, { "kind": "number", "value": "1" }] }, "line": 19 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "take annotated " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "v" }] }] } }] }, "line": 20 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "drop " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "collections.drop", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "f", "arguments": [{ "kind": "number", "value": "1" }] }, { "kind": "call", "callee": "f", "arguments": [{ "kind": "number", "value": "2" }] }] }, { "kind": "number", "value": "1" }] }] }] } }] }, "line": 21 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "sort " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "f", "arguments": [{ "kind": "number", "value": "1" }] }, { "kind": "call", "callee": "f", "arguments": [{ "kind": "number", "value": "2" }] }] }] }] }] } }] }, "line": 22 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "distinct " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "collections.distinct", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "f", "arguments": [{ "kind": "number", "value": "1" }] }, { "kind": "call", "callee": "f", "arguments": [{ "kind": "number", "value": "2" }] }] }] }] }] } }] }, "line": 23 },
+      { "kind": "binding", "mutable": false, "name": "s", "type": null, "value": { "kind": "call", "callee": "f", "arguments": [{ "kind": "number", "value": "1" }] }, "line": 24 },
+      { "kind": "binding", "mutable": false, "name": "w", "type": null, "value": { "kind": "call", "callee": "collections.take", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "s" }] }, { "kind": "number", "value": "1" }] }, "line": 25 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "local " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "w" }] }] } }] }, "line": 26 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "param " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "viaParam", "arguments": [{ "kind": "identifier", "value": "f" }] }] } }] }, "line": 27 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "global " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "collections.take", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "gf", "arguments": [{ "kind": "number", "value": "1" }] }] }, { "kind": "number", "value": "1" }] }] }] } }] }, "line": 28 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unannotated global " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "collections.take", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "glob" }] }, { "kind": "number", "value": "1" }] }] }] } }] }, "line": 29 },
+      { "kind": "binding", "mutable": false, "name": "q", "type": null, "value": { "kind": "identifier", "value": "glob" }, "line": 30 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unannotated global local " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "collections.take", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "q" }] }, { "kind": "number", "value": "1" }] }] }] } }] }, "line": 31 },
+      { "kind": "binding", "mutable": false, "name": "g", "type": "FUNC(Integer) AS Integer", "value": { "kind": "lambda", "params": [
+{ "name": "k", "type": "Integer", "default": null, "line": 32 }], "body": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "number", "value": "1" } } }, "line": 32 },
+      { "kind": "binding", "mutable": false, "name": "r", "type": null, "value": { "kind": "constructor", "type": "Bx", "arguments": [{ "kind": "call", "callee": "g", "arguments": [{ "kind": "number", "value": "1" }] }] }, "line": 33 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ctor " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "v" }] } }] }, "line": 34 }
+      ]
+    }
+    ]
+  }
+  ]
+}

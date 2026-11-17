@@ -269,6 +269,8 @@ impl<'a> Monomorphizer<'a> {
                 .collect(),
             // Top-level `LET`/`MUT` bindings with an explicit `AS` type, so a call
             // or overload whose argument names a global can be typed (bug-103).
+            // `run` adds the unannotated ones once the function tables exist
+            // (`infer_unannotated_global_types`, bug-1972).
             // `source` is immutable, so this is derived once here instead of per
             // lowered function (plan-117 Phase 2).
             globals: source
@@ -298,6 +300,7 @@ impl<'a> Monomorphizer<'a> {
         // them in a fixed order — functions by declaring file, line and name,
         // types by line and name — or the same program prints its diagnostics in
         // a different order on every build (found with bug-822).
+        self.infer_unannotated_global_types();
         let mut types = self.concrete_types.values().cloned().collect::<Vec<_>>();
         types.sort_by(|left, right| (left.line, &left.name).cmp(&(right.line, &right.name)));
         for type_decl in types {

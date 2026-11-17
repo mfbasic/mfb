@@ -284,7 +284,7 @@ when a type cannot be determined locally.
 |------------|---------------|
 | string / number / boolean literal | `String` / `Integer` or `Float` (by `.`) / `Boolean` |
 | `NOTHING` | `Nothing` |
-| identifier | `context.locals`, then a concrete function's signature type, then the globals |
+| identifier | `context.locals`, then a concrete function's signature type, then the globals (every top-level `LET`/`MUT`: its declared type, or an unannotated one's initializer type, settled to a fixpoint before lowering so a global that names another untyped global still types, bug-1972) [[src/monomorph/lower/types.rs:infer_unannotated_global_types]] |
 | constructor | `Error`, or a known record name (a user `Ok` is an ordinary record, bug-945) |
 | list literal | `List OF <first element>` else `List OF Unknown` |
 | map literal | `Map OF <key> TO <value>` |
