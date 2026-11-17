@@ -1365,8 +1365,12 @@ fn collect_field_default_functions(
 /// Whether one of `op`'s OWN values (not a nested body's) contains a `Closure`
 /// node — the trigger for snapshotting local mutability before the op's
 /// values are checked (see `TypeEnv::current_muts`).
+///
+/// "Its own values" is [`IrOp::own_values`], the one list of what an op evaluates: a
+/// `MATCH`'s scrutinee, every `CASE` value and every `WHEN` guard are among them, so a
+/// lambda written in any of those positions is seen (bug-1510).
 fn op_carries_closure(op: &IrOp) -> bool {
-    fn has_closure(value: &IrValue) -> bool {
+    op.own_values().into_iter().any(|(_, value)| {
         let mut found = false;
         crate::ir::value::visit_value(value, &mut |v| {
             if matches!(v, IrValue::Closure { .. }) {
@@ -1374,37 +1378,7 @@ fn op_carries_closure(op: &IrOp) -> bool {
             }
         });
         found
-    }
-    match op {
-        IrOp::Bind { value: Some(v), .. } | IrOp::Return { value: Some(v), .. } => has_closure(v),
-        IrOp::Bind { value: None, .. }
-        | IrOp::Return { value: None, .. }
-        | IrOp::ExitLoop { .. }
-        | IrOp::ContinueLoop { .. }
-        | IrOp::Trap { .. } => false,
-        IrOp::Assign { value, .. }
-        | IrOp::AssignGlobal { value, .. }
-        | IrOp::StateAssign { value, .. }
-        | IrOp::Eval { value, .. }
-        | IrOp::ExitProgram { code: value, .. }
-        | IrOp::Fail { error: value, .. }
-        | IrOp::If {
-            condition: value, ..
-        }
-        | IrOp::Match { value, .. }
-        | IrOp::While {
-            condition: value, ..
-        }
-        | IrOp::DoUntil {
-            condition: value, ..
-        }
-        | IrOp::ForEach {
-            iterable: value, ..
-        } => has_closure(value),
-        IrOp::For {
-            start, end, step, ..
-        } => has_closure(start) || has_closure(end) || has_closure(step),
-    }
+    })
 }
 
 /// Call `visit` on every value an op tree holds (each op's own values and, through

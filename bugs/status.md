@@ -465,7 +465,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1510   | MED      | a lambda that captures a MUT inside a WHEN guard or a CASE value is accepted instead of `TYPE_LAMBDA_CAPTURE_UNSUPPORTED` (`ir/verify/mod.rs:op_carries_closure`'s Match arm looks only at the scrutinee) |
 | [ ]  | 1565   | MED      | an inline TRAP on a call through a top-level `FUNC` value is an internal error "native raw result call 'g' has no return type" (the raw path lacks the globals branch) |
 | [ ]  | 1595   | MED      | the NUL-terminated copy made for every `CString` argument and `CString` `BIND IN` field is never freed: 200,000 calls with a 4,000-byte string reach 810 MB RSS |
 | [ ]  | 1596   | MED      | a LINK `AS String` result used as a temporary (`len(n::f())`, `"a" & n::f()`, a discarded call, `FREE` wrappers) is never freed (`call_returns_fresh_string` exempts LINK symbols): 20,000 calls reach 82 MB |

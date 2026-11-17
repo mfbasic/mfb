@@ -588,10 +588,13 @@ impl TypeEnv {
                                 };
                                 case_locals.insert(name.clone(), type_.clone());
                             }
-                            // bug-297: same omission as the pattern values above.
+                            // bug-297: same omission as the pattern values above. The
+                            // guard belongs to the case arm: its diagnostics (bug-1510's
+                            // lambda capture among them) report at the arm's line, as the
+                            // pattern values' and the guard's boolean check do.
+                            self.current_line.set(case.loc.line);
                             self.check_value_captures(guard, closure_slots);
                             self.check_value(guard, &case_locals);
-                            self.current_line.set(case.loc.line);
                             self.check_condition_boolean("WHEN guard", guard, &case_locals);
                             self.current_line.set(line);
                             case_locals = locals.clone();

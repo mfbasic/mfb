@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (invalid program accepted)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/lambda-capture/mut-capture-in-match-guard-and-case-value (two programs; each expects TYPE_LAMBDA_CAPTURE_UNSUPPORTED at the lambda's line)
+Status: Fixed
+Regression Test: `tests/syntax/functions/lambda-mut-capture-in-match-invalid` (a guard, a `CASE a, b` value and a computed single `CASE` value; each expects TYPE_LAMBDA_CAPTURE_UNSUPPORTED at the arm's line)
 
 Found by: bug hunt 2026-11-11 (a5)
 
@@ -103,3 +103,11 @@ rather than a hand-listed match.
 ## Summary
 
 One arm. The rule then holds in every expression position.
+
+## Fix (bs57)
+
+As filed: `op_carries_closure` hand-listed which of an op's values to look in, so the `Match` arm saw the scrutinee only. It now asks `IrOp::own_values` (`ir/op.rs`), the one list of what an op evaluates (scrutinee, every `CASE` value, every `WHEN` guard), instead of listing positions again. `visit_ops_values` in the same file lists them by hand too but already covers patterns and guards; it is not part of this bug.
+
+One further change the doc's "at the lambda's line" needs: `ir/verify/ops.rs` checked a guard's captures and `check_value` with the line still at the MATCH op, and only its boolean check at the arm's line, so the capture error landed on the `MATCH` line. The guard's whole check now runs at `case.loc.line` (as the pattern values' and the boolean check already did). The fixture reports lines 16, 26 and 36 (the `CASE` lines). The only existing fixtures that pair a guard with an error golden (`control-flow-condition-types-invalid`, `control-flow-match-exhaustiveness-invalid`, `duplicate-local-at-every-binding-site-invalid`, `local-shadows-top-level-binding-invalid`; found by `grep -rlE "CASE .* WHEN " tests --include=main.mfb` filtered to goldens with `error[`) pass `scripts/test-accept.sh` unchanged.
+
+Spec: `language functions` §6. Existing goldens expected to move: none (the four guard-and-error fixtures above are unchanged; any other fixture whose program holds a lambda that captures a `MUT` in a guard or `CASE` value would now be rejected, and none is committed since the program built before).

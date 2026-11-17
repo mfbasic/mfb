@@ -1,0 +1,20 @@
+$ mfb build -ast -ir tests/syntax/functions/lambda-mut-capture-in-match-invalid
+  14 |   LET n = 1
+  15 |   MATCH n
+  16 |     CASE 1 WHEN apply(LAMBDA(x AS Integer) -> x + m, 1) > 0 : io::print("guard")
+     | ^
+tests/syntax/functions/lambda-mut-capture-in-match-invalid/src/main.mfb:16 error[2-203-0019 TYPE_LAMBDA_CAPTURE_UNSUPPORTED]: lambda capture is invalid
+               Lambda captures mutable local `m`; mutable captures are invalid.
+  24 |   LET n = 7
+  25 |   MATCH n
+  26 |     CASE 1, apply(LAMBDA(x AS Integer) -> x + m, 1) : io::print("oneof")
+     | ^
+tests/syntax/functions/lambda-mut-capture-in-match-invalid/src/main.mfb:26 error[2-203-0019 TYPE_LAMBDA_CAPTURE_UNSUPPORTED]: lambda capture is invalid
+               Lambda captures mutable local `m`; mutable captures are invalid.
+  34 |   LET n = 7
+  35 |   MATCH n
+  36 |     CASE 0 + apply(LAMBDA(x AS Integer) -> x + m, 1) : io::print("single")
+     | ^
+tests/syntax/functions/lambda-mut-capture-in-match-invalid/src/main.mfb:36 error[2-203-0019 TYPE_LAMBDA_CAPTURE_UNSUPPORTED]: lambda capture is invalid
+               Lambda captures mutable local `m`; mutable captures are invalid.
+[exit 1]
