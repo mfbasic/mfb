@@ -122,6 +122,24 @@ impl<'a> Monomorphizer<'a> {
                 param.type_ = self.concrete_type(&declared, substitutions);
             }
         }
+        // bug-1514: a default is an expression of the declaring file, so a call in it
+        // is instantiated and an overload resolved like any other. It sees no
+        // parameter and no caller local (`SYMBOL_DEFAULT_NAMES_PARAMETER`): an empty
+        // context, as a top-level initializer has, with the parameter's type as the
+        // expected type.
+        let line = function.line;
+        for param in &mut function.params {
+            if let Some(default) = param.default.take() {
+                let expected = opt_type(&param.type_);
+                param.default = Some(self.lower_expression(
+                    &default,
+                    substitutions,
+                    &mut FunctionContext::default(),
+                    expected.as_ref(),
+                    line,
+                ));
+            }
+        }
         if !matches!(function.returns, ParameterType::Unknown) {
             let declared = function.returns.clone();
             function.returns = self.concrete_type(&declared, substitutions);

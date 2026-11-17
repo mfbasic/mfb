@@ -1,0 +1,215 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "generic_call_in_parameter_default_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Nothing",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 4,
+    "visibility": "public",
+    "name": "Box$Integer",
+    "fields": [
+    { "visibility": null, "line": 5, "name": "v", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "fd",
+    "line": 16,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "x", "line": 16, "type": "Integer", "default": { "kind": "call", "type": "Integer", "target": "$default$fd$0", "args": [] } }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "return", "line": 17, "value": { "kind": "local", "name": "x" } }
+    ]
+  },
+  {
+    "name": "fb",
+    "line": 20,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "x", "line": 20, "type": "Integer", "default": { "kind": "call", "type": "Integer", "target": "$default$fb$0", "args": [] } }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "return", "line": 21, "value": { "kind": "local", "name": "x" } }
+    ]
+  },
+  {
+    "name": "fs",
+    "line": 24,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "x", "line": 24, "type": "String", "default": { "kind": "call", "type": "String", "target": "$default$fs$0", "args": [] } }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "return", "line": 25, "value": { "kind": "local", "name": "x" } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 28,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Nothing",
+    "body": [
+    { "op": "eval", "line": 29, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "fd", "args": [{ "kind": "call", "type": "Integer", "target": "$default$fd$0", "args": [] }] }] }] } },
+    { "op": "eval", "line": 30, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "fd", "args": [{ "kind": "const", "type": "Integer", "value": "9" }] }] }] } },
+    { "op": "eval", "line": 31, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "firstOf$Integer", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "1" }] }] }] }] } },
+    { "op": "eval", "line": 32, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "fb", "args": [{ "kind": "call", "type": "Integer", "target": "$default$fb$0", "args": [] }] }] }] } },
+    { "op": "eval", "line": 33, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "fs", "args": [{ "kind": "call", "type": "String", "target": "$default$fs$0", "args": [] }] }] } }
+    ]
+  },
+  {
+    "name": "firstOf$Integer",
+    "line": 8,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "xs", "line": 8, "type": "List OF Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "return", "line": 9, "value": { "kind": "call", "type": "Integer", "target": "collections.get", "args": [{ "kind": "local", "name": "xs" }, { "kind": "const", "type": "Integer", "value": "0" }] } }
+    ]
+  },
+  {
+    "name": "firstOf$String",
+    "line": 8,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "xs", "line": 8, "type": "List OF String", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "return", "line": 9, "value": { "kind": "call", "type": "String", "target": "collections.get", "args": [{ "kind": "local", "name": "xs" }, { "kind": "const", "type": "Integer", "value": "0" }] } }
+    ]
+  },
+  {
+    "name": "mkBox$Integer",
+    "line": 12,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "x", "line": 12, "type": "Integer", "default": null }
+    ],
+    "returns": "Box$Integer",
+    "body": [
+    { "op": "return", "line": 13, "value": { "kind": "constructor", "type": "Box$Integer", "args": [{ "kind": "local", "name": "x" }] } }
+    ]
+  },
+  {
+    "name": "$default$fd$0",
+    "line": 16,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "return", "line": 16, "value": { "kind": "call", "type": "Integer", "target": "firstOf$Integer", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "5" }, { "kind": "const", "type": "Integer", "value": "6" }] }] } }
+    ]
+  },
+  {
+    "name": "$default$fb$0",
+    "line": 20,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "return", "line": 20, "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "call", "type": "Box$Integer", "target": "mkBox$Integer", "args": [{ "kind": "const", "type": "Integer", "value": "7" }] }, "member": "v" } }
+    ]
+  },
+  {
+    "name": "$default$fs$0",
+    "line": 24,
+    "visibility": "private",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "return", "line": 24, "value": { "kind": "call", "type": "String", "target": "firstOf$String", "args": [{ "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "a" }, { "kind": "const", "type": "String", "value": "b" }] }] } }
+    ]
+  }
+  ]
+}

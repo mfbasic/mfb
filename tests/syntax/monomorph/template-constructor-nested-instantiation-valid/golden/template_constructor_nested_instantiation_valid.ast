@@ -1,0 +1,142 @@
+{
+  "project": "template_constructor_nested_instantiation_valid",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Wrap",
+      "templateParams": ["T"],
+      "line": 3,
+      "fields": [
+      { "visibility": null, "name": "v", "type": "T", "line": 4 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Node",
+      "templateParams": ["T"],
+      "line": 7,
+      "fields": [
+      { "visibility": null, "name": "kid", "type": "Wrap OF T", "line": 8 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Many",
+      "templateParams": ["T"],
+      "line": 11,
+      "fields": [
+      { "visibility": null, "name": "kids", "type": "List OF Wrap OF T", "line": 12 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Some",
+      "templateParams": ["T"],
+      "line": 15,
+      "fields": [
+      { "visibility": null, "name": "value", "type": "T", "line": 16 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "None",
+      "line": 19,
+      "fields": [
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "Opt",
+      "templateParams": ["T"],
+      "line": 22,
+      "includes": [],
+      "variants": [
+      { "name": "Some OF T", "line": 23 },
+      { "name": "None", "line": 24 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Cell",
+      "templateParams": ["T"],
+      "line": 27,
+      "fields": [
+      { "visibility": null, "name": "slot", "type": "Opt OF T", "line": 28 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "describe",
+      "line": 31,
+      "params": [
+      { "name": "o", "type": "Opt OF Integer", "default": null, "line": 31 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "o" },
+        "line": 32,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "Some", "binding": "s" },
+          "guard": null,
+          "line": 33,
+          "body": [
+          { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "some " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "s" }, "member": "value" }] } }, "line": 33 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "None", "binding": "x" },
+          "guard": null,
+          "line": 34,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "none" }, "line": 34 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 38,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "w", "type": "Wrap OF Integer", "value": { "kind": "constructor", "type": "Wrap", "arguments": [{ "kind": "number", "value": "1" }] }, "line": 39 },
+      { "kind": "binding", "mutable": false, "name": "n", "type": null, "value": { "kind": "constructor", "type": "Node", "arguments": [{ "kind": "identifier", "value": "w" }] }, "line": 40 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "node " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "n" }, "member": "kid" }, "member": "v" }] } }] }, "line": 41 },
+      { "kind": "binding", "mutable": false, "name": "n2", "type": null, "value": { "kind": "constructor", "type": "Node", "arguments": [{ "kind": "constructor", "type": "Wrap", "arguments": [{ "kind": "number", "value": "2" }] }] }, "line": 42 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "nested " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "n2" }, "member": "kid" }, "member": "v" }] } }] }, "line": 43 },
+      { "kind": "binding", "mutable": false, "name": "m", "type": null, "value": { "kind": "constructor", "type": "Many", "arguments": [{ "kind": "list", "values": [{ "kind": "constructor", "type": "Wrap", "arguments": [{ "kind": "number", "value": "3" }] }] }] }, "line": 44 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "many " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "m" }, "member": "kids" }] }] } }] }, "line": 45 },
+      { "kind": "binding", "mutable": false, "name": "opt", "type": "Opt OF Integer", "value": { "kind": "constructor", "type": "Some", "arguments": [{ "kind": "number", "value": "4" }] }, "line": 46 },
+      { "kind": "binding", "mutable": false, "name": "c", "type": null, "value": { "kind": "constructor", "type": "Cell", "arguments": [{ "kind": "identifier", "value": "opt" }] }, "line": 47 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "cell " }, "right": { "kind": "call", "callee": "describe", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "slot" }] } }] }, "line": 48 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 49 }
+      ]
+    }
+    ]
+  }
+  ]
+}

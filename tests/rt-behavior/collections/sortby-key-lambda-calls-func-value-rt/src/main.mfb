@@ -1,0 +1,33 @@
+IMPORT io
+IMPORT collections
+
+FUNC named(x AS Float) AS Float
+  RETURN x * 2.0
+END FUNC
+
+FUNC firstKey OF (T, U)(xs AS List OF T, k AS FUNC(T) AS U) AS U
+  RETURN k(collections::get(xs, 0))
+END FUNC
+
+FUNC viaParam(k AS FUNC(Float) AS Float) AS String
+  LET xs AS List OF Fixed = [1.5F, 0.5F]
+  LET s = collections::sortBy(xs, LAMBDA(x AS Fixed) -> k(0.5))
+  RETURN toString(len(s))
+END FUNC
+
+FUNC main() AS Nothing
+  LET dbl AS FUNC(Float) AS Float = LAMBDA(x AS Float) -> x * 2.0
+  LET xs AS List OF Float = [1.5, 0.5]
+  LET a = collections::sortBy(xs, LAMBDA(x AS Float) -> named(x))
+  io::print("named ok " & toString(collections::get(a, 0)))
+  LET b = collections::transform(xs, LAMBDA(x AS Float) -> dbl(x))
+  io::print("transform ok " & toString(collections::get(b, 0)))
+  LET e2 = collections::sortBy(xs, dbl)
+  io::print("direct ok " & toString(collections::get(e2, 0)))
+  LET f = collections::sortBy(xs, LAMBDA(x AS Float) -> dbl(x))
+  io::print("lamcall " & toString(collections::get(f, 0)))
+  LET d = collections::sortBy(xs, LAMBDA(x AS Float) -> dbl(x) + 0.0)
+  io::print("plus " & toString(collections::get(d, 0)))
+  io::print(toString(firstKey(xs, LAMBDA(x AS Float) -> dbl(x))))
+  io::print(viaParam(dbl))
+END FUNC

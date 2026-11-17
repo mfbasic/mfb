@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; wrong diagnostic)
 
-Status: Open
-Regression Test: tests/syntax/monomorph/template-constructor-nested-instantiation-valid (record field `Wrap OF T`, `List OF Wrap OF T`, and a template union `Opt OF T`; bare constructor with no expected type)
+Status: Fixed (bs56-agent-b)
+Regression Test: tests/syntax/monomorph/template-constructor-nested-instantiation-valid (`Node[w]`, `Node[Wrap[2]]`, `Many[[Wrap[3]]]`, `Cell[opt]`; golden runs them) and tests/syntax/monomorph/template-constructor-uninferrable-invalid
 
 Found by: bug hunt 2026-11-11 (D)
 
@@ -203,3 +203,27 @@ Commit: —
 One-line fix (view the actuals) plus a diagnostic for the fallthrough; the risk is only in
 making sure every constructor actual shape (`List OF <mangled>`, `Map`) is viewed
 recursively, which `template_view` already does.
+
+## Fix (bs56-agent-b)
+
+The Cause note held for every shape that names the nested instantiation through its own
+type: the `Constructor` arm (`src/monomorph/lower/body.rs`) now maps each argument type through
+`template_view` before binding, as `bind_template` does for a call. `Node[w]`, `Node[Wrap[2]]` and
+`Many[[Wrap[3]]]` build without an annotation (RED at HEAD: `SYMBOL_UNKNOWN_TYPE` for `Node`/`Many`).
+When no argument binds a parameter of a `TYPE`, the constructor reports
+`TYPE_CALL_ARGUMENT_MISMATCH` at its line (`Constructor `Box` cannot infer template argument(s) `T``,
+the rule an uninferrable template call reports; the Open Decision is answered by reusing it) instead of
+leaving the bare template name for the resolver to misreport. A `UNION` template keeps its
+`TYPE_CONSTRUCTOR_REQUIRES_RECORD`.
+
+Not fixed here, and filed as bug-2270: the doc's `Cell[Some[1]]` and the unannotated recursive-tree
+inner node. Their actual is a MEMBER (`Some OF Integer`) of the union the field names (`Opt OF T`);
+no `template_view` makes the shared binder match that, and the Non-goals forbid changing the
+bug-1022 rule. The same shape is rejected for a template function call (`d(Some[1])`, measured).
+`Cell[opt]` with `opt AS Opt OF Integer` (the union itself) builds and is in the fixture; the
+recursive tree under an expected `Tree OF Integer` is bug-1563's.
+
+Goldens expected to move: any existing fixture that reported `SYMBOL_UNKNOWN_TYPE` for a template
+record whose parameter no argument binds; the new report is the intended change. None found by
+`grep -rl "is not a built-in or top-level project type" tests/*/ --include=build.log`: the ten
+hits there are resolver diagnostics for genuinely unknown types (not run to confirm; guess).

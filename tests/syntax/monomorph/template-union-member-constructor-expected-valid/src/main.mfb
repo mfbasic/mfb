@@ -1,0 +1,103 @@
+IMPORT io
+
+TYPE Circle
+  radius AS Float
+END TYPE
+
+TYPE Rect
+  w AS Float
+END TYPE
+
+UNION Shape
+  Circle
+  Rect
+END UNION
+
+TYPE Some OF T
+  value AS T
+END TYPE
+
+TYPE None
+END TYPE
+
+UNION Opt OF T
+  Some OF T
+  None
+END UNION
+
+TYPE Leaf OF T
+  v AS T
+END TYPE
+
+TYPE Branch OF T
+  kids AS List OF Tree OF T
+END TYPE
+
+UNION Tree OF T
+  Leaf OF T
+  Branch OF T
+END UNION
+
+FUNC total(t AS Tree OF Integer) AS Integer
+  MATCH t
+    CASE Leaf(l) : RETURN l.v
+    CASE Branch(b)
+      MUT sum AS Integer = 0
+      FOR EACH kid IN b.kids
+        sum = sum + total(kid)
+      NEXT
+      RETURN sum
+  END MATCH
+END FUNC
+
+TYPE Holder
+  o AS Opt OF Shape
+END TYPE
+
+FUNC show(o AS Opt OF Shape) AS String
+  MATCH o
+    CASE Some(s)
+      MATCH s.value
+        CASE Circle(c) : RETURN "circle"
+        CASE Rect(r) : RETURN "rect"
+      END MATCH
+    CASE None(n) : RETURN "none"
+  END MATCH
+END FUNC
+
+FUNC depth(o AS Opt OF Opt OF Integer) AS String
+  MATCH o
+    CASE Some(s)
+      MATCH s.value
+        CASE Some(i) : RETURN "some some " & toString(i.value)
+        CASE None(n) : RETURN "some none"
+      END MATCH
+    CASE None(n) : RETURN "none"
+  END MATCH
+END FUNC
+
+FUNC main AS Integer
+  LET g AS Opt OF Shape = Some[Circle[1.0]]
+  io::print(show(g))
+  io::print(show(Some[Rect[2.0]]))
+  LET byField AS Opt OF Shape = Some[value := Rect[3.0]]
+  io::print(show(byField))
+  LET h = Holder[Some[Circle[4.0]]]
+  io::print(show(h.o))
+  LET f AS Opt OF Opt OF Integer = Some[None[]]
+  io::print(depth(f))
+  io::print(depth(Some[None[]]))
+  LET fb AS Opt OF Opt OF Integer = Some[value := None[]]
+  io::print(depth(fb))
+  LET a AS Opt OF Integer = Some[1]
+  LET e AS Opt OF Opt OF Integer = Some[a]
+  io::print(depth(e))
+  LET exact AS Some OF Shape = Some[Circle[1.0]]
+  LET viaMember AS Opt OF Shape = exact
+  io::print(show(viaMember))
+  LET tree AS Tree OF Integer = Branch[[Leaf[1], Branch[[Leaf[2]]]]]
+  io::print("tree " & toString(total(tree)))
+  LET inner AS Tree OF Integer = Branch[[Leaf[2], Leaf[3]]]
+  io::print("inner " & toString(total(inner)))
+  RETURN 0
+END FUNC

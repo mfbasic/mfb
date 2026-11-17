@@ -1,0 +1,11 @@
+IMPORT io
+
+TYPE Box OF T
+  n AS Integer
+END TYPE
+
+FUNC main AS Integer
+  LET b = Box[1]
+  io::print(toString(b.n))
+  RETURN 0
+END FUNC

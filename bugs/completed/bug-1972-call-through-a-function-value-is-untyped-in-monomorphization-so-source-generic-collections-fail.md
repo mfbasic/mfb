@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; unlocated internal error)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/collections/source-generic-over-function-value-call-rt (each line of the table below printing its `len`, plus the `LET s = f(1)` / `take([s], 1)` form)
+Status: Fixed (bs56-agent-b)
+Regression Test: tests/rt-behavior/collections/source-generic-over-function-value-call-rt (every table line, the unannotated-global lines and `Bx[g(1)]`)
 
 Found by: bug hunt 2026-11-11 (g4)
 
@@ -124,3 +124,23 @@ because the list arm reads only the first element.
   (hypothesis: the globals table is filled from declared types only); fixed by this bug.
 - `ListLiteral` arm typing from the first element only — latent: `[NOTHING-ish first, …]`
   shapes could mistype similarly; not observed.
+
+## Fix (bs56-agent-b)
+
+Two holes in `expression_type`, same family. (1) The `Call` arm for a `FUNC`-typed local, parameter
+or top-level binding is bug-1767's fix (one change; the table rows and the user-template constructor
+line of this doc are covered by it). (2) The `globals` table was filled from annotated top-level
+bindings only, so `LET glob = 5` and anything read from it had no type: `infer_unannotated_global_types`
+(`src/monomorph/lower/types.rs`, called first in `run`) types each unannotated top-level initializer
+with `expression_type` and settles to a fixpoint, so a global naming another untyped global types and a
+reference cycle terminates untyped. Test: `tests/rt-behavior/collections/source-generic-over-function-value-call-rt`
+(RED at HEAD: the unlocated native `packed payload ... 'Unknown'` error and `SYMBOL_UNKNOWN_TYPE` for
+`Bx`; GREEN after: every table row, the parameter, the top-level FUNC and unannotated globals, and the
+`Bx[g(1)]` constructor print their length/value). Spec: the identifier row of the `expression_type`
+table in `mfb spec architecture monomorphization`.
+
+Goldens expected to move: any existing fixture that passes an unannotated top-level binding to an
+overloaded/generic call or a source-generic collections member and today instantiates over `Unknown`
+or leaves the argument untyped. Their change is the intended one (the argument is typed); the
+coordinator proves them with `scripts/artifact-gate.sh <mfb> all` and a full `scripts/test-accept.sh`.
+Not measured here (the rules forbid the full gates): a guess.

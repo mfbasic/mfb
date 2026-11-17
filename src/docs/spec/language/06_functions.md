@@ -38,9 +38,13 @@ END FUNC
   function value carries no defaults. A default that names nothing — a string,
   number, scalar or boolean literal, `NOTHING`, or a built-in package constant — is
   passed as that value; any other default is compiled once, in the declaration's
-  scope, into a hidden function that every omitting call invokes.
+  scope, into a hidden function that every omitting call invokes. A default is lowered
+  with the function (the monomorphizer's `lower_function_inner`), so a call in it —
+  to a template function (`x AS Integer = firstOf([5, 6])`), an overloaded one, or a
+  built-in — is instantiated and resolved like a call anywhere else, with the
+  parameter's type as the expected type.
   [[src/ir/lower/decls.rs:default_kind]] [[src/internal_name.rs:hidden_default_function_name]]
-  [[src/resolver/resolution/body.rs:resolve_parameter_default]]
+  [[src/resolver/resolution/body.rs:resolve_parameter_default]] [[src/monomorph/lower/instantiate.rs:lower_function_inner]]
 - **Many parameters allowed.** A callable may take **any number of parameters**.
   The first eight are passed in registers and the rest in a stack tail, on every
   native target; there is no parameter-count limit. (See `./mfb spec

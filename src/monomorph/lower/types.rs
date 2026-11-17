@@ -325,6 +325,74 @@ impl<'a> Monomorphizer<'a> {
         pattern.clone()
     }
 
+    /// The instantiation a template constructor builds when its expected type names
+    /// it, else `None` (the arguments then decide).
+    ///
+    /// Two expected types do. One is an instantiation of the constructor's own
+    /// template (`LET w AS Wrap OF Integer = Wrap[1]`). The other is a template
+    /// UNION instantiation carrying exactly one instantiation of it (bug-1563):
+    /// `Some[Circle[1.0]]` under `Opt OF Shape` is `Some OF Shape`, found as a
+    /// `CASE Some(s)` over that union finds it (`union_pattern_type`), so its
+    /// argument is lowered against the instantiated field and wrapped into `Shape`
+    /// like any record field. A union carrying the template more than once, or not
+    /// at all, leaves inference to the arguments.
+    pub(super) fn expected_constructor_instantiation(
+        &mut self,
+        expected_type: Option<&ParameterType>,
+        template_key: &ParameterType,
+        substitutions: &HashMap<crate::intern::Symbol, crate::types::ParameterType>,
+    ) -> Option<ParameterType> {
+        // The expected type of a field or parameter of an already-lowered declaration
+        // arrives as its mangled nominal (`Opt$Shape`); the template spelling is the
+        // one whose head and arguments can be read.
+        let expected_type = self.template_view(expected_type?);
+        let ParameterType::UserOf(expected_name, expected_args) = &expected_type else {
+            return None;
+        };
+        // Each type argument goes through `concrete_type` — the same walk
+        // `instantiate_type`'s other caller uses — so a nested user generic is
+        // instantiated to its MANGLED name before it becomes part of this
+        // instantiation's key. Passing the raw spelling made the two callers
+        // disagree: `Holder OF Holder OF Integer` mangled as `Holder$Holder$Integer`
+        // at the declaration and `Holder$Holder$OF$Integer` here, so the
+        // constructor's type failed to match its own binding (TYPE_BINDING_MISMATCH).
+        let args = expected_args
+            .iter()
+            .map(|arg| self.concrete_type(arg, substitutions))
+            .collect::<Vec<_>>();
+        let ParameterType::Named(constructed) = template_key else {
+            return None;
+        };
+        let head = expected_name.resolve();
+        if expected_name == constructed {
+            return Some(self.instantiate_type(head, &args));
+        }
+        let kind_of = |this: &Self, name: ParameterType| {
+            this.type_templates.get(&name).map(|template| template.kind)
+        };
+        if !matches!(
+            kind_of(self, ParameterType::Named(*expected_name)),
+            Some(TypeDeclKind::Union)
+        ) || !matches!(
+            kind_of(self, template_key.clone()),
+            Some(TypeDeclKind::Type)
+        ) {
+            return None;
+        }
+        let union = self.instantiate_type(head, &args);
+        let mut found = Vec::new();
+        self.collect_union_instantiations(
+            &union,
+            constructed.resolve(),
+            &mut found,
+            &mut HashSet::new(),
+        );
+        match found.as_slice() {
+            [only] => Some(only.clone()),
+            _ => None,
+        }
+    }
+
     fn collect_union_instantiations(
         &self,
         union: &ParameterType,
@@ -401,6 +469,55 @@ impl<'a> Monomorphizer<'a> {
                 )
             },
         )
+    }
+
+    /// bug-1972: an unannotated top-level binding takes its initializer's type, as
+    /// an unannotated local does, so a global named in a call argument or a list
+    /// literal types like an annotated one instead of leaving the source-generic
+    /// instance over `Unknown`.
+    ///
+    /// A global's initializer may name another unannotated global, so the types
+    /// are settled to a fixpoint: each pass types the initializers that can be
+    /// typed from what is known, and the loop ends when a pass adds nothing (so a
+    /// reference cycle, which no pass can type, terminates untyped).
+    pub(super) fn infer_unannotated_global_types(&mut self) {
+        let pending: Vec<(String, HirExpression)> = self
+            .source
+            .files
+            .iter()
+            .flat_map(|file| &file.items)
+            .filter_map(|item| match item {
+                HirItem::Binding(binding) if !binding.explicit_type => binding
+                    .value
+                    .as_ref()
+                    .map(|value| (binding.name.clone(), value.clone())),
+                _ => None,
+            })
+            .collect();
+        loop {
+            let mut progressed = false;
+            for (name, value) in &pending {
+                if self.globals.contains_key(name) {
+                    continue;
+                }
+                if let Some(type_) = self.expression_type(value, &FunctionContext::default()) {
+                    self.globals.insert(name.clone(), type_);
+                    progressed = true;
+                }
+            }
+            if !progressed {
+                break;
+            }
+        }
+    }
+
+    /// The type a call through a binding of type `value` has: the declared result of
+    /// a `FUNC(...) AS R` value, `None` for a binding that is not a function value.
+    fn func_value_result(value: &ParameterType) -> Option<ParameterType> {
+        match value {
+            ParameterType::Func(_, result, _) => Some((**result).clone()),
+            _ => None,
+        }
     }
 
     /// Monomorph's type oracle: the (pre-instantiation) type of an expression,
@@ -485,12 +602,26 @@ impl<'a> Monomorphizer<'a> {
             }
             HirExpression::Call {
                 callee, arguments, ..
-            } => self
-                .concrete_functions
-                .get(callee)
-                .map(|function| function_signature_types(function).0)
-                .or_else(|| self.imported_call_return_type(callee))
-                .or_else(|| self.builtin_call_return_type(callee, arguments, context)),
+            } => {
+                // bug-1767 / bug-1972: a binding shadows a function of its name
+                // (the callee lowering's `local_callee` rule, bug-822), so a callee
+                // that names one is a call through a function VALUE and has the
+                // type that value's `FUNC(...) AS R` declares, `R` — whether the
+                // binding is a local, a parameter or a top-level `LET`. A binding
+                // with no recorded type is untyped, never the same-named function.
+                if let Some(local) = context.locals.get(callee) {
+                    return Self::func_value_result(local);
+                }
+                if context.bound.contains(callee.as_str()) {
+                    return None;
+                }
+                self.concrete_functions
+                    .get(callee)
+                    .map(|function| function_signature_types(function).0)
+                    .or_else(|| self.globals.get(callee).and_then(Self::func_value_result))
+                    .or_else(|| self.imported_call_return_type(callee))
+                    .or_else(|| self.builtin_call_return_type(callee, arguments, context))
+            }
             HirExpression::Lambda {
                 params,
                 body,

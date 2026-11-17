@@ -1,0 +1,50 @@
+IMPORT io
+
+TYPE Wrap OF T
+  v AS T
+END TYPE
+
+TYPE Node OF T
+  kid AS Wrap OF T
+END TYPE
+
+TYPE Many OF T
+  kids AS List OF Wrap OF T
+END TYPE
+
+TYPE Some OF T
+  value AS T
+END TYPE
+
+TYPE None
+END TYPE
+
+UNION Opt OF T
+  Some OF T
+  None
+END UNION
+
+TYPE Cell OF T
+  slot AS Opt OF T
+END TYPE
+
+FUNC describe(o AS Opt OF Integer) AS String
+  MATCH o
+    CASE Some(s) : RETURN "some " & toString(s.value)
+    CASE None(x) : RETURN "none"
+  END MATCH
+END FUNC
+
+FUNC main AS Integer
+  LET w AS Wrap OF Integer = Wrap[1]
+  LET n = Node[w]
+  io::print("node " & toString(n.kid.v))
+  LET n2 = Node[Wrap[2]]
+  io::print("nested " & toString(n2.kid.v))
+  LET m = Many[[Wrap[3]]]
+  io::print("many " & toString(len(m.kids)))
+  LET opt AS Opt OF Integer = Some[4]
+  LET c = Cell[opt]
+  io::print("cell " & describe(c.slot))
+  RETURN 0
+END FUNC

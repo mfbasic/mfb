@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; same lambda accepted by a native helper)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/collections/sortby-key-lambda-calls-func-value-rt — `sortBy(xs, LAMBDA(x AS Float) -> k(x))` with `k` a `LET` FUNC value and with `k` a `FUNC(Float) AS Float` parameter, plus a user `FUNC pick OF (T, U)(xs AS List OF T, k AS FUNC(T) AS U) AS U` called with the same lambda; all must build and print the `transform` result
+Status: Fixed (bs56-agent-b)
+Regression Test: tests/rt-behavior/collections/sortby-key-lambda-calls-func-value-rt (the repro; golden = the seven expected lines)
 Found by: bug hunt 2026-11-11 (f6)
 
 A lambda passed to a *source-generic* helper or a user template is typed by the
@@ -207,3 +207,17 @@ Commit: —
 ## Summary
 
 Risk is confined to the monomorphizer's expression typing; no runtime or codegen change.
+
+## Fix (bs56-agent-b)
+
+The Cause note held. `expression_type`'s `Call` arm (`src/monomorph/lower/types.rs`) now types a
+callee that names a binding the way the callee lowering resolves it (`local_callee`, bug-822: a
+binding shadows a function of its name): a local or parameter of type `FUNC(...) AS R` is `R`
+(`func_value_result`), a binding with no recorded type is untyped, and a top-level `LET` of
+function type is `R` from the globals table. Test: `tests/rt-behavior/collections/sortby-key-lambda-calls-func-value-rt`
+(RED before: the four `TYPE_CALL_ARGUMENT_MISMATCH` diagnostics of the repro; GREEN after: the seven
+expected lines). Spec: `mfb spec architecture monomorphization` (`expression_type` table, call row) and
+`mfb spec language templates`.
+
+Goldens expected to move: none known. Only a template argument that was unbound or `Unknown`
+because a call through a function value was untyped changes, and such a program did not build.

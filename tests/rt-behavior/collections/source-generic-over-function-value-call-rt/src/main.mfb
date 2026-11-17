@@ -1,0 +1,35 @@
+IMPORT io
+IMPORT collections
+
+TYPE Bx OF T
+  v AS T
+END TYPE
+
+LET glob = 5
+LET gf AS FUNC(Integer) AS Integer = LAMBDA(k AS Integer) -> k + 10
+
+FUNC viaParam(f AS FUNC(Integer) AS String) AS Integer
+  LET v = collections::take([f(1)], 1)
+  RETURN len(v)
+END FUNC
+
+FUNC main() AS Nothing
+  LET f AS FUNC(Integer) AS String = LAMBDA(p AS Integer) -> "s"
+  io::print("take " & toString(len(collections::take([f(1)], 1))))
+  LET v AS List OF String = collections::take([f(1)], 1)
+  io::print("take annotated " & toString(len(v)))
+  io::print("drop " & toString(len(collections::drop([f(1), f(2)], 1))))
+  io::print("sort " & toString(len(collections::sort([f(1), f(2)]))))
+  io::print("distinct " & toString(len(collections::distinct([f(1), f(2)]))))
+  LET s = f(1)
+  LET w = collections::take([s], 1)
+  io::print("local " & toString(len(w)))
+  io::print("param " & toString(viaParam(f)))
+  io::print("global " & toString(len(collections::take([gf(1)], 1))))
+  io::print("unannotated global " & toString(len(collections::take([glob], 1))))
+  LET q = glob
+  io::print("unannotated global local " & toString(len(collections::take([q], 1))))
+  LET g AS FUNC(Integer) AS Integer = LAMBDA(k AS Integer) -> k + 1
+  LET r = Bx[g(1)]
+  io::print("ctor " & toString(r.v))
+END FUNC
