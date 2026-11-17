@@ -1,0 +1,55 @@
+IMPORT io
+IMPORT compress
+IMPORT strings
+
+' bug-1506: a gated builtin helper is injected only when the program is seen to call the
+' builtin. Each position below holds the ONLY call of a DIFFERENT gated builtin (crc32,
+' lineBreaks, deflate, inflate), so a position the scan skipped leaves its builtin's helper
+' out of the program and the build stops with "NIR call target does not resolve".
+
+' A WHEN guard.
+FUNC guarded(n AS Integer) AS String
+  MATCH n
+    CASE 3 WHEN compress::crc32([1b, 2b]) > 0 : RETURN "guard"
+    CASE ELSE : RETURN "else"
+  END MATCH
+END FUNC
+
+' A CASE value: one arm of a `CASE a, b` list, and a computed single value.
+FUNC caseValue(n AS Integer) AS String
+  MATCH n
+    CASE 0, len(strings::lineBreaks("a b")) : RETURN "one-of"
+    CASE ELSE : RETURN "else"
+  END MATCH
+END FUNC
+
+FUNC caseSingle(n AS Integer) AS String
+  MATCH n
+    CASE 1 + len(strings::lineBreaks("a b")) : RETURN "single"
+    CASE ELSE : RETURN "else"
+  END MATCH
+END FUNC
+
+' A function-level TRAP body.
+FUNC viaTrap() AS Nothing
+  LET n = toInteger("zz")
+  io::print(toString(n))
+  RETURN
+TRAP(e)
+  io::print("trap " & toString(len(compress::deflate([1b, 2b, 3b]))))
+  RETURN
+END TRAP
+END FUNC
+
+' A parameter default: a raw DEFLATE stored block holding "abc".
+FUNC withDefault(x AS Integer = len(compress::inflate([1b, 3b, 0b, 252b, 255b, 97b, 98b, 99b]))) AS Integer
+  RETURN x
+END FUNC
+
+FUNC main() AS Nothing
+  io::print(guarded(3))
+  io::print(caseValue(2))
+  io::print(caseSingle(3))
+  viaTrap()
+  io::print(toString(withDefault()))
+END FUNC

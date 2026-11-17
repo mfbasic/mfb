@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; unlocated internal error)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/control-flow/gated-builtin-in-every-position-rt (one function per position below, each the only caller of `compress::crc32`; golden: the values the `IF`-condition twin prints)
+Status: Fixed
+Regression Test: `src/codegen/registry/tests/scan_positions.rs` (`the_ast_scan_sees_every_expression_position`, `the_hir_scan_sees_every_expression_position`: a callee, a constructed record and an annotated type in each position, read off both views) and `tests/rt-behavior/control-flow/gated-builtin-in-every-position-rt` (one DIFFERENT gated builtin per position: `crc32` in a guard, `lineBreaks` in a `CASE a, b` value and in a computed single `CASE` value, `deflate` in a function-level `TRAP`, `inflate` in a parameter default; golden: the values the `IF` twin prints)
 
 Found by: bug hunt 2026-11-11 (a5)
 
@@ -186,3 +186,11 @@ the NIR `NirVisitor`).
 ## Summary
 
 Low-risk walker completion in two twin files; the risk is only in keeping the twins aligned.
+
+## Fix (bs57)
+
+The cause was as filed: four hand-written walkers (`ast_scan.rs:item_callees`/`item_types`, `hir_scan.rs:hir_item_callees`/`hir_item_types`, each with its own statement and expression walk) each enumerated positions and each skipped some. No shared AST or HIR traversal existed, so the fix adds ONE per tree and removes the four enumerations: `src/ast/visit.rs` and `src/hir/visit.rs` (`Visitor` plus `walk_*`, every `walk_*` descending into every child: parameter defaults, the function-level `TRAP` body, a case's pattern values and `WHEN` guard, lambda parameters). The registry scans are now `Visitor`s that override only the nodes they read (a `Call`/`Constructor` expression for callees; a function return type, parameter, binding, `LET`, type declaration and union pattern for annotations). The HIR `TESTING` payload is the AST node, so `hir::visit::Visitor::visit_testing` hands it to the AST scan.
+
+Behavior moves beyond the filed bug, all toward "see the position": the HIR `annotated` set now walks parameter defaults (the AST one already did), and a lambda parameter's default is now walked by the callee scan.
+
+Spec: `architecture frontend` (the project view's coverage). Existing goldens expected to move: none. A program that called a gated builtin only in these positions did not build, so none is committed; a golden moves only if a type or callee that appears solely in a parameter default, pattern value or guard opens a gate that stayed shut before (a guess, not measured: the full artifact gate is the coordinator's to run).

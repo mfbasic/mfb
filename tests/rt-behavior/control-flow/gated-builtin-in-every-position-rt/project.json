@@ -1,0 +1,11 @@
+{
+  "name": "gated_builtin_in_every_position_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "sources": [
+    { "root": "src", "role": "main", "include": ["**/*.mfb"] }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

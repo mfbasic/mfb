@@ -123,6 +123,13 @@ The chain has two stages:
    A late pass injects the package's companion plus the gated helpers its own view opens, and skips a file
    the project already has, so nothing is injected twice. [[src/codegen/registry/late_pass.rs:late_pass_files]]
 
+A gate reads the project's view: every call callee, constructed record and type annotation, collected by one
+traversal per tree (`ast::visit`, `hir::visit`). The traversal covers every expression position a function
+or a `MATCH` carries: parameter defaults, the function-level `TRAP` body, each `CASE` value and each `WHEN`
+guard, besides statements and lambdas. A gated builtin therefore opens its gate wherever the program calls it.
+[[src/codegen/registry/ast_scan.rs:item_callees]] [[src/codegen/registry/hir_scan.rs:hir_item_callees]]
+[[src/ast/visit.rs:walk_function]] [[src/ast/visit.rs:walk_match_case]]
+
 Each pass takes the previous one's output, so the AST elaborated for resolution is the cumulative result.
 The `collections` package is injected earlier, during `parse_project`, because the monomorphizer needs its
 generic source.

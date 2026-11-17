@@ -35,6 +35,7 @@ use crate::types::ParameterType;
 pub(crate) mod blocks;
 pub(crate) mod build;
 pub(crate) mod resource_params;
+pub(crate) mod visit;
 
 mod nodes;
 pub(crate) use nodes::*;

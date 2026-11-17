@@ -3,6 +3,7 @@ use super::*;
 mod late_pass_view;
 mod qualify_shapes;
 mod rendering_and_gates;
+mod scan_positions;
 mod selection_and_thread_probes;
 mod timeout_convention;
 mod unify_shapes;

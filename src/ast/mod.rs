@@ -22,6 +22,7 @@ mod serialize;
 mod stmt;
 mod testing;
 mod types;
+pub(crate) mod visit;
 
 #[cfg(test)]
 mod tests;
