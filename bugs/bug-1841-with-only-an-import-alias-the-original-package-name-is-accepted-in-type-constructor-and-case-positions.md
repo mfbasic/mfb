@@ -1,5 +1,7 @@
 # bug-1841: with only `IMPORT zoo AS z` in the file, the original spelling `zoo::Point` is accepted in every type position (param, return, `List OF`, `TYPE` field, `UNION` member), in a constructor (`zoo::Point[1, 2]`, `WITH zoo::Point[…]`), in an enum-member read (`zoo::Suit.Hearts`) and in `CASE zoo::Point(p)` / `CASE zoo::Suit.Hearts` arms — while a call `zoo::double(2)`, a constant `zoo::Base` and a function value `zoo::double` are refused with `SYMBOL_UNKNOWN_IMPORT`
 
+> **Cause (coordinator, phase 39).** `resolve_leaf` (`resolver/resolution/types.rs`) tests `imports.values().any(|p| p == root)` (does ANY binding map to the package) instead of whether the written root is a binding key, so the already-canonical `zoo.Point` passes under `IMPORT zoo AS z`. Calls/values are immune because `resolve_package_qualified_name` does `imports.get(root)` on the keys. Fix: the leaf check asks the same question (is the written root a binding).
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED
