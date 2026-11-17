@@ -1,0 +1,51 @@
+IMPORT io
+IMPORT zoo AS z
+IMPORT json AS j
+
+' bug-1841: `IMPORT zoo AS z` binds `z` only; the original `zoo` is not also
+' introduced. Every `zoo::` below is refused; every `z::` / `j::` spelling is fine.
+TYPE Holder
+  ok AS z::Point
+  bad AS zoo::Point
+END TYPE
+
+UNION Pick
+  z::Circle
+  zoo::Point
+END UNION
+
+FUNC takes(p AS zoo::Point) AS zoo::Point
+  RETURN p
+END FUNC
+
+FUNC kind(s AS z::Shape) AS String
+  MATCH s
+    CASE z::Circle(c)
+      RETURN "c"
+    CASE zoo::Point(p)
+      RETURN "p"
+    CASE zoo::Dot
+      RETURN "d"
+  END MATCH
+END FUNC
+
+FUNC main() AS Integer
+  LET good = z::Point[1, 2]
+  LET a = zoo::Point[1, 2]
+  LET b = WITH zoo::Point[1, 2] { x := 5 }
+  LET c AS List OF zoo::Point = [good]
+  LET d = zoo::Suit.Hearts
+  LET e AS z::Suit = z::Suit.Hearts
+  MATCH e
+    CASE zoo::Suit.Hearts
+      io::print("h")
+    CASE ELSE
+      io::print("o")
+  END MATCH
+  io::print(toString(zoo::double(2)))
+  io::print(toString(zoo::Base))
+  io::print(toString(z::apply(zoo::double, 3)))
+  LET v AS json::Json = j::JsonNull[]
+  io::print(j::stringify(v))
+  RETURN 0
+END FUNC

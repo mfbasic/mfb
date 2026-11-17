@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; the diagnostic names a condition that is not true)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/packages/alias-import-builtin-bare-case-arm-rt — `IMPORT json AS j`; `FUNC kind(v AS j::Json)` matching `CASE j::JsonNull` beside bound arms for the other five members; golden run prints `nullnum` for `kind(j::parse("null")) & kind(j::parse("1"))`
+Status: Fixed (bug-staging-58, agent B)
+Regression Test: tests/rt-behavior/packages/alias-import-builtin-bare-case-arm-rt (prints `nullnum`)
 
 Found by: bug hunt 2026-11-11 (R)
 
@@ -128,3 +128,10 @@ enum head through `qualified_builtin_type`, not through `imports.get`.
 - `src/ast/expr/mod.rs` qualified-identifier arm → `normalize_qualified_builtin_type` + `src/resolver/resolution/body.rs:resolve_identifier` — fixed by this bug.
 - `src/ast/expr/type_names.rs:normalize_qualified_type_name` (type annotations, constructor heads, bound `CASE` patterns) — same erasure of the written root; not observed to fail here because those positions are resolved as types, but it is the representation bug-1841 needs fixed too, so one fix should serve both.
 - `src/ir/verify/matching.rs:check_match_exhaustive` (`fold_match_coverage`) — downstream of the resolver; once the arm resolves, the canonical `json.JsonNull` matches the union's variant spelling, so no change expected (the plain import already passes through it).
+
+## Outcome
+
+- RED at the branch base: the program of the doc is refused with `SYMBOL_UNKNOWN_IMPORT ... Package `json` is used but not imported in this file.` at the bare `CASE j::JsonNull` arm.
+- Fix: `src/resolver/resolution/types.rs:is_imported_canonical_type` (the test `resolve_leaf` already made inline) is shared by `resolve_identifier`, so an identifier the parser rewrote to a canonical `json.JsonNull` resolves where the file imports `json` under any binding. The un-imported `json::JsonNull` stays refused (no binding maps to `json`), and under `IMPORT json AS j` alone `json::JsonNull` is refused by bug-1841's parser rule.
+- Spec: `mfb spec language modules-and-packages` (same bullet as bug-1841).
+- Existing goldens expected to move: none.

@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid project rejected by a tool; tool disagrees with the build)
 
-Status: Open
-Regression Test: (proposed) tests/cli — `mfb doc` on the two-PRIVATE-helper project below exits 0, and on the DOC-ARG project below reports `DOC_ARG_UNKNOWN` exactly as `mfb build` does
+Status: Fixed (bug-staging-58, agent B)
+Regression Test: unit tests `src/cli/doc/tests/mod.rs` (`build_source_doc_page_renames_same_named_privates_per_file`, `..._binds_a_doc_block_to_its_own_files_private`, `..._shows_the_private_shadows_public_warning`)
 Found by: bs55-agent-a while working bug-1846 (2026-11-16)
 
 `mfb spec language modules-and-packages` Visibility: a PRIVATE declaration is file-local
@@ -59,3 +59,10 @@ and render a mangled name through `crate::internal_name::display_name` wherever
 header (`DocDecl::name`, `anchor`, and `signature_line()` of a PRIVATE declaration).
 The `PRIVATE_SHADOWS_PUBLIC` warnings the pass returns should be shown as the build
 shows them.
+
+## Outcome
+
+- RED (old `mfb doc` over `/tmp` copies of the repros): two files with `PRIVATE FUNC helper` failed with `SYMBOL_DUPLICATE_TOP_LEVEL`; the DOC-ARG project documented with exit 0.
+- Fix: `src/cli/doc.rs:build_source_doc_page` runs `ast::scope_privates::scope_privates` before resolving, renders its warnings through `rules::render_pending` and fails on an error diagnostic (the hash-collision guard), as `front_end` does; `src/doc/mod.rs:from_source` shows a declaration's name, anchor and signature through `internal_name::display_text` (the anchor dedup separates two files' same-named declarations).
+- Spec: `mfb spec language documentation` (the file-scope bullet) and `mfb spec tooling doc-html` (`mfb doc` command resolution).
+- Existing goldens expected to move: none (no `mfb doc` golden exists).

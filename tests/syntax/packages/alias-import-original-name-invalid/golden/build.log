@@ -1,0 +1,94 @@
+$ mfb build -ast -ir tests/syntax/packages/alias-import-original-name-invalid
+Wrote package to tests/syntax/packages/alias-import-original-name-invalid/build/packages/zoo.mfp
+uses zoo - [Unsigned]
+   7 | TYPE Holder
+   8 |   ok AS z::Point
+   9 |   bad AS zoo::Point
+     |          ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:9 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  12 | UNION Pick
+  13 |   z::Circle
+  14 |   zoo::Point
+     |   ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:14 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  15 | END UNION
+  16 | 
+  17 | FUNC takes(p AS zoo::Point) AS zoo::Point
+     |                 ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:17 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  15 | END UNION
+  16 | 
+  17 | FUNC takes(p AS zoo::Point) AS zoo::Point
+     |                                ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:17 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  23 |     CASE z::Circle(c)
+  24 |       RETURN "c"
+  25 |     CASE zoo::Point(p)
+     |          ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:25 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  25 |     CASE zoo::Point(p)
+  26 |       RETURN "p"
+  27 |     CASE zoo::Dot
+     |          ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:27 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  32 | FUNC main() AS Integer
+  33 |   LET good = z::Point[1, 2]
+  34 |   LET a = zoo::Point[1, 2]
+     |           ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:34 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  33 |   LET good = z::Point[1, 2]
+  34 |   LET a = zoo::Point[1, 2]
+  35 |   LET b = WITH zoo::Point[1, 2] { x := 5 }
+     |                ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:35 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  34 |   LET a = zoo::Point[1, 2]
+  35 |   LET b = WITH zoo::Point[1, 2] { x := 5 }
+  36 |   LET c AS List OF zoo::Point = [good]
+     |                    ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:36 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  35 |   LET b = WITH zoo::Point[1, 2] { x := 5 }
+  36 |   LET c AS List OF zoo::Point = [good]
+  37 |   LET d = zoo::Suit.Hearts
+     |           ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:37 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  38 |   LET e AS z::Suit = z::Suit.Hearts
+  39 |   MATCH e
+  40 |     CASE zoo::Suit.Hearts
+     |          ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:40 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  43 |       io::print("o")
+  44 |   END MATCH
+  45 |   io::print(toString(zoo::double(2)))
+     |                      ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:45 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  44 |   END MATCH
+  45 |   io::print(toString(zoo::double(2)))
+  46 |   io::print(toString(zoo::Base))
+     |                      ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:46 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  45 |   io::print(toString(zoo::double(2)))
+  46 |   io::print(toString(zoo::Base))
+  47 |   io::print(toString(z::apply(zoo::double, 3)))
+     |                               ^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:47 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `zoo` is used but not imported in this file.
+  46 |   io::print(toString(zoo::Base))
+  47 |   io::print(toString(z::apply(zoo::double, 3)))
+  48 |   LET v AS json::Json = j::JsonNull[]
+     |            ^^^^
+tests/syntax/packages/alias-import-original-name-invalid/src/main.mfb:48 error[2-201-0014 SYMBOL_UNKNOWN_IMPORT]: package-qualified symbol uses an unknown import
+               Package `json` is used but not imported in this file.
+[exit 1]

@@ -960,9 +960,9 @@ fn lower_expression_unwrapped(
             // package-qualified identity (`recpkg.Colour`, binding resolved to
             // its package), which `ir::verify`'s `enums` table and the merged
             // package IR (`ir::package::qualify_package_types`) both key.
-            if let Some(enum_type) = qualified_imported_enum(target, member, context) {
+            if let Some(enum_type) = qualified_imported_enum_head(target, context) {
                 return IrValue::MemberAccess {
-                    target: Box::new(IrValue::Local(enum_type)),
+                    target: Box::new(IrValue::Local(enum_type.name().into_owned())),
                     member: member.clone(),
                     type_: member_type,
                 };

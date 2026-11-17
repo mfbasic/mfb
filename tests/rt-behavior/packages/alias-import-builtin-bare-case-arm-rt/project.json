@@ -1,0 +1,10 @@
+{
+  "name": "alias_import_builtin_bare_case_arm_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1842: under `IMPORT json AS j`, the bare payload-less arm `CASE j::JsonNull` is the same arm as `CASE json::JsonNull`: accepted, counted as covering the member, and dispatching to it at run time.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "entry": "main",
+  "targets": ["native"]
+}

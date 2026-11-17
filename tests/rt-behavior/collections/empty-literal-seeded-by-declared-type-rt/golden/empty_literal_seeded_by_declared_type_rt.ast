@@ -1,0 +1,70 @@
+{
+  "project": "empty_literal_seeded_by_declared_type_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "collections", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "firstTwo",
+      "line": 6,
+      "params": [
+      ],
+      "returnType": "List OF Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "collections.take", "arguments": [{ "kind": "list", "values": [] }, { "kind": "number", "value": "1" }] }, "line": 7 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 10,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "sorted", "type": "List OF Integer", "value": { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "list", "values": [] }] }, "line": 11 },
+      { "kind": "binding", "mutable": false, "name": "taken", "type": "List OF Integer", "value": { "kind": "call", "callee": "collections.take", "arguments": [{ "kind": "list", "values": [] }, { "kind": "number", "value": "1" }] }, "line": 12 },
+      { "kind": "binding", "mutable": false, "name": "dropped", "type": "List OF Integer", "value": { "kind": "call", "callee": "collections.drop", "arguments": [{ "kind": "list", "values": [] }, { "kind": "number", "value": "1" }] }, "line": 13 },
+      { "kind": "binding", "mutable": false, "name": "chunked", "type": "List OF List OF Integer", "value": { "kind": "call", "callee": "collections.chunks", "arguments": [{ "kind": "list", "values": [] }, { "kind": "number", "value": "2" }] }, "line": 14 },
+      { "kind": "binding", "mutable": false, "name": "windowed", "type": "List OF List OF Integer", "value": { "kind": "call", "callee": "collections.window", "arguments": [{ "kind": "list", "values": [] }, { "kind": "number", "value": "2" }] }, "line": 15 },
+      { "kind": "binding", "mutable": false, "name": "unique", "type": "List OF Integer", "value": { "kind": "call", "callee": "collections.distinct", "arguments": [{ "kind": "list", "values": [] }] }, "line": 16 },
+      { "kind": "binding", "mutable": false, "name": "members", "type": "Set OF Integer", "value": { "kind": "call", "callee": "collections.toSet", "arguments": [{ "kind": "list", "values": [] }] }, "line": 17 },
+      { "kind": "binding", "mutable": true, "name": "assigned", "type": "List OF Integer", "value": { "kind": "list", "values": [{ "kind": "number", "value": "3" }] }, "line": 18 },
+      { "kind": "assignment", "name": "assigned", "value": { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "list", "values": [] }] }, "line": 19 },
+      { "kind": "binding", "mutable": false, "name": "recovered", "type": "List OF Integer", "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 20,
+        "expression": { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "list", "values": [] }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "list", "values": [{ "kind": "number", "value": "9" }] }, "line": 21 }
+        ]
+      }, "line": 20 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "sorted" }] }] }] }, "line": 23 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "taken" }] }] }] }, "line": 24 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "dropped" }] }] }] }, "line": 25 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "chunked" }] }] }] }, "line": 26 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "windowed" }] }] }] }, "line": 27 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "unique" }] }] }] }, "line": 28 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "members" }] }] }] }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "assigned" }] }] }] }, "line": 30 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "firstTwo", "arguments": [] }] }] }] }, "line": 31 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "recovered" }] }] }] }, "line": 32 },
+      { "kind": "binding", "mutable": false, "name": "one", "type": "List OF Integer", "value": { "kind": "call", "callee": "collections.sort", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "2" }, { "kind": "number", "value": "1" }] }] }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "one" }] }] }] }, "line": 35 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 36 }
+      ]
+    }
+    ]
+  }
+  ]
+}

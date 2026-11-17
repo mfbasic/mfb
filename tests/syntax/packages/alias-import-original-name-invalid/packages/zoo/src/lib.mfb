@@ -1,0 +1,31 @@
+EXPORT TYPE Point
+  x AS Integer
+  y AS Integer
+END TYPE
+
+EXPORT TYPE Circle
+  radius AS Float
+END TYPE
+
+EXPORT TYPE Dot
+END TYPE
+
+EXPORT UNION Shape
+  Circle
+  Point
+  Dot
+END UNION
+
+EXPORT ENUM Suit
+  Clubs, Diamonds, Hearts, Spades
+END ENUM
+
+EXPORT LET Base AS Integer = 10
+
+EXPORT FUNC double(n AS Integer) AS Integer
+  RETURN n * 2
+END FUNC
+
+EXPORT FUNC apply(f AS FUNC(Integer) AS Integer, n AS Integer) AS Integer
+  RETURN f(n)
+END FUNC

@@ -80,12 +80,23 @@ fn build_source_doc_page(path: &Path) -> Result<(doc::DocPage, bool), String> {
             .and_then(|value| value.get::<String>())
             .cloned()
             .expect("validate_project_manifest requires a string `name`");
-        let ast = ast::parse_project(&name, path, &manifest)
+        let mut ast = ast::parse_project(&name, path, &manifest)
             .map_err(|_| "failed to parse project source".to_string())?;
+        // Rename file-local PRIVATE declarations to their file-unique internal names
+        // BEFORE resolving, as `mfb build` does (plan-24-C): without it two files'
+        // same-named PRIVATE FUNCs collide and a DOC header binds every `helper` in
+        // the project instead of its own file's. The page renders the names back
+        // through `internal_name::display_text` (`doc::from_source`).
+        let scope_diagnostics = crate::ast::scope_privates::scope_privates(&mut ast);
+        let scoped = !scope_diagnostics
+            .iter()
+            .any(|diagnostic| crate::rules::is_error(&diagnostic.rule));
+        crate::rules::render_pending(scope_diagnostics);
         // Rebuild the source-directory packages first, as `mfb build` does: the
         // resolver reads their `.mfp` from `build/packages/`, and a stale one
         // there fails resolution of a project that builds.
-        let valid = crate::cli::build::build_source_dependency_interfaces(path, &manifest).is_ok()
+        let valid = scoped
+            && crate::cli::build::build_source_dependency_interfaces(path, &manifest).is_ok()
             && resolver::resolve_project(path, &manifest, &ast).is_ok();
         Ok((doc::from_source(&ast), valid))
     } else {

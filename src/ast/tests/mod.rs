@@ -12,6 +12,7 @@ mod expressions_and_types;
 mod parse_errors;
 mod serialize_and_signatures;
 mod statements;
+mod written_package_root;
 
 #[test]
 fn glob_patterns_match_nested_and_root_files() {

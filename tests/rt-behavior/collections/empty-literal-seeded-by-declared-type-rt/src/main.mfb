@@ -1,0 +1,37 @@
+IMPORT io
+IMPORT collections
+
+' bug-1881: the declared type of the position seeds `T` for a call whose only
+' argument is an empty literal. Every line prints the length of the (empty) result.
+FUNC firstTwo() AS List OF Integer
+  RETURN collections::take([], 1)
+END FUNC
+
+FUNC main() AS Integer
+  LET sorted AS List OF Integer = collections::sort([])
+  LET taken AS List OF Integer = collections::take([], 1)
+  LET dropped AS List OF Integer = collections::drop([], 1)
+  LET chunked AS List OF List OF Integer = collections::chunks([], 2)
+  LET windowed AS List OF List OF Integer = collections::window([], 2)
+  LET unique AS List OF Integer = collections::distinct([])
+  LET members AS Set OF Integer = collections::toSet([])
+  MUT assigned AS List OF Integer = [3]
+  assigned = collections::sort([])
+  LET recovered AS List OF Integer = collections::sort([]) TRAP(e)
+    RECOVER [9]
+  END TRAP
+  io::print(toString(len(sorted)))
+  io::print(toString(len(taken)))
+  io::print(toString(len(dropped)))
+  io::print(toString(len(chunked)))
+  io::print(toString(len(windowed)))
+  io::print(toString(len(unique)))
+  io::print(toString(len(members)))
+  io::print(toString(len(assigned)))
+  io::print(toString(len(firstTwo())))
+  io::print(toString(len(recovered)))
+  ' The arguments still decide first: a non-empty literal is not re-typed by the seed.
+  LET one AS List OF Integer = collections::sort([2, 1])
+  io::print(toString(len(one)))
+  RETURN 0
+END FUNC

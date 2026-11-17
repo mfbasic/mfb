@@ -263,6 +263,7 @@ impl<'a> Monomorphizer<'a> {
         callee: &str,
         arguments: &[HirCallArg],
         arg_types: &[ParameterType],
+        expected: Option<&ParameterType>,
         line: usize,
     ) -> Option<String> {
         let name = &self.template_name(callee).to_string();
@@ -285,7 +286,7 @@ impl<'a> Monomorphizer<'a> {
         for (index, (template, _)) in templates.iter().enumerate() {
             let ordered = Self::arg_types_in_param_order(&template.params, arguments, arg_types);
             let types = ordered.as_deref().unwrap_or(arg_types);
-            match self.bind_template(template, types, !lone) {
+            match self.bind_template(template, types, !lone, expected) {
                 Ok(args) => applicable.push((index, args)),
                 Err(failure) => {
                     if lone {
@@ -408,11 +409,18 @@ impl<'a> Monomorphizer<'a> {
     /// overloaded name, where a template the call does not fill is not a
     /// candidate; a lone template's call leaves a missing argument to the checker,
     /// as it always has.
+    ///
+    /// `expected` is the type the call's own position carries (a typed `LET`/`MUT`
+    /// initializer, an assignment, a `RETURN`, an inline-`TRAP` `RECOVER`). The
+    /// arguments decide first (bug-989); only when they leave a parameter undecided
+    /// — an empty `[]` binds `T := Unknown` — does `expected` seed it, by binding the
+    /// template's return type against it (type-inference rule 3, bug-1881).
     fn bind_template(
         &self,
         template: &HirFunction,
         arg_types: &[ParameterType],
         complete: bool,
+        expected: Option<&ParameterType>,
     ) -> Result<Vec<ParameterType>, TemplateBindFailure> {
         if arg_types.len() > template.params.len() {
             return Err(TemplateBindFailure::TooManyArguments(arg_types.len()));
@@ -445,6 +453,21 @@ impl<'a> Monomorphizer<'a> {
         {
             return Err(TemplateBindFailure::Mismatch(views[index].1.clone()));
         }
+        // A parameter the arguments leave partly `Unknown` (an empty `[]` in a position
+        // that names `T`) is seeded. One no argument position names at all (it appears
+        // only in the return type) stays refused (bug-226), seeded or not.
+        let bound: Vec<Option<&ParameterType>> = template
+            .template_params
+            .iter()
+            .map(|param| substitutions.get(&crate::intern::Symbol::intern(param)))
+            .collect();
+        let undecided = bound.iter().all(Option::is_some)
+            && bound.iter().flatten().any(|type_| type_.has_unknown_part());
+        if undecided {
+            if let Some(seeded) = expected.and_then(|e| self.bind_seeded(template, &pairs, e)) {
+                substitutions = seeded;
+            }
+        }
         // plan-111-B: the bound arguments stay TYPES. They render once, for the
         // mangled symbol and the instantiation key — both symbols, which is a
         // sanctioned string sink — instead of being re-parsed to substitute them
@@ -463,6 +486,40 @@ impl<'a> Monomorphizer<'a> {
             .iter()
             .map(|param| substitutions[&crate::intern::Symbol::intern(param)].clone())
             .collect())
+    }
+
+    /// The bindings of `template`'s parameters when `expected` seeds them: the return
+    /// type is bound against `expected` first, then the call's arguments are bound on
+    /// top (an empty `[]` agrees with a variable the seed already fixed). `None`
+    /// unless that decides EVERY parameter — a seed that fits no better than the
+    /// arguments alone changes nothing.
+    fn bind_seeded(
+        &self,
+        template: &HirFunction,
+        pairs: &[(&ParameterType, &ParameterType)],
+        expected: &ParameterType,
+    ) -> Option<HashMap<crate::intern::Symbol, ParameterType>> {
+        if matches!(template.returns, ParameterType::Unknown) {
+            return None;
+        }
+        let mut seeded = HashMap::new();
+        bind_template_arguments(
+            &template.template_params,
+            &[(&template.returns, expected)],
+            self,
+            &mut seeded,
+        )
+        .ok()?;
+        bind_template_arguments(&template.template_params, pairs, self, &mut seeded).ok()?;
+        template
+            .template_params
+            .iter()
+            .all(|param| {
+                seeded
+                    .get(&crate::intern::Symbol::intern(param))
+                    .is_some_and(|bound| !bound.has_unknown_part())
+            })
+            .then_some(seeded)
     }
 
     /// Report why a lone template's call does not bind.

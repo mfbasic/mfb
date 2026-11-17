@@ -241,3 +241,96 @@ fn run_doc_command_writes_the_page_and_exits_one_for_an_invalid_doc_block() {
     assert_eq!(rules, vec!["DOC_PROP_INVALID_CONTEXT"]);
     assert!(out.is_file());
 }
+
+/// Write a project (`PROJECT_MANIFEST` plus the given `src/` files) into a tempdir.
+fn project_with(files: &[(&str, &str)]) -> tempfile::TempDir {
+    let dir = tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("src")).unwrap();
+    fs::write(dir.path().join("project.json"), PROJECT_MANIFEST).unwrap();
+    for (name, source) in files {
+        fs::write(dir.path().join("src").join(name), source).unwrap();
+    }
+    dir
+}
+
+/// bug-2240: two files may each declare a PRIVATE `helper`; `mfb build` renames
+/// them to file-unique names before resolving, so `mfb doc` must too — and the page
+/// names them as written, never by the internal name.
+#[test]
+fn build_source_doc_page_renames_same_named_privates_per_file() {
+    let dir = project_with(&[
+        (
+            "a.mfb",
+            "PRIVATE FUNC helper() AS Integer\n  RETURN 1\nEND FUNC\n\
+             DOC\n  FUNC helper\n  DESC the helper of a.mfb\nEND DOC\n\
+             FUNC fromA() AS Integer\n  RETURN helper()\nEND FUNC\n",
+        ),
+        (
+            "b.mfb",
+            "PRIVATE FUNC helper() AS Integer\n  RETURN 2\nEND FUNC\n\
+             DOC\n  FUNC helper\n  DESC the helper of b.mfb\nEND DOC\n\
+             FUNC main() AS Integer\n  RETURN fromA() + helper()\nEND FUNC\n",
+        ),
+    ]);
+    let (page, valid) = build_source_doc_page(dir.path()).expect("page");
+    assert!(valid, "a project that builds must document");
+    let html = doc::render_html(&page);
+    assert!(html.contains("the helper of a.mfb") && html.contains("the helper of b.mfb"));
+    assert!(
+        !html.contains("$helper"),
+        "the page must name a PRIVATE declaration as written"
+    );
+}
+
+/// bug-2240: a DOC header binds its OWN file's PRIVATE declaration, so an `ARG`
+/// naming a parameter only the other file's `helper` has is `DOC_ARG_UNKNOWN`, as
+/// in `mfb build` (bug-1846).
+#[test]
+fn build_source_doc_page_binds_a_doc_block_to_its_own_files_private() {
+    let dir = project_with(&[
+        (
+            "a.mfb",
+            "PRIVATE FUNC helper(n AS Integer) AS Integer\n  RETURN n\nEND FUNC\n\
+             DOC\n  FUNC helper\n  ARG s not a parameter of this helper\nEND DOC\n\
+             FUNC pubA(n AS Integer) AS Integer\n  RETURN helper(n)\nEND FUNC\n",
+        ),
+        (
+            "b.mfb",
+            "FUNC helper(s AS String) AS String\n  RETURN s\nEND FUNC\n\
+             FUNC main() AS Integer\n  RETURN pubA(1)\nEND FUNC\n",
+        ),
+    ]);
+    let (result, diagnostics) =
+        crate::rules::collecting_diagnostics(|| build_source_doc_page(dir.path()));
+    let (_, valid) = result.expect("page");
+    assert!(!valid);
+    assert!(
+        diagnostics
+            .iter()
+            .any(|(rule, _)| rule == "DOC_ARG_UNKNOWN"),
+        "{diagnostics:?}"
+    );
+}
+
+/// bug-2240: the shadow warning `mfb build` shows for a PRIVATE declaration that
+/// hides a PUBLIC one of the same name in its file is shown by `mfb doc` too, and a
+/// warning does not fail the document.
+#[test]
+fn build_source_doc_page_shows_the_private_shadows_public_warning() {
+    let dir = project_with(&[(
+        "main.mfb",
+        "PRIVATE FUNC helper(n AS Integer) AS Integer\n  RETURN n\nEND FUNC\n\
+         FUNC helper(s AS String) AS String\n  RETURN s\nEND FUNC\n\
+         FUNC main() AS Integer\n  RETURN helper(1)\nEND FUNC\n",
+    )]);
+    let (result, diagnostics) =
+        crate::rules::collecting_diagnostics(|| build_source_doc_page(dir.path()));
+    let (_, valid) = result.expect("page");
+    assert!(valid);
+    assert!(
+        diagnostics
+            .iter()
+            .any(|(rule, _)| rule == "PRIVATE_SHADOWS_PUBLIC"),
+        "{diagnostics:?}"
+    );
+}

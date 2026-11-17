@@ -168,11 +168,8 @@ impl Resolver<'_> {
         if type_.is_named("Unknown") || self.active_template_params.contains(name) {
             return;
         }
-        if let Some((root, _)) = name.split_once('.') {
-            // bug-632: an imported user package's type, already canonicalized to
-            // `<package>.<Name>` by the parser (`IMPORT ov AS o` / `o::A` arrives
-            // as `ov.A`). It resolves only where this file imports that package.
-            if imports.values().any(|package| package == root) && self.types.contains(type_) {
+        if name.contains('.') {
+            if self.is_imported_canonical_type(type_, imports) {
                 return;
             }
             self.resolve_package_qualified_name(file, name, line, imports);
@@ -181,6 +178,21 @@ impl Resolver<'_> {
         } else {
             self.check_type_argument_count(file, type_, name, 0, line);
         }
+    }
+
+    /// Whether `type_` is the canonical `<package>.<Name>` identity of a type this
+    /// file imports (bug-632: `IMPORT ov AS o` / `o::A` arrives as `ov.A`, and a
+    /// builtin value type under an alias as `json.JsonNull`). The parser rewrote the
+    /// author's binding to the package, so the check is whether SOME binding of this
+    /// file maps to that package. The written spelling is vetted earlier, where it
+    /// is still visible: a root that is no binding is refused by the parser
+    /// (`check_written_package_root`, bug-1841).
+    pub(super) fn is_imported_canonical_type(
+        &self,
+        type_: &ParameterType,
+        imports: &HashMap<String, String>,
+    ) -> bool {
+        roots_at_imported_package(&type_.name(), imports) && self.types.contains(type_)
     }
 
     /// A use of the project type `head` with `given` type arguments supplies
@@ -342,4 +354,12 @@ pub(super) fn peel_res(type_: &ParameterType) -> &ParameterType {
         ParameterType::Res(inner) => inner,
         other => other,
     }
+}
+
+/// Whether the dotted `name` opens with the NAME of a package some binding of the
+/// file maps to — the root of a canonical `<package>.<Name>` identity, as opposed to
+/// a binding (the key of `imports`).
+pub(super) fn roots_at_imported_package(name: &str, imports: &HashMap<String, String>) -> bool {
+    name.split_once('.')
+        .is_some_and(|(root, _)| imports.values().any(|package| package == root))
 }
