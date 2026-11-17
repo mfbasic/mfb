@@ -272,10 +272,19 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 38 (bug-staging-57, list fixed when its first agent starts, started while phase 37 was in agent B's hands):**
   MED walkers and verifiers: 1506, 1508, 1510, 1513, 1764. Agent numbers 2280-2289.
   Landed: 1506, 1508, 1510, 1513, 1764. Cause notes held; 1506 and 1508 added one AST, one HIR and one NIR visitor
-  and replaced six hand-written walkers with them. Filed: 2280.
+  and replaced six hand-written walkers with them. Filed: 2280. Gated together with phase 39.
 * **Phase 39 (bug-staging-58, list fixed when its first agent starts, started while phase 37 was gating):** MED, imports
   and inference. 1841, 1842, 1840 (written spelling versus canonical identity under `IMPORT ... AS`), 2240, 1881.
   Agent numbers 2290-2299.
+  Landed: 1841, 1842, 1840, 2240, 1881. The three import rows did not share one code site (1841 is checked in the
+  parser where the written root is still visible; 1842 and 1840 in the resolver and lowering, which now map the written
+  name to its canonical identity once). 1881: the position's declared type seeds a template parameter the arguments
+  leave Unknown (a parameter that only the return type names stays the bug-226 refusal). Filed: 2290. Gate (phases 38
+  and 39 together): artifact-gate all 0 diffs after one proven golden (`flatten-inline-rt` .ir: main reproduces the
+  old golden; only that call's types change from `List OF Unknown` to `List OF String`), test-fast with the
+  import/template/walker/trap test binaries ok, test-accept 1936 ran with the one environmental mismatch
+  (`openFileNoFollow` under the symlinked `target/`), man 1146 checked (one canvas example failed under load and passed
+  twice alone), check-generated ok.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
