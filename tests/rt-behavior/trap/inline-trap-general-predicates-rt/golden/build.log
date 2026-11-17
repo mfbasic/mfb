@@ -1,0 +1,34 @@
+$ mfb build -ast -ir tests/rt-behavior/trap/inline-trap-general-predicates-rt
+Wrote AST to tests/rt-behavior/trap/inline-trap-general-predicates-rt/inline_trap_general_predicates_rt.ast
+Wrote IR to tests/rt-behavior/trap/inline-trap-general-predicates-rt/inline_trap_general_predicates_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/trap/inline-trap-general-predicates-rt
+Wrote executable to tests/rt-behavior/trap/inline-trap-general-predicates-rt/build/inline_trap_general_predicates_rt.out
+[exit 0]
+$ tests/rt-behavior/trap/inline-trap-general-predicates-rt/build/inline_trap_general_predicates_rt.out
+isPositive Integer=TRUE
+isPositive Float=TRUE
+isPositive Fixed=TRUE
+isPositive negative=FALSE
+isNegative Integer=TRUE
+isNegative Float=TRUE
+isNegative Fixed=TRUE
+isZero Integer=TRUE
+isZero Float=TRUE
+isZero nonzero=FALSE
+isEven Integer=TRUE
+isOdd Integer=TRUE
+isOdd even=FALSE
+isEmpty String=TRUE
+isEmpty List=TRUE
+isEmpty Set=FALSE
+isEmpty Map=FALSE
+isNotEmpty String=TRUE
+isNotEmpty List=TRUE
+isNotEmpty Set=TRUE
+isNotEmpty Map=TRUE
+isNumeric digits=TRUE
+isNumeric text=FALSE
+NOT isPositive=FALSE
+even sum=6
+[exit 0]

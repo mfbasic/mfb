@@ -34,8 +34,8 @@ pub use manifest::{
 pub use overloads::{normalize_types, normalize_ws, param_types};
 pub use types::*;
 
-pub use parser::SYNTHETIC_TRAP_BINDING;
-use parser::{BlockTerminator, FileParser};
+pub use parser::is_synthetic_trap_binding;
+use parser::{synthetic_trap_binding, BlockTerminator, FileParser};
 
 #[cfg(test)]
 pub use manifest::augment_with_prelude;

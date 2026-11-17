@@ -1,0 +1,20 @@
+$ mfb build -ast -ir tests/syntax/monomorph/template-union-member-constructor-expected-valid
+Wrote AST to tests/syntax/monomorph/template-union-member-constructor-expected-valid/template_union_member_constructor_expected_valid.ast
+Wrote IR to tests/syntax/monomorph/template-union-member-constructor-expected-valid/template_union_member_constructor_expected_valid.ir
+[exit 0]
+$ mfb build tests/syntax/monomorph/template-union-member-constructor-expected-valid
+Wrote executable to tests/syntax/monomorph/template-union-member-constructor-expected-valid/build/template_union_member_constructor_expected_valid.out
+[exit 0]
+$ tests/syntax/monomorph/template-union-member-constructor-expected-valid/build/template_union_member_constructor_expected_valid.out
+circle
+rect
+rect
+circle
+some none
+some none
+some none
+some some 1
+circle
+tree 3
+inner 5
+[exit 0]

@@ -180,6 +180,10 @@ For a call to a template function: [[src/monomorph/lower/instantiate.rs:instanti
    (`TYPE_INSTANTIATION_BUDGET_EXCEEDED` once exhausted) and reject expansion past
    the 256-frame depth limit (`TYPE_INSTANTIATION_TOO_DEEP`), then lower the body
    under the substitution and cache it.
+   Lowering a function lowers its parameter defaults too, each in an empty scope with
+   the parameter's concrete type as the expected type (bug-1514), so a template call
+   in a default is instantiated before the post-monomorph resolve sees it.
+   [[src/monomorph/lower/instantiate.rs:lower_function_inner]]
 
 ### Types — `instantiate_type`
 
@@ -193,7 +197,22 @@ field types against the constructor argument types by the template binding rule:
 each argument against the field it fills — the field it names (a by-field
 constructor, written in any order: `Duo[second := "x", first := 7]` is a
 `Duo OF (Integer, String)`) or, positionally, the field at its index.
-[[src/monomorph/helpers.rs:constructor_arg_field_type]]
+[[src/monomorph/helpers.rs:constructor_arg_field_type]] The expected type names the
+instantiation when it is an instantiation of the constructor's own template or of a
+template UNION that carries exactly one instantiation of it — `Some[Circle[1.0]]` under
+`Opt OF Shape` is `Some OF Shape`, the instantiation a `CASE Some(s)` over that union
+binds — so its arguments are lowered against the instantiated fields (`Circle[1.0]` is
+wrapped into `Shape` like any record field, bug-1563); a union carrying the template
+more than once, or not at all, leaves the arguments to decide.
+[[src/monomorph/lower/types.rs:expected_constructor_instantiation]] Each argument type reaches
+the binder through `template_view`, as a call's actuals do, so a field that is
+itself a template instantiation over the record's parameter (`kid AS Wrap OF T`,
+`kids AS List OF Wrap OF T`) binds `T` from an argument already lowered to its
+mangled nominal (`Node[w]` with `w AS Wrap OF Integer`, bug-1561). A constructor
+whose parameters no argument binds is `TYPE_CALL_ARGUMENT_MISMATCH` at the
+constructor (`Constructor `Box` cannot infer template argument(s) `T` from its
+arguments`), the rule an uninferrable template call reports, never an unknown type
+for the declared template.
 
 ### Where an instantiation is emitted
 
@@ -284,12 +303,12 @@ when a type cannot be determined locally.
 |------------|---------------|
 | string / number / boolean literal | `String` / `Integer` or `Float` (by `.`) / `Boolean` |
 | `NOTHING` | `Nothing` |
-| identifier | `context.locals`, then a concrete function's signature type, then the globals |
+| identifier | `context.locals`, then a concrete function's signature type, then the globals (every top-level `LET`/`MUT`: its declared type, or an unannotated one's initializer type, settled to a fixpoint before lowering so a global that names another untyped global still types, bug-1972) [[src/monomorph/lower/types.rs:infer_unannotated_global_types]] |
 | constructor | `Error`, or a known record name (a user `Ok` is an ordinary record, bug-945) |
 | list literal | `List OF <first element>` else `List OF Unknown` |
 | map literal | `Map OF <key> TO <value>` |
 | member access | an enum member (`Color.Blue`, or an imported package's `pkg::Suit.Clubs`) is its enum type; otherwise the record field's declared type |
-| call | the concrete callee's declared return type; for an imported package's function — `binding.name`, or the `binding.name$Types` member overload resolution selected — its export's package-qualified return type (`imported_call_return_type`, bug-1039), so `ident(pA::make())` binds `T = pA.Thing` and an untyped `LET m = pA::make()` records `pA.Thing` |
+| call | a call through a binding of function type (a local, a parameter, or a top-level `LET` — a binding shadows a function of its name) is the `R` of its `FUNC(...) AS R`, so `LAMBDA(x AS Float) -> k(x)` is `FUNC(Float) AS Float` and `[f(1)]` is `List OF String` (bug-1767, bug-1972) [[src/monomorph/lower/types.rs:func_value_result]]; otherwise the concrete callee's declared return type; for an imported package's function — `binding.name`, or the `binding.name$Types` member overload resolution selected — its export's package-qualified return type (`imported_call_return_type`, bug-1039), so `ident(pA::make())` binds `T = pA.Thing` and an untyped `LET m = pA::make()` records `pA.Thing` |
 | lambda | `FUNC(params) AS <body type>`; assignment-bodied → `AS Nothing` |
 | binary | `Boolean` for comparisons/logicals, `String` for `&`, else numeric promotion |
 | unary | `Boolean` for `NOT`, else the operand type |
@@ -477,12 +496,12 @@ through `lower_expression`'s `expected_type` parameter and set at these sites:
 | `LET … AS T = …`, top-level `LET`/`MUT … AS T` | the declared type `T` (template parameters substituted, inside `FUNC(...)` types too) [[src/monomorph/helpers.rs:substitute_type_params]] |
 | assignment `x = …` | the target local's type |
 | `h.state = …` | the handle's `STATE` type |
-| `RETURN <call>` / `RETURN <name>` | the enclosing function's return type (only when the operand is a call or a bare name) |
-| call argument slot | the selected parameter's declared type — **only when the argument is a call or a bare name** [[src/monomorph/helpers.rs:arg_slot_expected]] |
+| `RETURN <call>` / `RETURN <name>` / `RETURN <constructor>` | the enclosing function's return type (only when the operand is a call, a bare name or a constructor) |
+| call argument slot | the selected parameter's declared type — **only when the argument is a call, a bare name or a constructor** [[src/monomorph/helpers.rs:arg_slot_expected]] |
 | list / set literal element | the `List OF` / `Set OF` element of the surrounding expected type |
-| map literal key / value | the literal's spelled key / value type — only for a call or bare-name operand |
+| map literal key / value | the literal's spelled key / value type — only for a call, bare-name or constructor operand |
 | typed constructor field | the field's declared type |
-| `WITH` update field | the updated field's declared type — only for a call or bare-name operand |
+| `WITH` update field | the updated field's declared type — only for a call, bare-name or constructor operand |
 | inline `<expr> TRAP(e) … END TRAP` | the trap's own expected type, unchanged, for the guarded expression; and the same type for the handler's `RECOVER` value (an inline `TRAP` has the type of the expression it guards) [[src/monomorph/lower/body.rs:lower_expression]] |
 
 The argument-slot expectation is supplied only when the callee names **exactly
@@ -490,7 +509,7 @@ one** user function (`single_signature_params` returns `None` for an overloaded,
 package, or unknown callee, and a callee that is a local binding supplies none),
 because that is the only place a return-type set nested as an argument, or an
 overloaded function passed as a callback, can resolve.
-[[src/monomorph/lower/resolve.rs:single_signature_params]] Literals always keep their own
+[[src/monomorph/lower/resolve.rs:single_signature_params]] Literals (a constructor is not one: it consults the expected type to pick its template instantiation) always keep their own
 inferred typing, never an expected type, in the argument-slot, return, map-entry
 and `WITH` positions. [[src/monomorph/helpers.rs:consults_expected]] A callback
 passed to an overloaded, package or built-in callee therefore has no expected

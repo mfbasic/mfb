@@ -1,0 +1,70 @@
+IMPORT io
+
+' An inline `TRAP` on a call through a top-level FUNC-valued binding (LET and MUT),
+' in every position the inline trap is legal: a LET binding, a MUT binding, a plain
+' assignment and a bare-expression statement, with a callee that succeeds and one
+' whose error reaches the handler and is RECOVERed.
+
+LET inc AS FUNC(Integer) AS Integer = LAMBDA(n AS Integer) -> n + 1
+LET failing AS FUNC(Integer) AS Integer = LAMBDA(n AS Integer) -> toInteger("x") + n
+MUT swap AS FUNC(Integer) AS Integer = LAMBDA(n AS Integer) -> n * 10
+MUT counter AS Integer = 0
+MUT runaway AS FUNC(Integer) AS Integer = LAMBDA(n AS Integer) -> n
+LET effect AS FUNC(Integer) AS Nothing = LAMBDA(n AS Integer) -> bump(n)
+
+FUNC bump(n AS Integer) AS Nothing
+  counter = counter + n
+END FUNC
+
+FUNC main AS Integer
+  ' LET binding, success
+  LET a = inc(0) TRAP(e)
+    RECOVER -1
+  END TRAP
+  io::print("let ok=" & toString(a))
+
+  ' LET binding, the callee fails and the handler RECOVERs
+  LET b = failing(5) TRAP(e)
+    RECOVER -2
+  END TRAP
+  io::print("let recovered=" & toString(b))
+
+  ' MUT binding on a MUT global
+  MUT c = swap(4) TRAP(e)
+    RECOVER -3
+  END TRAP
+  io::print("mut=" & toString(c))
+
+  ' plain assignment
+  c = swap(5) TRAP(e)
+    RECOVER -4
+  END TRAP
+  io::print("assign=" & toString(c))
+
+  ' reassign the MUT global, then call it again under a TRAP
+  swap = LAMBDA(n AS Integer) -> n + 100
+  c = swap(6) TRAP(e)
+    RECOVER -5
+  END TRAP
+  io::print("reassigned=" & toString(c))
+
+  ' the handler sees the error, bare handler form too
+  c = failing(1) TRAP
+    RECOVER -6
+  END TRAP
+  io::print("bare recovered=" & toString(c))
+
+  ' bare-expression statement of a Nothing-returning global function value
+  effect(7) TRAP(e)
+    RECOVER
+  END TRAP
+  io::print("effect=" & toString(counter))
+
+  ' a recursive global: the stack overflow is an ordinary error and reaches the handler
+  runaway = LAMBDA(n AS Integer) -> runaway(n + 1)
+  LET r = runaway(0) TRAP(e)
+    RECOVER -7
+  END TRAP
+  io::print("recursive=" & toString(r))
+  RETURN 0
+END FUNC

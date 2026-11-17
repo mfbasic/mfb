@@ -1,0 +1,18 @@
+$ mfb build -ast -ir tests/rt-behavior/trap/nested-bare-trap-propagate-rt
+Wrote AST to tests/rt-behavior/trap/nested-bare-trap-propagate-rt/nested_bare_trap_propagate_rt.ast
+Wrote IR to tests/rt-behavior/trap/nested-bare-trap-propagate-rt/nested_bare_trap_propagate_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/trap/nested-bare-trap-propagate-rt
+Wrote executable to tests/rt-behavior/trap/nested-bare-trap-propagate-rt/build/nested_bare_trap_propagate_rt.out
+[exit 0]
+$ tests/rt-behavior/trap/nested-bare-trap-propagate-rt/build/nested_bare_trap_propagate_rt.out
+inline-in-inline   raised 3
+inline-in-inline   value -1
+inline-in-function raised 3
+inline-in-function value -1
+bare-named-bare    raised 3
+bare-named-bare    value -1
+statements         raised 3
+statements         value -1
+inner-recovers     value 11
+[exit 0]

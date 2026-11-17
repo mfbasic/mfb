@@ -1,0 +1,40 @@
+IMPORT io
+
+' An inline `TRAP(e)` handler whose only read of `e` is in a MATCH `CASE` value. The
+' handler's error binding is bound whenever any expression of the handler reads it, and
+' a CASE value (a single value, or one of several in a `OneOf` arm) is such a read.
+' 77050003 is the code `toInteger("zz")` raises. The value is a COMPUTED one (`0 + e.code`): a
+' bare `CASE e.code` is a separate defect (a record-field CASE value is lowered as an enum
+' member, bug-1513).
+
+FUNC main() AS Nothing
+  ' a computed CASE value
+  LET v = toInteger("zz") TRAP(e)
+    MATCH 77050003
+      CASE 0 + e.code : io::print("computed value matched")
+      CASE ELSE : io::print("computed value did not match")
+    END MATCH
+    RECOVER 0
+  END TRAP
+  io::print(toString(v))
+
+  ' one value of a multi-value CASE
+  LET w = toInteger("zz") TRAP(e)
+    MATCH 77050003
+      CASE 1, 0 + e.code : io::print("one-of value matched")
+      CASE ELSE : io::print("one-of value did not match")
+    END MATCH
+    RECOVER 1
+  END TRAP
+  io::print(toString(w))
+
+  ' the read is the only one, and the value must not match: the else arm runs
+  LET x = toInteger("zz") TRAP(e)
+    MATCH 5
+      CASE 0 + e.code : io::print("wrong arm")
+      CASE ELSE : io::print("else arm")
+    END MATCH
+    RECOVER 2
+  END TRAP
+  io::print(toString(x))
+END FUNC

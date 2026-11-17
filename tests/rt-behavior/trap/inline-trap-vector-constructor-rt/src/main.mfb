@@ -1,0 +1,76 @@
+IMPORT io
+IMPORT vector
+
+' A `vector::*` record constructor as the value of an inline `TRAP`. The constructor
+' is carried register-native (one register per lane) until a boundary needs the
+' record block; the trapped value's delivery into the `Result` is such a boundary.
+' The constructor cannot fail, so each handler is dead (the advisory
+' TYPE_INLINE_TRAP_DEAD_HANDLER at build time) and each binding holds the vector
+' that was built; every line prints the VALUES, not merely that the build finished.
+
+FUNC fl(x AS Float) AS Float
+  RETURN x + 0.0
+END FUNC
+
+FUNC fx(x AS Integer) AS Fixed
+  RETURN toFixed(x)
+END FUNC
+
+FUNC fi(x AS Integer) AS Integer
+  RETURN x + 0
+END FUNC
+
+FUNC main AS Integer
+  LET z = fl(1.5)
+  LET w = fl(2.25)
+  LET d = fx(3)
+  LET k = fi(4)
+
+  LET a = vector::Float2[z, w] TRAP(e)
+    RECOVER vector::zeroFloat2
+  END TRAP
+  io::print("Float2 vars  " & toString(a.x) & " " & toString(a.y))
+
+  LET b = vector::Float2[1.0, 2.0] TRAP(e)
+    RECOVER vector::zeroFloat2
+  END TRAP
+  io::print("Float2 lits  " & toString(b.x) & " " & toString(b.y))
+
+  LET c = vector::Float3[z, w, z] TRAP(e)
+    RECOVER vector::zeroFloat3
+  END TRAP
+  io::print("Float3 vars  " & toString(c.x) & " " & toString(c.y) & " " & toString(c.z))
+
+  LET f = vector::Fixed2[d, d] TRAP(e)
+    RECOVER vector::zeroFixed2
+  END TRAP
+  io::print("Fixed2 vars  " & toString(f.x) & " " & toString(f.y))
+
+  LET g = vector::Integer2[k, k] TRAP(e)
+    RECOVER vector::zeroInteger2
+  END TRAP
+  io::print("Integer2     " & toString(g.x) & " " & toString(g.y))
+
+  ' Assignment position.
+  MUT y = vector::zeroFloat2
+  y = vector::Float2[z, w] TRAP(e)
+    RECOVER y
+  END TRAP
+  io::print("assigned     " & toString(y.x) & " " & toString(y.y))
+
+  ' A FOR EACH self-update.
+  MUT acc = vector::zeroFloat2
+  FOR EACH item IN [1.0, 2.0, 3.0]
+    acc = vector::Float2[acc.x + item, acc.y + item * 2.0] TRAP(e)
+      RECOVER acc
+    END TRAP
+  NEXT
+  io::print("loop         " & toString(acc.x) & " " & toString(acc.y))
+
+  ' The vector is an operand inside the trapped expression, not its root.
+  LET s = vector::scale(vector::Float2[z, w], vector::Float2[w, z]) TRAP(e)
+    RECOVER vector::zeroFloat2
+  END TRAP
+  io::print("scaled       " & toString(s.x) & " " & toString(s.y))
+  RETURN 0
+END FUNC

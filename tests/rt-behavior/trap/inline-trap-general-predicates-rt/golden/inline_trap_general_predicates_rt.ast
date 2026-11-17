@@ -1,0 +1,381 @@
+{
+  "project": "inline_trap_general_predicates_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "fi",
+      "line": 10,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 10 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "0" } }, "line": 11 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "ff",
+      "line": 14,
+      "params": [
+      { "name": "x", "type": "Float", "default": null, "line": 14 }
+      ],
+      "returnType": "Float",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "0.0" } }, "line": 15 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "fx",
+      "line": 18,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 18 }
+      ],
+      "returnType": "Fixed",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "toFixed", "arguments": [{ "kind": "identifier", "value": "x" }] }, "line": 19 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "fs",
+      "line": 22,
+      "params": [
+      { "name": "x", "type": "String", "default": null, "line": 22 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "string", "value": "" } }, "line": 23 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "show",
+      "line": 26,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 26 },
+      { "name": "value", "type": "Boolean", "default": null, "line": 26 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": "=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "value" }] } }] }, "line": 27 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 30,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "k", "type": null, "value": { "kind": "call", "callee": "fi", "arguments": [{ "kind": "number", "value": "3" }] }, "line": 31 },
+      { "kind": "binding", "mutable": false, "name": "n", "type": null, "value": { "kind": "call", "callee": "fi", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "4" } }] }, "line": 32 },
+      { "kind": "binding", "mutable": false, "name": "z", "type": null, "value": { "kind": "call", "callee": "fi", "arguments": [{ "kind": "number", "value": "0" }] }, "line": 33 },
+      { "kind": "binding", "mutable": false, "name": "f", "type": null, "value": { "kind": "call", "callee": "ff", "arguments": [{ "kind": "number", "value": "2.5" }] }, "line": 34 },
+      { "kind": "binding", "mutable": false, "name": "fneg", "type": null, "value": { "kind": "call", "callee": "ff", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "2.5" } }] }, "line": 35 },
+      { "kind": "binding", "mutable": false, "name": "fzero", "type": null, "value": { "kind": "call", "callee": "ff", "arguments": [{ "kind": "number", "value": "0.0" }] }, "line": 36 },
+      { "kind": "binding", "mutable": false, "name": "d", "type": null, "value": { "kind": "call", "callee": "fx", "arguments": [{ "kind": "number", "value": "7" }] }, "line": 37 },
+      { "kind": "binding", "mutable": false, "name": "dneg", "type": null, "value": { "kind": "call", "callee": "fx", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "7" } }] }, "line": 38 },
+      { "kind": "binding", "mutable": false, "name": "s", "type": null, "value": { "kind": "call", "callee": "fs", "arguments": [{ "kind": "string", "value": "12" }] }, "line": 39 },
+      { "kind": "binding", "mutable": false, "name": "blank", "type": null, "value": { "kind": "call", "callee": "fs", "arguments": [{ "kind": "string", "value": "" }] }, "line": 40 },
+      { "kind": "binding", "mutable": false, "name": "text", "type": null, "value": { "kind": "call", "callee": "fs", "arguments": [{ "kind": "string", "value": "ab" }] }, "line": 41 },
+      { "kind": "binding", "mutable": false, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [{ "kind": "identifier", "value": "k" }] }, "line": 42 },
+      { "kind": "binding", "mutable": false, "name": "none", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 43 },
+      { "kind": "binding", "mutable": false, "name": "unique", "type": "Set OF Integer", "value": { "kind": "set", "elementType": "Integer", "values": [{ "kind": "identifier", "value": "k" }] }, "line": 44 },
+      { "kind": "binding", "mutable": false, "name": "table", "type": "Map OF String TO Integer", "value": { "kind": "map", "keyType": "String", "valueType": "Integer", "entries": [{ "key": { "kind": "string", "value": "a" }, "value": { "kind": "number", "value": "1" } }] }, "line": 45 },
+      { "kind": "binding", "mutable": false, "name": "p1", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 47,
+        "expression": { "kind": "call", "callee": "isPositive", "arguments": [{ "kind": "identifier", "value": "k" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 48 }
+        ]
+      }, "line": 47 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isPositive Integer" }, { "kind": "identifier", "value": "p1" }] }, "line": 50 },
+      { "kind": "binding", "mutable": false, "name": "p2", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 51,
+        "expression": { "kind": "call", "callee": "isPositive", "arguments": [{ "kind": "identifier", "value": "f" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 52 }
+        ]
+      }, "line": 51 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isPositive Float" }, { "kind": "identifier", "value": "p2" }] }, "line": 54 },
+      { "kind": "binding", "mutable": false, "name": "p3", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 55,
+        "expression": { "kind": "call", "callee": "isPositive", "arguments": [{ "kind": "identifier", "value": "d" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 56 }
+        ]
+      }, "line": 55 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isPositive Fixed" }, { "kind": "identifier", "value": "p3" }] }, "line": 58 },
+      { "kind": "binding", "mutable": false, "name": "p4", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 59,
+        "expression": { "kind": "call", "callee": "isPositive", "arguments": [{ "kind": "identifier", "value": "n" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": true }, "line": 60 }
+        ]
+      }, "line": 59 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isPositive negative" }, { "kind": "identifier", "value": "p4" }] }, "line": 62 },
+      { "kind": "binding", "mutable": false, "name": "n1", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 64,
+        "expression": { "kind": "call", "callee": "isNegative", "arguments": [{ "kind": "identifier", "value": "n" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 65 }
+        ]
+      }, "line": 64 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isNegative Integer" }, { "kind": "identifier", "value": "n1" }] }, "line": 67 },
+      { "kind": "binding", "mutable": false, "name": "n2", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 68,
+        "expression": { "kind": "call", "callee": "isNegative", "arguments": [{ "kind": "identifier", "value": "fneg" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 69 }
+        ]
+      }, "line": 68 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isNegative Float" }, { "kind": "identifier", "value": "n2" }] }, "line": 71 },
+      { "kind": "binding", "mutable": false, "name": "n3", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 72,
+        "expression": { "kind": "call", "callee": "isNegative", "arguments": [{ "kind": "identifier", "value": "dneg" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 73 }
+        ]
+      }, "line": 72 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isNegative Fixed" }, { "kind": "identifier", "value": "n3" }] }, "line": 75 },
+      { "kind": "binding", "mutable": false, "name": "z1", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 77,
+        "expression": { "kind": "call", "callee": "isZero", "arguments": [{ "kind": "identifier", "value": "z" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 78 }
+        ]
+      }, "line": 77 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isZero Integer" }, { "kind": "identifier", "value": "z1" }] }, "line": 80 },
+      { "kind": "binding", "mutable": false, "name": "z2", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 81,
+        "expression": { "kind": "call", "callee": "isZero", "arguments": [{ "kind": "identifier", "value": "fzero" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 82 }
+        ]
+      }, "line": 81 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isZero Float" }, { "kind": "identifier", "value": "z2" }] }, "line": 84 },
+      { "kind": "binding", "mutable": false, "name": "z3", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 85,
+        "expression": { "kind": "call", "callee": "isZero", "arguments": [{ "kind": "identifier", "value": "k" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": true }, "line": 86 }
+        ]
+      }, "line": 85 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isZero nonzero" }, { "kind": "identifier", "value": "z3" }] }, "line": 88 },
+      { "kind": "binding", "mutable": false, "name": "e1", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 90,
+        "expression": { "kind": "call", "callee": "isEven", "arguments": [{ "kind": "identifier", "value": "n" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 91 }
+        ]
+      }, "line": 90 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isEven Integer" }, { "kind": "identifier", "value": "e1" }] }, "line": 93 },
+      { "kind": "binding", "mutable": false, "name": "o1", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 94,
+        "expression": { "kind": "call", "callee": "isOdd", "arguments": [{ "kind": "identifier", "value": "k" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 95 }
+        ]
+      }, "line": 94 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isOdd Integer" }, { "kind": "identifier", "value": "o1" }] }, "line": 97 },
+      { "kind": "binding", "mutable": false, "name": "o2", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 98,
+        "expression": { "kind": "call", "callee": "isOdd", "arguments": [{ "kind": "identifier", "value": "n" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": true }, "line": 99 }
+        ]
+      }, "line": 98 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isOdd even" }, { "kind": "identifier", "value": "o2" }] }, "line": 101 },
+      { "kind": "binding", "mutable": false, "name": "m1", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 103,
+        "expression": { "kind": "call", "callee": "isEmpty", "arguments": [{ "kind": "identifier", "value": "blank" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 104 }
+        ]
+      }, "line": 103 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isEmpty String" }, { "kind": "identifier", "value": "m1" }] }, "line": 106 },
+      { "kind": "binding", "mutable": false, "name": "m2", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 107,
+        "expression": { "kind": "call", "callee": "isEmpty", "arguments": [{ "kind": "identifier", "value": "none" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 108 }
+        ]
+      }, "line": 107 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isEmpty List" }, { "kind": "identifier", "value": "m2" }] }, "line": 110 },
+      { "kind": "binding", "mutable": false, "name": "m3", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 111,
+        "expression": { "kind": "call", "callee": "isEmpty", "arguments": [{ "kind": "identifier", "value": "unique" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": true }, "line": 112 }
+        ]
+      }, "line": 111 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isEmpty Set" }, { "kind": "identifier", "value": "m3" }] }, "line": 114 },
+      { "kind": "binding", "mutable": false, "name": "m4", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 115,
+        "expression": { "kind": "call", "callee": "isEmpty", "arguments": [{ "kind": "identifier", "value": "table" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": true }, "line": 116 }
+        ]
+      }, "line": 115 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isEmpty Map" }, { "kind": "identifier", "value": "m4" }] }, "line": 118 },
+      { "kind": "binding", "mutable": false, "name": "q1", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 120,
+        "expression": { "kind": "call", "callee": "isNotEmpty", "arguments": [{ "kind": "identifier", "value": "text" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 121 }
+        ]
+      }, "line": 120 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isNotEmpty String" }, { "kind": "identifier", "value": "q1" }] }, "line": 123 },
+      { "kind": "binding", "mutable": false, "name": "q2", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 124,
+        "expression": { "kind": "call", "callee": "isNotEmpty", "arguments": [{ "kind": "identifier", "value": "xs" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 125 }
+        ]
+      }, "line": 124 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isNotEmpty List" }, { "kind": "identifier", "value": "q2" }] }, "line": 127 },
+      { "kind": "binding", "mutable": false, "name": "q3", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 128,
+        "expression": { "kind": "call", "callee": "isNotEmpty", "arguments": [{ "kind": "identifier", "value": "unique" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 129 }
+        ]
+      }, "line": 128 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isNotEmpty Set" }, { "kind": "identifier", "value": "q3" }] }, "line": 131 },
+      { "kind": "binding", "mutable": false, "name": "q4", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 132,
+        "expression": { "kind": "call", "callee": "isNotEmpty", "arguments": [{ "kind": "identifier", "value": "table" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 133 }
+        ]
+      }, "line": 132 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isNotEmpty Map" }, { "kind": "identifier", "value": "q4" }] }, "line": 135 },
+      { "kind": "binding", "mutable": false, "name": "u1", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 137,
+        "expression": { "kind": "call", "callee": "isNumeric", "arguments": [{ "kind": "identifier", "value": "s" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 138 }
+        ]
+      }, "line": 137 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isNumeric digits" }, { "kind": "identifier", "value": "u1" }] }, "line": 140 },
+      { "kind": "binding", "mutable": false, "name": "u2", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 141,
+        "expression": { "kind": "call", "callee": "isNumeric", "arguments": [{ "kind": "identifier", "value": "text" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": true }, "line": 142 }
+        ]
+      }, "line": 141 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "isNumeric text" }, { "kind": "identifier", "value": "u2" }] }, "line": 144 },
+      { "kind": "binding", "mutable": false, "name": "nested", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 148,
+        "expression": { "kind": "unary", "operator": "NOT", "operand": { "kind": "call", "callee": "isPositive", "arguments": [{ "kind": "identifier", "value": "k" }] } },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "boolean", "value": true }, "line": 149 }
+        ]
+      }, "line": 148 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "NOT isPositive" }, { "kind": "identifier", "value": "nested" }] }, "line": 151 },
+      { "kind": "binding", "mutable": true, "name": "acc", "type": null, "value": { "kind": "number", "value": "0" }, "line": 152 },
+      {
+        "kind": "forEach",
+        "name": "item",
+        "iterable": { "kind": "list", "values": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }, { "kind": "number", "value": "4" }] },
+        "line": 153,
+        "body": [
+        { "kind": "binding", "mutable": false, "name": "even", "type": null, "value": {
+          "kind": "trapped",
+          "binding": "e",
+          "line": 154,
+          "expression": { "kind": "call", "callee": "isEven", "arguments": [{ "kind": "identifier", "value": "item" }] },
+          "handler": [
+          { "kind": "recover", "value": { "kind": "boolean", "value": false }, "line": 155 }
+          ]
+        }, "line": 154 },
+        {
+          "kind": "if",
+          "condition": { "kind": "identifier", "value": "even" },
+          "line": 157,
+          "then": [
+          { "kind": "assignment", "name": "acc", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "acc" }, "right": { "kind": "identifier", "value": "item" } }, "line": 157 }
+          ],
+          "else": [
+          ]
+        }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "even sum=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "acc" }] } }] }, "line": 159 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 160 }
+      ]
+    }
+    ]
+  }
+  ]
+}

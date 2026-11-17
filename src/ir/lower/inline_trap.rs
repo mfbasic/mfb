@@ -76,7 +76,17 @@ fn ops_read_local(ops: &[IrOp], name: &str) -> bool {
         IrOp::Match { value, cases, .. } => {
             value_reads(value, name)
                 || cases.iter().any(|case| {
-                    case.guard.as_ref().is_some_and(|g| value_reads(g, name))
+                    // A `CASE` value is evaluated, so it reads exactly as a guard does
+                    // (`CASE 0 + e.code`, `CASE 1, e.code`).
+                    let pattern_reads = match &case.pattern {
+                        IrMatchPattern::Else => false,
+                        IrMatchPattern::Value(v) => value_reads(v, name),
+                        IrMatchPattern::OneOf(values) => {
+                            values.iter().any(|v| value_reads(v, name))
+                        }
+                    };
+                    pattern_reads
+                        || case.guard.as_ref().is_some_and(|g| value_reads(g, name))
                         || ops_read_local(&case.body, name)
                 })
         }

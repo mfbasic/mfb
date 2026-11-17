@@ -260,8 +260,22 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   skipped: 1761 awaits the templates-vs-threads ruling, 1507 asks whether computed CASE values are legal). A (inline
   TRAP lowering): 1565 + 1721 (one rule: the raw call path mirrors `lower_call`), 1722, 1967, 1517. B (monomorph
   typing): 1767 + 1972 (one fix), 1561, 1563, 1514. Agent numbers: A 2260-2269, B 2270-2279.
+  Landed: 1565, 1721, 1722, 1967, 1517, 1767, 1972, 1561 (partly: the member-of-a-union case is bug-2270), 1563, 1514.
+  Cause notes held. 1967 names a bare handler `#err` plus the number of bare handlers around it (a first rule that
+  counted named ones too moved an existing golden for no collision; narrowed on review). 1561 reports an
+  uninferrable constructor as `TYPE_CALL_ARGUMENT_MISMATCH`, and 1563 lets a template constructor take the expected
+  type at an argument, `RETURN`, map and `WITH` position (spec expected-type table updated): both are recorded in the
+  docs as defaults for the owner to confirm. Gate: artifact-gate all 0 diffs (1887 tests), test-fast with the
+  trap/monomorph/template/codegen/vector test binaries ok, test-accept 1925 ran with the one mismatch environmental
+  (`openFileNoFollow` refuses the symlinked `target/` of a staging worktree; passes with a real `target/`), man 1146
+  passed, check-generated ok. Filed: 2260, 2270.
 * **Phase 38 (bug-staging-57, list fixed when its first agent starts, started while phase 37 was in agent B's hands):**
-  MED walkers and verifiers. A: 1506, 1508, 1510, 1513, 1764. B: not started. Agent numbers: A 2280-2289.
+  MED walkers and verifiers: 1506, 1508, 1510, 1513, 1764. Agent numbers 2280-2289.
+  Landed: 1506, 1508, 1510, 1513, 1764. Cause notes held; 1506 and 1508 added one AST, one HIR and one NIR visitor
+  and replaced six hand-written walkers with them. Filed: 2280.
+* **Phase 39 (bug-staging-58, list fixed when its first agent starts, started while phase 37 was gating):** MED, imports
+  and inference. 1841, 1842, 1840 (written spelling versus canonical identity under `IMPORT ... AS`), 2240, 1881.
+  Agent numbers 2290-2299.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
@@ -415,12 +429,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1514   | MED      | a generic function called in a parameter default is rejected with "Callable `firstOf` is not a top-level function": `monomorph/lower/instantiate.rs:lower_function_inner` never lowers `param.default` |
-| [ ]  | 1561   | MED      | a bare constructor of a template record whose field is a nested instantiation (`kid AS Wrap OF T`, `List OF Tree OF T`) cannot bind `T` and is misreported as `SYMBOL_UNKNOWN_TYPE` |
-| [ ]  | 1563   | MED      | a template-union member constructor under an expected template union (`LET g AS Opt OF Shape = Some[Circle[1.0]]`) infers `Some OF Circle` instead of the union's instantiation and is rejected |
+| [ ]  | 2270   | MED      | a template parameter cannot be bound through a MEMBER of a template union: `d(Some[1])` for `FUNC d OF T(o AS Opt OF T)` and `Cell[Some[1]]` for a field `slot AS Opt OF T` are rejected without an annotation (binder `unify_at` UserOf arm; owner question on the bug-1022 rule) |
 | [ ]  | 1727   | MED      | compile time is about quartic in nested generic instantiation depth: `type_reaches_cycle`/`type_participates_in_cycle` and `flatness_walk` clone and hash deep `List OF List OF …` trees per query (depth 100: 5.8 s, 200: 78 s) |
 | [ ]  | 1761   | MED      | a thread entry declared `AS Nothing` (`ThreadWorker OF Msg TO Nothing`) is rejected by `thread::start`/`waitFor` with a `TYPE_CALL_ARGUMENT_MISMATCH` whose printed signature matches (`unify.rs` refuses `Nothing` at the result slots; owner decision: templates spec vs threads spec) |
-| [ ]  | 1767   | MED      | a lambda whose body calls a FUNC-typed value (`LAMBDA(x AS Float) -> k(x)`) has no inferable type, so `collections::sortBy` and user templates with a return-type parameter reject it ("cannot infer template argument(s) U"); `transform` accepts it |
 | [ ]  | 1881   | MED      | `LET s AS List OF Integer = collections::sort([])` (and `take/drop/chunks/window/distinct/toSet`, MUT, `RETURN`, RECOVER) fails to build although type-inference rule 3 says the declared type seeds `T`: `Body::Mfb` members instantiate from unseeded arguments (bug-989) |
 | [ ]  | 1882   | MED      | a bare `[]` at a parameter-overloaded builtin (`math::abs/sqrt/…/clamp/max/min/pow`, `collections::sum`, `append`'s item-vs-list forms) matches every overload, is never `TYPE_OVERLOAD_AMBIGUOUS`, and dies with an unlocated native error; user overload sets get a mislabeled `TYPE_OVERLOAD_NO_MATCH` |
 | [ ]  | 1460   | LOW      | a template's `AS RES T` return gets `TYPE_RES_REQUIRES_RESOURCE` once per instantiation, naming each concrete type, never `T` |
@@ -453,21 +464,16 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1517   | MED      | an inline TRAP handler that reads `e` only in a CASE value has its binding removed as unused, and the build fails unlocated with "NIR local reference 'e' does not resolve" (`ir/lower/inline_trap.rs:ops_read_local` skips patterns) |
-| [ ]  | 1721   | MED      | every `general` predicate (`isPositive`/`isNegative`/`isZero`/`isEven`/`isOdd`/`isEmpty`/`isNotEmpty`/`isNumeric`) under an inline `TRAP` is an unlocated internal error "native runtime call 'X' has no return type" (`lower_call_result_value` lacks `lower_call`'s predicate dispatch) |
-| [ ]  | 1722   | MED      | a `vector::*` record constructor as an inline-`TRAP` value panics the compiler ("`%%vecnative:N` is not a register operand"): `lower_checked_value` uses `move_register` instead of `vector_value_as_block` first |
-| [ ]  | 1967   | MED      | a bare `TRAP` whose handler uses `PROPAGATE`, nested inside another bare handler (inline or function-level), fails with the unlocated "NIR local '#err' is declared more than once" (every bare handler gets the same synthetic name) |
 | [ ]  | 1528   | LOW      | an inline `TRAP` around a String call that codegen folds to a constant (`toString(7)`, `strings::upper` of a literal, …) leaks one 16-byte block per evaluation at -O0..-O3; without the TRAP, or with a run-time argument, it does not leak |
 | [ ]  | 1597   | LOW      | LINK runtime errors use fixed per-code messages: a failed `ERROR_ON` is reported as "failed its `SUCCESS_ON` gate", and 77030007 names neither the library nor the symbol, the same for a missing library and a missing symbol |
+| [ ]  | 2260   | LOW      | an inline `TRAP` on a `general` predicate (`isPositive`, `isEven`, `isEmpty`, `isNumeric`, ...) draws no `TYPE_INLINE_TRAP_DEAD_HANDLER` advisory although the predicate never fails (owner decision: census guard rows vs documenting them unflagged) |
 
 ## Lambdas, native wrappers and function values
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1565   | MED      | an inline TRAP on a call through a top-level `FUNC` value is an internal error "native raw result call 'g' has no return type" (the raw path lacks the globals branch) |
 | [ ]  | 1595   | MED      | the NUL-terminated copy made for every `CString` argument and `CString` `BIND IN` field is never freed: 200,000 calls with a 4,000-byte string reach 810 MB RSS |
 | [ ]  | 1596   | MED      | a LINK `AS String` result used as a temporary (`len(n::f())`, `"a" & n::f()`, a discarded call, `FREE` wrappers) is never freed (`call_returns_fresh_string` exempts LINK symbols): 20,000 calls reach 82 MB |
-| [ ]  | 1972   | MED      | a call through a function value (`f(1)` with `f AS FUNC…`), or an unannotated top-level LET, has no type in the monomorphizer: `take/drop/sort/distinct([f(1)])` die unlocated in native lowering or give a false `TYPE_UNKNOWN_VALUE` |
 | [ ]  | 1570   | LOW      | a user `toString(Pt)` override passed as a built-in callback (`collections::transform(pts, toString)`) is refused as "Built-in `toString` is not a value"; it works in every other value position |
 | [ ]  | 1942   | LOW      | `LAMBDA(i AS Integer) -> i = 2` is read as an assignment-bodied lambda: the common predicate shape fails with three cascading errors, root `TYPE_ASSIGN_REQUIRES_MUT` printed last, and no hint that `(i = 2)` spells equality |
 | [ ]  | 2070   | LOW      | a LINK wrapper parameter read only by `BUFFER … SIZE` is never type-checked: a `String` sizes the buffer from its pointer (build clean, run-time SIZE gate trips) |

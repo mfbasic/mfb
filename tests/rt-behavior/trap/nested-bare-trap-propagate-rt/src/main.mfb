@@ -1,0 +1,94 @@
+IMPORT io
+
+' A bare `TRAP` handler nested inside another bare handler, where the inner one
+' `PROPAGATE`s. A bare handler names no error binding, so each one needs its own
+' synthetic binding: a nested pair used to share one, and the second declaration of
+' it failed the build. The inner `PROPAGATE` re-raises the INNER handler's error
+' (the failing `boom(3)`), not the outer one's (`boom(1)`),
+' exactly as with named bindings; the named handler in `report` prints
+' the code of the error that arrived.
+
+' Always fails, with the code it is given: the code says which handler's error arrived.
+FUNC boom(code AS Integer) AS Integer
+  FAIL error(code, "boom " & toString(code))
+  RETURN 0
+END FUNC
+
+' Inline handler inside an inline handler.
+FUNC inlineInInline() AS Integer
+  LET n = boom(1) TRAP
+    LET k = boom(3) TRAP
+      PROPAGATE
+    END TRAP
+    RECOVER k
+  END TRAP
+  RETURN n
+END FUNC
+
+' Inline handler inside a function-level handler.
+FUNC inlineInFunction() AS Integer
+  RETURN boom(1)
+  TRAP
+    LET k = boom(3) TRAP
+      PROPAGATE
+    END TRAP
+    RETURN k
+  END TRAP
+END FUNC
+
+' A named handler between the two bare ones.
+FUNC bareNamedBare() AS Integer
+  LET n = boom(1) TRAP
+    LET m = boom(2) TRAP(mid)
+      LET k = boom(3) TRAP
+        PROPAGATE
+      END TRAP
+      RECOVER k
+    END TRAP
+    RECOVER m
+  END TRAP
+  RETURN n
+END FUNC
+
+' The handlers on a bare expression statement.
+FUNC statements() AS Nothing
+  boom(1) TRAP
+    boom(3) TRAP
+      PROPAGATE
+    END TRAP
+    RECOVER 0
+  END TRAP
+END FUNC
+
+' The inner handler does not read its error: it recovers and the outer is never run.
+FUNC innerRecovers() AS Integer
+  LET n = boom(1) TRAP
+    LET k = boom(3) TRAP
+      RECOVER 11
+    END TRAP
+    RECOVER k
+  END TRAP
+  RETURN n
+END FUNC
+
+FUNC report(label AS String, run AS FUNC() AS Integer) AS Nothing
+  LET v = run() TRAP(e)
+    io::print(label & " raised " & toString(e.code))
+    RECOVER -1
+  END TRAP
+  io::print(label & " value " & toString(v))
+END FUNC
+
+FUNC runStatements() AS Integer
+  statements()
+  RETURN 0
+END FUNC
+
+FUNC main AS Integer
+  report("inline-in-inline  ", inlineInInline)
+  report("inline-in-function", inlineInFunction)
+  report("bare-named-bare   ", bareNamedBare)
+  report("statements        ", runStatements)
+  report("inner-recovers    ", innerRecovers)
+  RETURN 0
+END FUNC

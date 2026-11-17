@@ -1,0 +1,211 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "template_constructor_nested_instantiation_valid",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 19,
+    "visibility": "public",
+    "name": "None",
+    "fields": [
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 27,
+    "visibility": "public",
+    "name": "Cell$Integer",
+    "fields": [
+    { "visibility": null, "line": 28, "name": "slot", "type": "Opt$Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 11,
+    "visibility": "public",
+    "name": "Many$Integer",
+    "fields": [
+    { "visibility": null, "line": 12, "name": "kids", "type": "List OF Wrap$Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 7,
+    "visibility": "public",
+    "name": "Node$Integer",
+    "fields": [
+    { "visibility": null, "line": 8, "name": "kid", "type": "Wrap$Integer" }
+    ]
+  },
+  {
+    "kind": "union",
+    "line": 22,
+    "visibility": "public",
+    "name": "Opt$Integer",
+    "includes": [],
+    "variants": [
+    {
+      "name": "Some$Integer",
+      "line": 23,
+      "fields": [
+      { "visibility": null, "line": 16, "name": "value", "type": "Integer" }
+      ]
+    },
+    {
+      "name": "None",
+      "line": 24,
+      "fields": [
+      ]
+    }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 15,
+    "visibility": "public",
+    "name": "Some$Integer",
+    "fields": [
+    { "visibility": null, "line": 16, "name": "value", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 3,
+    "visibility": "public",
+    "name": "Wrap$Integer",
+    "fields": [
+    { "visibility": null, "line": 4, "name": "v", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "describe",
+    "line": 31,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "o", "line": 31, "type": "Opt$Integer", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 32, "mutable": false, "name": "$match0", "type": "Opt$Integer", "value": { "kind": "local", "name": "o" } },
+    {
+      "op": "match",
+      "line": 32,
+      "value": { "kind": "local", "name": "$match0" },
+      "cases": [
+      {
+        "line": 33,
+        "pattern": { "kind": "value", "value": { "kind": "local", "name": "Some$Integer" } },
+        "guard": null,
+        "body": [
+        { "op": "bind", "line": 33, "mutable": false, "name": "s", "type": "Some$Integer", "value": { "kind": "unionExtract", "type": "Some$Integer", "value": { "kind": "local", "name": "$match0" } } },
+        { "op": "return", "line": 33, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "some " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "value" }] } } }
+        ]
+      },
+      {
+        "line": 34,
+        "pattern": { "kind": "value", "value": { "kind": "local", "name": "None" } },
+        "guard": null,
+        "body": [
+        { "op": "bind", "line": 34, "mutable": false, "name": "x", "type": "None", "value": { "kind": "unionExtract", "type": "None", "value": { "kind": "local", "name": "$match0" } } },
+        { "op": "return", "line": 34, "value": { "kind": "const", "type": "String", "value": "none" } }
+        ]
+      }
+      ]
+    }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 38,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 39, "mutable": false, "name": "w", "type": "Wrap$Integer", "value": { "kind": "constructor", "type": "Wrap$Integer", "args": [{ "kind": "const", "type": "Integer", "value": "1" }] } },
+    { "op": "bind", "line": 40, "mutable": false, "name": "n", "type": "Node$Integer", "value": { "kind": "constructor", "type": "Node$Integer", "args": [{ "kind": "local", "name": "w" }] } },
+    { "op": "eval", "line": 41, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "node " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "Wrap$Integer", "target": { "kind": "local", "name": "n" }, "member": "kid" }, "member": "v" }] } }] } },
+    { "op": "bind", "line": 42, "mutable": false, "name": "n2", "type": "Node$Integer", "value": { "kind": "constructor", "type": "Node$Integer", "args": [{ "kind": "constructor", "type": "Wrap$Integer", "args": [{ "kind": "const", "type": "Integer", "value": "2" }] }] } },
+    { "op": "eval", "line": 43, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "nested " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "Wrap$Integer", "target": { "kind": "local", "name": "n2" }, "member": "kid" }, "member": "v" }] } }] } },
+    { "op": "bind", "line": 44, "mutable": false, "name": "m", "type": "Many$Integer", "value": { "kind": "constructor", "type": "Many$Integer", "args": [{ "kind": "list", "type": "List OF Wrap$Integer", "values": [{ "kind": "constructor", "type": "Wrap$Integer", "args": [{ "kind": "const", "type": "Integer", "value": "3" }] }] }] } },
+    { "op": "eval", "line": 45, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "many " }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "memberAccess", "type": "List OF Wrap$Integer", "target": { "kind": "local", "name": "m" }, "member": "kids" }] }] } }] } },
+    { "op": "bind", "line": 46, "mutable": false, "name": "opt", "type": "Opt$Integer", "value": { "kind": "unionWrap", "union": "Opt$Integer", "member": "Some$Integer", "value": { "kind": "constructor", "type": "Some$Integer", "args": [{ "kind": "const", "type": "Integer", "value": "4" }] } } },
+    { "op": "bind", "line": 47, "mutable": false, "name": "c", "type": "Cell$Integer", "value": { "kind": "constructor", "type": "Cell$Integer", "args": [{ "kind": "local", "name": "opt" }] } },
+    { "op": "eval", "line": 48, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "cell " }, "right": { "kind": "call", "type": "String", "target": "describe", "args": [{ "kind": "memberAccess", "type": "Opt$Integer", "target": { "kind": "local", "name": "c" }, "member": "slot" }] } }] } },
+    { "op": "return", "line": 49, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

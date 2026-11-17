@@ -177,12 +177,13 @@ impl<'a> FileParser<'a> {
             }
             name
         } else {
-            SYNTHETIC_TRAP_BINDING.to_string()
+            synthetic_trap_binding(self.bare_trap_depth)
         };
         self.consume_statement_end("Expected end of statement after TRAP header.");
         self.skip_separators();
 
         let mut body = Vec::new();
+        self.bare_trap_depth += usize::from(is_synthetic_trap_binding(&name));
         while !self.is_at_end() && !self.is_end_block(Keyword::Trap) {
             if let Some(statement) = self.parse_statement() {
                 body.push(statement);
@@ -191,6 +192,7 @@ impl<'a> FileParser<'a> {
             }
             self.skip_separators();
         }
+        self.bare_trap_depth -= usize::from(is_synthetic_trap_binding(&name));
         if !self.consume_end_block(Keyword::Trap, "TRAP block must end with END TRAP.") {
             return None;
         }

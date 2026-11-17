@@ -518,30 +518,18 @@ impl<'a> Monomorphizer<'a> {
             }
             HirExpression::Constructor { type_, arguments } => {
                 let type_name = type_.name().into_owned();
-                let mut concrete_type = None;
-                // plan-105-B: read the expected type's template head/arguments off
-                // `UserOf` instead of re-splitting its rendered name.
-                if let Some(ParameterType::UserOf(expected_name, expected_args)) = expected_type {
-                    if expected_name.resolve() == type_name {
-                        // Each type argument goes through `concrete_type_name` — the
-                        // same walk `instantiate_type`'s other caller uses — so a
-                        // nested user generic is instantiated to its MANGLED name
-                        // before it becomes part of this instantiation's key.
-                        // Passing the raw spelling instead made the two callers
-                        // disagree: `Holder OF Holder OF Integer` mangled as
-                        // `Holder$Holder$Integer` at the declaration and
-                        // `Holder$Holder$OF$Integer` here, so the constructor's type
-                        // failed to match its own binding (TYPE_BINDING_MISMATCH).
-                        let mut args = Vec::with_capacity(expected_args.len());
-                        for arg in expected_args {
-                            args.push(self.concrete_type(arg, substitutions));
-                        }
-                        concrete_type = Some(self.instantiate_type(expected_name.resolve(), &args));
-                    }
-                }
-                // The written nominal: the record whose fields a non-generic
-                // constructor fills, and the key of a generic one's template.
+                // The written nominal: the key of a generic constructor's template.
                 let template_key = ParameterType::declared(&type_name);
+                // The instantiation the context names — a constructor under an
+                // expected type of its own template, or of a union that carries it
+                // (bug-1563) — wins over inference from the arguments.
+                let mut concrete_type = self.expected_constructor_instantiation(
+                    expected_type,
+                    &template_key,
+                    substitutions,
+                );
+                // The record whose fields the arguments fill: the instantiation, or
+                // the written nominal for a non-generic constructor.
                 let field_types = concrete_type
                     .clone()
                     .or_else(|| Some(template_key.clone()))
@@ -593,8 +581,13 @@ impl<'a> Monomorphizer<'a> {
                         .enumerate()
                         .filter_map(|(index, argument)| {
                             let field = constructor_arg_field_type(argument, index, Some(&fields))?;
-                            let actual =
-                                self.expression_type(constructor_arg_value(argument), context)?;
+                            // The argument's type may be an instantiation already
+                            // lowered to its mangled nominal (`Wrap$Integer`); the
+                            // binder matches the template spelling (`Wrap OF Integer`)
+                            // a call's actuals are given in (bug-1561).
+                            let actual = self.template_view(
+                                &self.expression_type(constructor_arg_value(argument), context)?,
+                            );
                             Some((field, actual))
                         })
                         .collect();
@@ -624,7 +617,37 @@ impl<'a> Monomorphizer<'a> {
                         .map(|param| inferred.get(&crate::intern::Symbol::intern(param)).cloned())
                         .collect::<Option<Vec<_>>>();
                     if let Some(args) = args {
+                        // A bound argument is in the template spelling (`Opt OF
+                        // Integer`, from `template_view`); the instantiation key is
+                        // built from the concrete, mangled one, as the expected-type
+                        // path builds it.
+                        let args = args
+                            .iter()
+                            .map(|arg| self.concrete_type(arg, &HashMap::new()))
+                            .collect::<Vec<_>>();
                         concrete_type = Some(self.instantiate_type(&type_name, &args));
+                    } else if matches!(template.kind, TypeDeclKind::Type) {
+                        // The bare template name must not survive: the post-monomorph
+                        // resolve would misreport it as an unknown type. Report the
+                        // rule an uninferrable template call reports, here.
+                        let unbound = template
+                            .template_params
+                            .iter()
+                            .filter(|param| {
+                                !inferred.contains_key(&crate::intern::Symbol::intern(param))
+                            })
+                            .cloned()
+                            .collect::<Vec<_>>();
+                        self.report(
+                            "TYPE_CALL_ARGUMENT_MISMATCH",
+                            &format!(
+                                "Constructor `{type_name}` cannot infer template argument(s) \
+                                 `{}` from its arguments. Declare the binding's type with \
+                                 `AS`, or give a field that names them an argument.",
+                                unbound.join(", ")
+                            ),
+                            line,
+                        );
                     }
                 }
                 HirExpression::Constructor {

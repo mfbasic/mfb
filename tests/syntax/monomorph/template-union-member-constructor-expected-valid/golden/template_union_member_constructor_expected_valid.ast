@@ -1,0 +1,310 @@
+{
+  "project": "template_union_member_constructor_expected_valid",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Circle",
+      "line": 3,
+      "fields": [
+      { "visibility": null, "name": "radius", "type": "Float", "line": 4 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Rect",
+      "line": 7,
+      "fields": [
+      { "visibility": null, "name": "w", "type": "Float", "line": 8 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "Shape",
+      "line": 11,
+      "includes": [],
+      "variants": [
+      { "name": "Circle", "line": 12 },
+      { "name": "Rect", "line": 13 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Some",
+      "templateParams": ["T"],
+      "line": 16,
+      "fields": [
+      { "visibility": null, "name": "value", "type": "T", "line": 17 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "None",
+      "line": 20,
+      "fields": [
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "Opt",
+      "templateParams": ["T"],
+      "line": 23,
+      "includes": [],
+      "variants": [
+      { "name": "Some OF T", "line": 24 },
+      { "name": "None", "line": 25 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Leaf",
+      "templateParams": ["T"],
+      "line": 28,
+      "fields": [
+      { "visibility": null, "name": "v", "type": "T", "line": 29 }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Branch",
+      "templateParams": ["T"],
+      "line": 32,
+      "fields": [
+      { "visibility": null, "name": "kids", "type": "List OF Tree OF T", "line": 33 }
+      ]
+    },
+    {
+      "kind": "union",
+      "visibility": "public",
+      "name": "Tree",
+      "templateParams": ["T"],
+      "line": 36,
+      "includes": [],
+      "variants": [
+      { "name": "Leaf OF T", "line": 37 },
+      { "name": "Branch OF T", "line": 38 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "total",
+      "line": 41,
+      "params": [
+      { "name": "t", "type": "Tree OF Integer", "default": null, "line": 41 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "t" },
+        "line": 42,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "Leaf", "binding": "l" },
+          "guard": null,
+          "line": 43,
+          "body": [
+          { "kind": "return", "value": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "l" }, "member": "v" }, "line": 43 }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "Branch", "binding": "b" },
+          "guard": null,
+          "line": 44,
+          "body": [
+          { "kind": "binding", "mutable": true, "name": "sum", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 45 },
+          {
+            "kind": "forEach",
+            "name": "kid",
+            "iterable": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "kids" },
+            "line": 46,
+            "body": [
+            { "kind": "assignment", "name": "sum", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sum" }, "right": { "kind": "call", "callee": "total", "arguments": [{ "kind": "identifier", "value": "kid" }] } }, "line": 47 }
+            ]
+          },
+          { "kind": "return", "value": { "kind": "identifier", "value": "sum" }, "line": 49 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Holder",
+      "line": 53,
+      "fields": [
+      { "visibility": null, "name": "o", "type": "Opt OF Shape", "line": 54 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "show",
+      "line": 57,
+      "params": [
+      { "name": "o", "type": "Opt OF Shape", "default": null, "line": 57 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "o" },
+        "line": 58,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "Some", "binding": "s" },
+          "guard": null,
+          "line": 59,
+          "body": [
+          {
+            "kind": "match",
+            "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "s" }, "member": "value" },
+            "line": 60,
+            "cases": [
+            {
+              "pattern": { "kind": "union", "type": "Circle", "binding": "c" },
+              "guard": null,
+              "line": 61,
+              "body": [
+              { "kind": "return", "value": { "kind": "string", "value": "circle" }, "line": 61 }
+              ]
+            },
+            {
+              "pattern": { "kind": "union", "type": "Rect", "binding": "r" },
+              "guard": null,
+              "line": 62,
+              "body": [
+              { "kind": "return", "value": { "kind": "string", "value": "rect" }, "line": 62 }
+              ]
+            }
+            ]
+          }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "None", "binding": "n" },
+          "guard": null,
+          "line": 64,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "none" }, "line": 64 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "depth",
+      "line": 68,
+      "params": [
+      { "name": "o", "type": "Opt OF Opt OF Integer", "default": null, "line": 68 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "match",
+        "expression": { "kind": "identifier", "value": "o" },
+        "line": 69,
+        "cases": [
+        {
+          "pattern": { "kind": "union", "type": "Some", "binding": "s" },
+          "guard": null,
+          "line": 70,
+          "body": [
+          {
+            "kind": "match",
+            "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "s" }, "member": "value" },
+            "line": 71,
+            "cases": [
+            {
+              "pattern": { "kind": "union", "type": "Some", "binding": "i" },
+              "guard": null,
+              "line": 72,
+              "body": [
+              { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "some some " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "i" }, "member": "value" }] } }, "line": 72 }
+              ]
+            },
+            {
+              "pattern": { "kind": "union", "type": "None", "binding": "n" },
+              "guard": null,
+              "line": 73,
+              "body": [
+              { "kind": "return", "value": { "kind": "string", "value": "some none" }, "line": 73 }
+              ]
+            }
+            ]
+          }
+          ]
+        },
+        {
+          "pattern": { "kind": "union", "type": "None", "binding": "n" },
+          "guard": null,
+          "line": 75,
+          "body": [
+          { "kind": "return", "value": { "kind": "string", "value": "none" }, "line": 75 }
+          ]
+        }
+        ]
+      }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 79,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "g", "type": "Opt OF Shape", "value": { "kind": "constructor", "type": "Some", "arguments": [{ "kind": "constructor", "type": "Circle", "arguments": [{ "kind": "number", "value": "1.0" }] }] }, "line": 80 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "identifier", "value": "g" }] }] }, "line": 81 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "constructor", "type": "Some", "arguments": [{ "kind": "constructor", "type": "Rect", "arguments": [{ "kind": "number", "value": "2.0" }] }] }] }] }, "line": 82 },
+      { "kind": "binding", "mutable": false, "name": "byField", "type": "Opt OF Shape", "value": { "kind": "constructor", "type": "Some", "arguments": [{ "kind": "named", "name": "value", "value": { "kind": "constructor", "type": "Rect", "arguments": [{ "kind": "number", "value": "3.0" }] } }] }, "line": 83 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "identifier", "value": "byField" }] }] }, "line": 84 },
+      { "kind": "binding", "mutable": false, "name": "h", "type": null, "value": { "kind": "constructor", "type": "Holder", "arguments": [{ "kind": "constructor", "type": "Some", "arguments": [{ "kind": "constructor", "type": "Circle", "arguments": [{ "kind": "number", "value": "4.0" }] }] }] }, "line": 85 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "h" }, "member": "o" }] }] }, "line": 86 },
+      { "kind": "binding", "mutable": false, "name": "f", "type": "Opt OF Opt OF Integer", "value": { "kind": "constructor", "type": "Some", "arguments": [{ "kind": "constructor", "type": "None", "arguments": [] }] }, "line": 87 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "depth", "arguments": [{ "kind": "identifier", "value": "f" }] }] }, "line": 88 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "depth", "arguments": [{ "kind": "constructor", "type": "Some", "arguments": [{ "kind": "constructor", "type": "None", "arguments": [] }] }] }] }, "line": 89 },
+      { "kind": "binding", "mutable": false, "name": "fb", "type": "Opt OF Opt OF Integer", "value": { "kind": "constructor", "type": "Some", "arguments": [{ "kind": "named", "name": "value", "value": { "kind": "constructor", "type": "None", "arguments": [] } }] }, "line": 90 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "depth", "arguments": [{ "kind": "identifier", "value": "fb" }] }] }, "line": 91 },
+      { "kind": "binding", "mutable": false, "name": "a", "type": "Opt OF Integer", "value": { "kind": "constructor", "type": "Some", "arguments": [{ "kind": "number", "value": "1" }] }, "line": 92 },
+      { "kind": "binding", "mutable": false, "name": "e", "type": "Opt OF Opt OF Integer", "value": { "kind": "constructor", "type": "Some", "arguments": [{ "kind": "identifier", "value": "a" }] }, "line": 93 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "depth", "arguments": [{ "kind": "identifier", "value": "e" }] }] }, "line": 94 },
+      { "kind": "binding", "mutable": false, "name": "exact", "type": "Some OF Shape", "value": { "kind": "constructor", "type": "Some", "arguments": [{ "kind": "constructor", "type": "Circle", "arguments": [{ "kind": "number", "value": "1.0" }] }] }, "line": 95 },
+      { "kind": "binding", "mutable": false, "name": "viaMember", "type": "Opt OF Shape", "value": { "kind": "identifier", "value": "exact" }, "line": 96 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "identifier", "value": "viaMember" }] }] }, "line": 97 },
+      { "kind": "binding", "mutable": false, "name": "tree", "type": "Tree OF Integer", "value": { "kind": "constructor", "type": "Branch", "arguments": [{ "kind": "list", "values": [{ "kind": "constructor", "type": "Leaf", "arguments": [{ "kind": "number", "value": "1" }] }, { "kind": "constructor", "type": "Branch", "arguments": [{ "kind": "list", "values": [{ "kind": "constructor", "type": "Leaf", "arguments": [{ "kind": "number", "value": "2" }] }] }] }] }] }, "line": 98 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tree " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "total", "arguments": [{ "kind": "identifier", "value": "tree" }] }] } }] }, "line": 99 },
+      { "kind": "binding", "mutable": false, "name": "inner", "type": "Tree OF Integer", "value": { "kind": "constructor", "type": "Branch", "arguments": [{ "kind": "list", "values": [{ "kind": "constructor", "type": "Leaf", "arguments": [{ "kind": "number", "value": "2" }] }, { "kind": "constructor", "type": "Leaf", "arguments": [{ "kind": "number", "value": "3" }] }] }] }, "line": 100 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "inner " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "total", "arguments": [{ "kind": "identifier", "value": "inner" }] }] } }] }, "line": 101 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 102 }
+      ]
+    }
+    ]
+  }
+  ]
+}

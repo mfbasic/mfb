@@ -1,0 +1,93 @@
+{
+  "project": "sortby_key_lambda_calls_func_value_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "collections", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "named",
+      "line": 4,
+      "params": [
+      { "name": "x", "type": "Float", "default": null, "line": 4 }
+      ],
+      "returnType": "Float",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "2.0" } }, "line": 5 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "firstKey",
+      "templateParams": ["T", "U"],
+      "line": 8,
+      "params": [
+      { "name": "xs", "type": "List OF T", "default": null, "line": 8 },
+      { "name": "k", "type": "FUNC(T) AS U", "default": null, "line": 8 }
+      ],
+      "returnType": "U",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "k", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "number", "value": "0" }] }] }, "line": 9 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "viaParam",
+      "line": 12,
+      "params": [
+      { "name": "k", "type": "FUNC(Float) AS Float", "default": null, "line": 12 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "xs", "type": "List OF Fixed", "value": { "kind": "list", "values": [{ "kind": "number", "value": "1.5F" }, { "kind": "number", "value": "0.5F" }] }, "line": 13 },
+      { "kind": "binding", "mutable": false, "name": "s", "type": null, "value": { "kind": "call", "callee": "collections.sortBy", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Fixed", "default": null, "line": 14 }], "body": { "kind": "call", "callee": "k", "arguments": [{ "kind": "number", "value": "0.5" }] } }] }, "line": 14 },
+      { "kind": "return", "value": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "s" }] }] }, "line": 15 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 18,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "dbl", "type": "FUNC(Float) AS Float", "value": { "kind": "lambda", "params": [
+{ "name": "x", "type": "Float", "default": null, "line": 19 }], "body": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "2.0" } } }, "line": 19 },
+      { "kind": "binding", "mutable": false, "name": "xs", "type": "List OF Float", "value": { "kind": "list", "values": [{ "kind": "number", "value": "1.5" }, { "kind": "number", "value": "0.5" }] }, "line": 20 },
+      { "kind": "binding", "mutable": false, "name": "a", "type": null, "value": { "kind": "call", "callee": "collections.sortBy", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Float", "default": null, "line": 21 }], "body": { "kind": "call", "callee": "named", "arguments": [{ "kind": "identifier", "value": "x" }] } }] }, "line": 21 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "named ok " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "a" }, { "kind": "number", "value": "0" }] }] } }] }, "line": 22 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": null, "value": { "kind": "call", "callee": "collections.transform", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Float", "default": null, "line": 23 }], "body": { "kind": "call", "callee": "dbl", "arguments": [{ "kind": "identifier", "value": "x" }] } }] }, "line": 23 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "transform ok " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "b" }, { "kind": "number", "value": "0" }] }] } }] }, "line": 24 },
+      { "kind": "binding", "mutable": false, "name": "e2", "type": null, "value": { "kind": "call", "callee": "collections.sortBy", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "identifier", "value": "dbl" }] }, "line": 25 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "direct ok " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "e2" }, { "kind": "number", "value": "0" }] }] } }] }, "line": 26 },
+      { "kind": "binding", "mutable": false, "name": "f", "type": null, "value": { "kind": "call", "callee": "collections.sortBy", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Float", "default": null, "line": 27 }], "body": { "kind": "call", "callee": "dbl", "arguments": [{ "kind": "identifier", "value": "x" }] } }] }, "line": 27 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "lamcall " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "f" }, { "kind": "number", "value": "0" }] }] } }] }, "line": 28 },
+      { "kind": "binding", "mutable": false, "name": "d", "type": null, "value": { "kind": "call", "callee": "collections.sortBy", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Float", "default": null, "line": 29 }], "body": { "kind": "binary", "operator": "+", "left": { "kind": "call", "callee": "dbl", "arguments": [{ "kind": "identifier", "value": "x" }] }, "right": { "kind": "number", "value": "0.0" } } }] }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "plus " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "number", "value": "0" }] }] } }] }, "line": 30 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "firstKey", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Float", "default": null, "line": 31 }], "body": { "kind": "call", "callee": "dbl", "arguments": [{ "kind": "identifier", "value": "x" }] } }] }] }] }, "line": 31 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "viaParam", "arguments": [{ "kind": "identifier", "value": "dbl" }] }] }, "line": 32 }
+      ]
+    }
+    ]
+  }
+  ]
+}
