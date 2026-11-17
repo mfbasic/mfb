@@ -786,11 +786,11 @@ impl NirVisitor for RuntimeSymbolScan<'_> {
             // the runtime helper directly, so its symbol must be defined just
             // like the equivalent `RuntimeCall` - except `typeName`, which folds to a
             // string constant and owns no helper symbol.
-            NirValue::CallResult { target, .. } => {
-                if target != "typeName" && !runtime::is_native_direct_call(target) {
-                    if let Some(helper) = runtime::helper_for_call(target) {
-                        push_unique(self.symbols, runtime::symbol_for_call(helper, target));
-                    }
+            NirValue::CallResult { target, .. }
+                if target != "typeName" && !runtime::is_native_direct_call(target) =>
+            {
+                if let Some(helper) = runtime::helper_for_call(target) {
+                    push_unique(self.symbols, runtime::symbol_for_call(helper, target));
                 }
             }
             // No `.result`-means-Thread heuristic: `Thread.result` was removed

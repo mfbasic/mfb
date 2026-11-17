@@ -271,13 +271,12 @@ impl NirVisitor for RuntimeCallScan<'_> {
             // a conversion fail validation. `NirValue::Call` needs no arm at all:
             // an untrapped runtime call arrives as `RuntimeCall`, so a `Call` is
             // either a user function or a bare general builtin.
-            NirValue::CallResult { target, .. } => {
+            NirValue::CallResult { target, .. }
                 if target.contains('.')
                     && crate::target::shared::runtime::helper_for_call(target).is_some()
-                    && !self.calls.contains(target)
-                {
-                    self.calls.push(target.clone());
-                }
+                    && !self.calls.contains(target) =>
+            {
+                self.calls.push(target.clone());
             }
             _ => {}
         }
