@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; wrong diagnostic)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/functions/generic-call-in-parameter-default-rt (the program below; golden `5`)
+Status: Fixed (bs56-agent-b)
+Regression Test: tests/rt-behavior/functions/generic-call-in-parameter-default-rt (the repro, `mkBox(7).v`, a String default and a call that omits and supplies the default; the golden prints `5 9 1 7 a`)
 
 Found by: bug hunt 2026-11-11 (a5)
 
@@ -104,3 +104,20 @@ Lower each `param.default` with `lower_expression` in an empty-locals `FunctionC
 ## Summary
 
 One missing traversal in the monomorphizer.
+
+## Fix (bs56-agent-b)
+
+The Cause note held. `lower_function_inner` (`src/monomorph/lower/instantiate.rs`) lowers each
+`param.default` through `lower_expression` with an empty `FunctionContext` (the declaration scope: no
+caller locals, no own parameters) and the parameter's concrete type as the expected type, once the
+parameter types are concrete. RED at HEAD: `SYMBOL_UNKNOWN_IDENTIFIER` "Callable `firstOf`/`mkBox` is not a
+top-level function" for each of the three defaults of the fixture. GREEN: builds at `-O0` and `-O3` and
+prints `5 9 1 7 a` (a probe also covered a template function's own default calling `firstOf`, a `PRIVATE`
+function, an overloaded function and `collections::get`; all resolved). Spec: `mfb spec language functions`
+(Default args) and `mfb spec architecture monomorphization` (instantiate_function step 5).
+
+Goldens expected to move: any existing fixture whose parameter default is a call or constructor the
+monomorphizer now rewrites (a mangled overload or instance symbol, an internal `collections::` callee)
+instead of leaving as written. A default that names nothing (a literal) lowers to itself. The one existing
+fixture with defaults by name, `rt-behavior/functions/user-function-default-args-result-valid`, was run
+(see the report); the coordinator proves the rest with the full gates.

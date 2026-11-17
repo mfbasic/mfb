@@ -413,7 +413,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1514   | MED      | a generic function called in a parameter default is rejected with "Callable `firstOf` is not a top-level function": `monomorph/lower/instantiate.rs:lower_function_inner` never lowers `param.default` |
 | [ ]  | 2270   | MED      | a template parameter cannot be bound through a MEMBER of a template union: `d(Some[1])` for `FUNC d OF T(o AS Opt OF T)` and `Cell[Some[1]]` for a field `slot AS Opt OF T` are rejected without an annotation (binder `unify_at` UserOf arm; owner question on the bug-1022 rule) |
 | [ ]  | 1727   | MED      | compile time is about quartic in nested generic instantiation depth: `type_reaches_cycle`/`type_participates_in_cycle` and `flatness_walk` clone and hash deep `List OF List OF …` trees per query (depth 100: 5.8 s, 200: 78 s) |
 | [ ]  | 1761   | MED      | a thread entry declared `AS Nothing` (`ThreadWorker OF Msg TO Nothing`) is rejected by `thread::start`/`waitFor` with a `TYPE_CALL_ARGUMENT_MISMATCH` whose printed signature matches (`unify.rs` refuses `Nothing` at the result slots; owner decision: templates spec vs threads spec) |

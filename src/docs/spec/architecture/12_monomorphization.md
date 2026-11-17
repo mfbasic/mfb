@@ -180,6 +180,10 @@ For a call to a template function: [[src/monomorph/lower/instantiate.rs:instanti
    (`TYPE_INSTANTIATION_BUDGET_EXCEEDED` once exhausted) and reject expansion past
    the 256-frame depth limit (`TYPE_INSTANTIATION_TOO_DEEP`), then lower the body
    under the substitution and cache it.
+   Lowering a function lowers its parameter defaults too, each in an empty scope with
+   the parameter's concrete type as the expected type (bug-1514), so a template call
+   in a default is instantiated before the post-monomorph resolve sees it.
+   [[src/monomorph/lower/instantiate.rs:lower_function_inner]]
 
 ### Types — `instantiate_type`
 
