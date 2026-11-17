@@ -201,8 +201,8 @@
           { "op": "assign", "line": 43, "name": "$trap_val11", "value": { "kind": "resultValue", "type": "Integer", "value": { "kind": "local", "name": "$trap_res10" } } }
           ],
           "else": [
-          { "op": "bind", "line": 43, "mutable": false, "name": "#err2", "type": "Error", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res10" } } },
-          { "op": "fail", "line": 44, "error": { "kind": "local", "name": "#err2" } }
+          { "op": "bind", "line": 43, "mutable": false, "name": "#err1", "type": "Error", "value": { "kind": "resultError", "type": "Error", "value": { "kind": "local", "name": "$trap_res10" } } },
+          { "op": "fail", "line": 44, "error": { "kind": "local", "name": "#err1" } }
           ]
         },
         { "op": "bind", "line": 43, "mutable": false, "name": "k", "type": "Integer", "value": { "kind": "local", "name": "$trap_val11" } },
