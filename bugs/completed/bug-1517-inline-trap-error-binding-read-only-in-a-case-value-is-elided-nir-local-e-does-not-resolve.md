@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; unlocated internal error)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/errors/inline-trap-error-read-in-case-value-rt (the program below; golden `code matched` / `0`)
+Status: Fixed (2026-11-16)
+Regression Test: tests/rt-behavior/trap/inline-trap-error-read-in-case-value-rt (`CASE 0 + e.code` and `CASE 1, 0 + e.code` read only `e`; the non-matching else arm)
 
 Found by: bug hunt 2026-11-11 (a5)
 
@@ -86,3 +86,14 @@ Walk `Literal`/`OneOf` values with `value_reads`. The general fix for the family
 ## Summary
 
 One arm.
+
+## Resolution (bug-staging-56)
+
+`ops_read_local` now walks `case.pattern` (`Value` and `OneOf` values) beside the guard and body.
+
+Measured while fixing: the report's `CASE 1, e.code` / bare `CASE e.code` spellings pass this fix and
+then stop at a DIFFERENT, pre-existing error, `native code enum member 'e.code' does not resolve`; the
+same error occurs without any TRAP on a plain record field (`MATCH 3 / CASE 1, p.code`), which is
+bug-1513. The fixture therefore uses the computed value `0 + e.code`, the report's primary repro.
+
+Goldens expected to move: none.

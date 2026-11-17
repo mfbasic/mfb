@@ -1,0 +1,124 @@
+{
+  "project": "inline_trap_error_read_in_case_value_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 10,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "v", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 12,
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "zz" }] },
+        "handler": [
+        {
+          "kind": "match",
+          "expression": { "kind": "number", "value": "77050003" },
+          "line": 13,
+          "cases": [
+          {
+            "pattern": { "kind": "literal", "expression": { "kind": "binary", "operator": "+", "left": { "kind": "number", "value": "0" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" } } },
+            "guard": null,
+            "line": 14,
+            "body": [
+            { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "computed value matched" }] }, "line": 14 }
+            ]
+          },
+          {
+            "pattern": { "kind": "else" },
+            "guard": null,
+            "line": 15,
+            "body": [
+            { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "computed value did not match" }] }, "line": 15 }
+            ]
+          }
+          ]
+        },
+        { "kind": "recover", "value": { "kind": "number", "value": "0" }, "line": 17 }
+        ]
+      }, "line": 12 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "v" }] }] }, "line": 19 },
+      { "kind": "binding", "mutable": false, "name": "w", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 22,
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "zz" }] },
+        "handler": [
+        {
+          "kind": "match",
+          "expression": { "kind": "number", "value": "77050003" },
+          "line": 23,
+          "cases": [
+          {
+            "pattern": { "kind": "oneOf", "patterns": [{ "kind": "number", "value": "1" }, { "kind": "binary", "operator": "+", "left": { "kind": "number", "value": "0" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" } }] },
+            "guard": null,
+            "line": 24,
+            "body": [
+            { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "one-of value matched" }] }, "line": 24 }
+            ]
+          },
+          {
+            "pattern": { "kind": "else" },
+            "guard": null,
+            "line": 25,
+            "body": [
+            { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "one-of value did not match" }] }, "line": 25 }
+            ]
+          }
+          ]
+        },
+        { "kind": "recover", "value": { "kind": "number", "value": "1" }, "line": 27 }
+        ]
+      }, "line": 22 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "w" }] }] }, "line": 29 },
+      { "kind": "binding", "mutable": false, "name": "x", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 32,
+        "expression": { "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "string", "value": "zz" }] },
+        "handler": [
+        {
+          "kind": "match",
+          "expression": { "kind": "number", "value": "5" },
+          "line": 33,
+          "cases": [
+          {
+            "pattern": { "kind": "literal", "expression": { "kind": "binary", "operator": "+", "left": { "kind": "number", "value": "0" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" } } },
+            "guard": null,
+            "line": 34,
+            "body": [
+            { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "wrong arm" }] }, "line": 34 }
+            ]
+          },
+          {
+            "pattern": { "kind": "else" },
+            "guard": null,
+            "line": 35,
+            "body": [
+            { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "else arm" }] }, "line": 35 }
+            ]
+          }
+          ]
+        },
+        { "kind": "recover", "value": { "kind": "number", "value": "2" }, "line": 37 }
+        ]
+      }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "x" }] }] }, "line": 39 }
+      ]
+    }
+    ]
+  }
+  ]
+}
