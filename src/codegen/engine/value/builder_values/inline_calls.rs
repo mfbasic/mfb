@@ -23,6 +23,20 @@ impl CodeBuilder<'_> {
         }
     }
 
+    /// Deliver a raw-capture success value into the result registers (the
+    /// [`move_ok_value_to_result_register`](Self::move_ok_value_to_result_register) move),
+    /// after the one conversion a value needs before it can be moved at all: a
+    /// register-native vector (`vector::Float2[a, b]`) is one register PER LANE, its
+    /// location a `%%vecnative` marker rather than a register, so it becomes its record
+    /// block first (`vector_value_as_block`, the boundary choke point the argument spill
+    /// of `lower_abi_inline_args` uses too). Returns the value the `Result` is built
+    /// from: the block for a vector, `success` unchanged for everything else.
+    fn deliver_ok_value(&mut self, success: ValueResult) -> Result<ValueResult, String> {
+        let success = self.vector_value_as_block(success)?;
+        self.move_ok_value_to_result_register(&success);
+        Ok(success)
+    }
+
     /// Lower a `Checked` node (bug-471): run `value`'s ordinary lowering under a
     /// `raw_result_capture` so every domain error it raises joins the capture
     /// point instead of the function's error exit, then tag the success
@@ -72,7 +86,7 @@ impl CodeBuilder<'_> {
         self.raw_result_capture = previous;
         let success = lowered?;
         // Success fall-through: tag the produced value as the `Ok` result.
-        self.move_ok_value_to_result_register(&success);
+        let success = self.deliver_ok_value(success)?;
         self.emit(abi::move_immediate(
             RESULT_TAG_REGISTER,
             "Integer",
@@ -135,7 +149,7 @@ impl CodeBuilder<'_> {
         self.raw_result_capture = previous;
         let success = lowered?;
         // Success fall-through: tag the converted value as the `Ok` result.
-        self.move_ok_value_to_result_register(&success);
+        self.deliver_ok_value(success)?;
         self.emit(abi::move_immediate(
             RESULT_TAG_REGISTER,
             "Integer",
@@ -391,11 +405,12 @@ impl CodeBuilder<'_> {
         // Success fall-through: tag the produced value as the `Ok` result.
         // `forEach` produces `Nothing` (a `void` location) — there is no value
         // register to carry, so set a benign 0 and materialize `Result OF Nothing`.
-        if success.location == "void" {
+        let success = if success.location == "void" {
             self.emit(abi::move_immediate(RESULT_VALUE_REGISTER, "Integer", "0"));
+            success
         } else {
-            self.move_ok_value_to_result_register(&success);
-        }
+            self.deliver_ok_value(success)?
+        };
         self.emit(abi::move_immediate(
             RESULT_TAG_REGISTER,
             "Integer",
@@ -449,8 +464,8 @@ impl CodeBuilder<'_> {
         // `register_raw_member_result_temp`. This member cannot fail, so the
         // registration is unconditionally on the taken path.
         self.register_raw_member_result_temp(target, args, &success);
+        let success = self.deliver_ok_value(success)?;
         let success_type = success.type_.clone();
-        self.move_ok_value_to_result_register(&success);
         self.emit(abi::move_immediate(
             RESULT_TAG_REGISTER,
             "Integer",

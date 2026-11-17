@@ -1,0 +1,163 @@
+{
+  "project": "inline_trap_vector_constructor_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "vector", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "fl",
+      "line": 11,
+      "params": [
+      { "name": "x", "type": "Float", "default": null, "line": 11 }
+      ],
+      "returnType": "Float",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "0.0" } }, "line": 12 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "fx",
+      "line": 15,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 15 }
+      ],
+      "returnType": "Fixed",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "toFixed", "arguments": [{ "kind": "identifier", "value": "x" }] }, "line": 16 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "fi",
+      "line": 19,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 19 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "0" } }, "line": 20 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 23,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "z", "type": null, "value": { "kind": "call", "callee": "fl", "arguments": [{ "kind": "number", "value": "1.5" }] }, "line": 24 },
+      { "kind": "binding", "mutable": false, "name": "w", "type": null, "value": { "kind": "call", "callee": "fl", "arguments": [{ "kind": "number", "value": "2.25" }] }, "line": 25 },
+      { "kind": "binding", "mutable": false, "name": "d", "type": null, "value": { "kind": "call", "callee": "fx", "arguments": [{ "kind": "number", "value": "3" }] }, "line": 26 },
+      { "kind": "binding", "mutable": false, "name": "k", "type": null, "value": { "kind": "call", "callee": "fi", "arguments": [{ "kind": "number", "value": "4" }] }, "line": 27 },
+      { "kind": "binding", "mutable": false, "name": "a", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 29,
+        "expression": { "kind": "constructor", "type": "vector.Float2", "arguments": [{ "kind": "identifier", "value": "z" }, { "kind": "identifier", "value": "w" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "identifier", "value": "vector.zeroFloat2" }, "line": 30 }
+        ]
+      }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "Float2 vars  " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "a" }, "member": "x" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "a" }, "member": "y" }] } }] }, "line": 32 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 34,
+        "expression": { "kind": "constructor", "type": "vector.Float2", "arguments": [{ "kind": "number", "value": "1.0" }, { "kind": "number", "value": "2.0" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "identifier", "value": "vector.zeroFloat2" }, "line": 35 }
+        ]
+      }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "Float2 lits  " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "x" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "y" }] } }] }, "line": 37 },
+      { "kind": "binding", "mutable": false, "name": "c", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 39,
+        "expression": { "kind": "constructor", "type": "vector.Float3", "arguments": [{ "kind": "identifier", "value": "z" }, { "kind": "identifier", "value": "w" }, { "kind": "identifier", "value": "z" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "identifier", "value": "vector.zeroFloat3" }, "line": 40 }
+        ]
+      }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "Float3 vars  " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "x" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "y" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "z" }] } }] }, "line": 42 },
+      { "kind": "binding", "mutable": false, "name": "f", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 44,
+        "expression": { "kind": "constructor", "type": "vector.Fixed2", "arguments": [{ "kind": "identifier", "value": "d" }, { "kind": "identifier", "value": "d" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "identifier", "value": "vector.zeroFixed2" }, "line": 45 }
+        ]
+      }, "line": 44 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "Fixed2 vars  " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "f" }, "member": "x" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "f" }, "member": "y" }] } }] }, "line": 47 },
+      { "kind": "binding", "mutable": false, "name": "g", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 49,
+        "expression": { "kind": "constructor", "type": "vector.Integer2", "arguments": [{ "kind": "identifier", "value": "k" }, { "kind": "identifier", "value": "k" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "identifier", "value": "vector.zeroInteger2" }, "line": 50 }
+        ]
+      }, "line": 49 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "Integer2     " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "g" }, "member": "x" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "g" }, "member": "y" }] } }] }, "line": 52 },
+      { "kind": "binding", "mutable": true, "name": "y", "type": null, "value": { "kind": "identifier", "value": "vector.zeroFloat2" }, "line": 55 },
+      { "kind": "assignment", "name": "y", "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 56,
+        "expression": { "kind": "constructor", "type": "vector.Float2", "arguments": [{ "kind": "identifier", "value": "z" }, { "kind": "identifier", "value": "w" }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "identifier", "value": "y" }, "line": 57 }
+        ]
+      }, "line": 56 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "assigned     " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "y" }, "member": "x" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "y" }, "member": "y" }] } }] }, "line": 59 },
+      { "kind": "binding", "mutable": true, "name": "acc", "type": null, "value": { "kind": "identifier", "value": "vector.zeroFloat2" }, "line": 62 },
+      {
+        "kind": "forEach",
+        "name": "item",
+        "iterable": { "kind": "list", "values": [{ "kind": "number", "value": "1.0" }, { "kind": "number", "value": "2.0" }, { "kind": "number", "value": "3.0" }] },
+        "line": 63,
+        "body": [
+        { "kind": "assignment", "name": "acc", "value": {
+          "kind": "trapped",
+          "binding": "e",
+          "line": 64,
+          "expression": { "kind": "constructor", "type": "vector.Float2", "arguments": [{ "kind": "binary", "operator": "+", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "acc" }, "member": "x" }, "right": { "kind": "identifier", "value": "item" } }, { "kind": "binary", "operator": "+", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "acc" }, "member": "y" }, "right": { "kind": "binary", "operator": "*", "left": { "kind": "identifier", "value": "item" }, "right": { "kind": "number", "value": "2.0" } } }] },
+          "handler": [
+          { "kind": "recover", "value": { "kind": "identifier", "value": "acc" }, "line": 65 }
+          ]
+        }, "line": 64 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "loop         " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "acc" }, "member": "x" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "acc" }, "member": "y" }] } }] }, "line": 68 },
+      { "kind": "binding", "mutable": false, "name": "s", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 71,
+        "expression": { "kind": "call", "callee": "vector.scale", "arguments": [{ "kind": "constructor", "type": "vector.Float2", "arguments": [{ "kind": "identifier", "value": "z" }, { "kind": "identifier", "value": "w" }] }, { "kind": "constructor", "type": "vector.Float2", "arguments": [{ "kind": "identifier", "value": "w" }, { "kind": "identifier", "value": "z" }] }] },
+        "handler": [
+        { "kind": "recover", "value": { "kind": "identifier", "value": "vector.zeroFloat2" }, "line": 72 }
+        ]
+      }, "line": 71 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "scaled       " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "s" }, "member": "x" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "s" }, "member": "y" }] } }] }, "line": 74 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 75 }
+      ]
+    }
+    ]
+  }
+  ]
+}

@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (compiler panic on a valid program; no diagnostic, no location)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/errors/inline-trap-vector-constructor-rt — `LET v = vector::Float2[a, b] TRAP(e) RECOVER vector::zeroFloat2 END TRAP` for Float2/Float3/Fixed2/Integer2, with variable and literal lanes, in binding, assignment and `FOR EACH` self-update positions
+Status: Fixed (2026-11-16)
+Regression Test: tests/rt-behavior/trap/inline-trap-vector-constructor-rt (Float2/Float3/Fixed2/Integer2 with variable and literal lanes; LET, assignment and FOR EACH self-update; a vector operand inside a trapped call)
 
 Found by: bug hunt 2026-11-11 (L)
 
@@ -166,3 +166,16 @@ Commit: —
 
 A one-line omission on the `Checked` delivery path (the argument path has the conversion);
 the risk is only in confirming the sibling sites do not need it too.
+
+## Resolution (bug-staging-56)
+
+All four raw-capture delivery sites in `inline_calls.rs` (`lower_checked_value`,
+`lower_inline_conversion_raw_with`, `lower_inline_builtin_raw`, `finish_infallible_raw`) now deliver
+through one `deliver_ok_value`, which runs `vector_value_as_block` before the move. The builtin and
+infallible sites call `register_raw_member_result_temp` BEFORE the conversion, because that
+registration skips a register-native vector and `vector_value_as_block` registers the block itself
+(registering after would free it twice). `helper_lowering.rs`'s ABI-helper-body delivery keeps the
+plain move: a helper body's result is never a register-native vector and its frame has no
+statement-scope temp to own a block.
+
+Goldens expected to move: none (previously a compiler panic).
