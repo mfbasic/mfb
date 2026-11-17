@@ -1,5 +1,7 @@
 # bug-1881: `LET s AS List OF Integer = collections::sort([])` (and `take`, `drop`, `chunks`, `window`, `distinct`, `toSet` at a typed LET, assignment, RETURN or inline-TRAP RECOVER) ignores the declared type the spec says seeds `T` and fails the build
 
+> **Cause (coordinator, phase 39).** `registry/lookup.rs:resolved_parameter_type` decides a call's type from the unseeded argument types (bug-989), so the seed from the declared type only refines the argument's expected type, never the `Body::Mfb` member instance (`T = Unknown`); the shape pass's `type_of(call)` is unseeded too and refuses the declared type instead of being seeded by it. Fix: the declared type seeds `T` where the call's own type is decided (rule 3 of type inference), at that one place for both consumers.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

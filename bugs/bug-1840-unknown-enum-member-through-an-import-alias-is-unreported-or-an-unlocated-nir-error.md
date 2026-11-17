@@ -1,5 +1,7 @@
 # bug-1840: through `IMPORT pkg AS alias`, a non-existent enum member `alias::Suit.Joker` is never reported as `TYPE_UNKNOWN_ENUM_MEMBER` — a LET gets only the downstream `TYPE_UNKNOWN_VALUE`, and in a MATCH arm, comparison or call argument the program dies with the unlocated `error: NIR local reference 'z.Suit' does not resolve`
 
+> **Cause (coordinator, phase 39).** `ir/lower/typing.rs:qualified_imported_enum` rewrites `z.Suit` to `zoo.Suit` only when the member exists and otherwise keeps the written spelling, expecting resolution to report it; nothing does, and `check_member_access` looks up the enum by the written name, misses, and stays silent. Same family as 1841/1842. Fix: the written head is mapped to the canonical enum identity regardless of the member, so the member check runs and reports `TYPE_UNKNOWN_ENUM_MEMBER`.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
