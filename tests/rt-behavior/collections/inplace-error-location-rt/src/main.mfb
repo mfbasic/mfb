@@ -1,0 +1,197 @@
+' bug-1945: an error raised by an in-place self-update arm (`xs = f(xs, ...)`, a
+' global, a record field through WITH, a FOR EACH body) carries the line and column of
+' the assignment's right-hand call, as the copying form of the same call does
+' (`copyingRemoveAt`). Each row prints `name line:column`; the call sits at column 8
+' (or 7/9 for the shorter/longer left sides), on the row's own statement line.
+IMPORT io
+IMPORT collections
+IMPORT strings
+
+TYPE Holder
+  list AS List OF Integer
+END TYPE
+
+MUT gl AS List OF Integer = []
+
+FUNC localRemoveAt() AS Integer
+  MUT xs AS List OF Integer = []
+  xs = collections::removeAt(xs, 0)
+  RETURN 0
+  TRAP(e)
+    io::print("localRemoveAt " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC localSet() AS Integer
+  MUT xs AS List OF Integer = []
+  xs = collections::set(xs, 3, 1)
+  RETURN 0
+  TRAP(e)
+    io::print("localSet " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC localInsert() AS Integer
+  MUT xs AS List OF Integer = []
+  xs = collections::insert(xs, 3, 1)
+  RETURN 0
+  TRAP(e)
+    io::print("localInsert " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC localMid() AS Integer
+  MUT xs AS List OF Integer = [1]
+  xs = collections::mid(xs, 3, 1)
+  RETURN 0
+  TRAP(e)
+    io::print("localMid " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC localRepeat() AS Integer
+  MUT xs AS List OF Integer = []
+  xs = collections::repeat(xs, 1, 0 - 1)
+  RETURN 0
+  TRAP(e)
+    io::print("localRepeat " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC stringMid() AS Integer
+  MUT s AS String = "ab"
+  s = strings::mid(s, 5, 1)
+  RETURN 0
+  TRAP(e)
+    io::print("stringMid " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC stringLeft() AS Integer
+  MUT s AS String = "ab"
+  s = strings::left(s, 0 - 1)
+  RETURN 0
+  TRAP(e)
+    io::print("stringLeft " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC stringRepeat() AS Integer
+  MUT s AS String = "ab"
+  s = strings::repeat(s, 0 - 1)
+  RETURN 0
+  TRAP(e)
+    io::print("stringRepeat " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC stringPadLeft() AS Integer
+  MUT s AS String = "ab"
+  s = strings::padLeft(s, 5, "")
+  RETURN 0
+  TRAP(e)
+    io::print("stringPadLeft " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC globalRemoveAt() AS Integer
+  gl = collections::removeAt(gl, 0)
+  RETURN 0
+  TRAP(e)
+    io::print("globalRemoveAt " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC globalSet() AS Integer
+  gl = collections::set(gl, 2, 1)
+  RETURN 0
+  TRAP(e)
+    io::print("globalSet " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC fieldRemoveAt() AS Integer
+  MUT r AS Holder = Holder[list := []]
+  r = WITH r { list := collections::removeAt(r.list, 0) }
+  RETURN 0
+  TRAP(e)
+    io::print("fieldRemoveAt " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC fieldSet() AS Integer
+  MUT r AS Holder = Holder[list := []]
+  r = WITH r { list := collections::set(r.list, 2, 1) }
+  RETURN 0
+  TRAP(e)
+    io::print("fieldSet " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC forEachRemoveAt() AS Integer
+  MUT xs AS List OF Integer = []
+  FOR EACH v IN [1]
+    xs = collections::removeAt(xs, 0)
+  NEXT
+  RETURN 0
+  TRAP(e)
+    io::print("forEachRemoveAt " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC forEachStringMid() AS Integer
+  MUT s AS String = "ab"
+  FOR EACH v IN [1]
+    s = strings::mid(s, 5, 1)
+  NEXT
+  RETURN 0
+  TRAP(e)
+    io::print("forEachStringMid " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC copyingRemoveAt() AS Integer
+  LET xs AS List OF Integer = []
+  MUT ys AS List OF Integer = []
+  ys = collections::removeAt(xs, 0)
+  RETURN 0
+  TRAP(e)
+    io::print("copyingRemoveAt " & toString(e.source.line) & ":" & toString(e.source.char))
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC main() AS Integer
+  LET localRemoveAtResult = localRemoveAt()
+  LET localSetResult = localSet()
+  LET localInsertResult = localInsert()
+  LET localMidResult = localMid()
+  LET localRepeatResult = localRepeat()
+  LET stringMidResult = stringMid()
+  LET stringLeftResult = stringLeft()
+  LET stringRepeatResult = stringRepeat()
+  LET stringPadLeftResult = stringPadLeft()
+  LET globalRemoveAtResult = globalRemoveAt()
+  LET globalSetResult = globalSet()
+  LET fieldRemoveAtResult = fieldRemoveAt()
+  LET fieldSetResult = fieldSet()
+  LET forEachRemoveAtResult = forEachRemoveAt()
+  LET forEachStringMidResult = forEachStringMid()
+  LET copyingRemoveAtResult = copyingRemoveAt()
+  RETURN 0
+END FUNC

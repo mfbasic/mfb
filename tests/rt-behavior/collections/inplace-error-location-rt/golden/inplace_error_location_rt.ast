@@ -1,0 +1,437 @@
+{
+  "project": "inplace_error_location_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 6 },
+    { "module": "collections", "line": 7 },
+    { "module": "strings", "line": 8 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Holder",
+      "line": 10,
+      "fields": [
+      { "visibility": null, "name": "list", "type": "List OF Integer", "line": 11 }
+      ]
+    },
+    { "kind": "binding", "visibility": "public", "mutable": true, "name": "gl", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 14 },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "localRemoveAt",
+      "line": 16,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 17 },
+      { "kind": "assignment", "name": "xs", "value": { "kind": "call", "callee": "collections.removeAt", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "number", "value": "0" }] }, "line": 18 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 19 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 20,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "localRemoveAt " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 21 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 22 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "localSet",
+      "line": 26,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 27 },
+      { "kind": "assignment", "name": "xs", "value": { "kind": "call", "callee": "collections.set", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "number", "value": "3" }, { "kind": "number", "value": "1" }] }, "line": 28 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 29 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 30,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "localSet " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 31 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 32 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "localInsert",
+      "line": 36,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 37 },
+      { "kind": "assignment", "name": "xs", "value": { "kind": "call", "callee": "collections.insert", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "number", "value": "3" }, { "kind": "number", "value": "1" }] }, "line": 38 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 39 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 40,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "localInsert " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 41 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 42 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "localMid",
+      "line": 46,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [{ "kind": "number", "value": "1" }] }, "line": 47 },
+      { "kind": "assignment", "name": "xs", "value": { "kind": "call", "callee": "collections.mid", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "number", "value": "3" }, { "kind": "number", "value": "1" }] }, "line": 48 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 49 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 50,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "localMid " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 51 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 52 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "localRepeat",
+      "line": 56,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 57 },
+      { "kind": "assignment", "name": "xs", "value": { "kind": "call", "callee": "collections.repeat", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "number", "value": "1" }, { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0" }, "right": { "kind": "number", "value": "1" } }] }, "line": 58 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 59 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 60,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "localRepeat " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 61 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 62 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "stringMid",
+      "line": 66,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "s", "type": "String", "value": { "kind": "string", "value": "ab" }, "line": 67 },
+      { "kind": "assignment", "name": "s", "value": { "kind": "call", "callee": "strings.mid", "arguments": [{ "kind": "identifier", "value": "s" }, { "kind": "number", "value": "5" }, { "kind": "number", "value": "1" }] }, "line": 68 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 69 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 70,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "stringMid " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 71 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 72 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "stringLeft",
+      "line": 76,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "s", "type": "String", "value": { "kind": "string", "value": "ab" }, "line": 77 },
+      { "kind": "assignment", "name": "s", "value": { "kind": "call", "callee": "strings.left", "arguments": [{ "kind": "identifier", "value": "s" }, { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0" }, "right": { "kind": "number", "value": "1" } }] }, "line": 78 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 79 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 80,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "stringLeft " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 81 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 82 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "stringRepeat",
+      "line": 86,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "s", "type": "String", "value": { "kind": "string", "value": "ab" }, "line": 87 },
+      { "kind": "assignment", "name": "s", "value": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "identifier", "value": "s" }, { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0" }, "right": { "kind": "number", "value": "1" } }] }, "line": 88 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 89 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 90,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "stringRepeat " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 91 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 92 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "stringPadLeft",
+      "line": 96,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "s", "type": "String", "value": { "kind": "string", "value": "ab" }, "line": 97 },
+      { "kind": "assignment", "name": "s", "value": { "kind": "call", "callee": "strings.padLeft", "arguments": [{ "kind": "identifier", "value": "s" }, { "kind": "number", "value": "5" }, { "kind": "string", "value": "" }] }, "line": 98 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 99 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 100,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "stringPadLeft " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 101 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 102 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "globalRemoveAt",
+      "line": 106,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "assignment", "name": "gl", "value": { "kind": "call", "callee": "collections.removeAt", "arguments": [{ "kind": "identifier", "value": "gl" }, { "kind": "number", "value": "0" }] }, "line": 107 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 108 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 109,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "globalRemoveAt " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 110 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 111 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "globalSet",
+      "line": 115,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "assignment", "name": "gl", "value": { "kind": "call", "callee": "collections.set", "arguments": [{ "kind": "identifier", "value": "gl" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "1" }] }, "line": 116 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 117 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 118,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "globalSet " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 119 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 120 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "fieldRemoveAt",
+      "line": 124,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "r", "type": "Holder", "value": { "kind": "constructor", "type": "Holder", "arguments": [{ "kind": "named", "name": "list", "value": { "kind": "list", "values": [] } }] }, "line": 125 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "with", "target": { "kind": "identifier", "value": "r" }, "updates": [{ "field": "list", "value": { "kind": "call", "callee": "collections.removeAt", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "list" }, { "kind": "number", "value": "0" }] } }] }, "line": 126 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 127 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 128,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "fieldRemoveAt " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 129 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 130 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "fieldSet",
+      "line": 134,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "r", "type": "Holder", "value": { "kind": "constructor", "type": "Holder", "arguments": [{ "kind": "named", "name": "list", "value": { "kind": "list", "values": [] } }] }, "line": 135 },
+      { "kind": "assignment", "name": "r", "value": { "kind": "with", "target": { "kind": "identifier", "value": "r" }, "updates": [{ "field": "list", "value": { "kind": "call", "callee": "collections.set", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "r" }, "member": "list" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "1" }] } }] }, "line": 136 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 137 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 138,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "fieldSet " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 139 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 140 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "forEachRemoveAt",
+      "line": 144,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 145 },
+      {
+        "kind": "forEach",
+        "name": "v",
+        "iterable": { "kind": "list", "values": [{ "kind": "number", "value": "1" }] },
+        "line": 146,
+        "body": [
+        { "kind": "assignment", "name": "xs", "value": { "kind": "call", "callee": "collections.removeAt", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "number", "value": "0" }] }, "line": 147 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 149 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 150,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "forEachRemoveAt " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 151 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 152 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "forEachStringMid",
+      "line": 156,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "s", "type": "String", "value": { "kind": "string", "value": "ab" }, "line": 157 },
+      {
+        "kind": "forEach",
+        "name": "v",
+        "iterable": { "kind": "list", "values": [{ "kind": "number", "value": "1" }] },
+        "line": 158,
+        "body": [
+        { "kind": "assignment", "name": "s", "value": { "kind": "call", "callee": "strings.mid", "arguments": [{ "kind": "identifier", "value": "s" }, { "kind": "number", "value": "5" }, { "kind": "number", "value": "1" }] }, "line": 159 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 161 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 162,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "forEachStringMid " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 163 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 164 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "copyingRemoveAt",
+      "line": 168,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 169 },
+      { "kind": "binding", "mutable": true, "name": "ys", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 170 },
+      { "kind": "assignment", "name": "ys", "value": { "kind": "call", "callee": "collections.removeAt", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "number", "value": "0" }] }, "line": 171 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 172 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 173,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "copyingRemoveAt " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }] }, "line": 174 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 175 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 179,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "localRemoveAtResult", "type": null, "value": { "kind": "call", "callee": "localRemoveAt", "arguments": [] }, "line": 180 },
+      { "kind": "binding", "mutable": false, "name": "localSetResult", "type": null, "value": { "kind": "call", "callee": "localSet", "arguments": [] }, "line": 181 },
+      { "kind": "binding", "mutable": false, "name": "localInsertResult", "type": null, "value": { "kind": "call", "callee": "localInsert", "arguments": [] }, "line": 182 },
+      { "kind": "binding", "mutable": false, "name": "localMidResult", "type": null, "value": { "kind": "call", "callee": "localMid", "arguments": [] }, "line": 183 },
+      { "kind": "binding", "mutable": false, "name": "localRepeatResult", "type": null, "value": { "kind": "call", "callee": "localRepeat", "arguments": [] }, "line": 184 },
+      { "kind": "binding", "mutable": false, "name": "stringMidResult", "type": null, "value": { "kind": "call", "callee": "stringMid", "arguments": [] }, "line": 185 },
+      { "kind": "binding", "mutable": false, "name": "stringLeftResult", "type": null, "value": { "kind": "call", "callee": "stringLeft", "arguments": [] }, "line": 186 },
+      { "kind": "binding", "mutable": false, "name": "stringRepeatResult", "type": null, "value": { "kind": "call", "callee": "stringRepeat", "arguments": [] }, "line": 187 },
+      { "kind": "binding", "mutable": false, "name": "stringPadLeftResult", "type": null, "value": { "kind": "call", "callee": "stringPadLeft", "arguments": [] }, "line": 188 },
+      { "kind": "binding", "mutable": false, "name": "globalRemoveAtResult", "type": null, "value": { "kind": "call", "callee": "globalRemoveAt", "arguments": [] }, "line": 189 },
+      { "kind": "binding", "mutable": false, "name": "globalSetResult", "type": null, "value": { "kind": "call", "callee": "globalSet", "arguments": [] }, "line": 190 },
+      { "kind": "binding", "mutable": false, "name": "fieldRemoveAtResult", "type": null, "value": { "kind": "call", "callee": "fieldRemoveAt", "arguments": [] }, "line": 191 },
+      { "kind": "binding", "mutable": false, "name": "fieldSetResult", "type": null, "value": { "kind": "call", "callee": "fieldSet", "arguments": [] }, "line": 192 },
+      { "kind": "binding", "mutable": false, "name": "forEachRemoveAtResult", "type": null, "value": { "kind": "call", "callee": "forEachRemoveAt", "arguments": [] }, "line": 193 },
+      { "kind": "binding", "mutable": false, "name": "forEachStringMidResult", "type": null, "value": { "kind": "call", "callee": "forEachStringMid", "arguments": [] }, "line": 194 },
+      { "kind": "binding", "mutable": false, "name": "copyingRemoveAtResult", "type": null, "value": { "kind": "call", "callee": "copyingRemoveAt", "arguments": [] }, "line": 195 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 196 }
+      ]
+    }
+    ]
+  }
+  ]
+}

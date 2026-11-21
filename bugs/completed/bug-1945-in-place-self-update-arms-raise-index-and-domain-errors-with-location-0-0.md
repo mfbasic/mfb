@@ -7,7 +7,7 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (diagnostics: a runtime error loses its origin; the same call in copying form is located)
 
-Status: Open
+Status: Fixed (bug-staging-60, agent B)
 Regression Test: tests/rt-behavior/collections/inplace-error-location-rt (every `arm` row of `tests/runtime/inplace_self_update/cases.tsv` that can raise, at the local, global, record-field and `FOR EACH` sites; the failed-thread report's `Location` names the statement's line and column)
 
 Found by: bug hunt 2026-11-11 (f4)
@@ -162,3 +162,30 @@ To confirm: print `self.current_loc` at `remove.rs` line 289 for the repro.
   seam installs the location.
 - Errors raised by a callback inside an arm (`transform`, `filter`, `sortBy`,
   `mapValues`) — unaffected: they are stamped inside the lambda's own value frame.
+
+## Fix (bug-staging-60, agent B)
+
+One mechanism, one place: `CodeBuilder::try_inplace_self_update`
+(`src/codegen/collection/assign/self_update/mod.rs`), the single dispatch every site reaches
+(`assign_op`, `store_global`, `field_replace`, `element_update`, `builder_emit_helpers`). It now
+installs `value_loc(value)` (the right-hand call's line and column, the frame `lower_value`
+sets for the copying form) before the arms run and restores the caller's after, so every arm
+(list `removeAt`/`set`/`insert`/`mid`/`repeat`, `String` `mid`/`left`/`repeat`/`padLeft`)
+at every site (local, global, record field through `WITH`, `FOR EACH` body) stamps it.
+`bulk_append.rs`'s hand-set `mid_loc` stays: it is the location of an INNER `mid` call, a
+different node.
+
+Regression test: `tests/rt-behavior/collections/inplace-error-location-rt` (15 in-place rows
+plus the copying form; each prints `name line:column` through a function-level `TRAP`). Before
+the fix every in-place row printed `0:0`; after, each names its own statement line and the call's
+column (the matrix of this doc: local 8, String arms 7, record field 24 inside `WITH`, `FOR EACH`
+body 9-10, global 8; the copying row is unchanged at 8).
+
+Existing goldens expected to move: native `.ncode` goldens (and their sha forms) of fixtures
+holding an in-place self-update that can raise, whose `mov_imm x1/x2` for the error line/column
+change from `0`/`0` to the call's. NIR is identical (measured:
+`diff` of `-nir` between this tree and the main debugger build for `tests/byte-identity/collections`
+is empty; the `-ncode` diff is 587 lines, all `mov_imm` line/column values). Measured:
+`scripts/artifact-gate.sh target/release/mfb collections` reports 5 diffs
+(`collections_codegen_cover_rt.{linux-aarch64,linux-riscv64,linux-x86_64,macos-aarch64,windows-x86_64}.ncode`);
+`... strings` reports 0. The full set across tests/ was not swept (the coordinator proves and regenerates).
