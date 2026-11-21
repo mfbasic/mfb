@@ -172,7 +172,9 @@ parsed AST
 
 The second resolution pass is important because monomorphization rewrites
 generic/template HIR into concrete declarations that must also obey normal
-symbol rules.[[src/monomorph/mod.rs:monomorphize_project]]
+symbol rules.[[src/monomorph/mod.rs:monomorphize_project_checked]] When
+monomorphization refused a call, the second resolution pass is skipped and the
+later checks still run (see `./mfb spec architecture monomorphization`).
 
 ## Monomorphization
 

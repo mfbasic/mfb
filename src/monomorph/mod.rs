@@ -10,7 +10,33 @@ use crate::types::ParameterType;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+/// What [`monomorphize_project_checked`] hands the front end.
+pub enum MonomorphOutcome {
+    /// Every call resolved: the concrete project.
+    Concrete(HirProject),
+    /// Monomorphization refused a call (a template that does not bind, an
+    /// ambiguous overload, an instantiation limit) and rendered the diagnostic.
+    /// The front end stops here.
+    Refused,
+    /// Monomorphization refused a template call over an argument whose type it
+    /// inferred from an expression only the later checks judge (see
+    /// `Monomorphizer::refusal_over_unchecked_argument`), so the refusal may be
+    /// the cascade of an error `ir::verify` alone reports. The project is partial:
+    /// every refused call is still in it as written. The front end checks it
+    /// further for those errors but never builds from it (bug-1544, bug-1769).
+    RefusedOverUncheckedArgument(HirProject),
+}
+
+/// The tests' view of [`monomorphize_project_checked`]: a refusal is an `Err`.
+#[cfg(test)]
 pub fn monomorphize_project(project_dir: &Path, hir: &HirProject) -> Result<HirProject, ()> {
+    match monomorphize_project_checked(project_dir, hir) {
+        MonomorphOutcome::Concrete(project) => Ok(project),
+        MonomorphOutcome::Refused | MonomorphOutcome::RefusedOverUncheckedArgument(_) => Err(()),
+    }
+}
+
+pub fn monomorphize_project_checked(project_dir: &Path, hir: &HirProject) -> MonomorphOutcome {
     // NOTE: `hir` is the elaborated mirror of the already-augmented AST (the
     // builtin package sources injected by `resolver::augment_project`, run before
     // this in the build), so the overload machinery below can mangle a builtin's
@@ -20,20 +46,25 @@ pub fn monomorphize_project(project_dir: &Path, hir: &HirProject) -> Result<HirP
     // the pre-D3 concrete AST.
     let mut mono = Monomorphizer::new(project_dir, hir);
     mono.run();
-    if mono.had_error {
-        Err(())
+    if mono.had_error && !mono.refusal_over_unchecked_argument {
+        return MonomorphOutcome::Refused;
+    }
+    // bug-697: every diagnostic raised by a pass downstream of
+    // monomorphization (`ir::shape`, `ir::verify`, `resolve_augmented`,
+    // `validate_entry_point`) sees only the concrete HIR, whose instantiated
+    // user generics carry mangled nominals (`Box$Integer`). Hand the render
+    // boundary (`rules::show_diagnostic`) the inverse spelling table while
+    // `type_instantiations` is still alive, so it can rewrite a mangled
+    // token back to what the user wrote (`Box OF Integer`) — the only
+    // faithful source, since the mangling is lossy and cannot be parsed
+    // back. Built before `into_project` consumes `mono`.
+    rules::set_template_spellings(mono.template_spellings());
+    let refused = mono.had_error;
+    let project = mono.into_project();
+    if refused {
+        MonomorphOutcome::RefusedOverUncheckedArgument(project)
     } else {
-        // bug-697: every diagnostic raised by a pass downstream of
-        // monomorphization (`ir::shape`, `ir::verify`, `resolve_augmented`,
-        // `validate_entry_point`) sees only the concrete HIR, whose instantiated
-        // user generics carry mangled nominals (`Box$Integer`). Hand the render
-        // boundary (`rules::show_diagnostic`) the inverse spelling table while
-        // `type_instantiations` is still alive, so it can rewrite a mangled
-        // token back to what the user wrote (`Box OF Integer`) — the only
-        // faithful source, since the mangling is lossy and cannot be parsed
-        // back. Built before `into_project` consumes `mono`.
-        rules::set_template_spellings(mono.template_spellings());
-        Ok(mono.into_project())
+        MonomorphOutcome::Concrete(project)
     }
 }
 
@@ -150,6 +181,12 @@ struct Monomorphizer<'a> {
     /// instead of exploring the remaining (exponential) tree (bug-399).
     instantiation_limit_reached: bool,
     had_error: bool,
+    /// Set when a template call was refused over an argument whose type this pass
+    /// inferred from an expression only the later checks judge: a type with an
+    /// `Unknown` part (a binding whose initializer is ill-typed) or a lambda (typed
+    /// from a body the verifier checks). Such a refusal may be the cascade of an
+    /// error that only `ir::verify` reports (bug-1544, bug-1769).
+    refusal_over_unchecked_argument: bool,
 }
 
 /// One function an imported package exports: a member of its base name's

@@ -506,7 +506,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1544   | MED      | an error inside a lambda passed to a source-generic helper or user template (`any`/`all`/`findIndex`/…) is dropped; only "cannot infer template arguments from FUNC(…) AS Nothing" is shown |
 | [ ]  | 1546   | MED      | one bare `List OF fs::File` declaration repeats "In the body of collections::…" errors up to 8 times per call site plus an unlocated line-1 error for zip's Pair; identity-valFn `groupBy` on a `List OF RES` shows the same 5× pattern |
 | [ ]  | 1549   | MED      | `mfb build` stops parsing at the first source file with a lexer/parse error (`parse_project`'s `?`), so errors in every later file are never reported; which file is first is filename order |
 | [ ]  | 1591   | MED      | duplicates in a LINK block are never diagnosed: a second `RETURN`/`SUCCESS_ON`/`ERROR_ON`/`SYMBOL`/`ABI` silently replaces the first, a repeated ABI slot name is accepted, and two native FUNCs with one name stop the build unlocated ("NIR import 'n.f' is declared more than once") |

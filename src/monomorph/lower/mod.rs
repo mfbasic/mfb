@@ -290,6 +290,7 @@ impl<'a> Monomorphizer<'a> {
             total_instantiations: 0,
             instantiation_limit_reached: false,
             had_error: false,
+            refusal_over_unchecked_argument: false,
         }
     }
 

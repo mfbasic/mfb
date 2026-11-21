@@ -165,9 +165,17 @@ pub(crate) fn front_end(request: &FrontEndRequest) -> Result<FrontEnd, ()> {
         crate::hir::elaborate(&augmented)
     };
     crate::trace::count("HIR functions (generic)", hir_function_count(&generic_hir));
-    let mut concrete_hir = {
+    // A refused call is rendered by monomorphization itself. One refused over an
+    // argument only the checks below can judge leaves the partial project, and
+    // those checks still run over it so the error behind the refusal is reported
+    // too; `mono_failed` fails the build at the end (bug-1544, bug-1769).
+    let (mut concrete_hir, mono_failed) = {
         let _span = crate::trace::span("monomorphize");
-        monomorph::monomorphize_project(location, &generic_hir)?
+        match monomorph::monomorphize_project_checked(location, &generic_hir) {
+            monomorph::MonomorphOutcome::Concrete(project) => (project, false),
+            monomorph::MonomorphOutcome::Refused => return Err(()),
+            monomorph::MonomorphOutcome::RefusedOverUncheckedArgument(project) => (project, true),
+        }
     };
     // bug-377: the imported packages' resources and types. Read here
     // because bug-976 needs them before anything consumes the concrete HIR.
@@ -201,7 +209,11 @@ pub(crate) fn front_end(request: &FrontEndRequest) -> Result<FrontEnd, ()> {
     // overloaded/generic declarations, so their doc headers would falsely appear
     // unresolved. The original-AST pass above already validated them. The AST is
     // already augmented, so resolve without re-injecting the package sources.
-    {
+    // A refused call (`mono_failed`) is still in the HIR as written, so this
+    // resolver would call a refused template "not a top-level function" — a
+    // cascade of the refusal it already rendered (bug-1544, bug-1769). The
+    // checks below still run: they own the errors the refusal hides.
+    if !mono_failed {
         let _span = crate::trace::span("resolve_augmented");
         resolver::resolve_augmented(location, manifest, &concrete_hir, false)?;
     }
@@ -349,7 +361,7 @@ pub(crate) fn front_end(request: &FrontEndRequest) -> Result<FrontEnd, ()> {
     reporter.phase("verify", verify_start.elapsed());
     let had_error = diagnostics.iter().any(|d| crate::rules::is_error(&d.rule));
     crate::rules::render_pending(diagnostics);
-    if had_error {
+    if had_error || mono_failed {
         return Err(());
     }
     Ok(FrontEnd {
