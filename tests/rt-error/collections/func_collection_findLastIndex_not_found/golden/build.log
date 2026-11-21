@@ -9,6 +9,6 @@ $ tests/rt-error/collections/func_collection_findLastIndex_not_found/build/func_
 Thread:   0x00000000
 Error:    7-705-0004
 Message:  Requested item, key, file, or resource was not found.
-Location: src/main.mfb:183:10
+Location: builtins/collections.mfb:183:10
 
 [exit 255]
