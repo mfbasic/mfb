@@ -37,5 +37,10 @@ FUNC main() AS Integer
   RETURN 0
 END FUNC
 ";
-    assert_eq!(found(src), [("TYPE_UNKNOWN_VALUE".to_string(), 2)]);
+    // bug-1921/bug-2001: the `WITH` itself is the one report (the root rule); the
+    // `TYPE_UNKNOWN_VALUE` cascade this test used to pin as the sole report is gone.
+    assert_eq!(
+        found(src),
+        [("TYPE_FIELD_ACCESS_REQUIRES_RECORD".to_string(), 2)]
+    );
 }
