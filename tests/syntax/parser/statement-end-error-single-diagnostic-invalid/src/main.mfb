@@ -1,0 +1,47 @@
+IMPORT io
+
+' bug-1884: a statement that fails at its terminator is reported once and the
+' rest of its line is discarded: no repeated diagnostic, no generic
+' "statement is not recognized" trailer.
+
+' A dropped `(`.
+FUNC droppedParen() AS Nothing
+  io::print"hi")
+  io::print("after")
+END FUNC
+
+' `:=` is a WITH-update operator, not an assignment.
+FUNC colonEquals() AS Nothing
+  MUT i AS Integer := 0
+  io::print("after")
+END FUNC
+
+' A stray `)`.
+FUNC strayParen() AS Nothing
+  io::print("hi"))
+  io::print("after")
+END FUNC
+
+' `x := 1` as a statement.
+FUNC colonEqualsStatement() AS Nothing
+  MUT x AS Integer = 0
+  x := 1
+  io::print("after")
+END FUNC
+
+' `ELSE IF` is not `ELSEIF`: reported once; the IF still closes at its END IF.
+FUNC spacedElseIf() AS Nothing
+  LET i = 1
+  IF i = 1 THEN
+    io::print("one")
+  ELSE IF i = 2 THEN
+    io::print("two")
+  ELSE
+    io::print("other")
+  END IF
+  io::print("after")
+END FUNC
+
+FUNC main() AS Nothing
+  io::print("main")
+END FUNC

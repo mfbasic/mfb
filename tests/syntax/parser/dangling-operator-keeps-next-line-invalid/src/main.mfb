@@ -1,0 +1,24 @@
+IMPORT io
+
+' bug-1885: a binary operator left dangling at the end of a line reports once and
+' the parser resumes at the start of the NEXT line, so the END IF below still
+' closes the IF and the next statement is still parsed.
+FUNC nextIsEndIf() AS Nothing
+  MUT i AS Integer = 0
+  IF i = 0 THEN
+    i = i + 1 +
+  END IF
+  io::print("after")
+END FUNC
+
+' The line after the dangling operator is read, so its own error is reported.
+FUNC nextLineIsChecked() AS Nothing
+  MUT i AS Integer = 0
+  i = i + 1 +
+  LET = 5
+  io::print("after")
+END FUNC
+
+FUNC main() AS Nothing
+  io::print("main")
+END FUNC

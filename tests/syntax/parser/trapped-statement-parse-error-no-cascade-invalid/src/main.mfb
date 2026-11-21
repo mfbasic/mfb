@@ -1,0 +1,12 @@
+IMPORT io
+
+' bug-1587: a statement with an inline TRAP that fails to parse skips its handler
+' block with it, so the handler's END TRAP does not end the function.
+FUNC main() AS Nothing
+  MUT p = 1
+  p.x = toInteger("1") TRAP(e)
+    RECOVER 10
+  END TRAP
+  io::print("a")
+  io::print("b")
+END FUNC

@@ -6,6 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tinyjson::JsonValue;
 
+mod block_pairing;
+mod block_stmts;
 pub(crate) mod build;
 mod doc_items;
 mod expr;
@@ -34,6 +36,7 @@ pub use manifest::{
 pub use overloads::{normalize_types, normalize_ws, param_types};
 pub use types::*;
 
+use block_pairing::{Closer, OpenBlock};
 pub use parser::is_synthetic_trap_binding;
 use parser::{synthetic_trap_binding, BlockTerminator, FileParser};
 

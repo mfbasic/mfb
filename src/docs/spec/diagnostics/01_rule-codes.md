@@ -218,6 +218,52 @@ In both forms the `message` is the rule's fixed template (no interpolation);
 the case-specific facts live entirely in the detail line supplied by the
 caller. [[src/rules/mod.rs:show_diagnostic]] [[src/rules/mod.rs:show_general_diagnostic]]
 
+### Parser recovery: one error per mistake
+
+A syntax mistake is reported once, where it stands, and the parser then resumes at the
+start of the next line, so the lines after it are still read and report their own
+mistakes. [[src/ast/block_pairing.rs:recover_failed_statement]]
+
+- A failed statement discards the rest of its line and nothing more. The failed
+  statement-end check (`Expected end of statement after …`) discards the leftovers of
+  the line rather than parsing them as new statements, and neither it nor the generic
+  `MFB_PARSE_UNEXPECTED_STATEMENT` fallback ("Statement is not recognized by the current
+  parser.") is added to a diagnostic the statement already issued.
+  [[src/ast/lexical.rs:reject_statement_tail]]
+- A missing operand at the end of a line (`i = i + 1 +`) is reported at the line's
+  terminator, which stays unconsumed: it is the statement's end, not part of the
+  expression. [[src/ast/expr/mod.rs:parse_primary]]
+- A statement's inline `TRAP(e)` handler is part of the statement: when the statement
+  fails, its handler block is skipped with it, so the handler's `END TRAP` is not left
+  stray. [[src/ast/block_pairing.rs:synchronize_statement]]
+- A block header that fails (an `IF` with no `THEN`, a `WHILE` with no condition, a
+  `FOR` with no `TO`, a `MATCH` with no subject, an `ELSEIF` with no `THEN`, a `CASE`
+  with a bad pattern) still opens its block: the body stays inside it and its `END` is
+  its own. An `IF` header line that carries an inline statement is not a block header.
+  [[src/ast/block_stmts.rs:recover_if_header]]
+- `ELSE IF` is not a clause: it is reported once (`MFB_PARSE_UNEXPECTED_TOKEN`, "write
+  `ELSEIF`") and read as the `ELSEIF` clause it stands for, so the `IF` still closes at
+  its own `END IF`. [[src/ast/block_stmts.rs:parse_if_tail]]
+
+An `END <kind>`, `NEXT` or `LOOP` pairs with the innermost open block of that kind.
+[[src/ast/block_pairing.rs:close_block]]
+
+- A block's body ends at its own end, at the end of any enclosing open block, at the start
+  of a top-level function or type declaration, or at end-of-file. When it ends at anything
+  but its own end the block is missing its `END`: `MFB_PARSE_UNTERMINATED_BLOCK` is
+  reported once, at the block's header line, naming the missing end, and the enclosing
+  block (or the end of the file) pairs with the end that was met. Each open block missing
+  its end is reported once, at its own header; the blocks around them are unaffected, so
+  functions after the mistake parse normally. The registry message of that rule speaks of
+  end-of-file; the detail line names the missing `END`.
+- An end that matches no open block closes nothing: `MFB_PARSE_UNEXPECTED_TOKEN`, "`END IF`
+  closes no open block." (or `NEXT` / `LOOP`), reported once where it stands, its line
+  skipped; it never ends the function. A bare `END` that is not the last thing in the
+  function body is reported ("END must name the block kind it closes.") and skipped the
+  same way; one that is the last thing (only the end of the file or a declaration follows)
+  is the function's own end and closes it. [[src/ast/block_pairing.rs:reject_stray_closer]]
+  [[src/ast/block_pairing.rs:at_bare_end_of_function]]
+
 ## The Rule Registry
 
 The complete registry follows, grouped by subsystem. All 270 registry entries are listed;

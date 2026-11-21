@@ -1,0 +1,32 @@
+$ mfb build -ast -ir tests/syntax/parser/statement-end-error-single-diagnostic-invalid
+   7 | ' A dropped `(`.
+   8 | FUNC droppedParen() AS Nothing
+   9 |   io::print"hi")
+     |            ^^^^
+tests/syntax/parser/statement-end-error-single-diagnostic-invalid/src/main.mfb:9 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               Expected end of statement after expression.
+  13 | ' `:=` is a WITH-update operator, not an assignment.
+  14 | FUNC colonEquals() AS Nothing
+  15 |   MUT i AS Integer := 0
+     |                    ^^
+tests/syntax/parser/statement-end-error-single-diagnostic-invalid/src/main.mfb:15 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               Expected end of statement after binding.
+  19 | ' A stray `)`.
+  20 | FUNC strayParen() AS Nothing
+  21 |   io::print("hi"))
+     |                  ^
+tests/syntax/parser/statement-end-error-single-diagnostic-invalid/src/main.mfb:21 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               Expected end of statement after expression.
+  26 | FUNC colonEqualsStatement() AS Nothing
+  27 |   MUT x AS Integer = 0
+  28 |   x := 1
+     |     ^^
+tests/syntax/parser/statement-end-error-single-diagnostic-invalid/src/main.mfb:28 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               Expected end of statement after expression.
+  35 |   IF i = 1 THEN
+  36 |     io::print("one")
+  37 |   ELSE IF i = 2 THEN
+     |        ^^
+tests/syntax/parser/statement-end-error-single-diagnostic-invalid/src/main.mfb:37 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               `ELSE IF` is not a clause; write `ELSEIF`.
+[exit 1]

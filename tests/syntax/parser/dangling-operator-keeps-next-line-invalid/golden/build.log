@@ -1,0 +1,20 @@
+$ mfb build -ast -ir tests/syntax/parser/dangling-operator-keeps-next-line-invalid
+   7 |   MUT i AS Integer = 0
+   8 |   IF i = 0 THEN
+   9 |     i = i + 1 +
+     |                ^
+tests/syntax/parser/dangling-operator-keeps-next-line-invalid/src/main.mfb:9 error[1-102-0001 MFB_PARSE_EXPECTED_EXPRESSION]: parser expected an expression
+               Expected an expression.
+  15 | FUNC nextLineIsChecked() AS Nothing
+  16 |   MUT i AS Integer = 0
+  17 |   i = i + 1 +
+     |              ^
+tests/syntax/parser/dangling-operator-keeps-next-line-invalid/src/main.mfb:17 error[1-102-0001 MFB_PARSE_EXPECTED_EXPRESSION]: parser expected an expression
+               Expected an expression.
+  16 |   MUT i AS Integer = 0
+  17 |   i = i + 1 +
+  18 |   LET = 5
+     |       ^
+tests/syntax/parser/dangling-operator-keeps-next-line-invalid/src/main.mfb:18 error[1-102-0003 MFB_PARSE_INVALID_IDENTIFIER]: identifier is invalid
+               Binding name must be an identifier.
+[exit 1]

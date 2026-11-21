@@ -628,6 +628,10 @@ impl<'a> FileParser<'a> {
             return None;
         }
         let token = self.advance().clone();
+        // A failed primary never consumes the statement terminator: the dangling
+        // operator is reported where it stands and the statement fails, so the parser
+        // resumes at the start of the NEXT line (bug-1885).
+        let consumed_terminator = matches!(token.kind, TokenKind::Newline | TokenKind::Colon);
         // A leaf is depth 0; the compound arms (grouping, literals, lambda)
         // overwrite this with their own depth as they build.
         self.expr_tree_depth = 0;
@@ -706,6 +710,9 @@ impl<'a> FileParser<'a> {
             }
             TokenKind::LBracket => self.parse_list_literal(),
             _ => {
+                if consumed_terminator {
+                    self.current -= 1;
+                }
                 self.report(
                     "MFB_PARSE_EXPECTED_EXPRESSION",
                     "Expected an expression.",

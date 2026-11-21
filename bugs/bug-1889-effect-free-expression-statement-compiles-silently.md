@@ -150,3 +150,30 @@ statement line. For `Expression::Identifier` whose name is within edit distance 
 - Error vs. warning: recommend error (the §4.4 precedent is an error).
 - Whether a discarded pure built-in call (`len(xs)`) should also be flagged — recommend no
   for now (§12 explicitly allows discarded helper results).
+
+## Blocked: existing programs use effect-free expression statements (bug-staging-59, agent A)
+
+Not fixed. The pre-fix survey the Cause note asks for found existing programs that the proposed
+rule would reject, so per the round's rules the fix stopped and nothing was edited. Measured with a
+throwaway build whose shape pass (`src/ir/shape/statements.rs`, the `HirStatement::Expression`
+arm: report unless the expression is a `Call`, or a `Trapped` wrapping one) emitted
+`TYPE_EXPRESSION_STATEMENT_NO_EFFECT`, run as `mfb build -ir -q` over every `project.json` under
+`tests/`, `examples/`, `packages/` and `repository/` (1997 projects): 5 hits, all deliberate.
+
+| fixture | statement | what it relies on |
+| --- | --- | --- |
+| `tests/rt-error/arithmetic/arithmetic-add-sub-invalid-rt` | `x - y` (Byte underflow) | the discarded arithmetic TRAPS at runtime |
+| `tests/rt-error/arithmetic/arithmetic-fixed-invalid-rt` | `value / zero` (Fixed) | divide-by-zero trap |
+| `tests/rt-error/arithmetic/arithmetic-float-mod-invalid-rt` | `value MOD zero` (Float) | modulo-by-zero trap |
+| `tests/syntax/arithmetic/arithmetic-fixed-invalid` | `value + text` | pins the operand-type mismatch diagnostic |
+| `tests/rt-behavior/trap/inline-trap-call-free-operator-chain-rt` | `i / z + 3 TRAP(e) … END TRAP` | "the bare-statement form" of a trapped call-free operator chain |
+
+So "an expression statement that is not a call has no effect" is false for the language as built:
+an arithmetic expression statement can trap, and an inline `TRAP` on a call-free expression is a
+tested, documented form. The rule needs a ruling before it is coded: reject only expressions that
+cannot trap (identifiers, literals, comparisons of non-trapping operands) and keep arithmetic and
+trapped expressions, or reject everything and change those five fixtures. Either way the
+`ENDIF` repro of this doc is served by the parser fix (bug-1681 now reports the unclosed `IF` at
+its header, line 5, not the misspelled line 7; naming line 7 still needs this rule or a
+parser-level hint) and the site is `src/ir/shape/statements.rs` (lowering drops the expression, so
+the IR has no evidence: `ir::verify` cannot hold it). The next free rule code is `2-203-0157`.
