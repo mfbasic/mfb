@@ -193,6 +193,19 @@ impl TypeEnv {
                             "`{base_name}` is a resource, not a record, and cannot be updated with `WITH`; write its `STATE` in place through a `RES` binding (`x.state.field = value` or `x.state = WITH x.state {{ … }}`)."
                         ),
                     );
+                } else if let Some(reason) = updates
+                    .first()
+                    .and_then(|update| self.fieldless_reason(&base, &update.field))
+                {
+                    // bug-1921: a `WITH` target that is KNOWN not to have fields (a
+                    // scalar, `String`, collection, `FUNC`, union, enum) is judged
+                    // by the one classifier a `.` read asks, so a `WITH` and a read
+                    // never disagree on what a record is. An unresolved target
+                    // (`None`) stays silent: it has its own report.
+                    self.emit(
+                        "TYPE_FIELD_ACCESS_REQUIRES_RECORD",
+                        format!("`WITH` requires a record value, got {reason}"),
+                    );
                 }
                 // Each WITH update must match its field's declared type —
                 // the former source checker's WITH arm of TYPE_CONSTRUCTOR_ARGUMENT_MISMATCH.

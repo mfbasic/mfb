@@ -1,0 +1,47 @@
+' A `WITH` over a target that is not a record (bug-1921, bug-2001): an Integer, a String, a List, a
+' Map, an enum. Each is one located TYPE_FIELD_ACCESS_REQUIRES_RECORD at the `WITH`
+' naming the target's type, as a builtin argument, an unannotated binding and an
+' annotated binding alike, with no TYPE_UNKNOWN_VALUE or TYPE_BINDING_MISMATCH cascade
+' after it. A record target, `Error` (read-only), and a state write stay as they were.
+IMPORT io
+
+TYPE R
+  b AS Boolean
+END TYPE
+
+ENUM C
+  Red, Blue
+END ENUM
+
+FUNC main() AS Integer
+  LET x = 5
+  LET s = "abc"
+  LET l = [1, 2, 3]
+  LET m = Map OF String TO Integer { "a" := 1 }
+  LET c = C.Red
+
+  ' Builtin arguments.
+  io::print(toString(WITH x { b := 1 }))
+  io::print(WITH s { length := 1 })
+  io::print(toString(len(WITH l { x := 1 })))
+  io::print(toString(len(WITH m { x := 1 })))
+  io::print(toString(WITH c { x := 1 }))
+
+  ' Bindings.
+  LET r2 = WITH x { b := TRUE }
+  LET r3 AS Integer = WITH x { b := 1 }
+  LET r4 AS R = WITH x { b := TRUE }
+
+  ' A literal target, in a binding, an argument and a comparison (bug-2001).
+  LET q = WITH 5 { x := 1 }
+  io::print(toString(WITH 5 { x := 1 }))
+  IF WITH 5 { x := 1 } = 5 THEN
+    io::print("eq")
+  END IF
+
+  ' Valid contrasts.
+  LET r = R[TRUE]
+  LET r5 = WITH r { b := FALSE }
+  io::print(toString(r5.b))
+  RETURN 0
+END FUNC

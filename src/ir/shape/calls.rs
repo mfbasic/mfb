@@ -711,7 +711,8 @@ impl<'a> Walker<'a> {
     /// Whether the checker typed a `WITH target { … }`: a built-in nominal or a
     /// map entry keeps its type (the read-only rejection is `ir::verify`'s), and
     /// so does a resource (bug-1762: `ir::verify` reports the `WITH` over it, so
-    /// a binding of the update is not a second, `Unknown`-value report);
+    /// a binding of the update is not a second, `Unknown`-value report) and any
+    /// other known non-record type (bug-1921, the same division of labour);
     /// otherwise the target must be a declared record that is not compiler-owned.
     fn with_update_typed(
         &self,
@@ -724,9 +725,18 @@ impl<'a> Walker<'a> {
         {
             return true;
         }
-        let ParameterType::Named(_) = &target_type else {
-            return false;
-        };
+        match &target_type {
+            // Unresolved: an earlier error owns the report.
+            ParameterType::Unknown | ParameterType::Var(_) | ParameterType::Arg(_) => {
+                return false;
+            }
+            ParameterType::Named(_) => {}
+            // bug-1921: any other KNOWN type is a scalar, `String`, collection or
+            // `FUNC` value — not a record, so `ir::verify` reports the `WITH`
+            // (`TYPE_FIELD_ACCESS_REQUIRES_RECORD`) and a binding of the update is
+            // not a second, `Unknown`-value report.
+            _ => return true,
+        }
         let name = target_type.name();
         if matches!(
             name.as_ref(),
@@ -737,9 +747,11 @@ impl<'a> Walker<'a> {
         if read_only_record(&target_type) {
             return false;
         }
+        // A declared union or enum is known too, and likewise `ir::verify`'s to
+        // report (bug-1921); only a nominal with no declaration is unresolved.
         self.types
             .get(&target_type)
-            .is_some_and(|info| info.is_record)
+            .is_some_and(|info| info.is_record || info.is_union || info.is_enum)
     }
 
     /// The checker's visibility rule for a declared type: `PRIVATE` only from

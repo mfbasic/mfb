@@ -1,0 +1,68 @@
+$ mfb build -ast -ir tests/syntax/types/with-non-record-target-invalid
+  22 | 
+  23 |   ' Builtin arguments.
+  24 |   io::print(toString(WITH x { b := 1 }))
+     | ^
+tests/syntax/types/with-non-record-target-invalid/src/main.mfb:24 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               `WITH` requires a record value, got `Integer`.
+  23 |   ' Builtin arguments.
+  24 |   io::print(toString(WITH x { b := 1 }))
+  25 |   io::print(WITH s { length := 1 })
+     | ^
+tests/syntax/types/with-non-record-target-invalid/src/main.mfb:25 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               `WITH` requires a record value, got `String`.
+  24 |   io::print(toString(WITH x { b := 1 }))
+  25 |   io::print(WITH s { length := 1 })
+  26 |   io::print(toString(len(WITH l { x := 1 })))
+     | ^
+tests/syntax/types/with-non-record-target-invalid/src/main.mfb:26 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               `WITH` requires a record value, got `List OF Integer`.
+  25 |   io::print(WITH s { length := 1 })
+  26 |   io::print(toString(len(WITH l { x := 1 })))
+  27 |   io::print(toString(len(WITH m { x := 1 })))
+     | ^
+tests/syntax/types/with-non-record-target-invalid/src/main.mfb:27 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               `WITH` requires a record value, got `Map OF String TO Integer`.
+  26 |   io::print(toString(len(WITH l { x := 1 })))
+  27 |   io::print(toString(len(WITH m { x := 1 })))
+  28 |   io::print(toString(WITH c { x := 1 }))
+     | ^
+tests/syntax/types/with-non-record-target-invalid/src/main.mfb:28 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               `WITH` requires a record value, got enum `C`, which has no fields.
+  29 | 
+  30 |   ' Bindings.
+  31 |   LET r2 = WITH x { b := TRUE }
+     | ^
+tests/syntax/types/with-non-record-target-invalid/src/main.mfb:31 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               `WITH` requires a record value, got `Integer`.
+  30 |   ' Bindings.
+  31 |   LET r2 = WITH x { b := TRUE }
+  32 |   LET r3 AS Integer = WITH x { b := 1 }
+     | ^
+tests/syntax/types/with-non-record-target-invalid/src/main.mfb:32 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               `WITH` requires a record value, got `Integer`.
+  31 |   LET r2 = WITH x { b := TRUE }
+  32 |   LET r3 AS Integer = WITH x { b := 1 }
+  33 |   LET r4 AS R = WITH x { b := TRUE }
+     | ^
+tests/syntax/types/with-non-record-target-invalid/src/main.mfb:33 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               `WITH` requires a record value, got `Integer`.
+  34 | 
+  35 |   ' A literal target, in a binding, an argument and a comparison (bug-2001).
+  36 |   LET q = WITH 5 { x := 1 }
+     | ^
+tests/syntax/types/with-non-record-target-invalid/src/main.mfb:36 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               `WITH` requires a record value, got `Integer`.
+  35 |   ' A literal target, in a binding, an argument and a comparison (bug-2001).
+  36 |   LET q = WITH 5 { x := 1 }
+  37 |   io::print(toString(WITH 5 { x := 1 }))
+     | ^
+tests/syntax/types/with-non-record-target-invalid/src/main.mfb:37 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               `WITH` requires a record value, got `Integer`.
+  36 |   LET q = WITH 5 { x := 1 }
+  37 |   io::print(toString(WITH 5 { x := 1 }))
+  38 |   IF WITH 5 { x := 1 } = 5 THEN
+     | ^
+tests/syntax/types/with-non-record-target-invalid/src/main.mfb:38 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               `WITH` requires a record value, got `Integer`.
+[exit 1]

@@ -491,6 +491,13 @@ impl TypeEnv {
                 let target_type = self.infer_type_depth(target, locals, depth + 1)?;
                 return self.field_type(&target_type, member);
             }
+            // bug-1921: a `WITH` over a target KNOWN to have no fields yields no
+            // value: the `WITH` rule reported it (`TYPE_FIELD_ACCESS_REQUIRES_RECORD`),
+            // so a binding annotation or an argument it feeds is not judged
+            // against the target's own type as a second, mismatch report.
+            IrValue::WithUpdate { type_, .. } if self.fieldless_reason(type_, "").is_some() => {
+                return None;
+            }
             _ => {}
         }
         usable_type(value.annotated_parameter_type())

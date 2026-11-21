@@ -2,13 +2,13 @@
 
 > **Cause (coordinator, phase 40).** `WITH` target typing in `ir/shape/expressions.rs` / `ir/verify/members.rs` yields `Unknown` for a non-record, non-resource target without a diagnostic, so `TYPE_UNKNOWN_VALUE` is the only report and native lowering later fails unlocated. Fix: report once at the `WITH` naming the target type; also covers bug-1762's resource target if it is the same branch (check; if 1762 is a separate branch leave it).
 
-Last updated: 2026-11-11
+Last updated: 2026-11-21
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (diagnostic missing; internal compiler error reaches the user)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/types/with-non-record-target-invalid — one `WITH` per target kind (`Integer`, `String`, `List OF Integer`, `Map`) in each position (unannotated `LET`, annotated `LET`, builtin argument), each reporting one located error that says `WITH` needs a record
+Status: Fixed (bug-staging-59, agent B)
+Regression Test: tests/syntax/types/with-non-record-target-invalid
 Found by: bug hunt 2026-11-11 (V)
 
 `WITH value { field := expr }` is defined only for records ("creates a copy of a record
@@ -122,3 +122,26 @@ A builtin-argument position does not report it, so the `WithUpdate` reaches
 - `src/ir/verify/members.rs` already has the `.`-read version of this rule
   (`TYPE_FIELD_ACCESS_REQUIRES_RECORD`). Reuse its classification rather than writing a
   second one.
+
+## Resolution
+
+Fixed (bug-staging-59, agent B).
+
+bug-1762's resource target and this bug's data targets are the same branch: the `IrValue::WithUpdate`
+arm of `src/ir/verify/values.rs:check_value_depth` (bug-1762 added the resource arm there) plus the
+shape typing seam `src/ir/shape/calls.rs:with_update_typed`. The data arm reuses the classifier of
+bug-1969, `fieldless_class` (via `fieldless_reason`), so a `WITH` and a `.` read never disagree on
+what a record is; it reports `TYPE_FIELD_ACCESS_REQUIRES_RECORD` ("`WITH` requires a record value,
+got `Integer`.") once at the `WITH`. `with_update_typed` now treats every KNOWN non-record type as
+typed (unresolved stays silent), and `src/ir/verify/env.rs:infer_type_depth` gives a `WITH` over a
+fieldless target no value type, so the binding, annotated binding and argument it feeds get no
+`TYPE_UNKNOWN_VALUE`, `TYPE_BINDING_MISMATCH` or `(Unknown)` mismatch. bug-1762 itself was already
+fixed (completed) and its tests are untouched; bug-2001 is the same defect (status.md: "2001 =
+1921") and is closed by this fix.
+
+Existing test expected to change: `ir::shape::tests::with_update_typing::
+a_with_on_a_value_that_is_no_nominal_leaves_the_binding_untyped` pins the shape pass's cascade as the
+sole report of `LET q = WITH 5 { x := 1 }`; it is the behaviour bug-2001 names as the gap (not edited,
+reported).
+
+Regression test: `tests/syntax/types/with-non-record-target-invalid`.
