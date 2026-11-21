@@ -9,6 +9,6 @@ $ tests/rt-error/collections/func_collection_removeAt_inplace_out_of_range/build
 Thread:   0x00000000
 Error:    7-705-0001
 Message:  List or string index/range is outside valid bounds.
-Location: src/main.mfb:0:0
+Location: src/main.mfb:12:8
 
 [exit 255]
