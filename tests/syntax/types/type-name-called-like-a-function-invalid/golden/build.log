@@ -1,0 +1,38 @@
+$ mfb build -ast -ir tests/syntax/types/type-name-called-like-a-function-invalid
+  19 | FUNC main() AS Integer
+  20 |   ' An expression statement.
+  21 |   P(1)
+     | ^
+tests/syntax/types/type-name-called-like-a-function-invalid/src/main.mfb:21 error[2-201-0012 SYMBOL_NOT_CALLABLE]: symbol cannot be called
+               `P` is a TYPE, not a function; construct it with `P[...]`.
+  22 | 
+  23 |   ' A binding initializer, with and without an annotation.
+  24 |   LET p = P(1)
+     | ^
+tests/syntax/types/type-name-called-like-a-function-invalid/src/main.mfb:24 error[2-201-0012 SYMBOL_NOT_CALLABLE]: symbol cannot be called
+               `P` is a TYPE, not a function; construct it with `P[...]`.
+  23 |   ' A binding initializer, with and without an annotation.
+  24 |   LET p = P(1)
+  25 |   LET q AS P = P(1)
+     | ^
+tests/syntax/types/type-name-called-like-a-function-invalid/src/main.mfb:25 error[2-201-0012 SYMBOL_NOT_CALLABLE]: symbol cannot be called
+               `P` is a TYPE, not a function; construct it with `P[...]`.
+  26 | 
+  27 |   ' An argument.
+  28 |   io::print(toString(P(1).a))
+     | ^
+tests/syntax/types/type-name-called-like-a-function-invalid/src/main.mfb:28 error[2-201-0012 SYMBOL_NOT_CALLABLE]: symbol cannot be called
+               `P` is a TYPE, not a function; construct it with `P[...]`.
+  29 | 
+  30 |   ' A union and an enum name.
+  31 |   U(1)
+     | ^
+tests/syntax/types/type-name-called-like-a-function-invalid/src/main.mfb:31 error[2-201-0012 SYMBOL_NOT_CALLABLE]: symbol cannot be called
+               `U` is a UNION, not a function; construct one of its member types, `Member[...]`.
+  30 |   ' A union and an enum name.
+  31 |   U(1)
+  32 |   LET c = C(1)
+     | ^
+tests/syntax/types/type-name-called-like-a-function-invalid/src/main.mfb:32 error[2-201-0012 SYMBOL_NOT_CALLABLE]: symbol cannot be called
+               `C` is an ENUM, not a function; write `C.Member`.
+[exit 1]

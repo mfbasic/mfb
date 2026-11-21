@@ -224,7 +224,11 @@ A call through a binding — a local, a parameter, or a module-level `LET`/`MUT`
 is a call through a function value when the binding's type is `FUNC(...)`. A
 binding of any other known type is not callable: the call is `SYMBOL_NOT_CALLABLE`
 at its line, in statement and expression position alike, as is calling a package
-constant (`math::pi()`). [[src/ir/verify/calls.rs:check_binding_call]]
+constant (`math::pi()`). [[src/ir/verify/calls.rs:check_binding_call]] A `TYPE`,
+`UNION`, `ENUM` or `RESOURCE` name is not a function either: `P(1)` is
+`SYMBOL_NOT_CALLABLE` at the call, naming the construction form (`P[...]`), and
+is reported by the resolver before any type is inferred
+(§4.5). [[src/resolver/resolution/body.rs:report_type_name_called]]
 
 A declared native `LINK` member can be used as an MFBASIC function value and
 passed to an MFBASIC callback parameter. Its callable type is the declared

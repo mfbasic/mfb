@@ -2,13 +2,13 @@
 
 > **Cause (coordinator, phase 40).** The resolver/verify call path (`src/ir/verify/calls.rs` callee resolution) finds a TYPE/ENUM name where a callee is expected and falls through to `Unknown` without reporting; `SYMBOL_NOT_CALLABLE` exists but is only issued for other callee kinds. Fix: report `SYMBOL_NOT_CALLABLE` (naming the `Name[…]` constructor form) at the callee when the name resolves to a type, in statement, binding and argument positions, and suppress the cascade.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-21
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (diagnostics: invalid program reaches the backend / no root cause)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/types/type-name-called-like-a-function-invalid — `P(1)` as a statement, as a binding value, as an argument, and `C(1)` for an ENUM; golden pins one root-cause diagnostic per line
+Status: Fixed (bug-staging-59, agent B)
+Regression Test: tests/syntax/types/type-name-called-like-a-function-invalid
 Found by: bug hunt 2026-11-11 (g7)
 
 A record is constructed with brackets, `P[1]` (`mfb spec language types`, and see the
@@ -115,3 +115,21 @@ the statement form reaches `src/target/shared/nir` call resolution, which fails 
   `fs::File(1)` → `error: NIR call target 'fs.File' does not resolve`. The last one also uses
   the dot spelling, the bug-1766 class (probes `CALLTYPE__{union,enumstmt,pkg}.mfb`).
 - Generic template names (`Box(1)`) are the same shape but were not measured.
+
+## Resolution
+
+Fixed (bug-staging-59, agent B), by the same lookup as bug-1986: `visible_type_kind`.
+
+`src/resolver/resolution/body.rs:resolve_callable` asks it for the callee (`report_type_name_called`)
+and reports `SYMBOL_NOT_CALLABLE` once at the call, naming the construction form (`P[...]`,
+`C.Member`, a union's member constructor), in statement, binding and argument positions alike,
+because the resolver is the first place that sees the callee. The hypothesis in the doc was right
+about the site (the call arm accepted the callee because `top_level_visible_in_file` found the
+type); the deferred check in `ir::verify` never needed the case. Package-qualified types are the
+same lookup (`fs::File(1)`, `shapes::Circle(1)`, also under an import alias). The message shares
+`type_name_value_hint` with bug-1986, so both wordings agree.
+
+Regression test: `tests/syntax/types/type-name-called-like-a-function-invalid` (statement, binding
+with and without annotation, argument, union and enum names; `P[1]` stays valid). Spec: `mfb spec
+language functions` (callability) and `types` §4.5.
+Existing goldens expected to move: none.

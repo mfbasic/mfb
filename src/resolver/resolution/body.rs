@@ -457,12 +457,14 @@ impl Resolver<'_> {
     ) {
         if callee.contains('.') {
             self.resolve_package_qualified_name(file, callee, line, imports);
+            self.report_type_name_called(file, callee, line, imports);
         } else if crate::codegen::builtins::general::is_general_call(callee) {
         } else if crate::codegen::builtins_testing::is_testing_call(callee) {
             // Assertion builtins are compiler-lowered; their arguments are
             // resolved by the caller. Placement (TCASE-only) is enforced earlier
             // by `crate::testing::validate_expect_placement`.
         } else if locals.contains_key(callee) {
+        } else if self.report_type_name_called(file, callee, line, imports) {
         } else if !self.function_visible_in_file(file, callee)
             && !self.top_level_visible_in_file(file, callee)
         {
@@ -660,6 +662,33 @@ impl Resolver<'_> {
                 crate::internal_name::display_name(name),
                 crate::rules::declaration_kind_article(kind),
                 type_name_value_hint(kind, name)
+            ),
+            file,
+            line,
+        );
+        true
+    }
+
+    /// bug-1893: the call-position sibling of [`Self::report_type_name_as_value`],
+    /// asking the same `visible_type_kind` lookup; returns whether `callee`
+    /// denotes a type (and was reported).
+    fn report_type_name_called(
+        &mut self,
+        file: &HirFile,
+        callee: &str,
+        line: usize,
+        imports: &HashMap<String, String>,
+    ) -> bool {
+        let Some(kind) = self.visible_type_kind(file, callee, imports) else {
+            return false;
+        };
+        self.report(
+            "SYMBOL_NOT_CALLABLE",
+            &format!(
+                "`{}` is {} {kind}, not a function; {}.",
+                crate::internal_name::display_name(callee),
+                crate::rules::declaration_kind_article(kind),
+                type_name_value_hint(kind, callee)
             ),
             file,
             line,

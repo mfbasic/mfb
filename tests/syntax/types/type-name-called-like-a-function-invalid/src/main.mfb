@@ -1,0 +1,38 @@
+' A TYPE, UNION, ENUM or RESOURCE name called with parentheses (bug-1893): a record is
+' constructed with `P[...]`, so `P(1)` is one located SYMBOL_NOT_CALLABLE at the
+' call, in a statement, a binding and an argument position alike, with no
+' TYPE_UNKNOWN_VALUE or (Unknown) argument mismatch after it.
+IMPORT io
+
+TYPE P
+  a AS Integer
+END TYPE
+
+UNION U
+  P
+END UNION
+
+ENUM C
+  Red, Green
+END ENUM
+
+FUNC main() AS Integer
+  ' An expression statement.
+  P(1)
+
+  ' A binding initializer, with and without an annotation.
+  LET p = P(1)
+  LET q AS P = P(1)
+
+  ' An argument.
+  io::print(toString(P(1).a))
+
+  ' A union and an enum name.
+  U(1)
+  LET c = C(1)
+
+  ' The correct spelling is unchanged.
+  LET ok = P[1]
+  io::print(toString(ok.a))
+  RETURN 0
+END FUNC
