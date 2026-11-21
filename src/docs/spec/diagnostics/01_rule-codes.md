@@ -218,6 +218,16 @@ In both forms the `message` is the rule's fixed template (no interpolation);
 the case-specific facts live entirely in the detail line supplied by the
 caller. [[src/rules/mod.rs:show_diagnostic]] [[src/rules/mod.rs:show_general_diagnostic]]
 
+### Parser recovery: one error per mistake
+
+A syntax mistake is reported once, where it stands, and the parser then resumes at the
+start of the next line, so the lines after it are still read and report their own
+mistakes.
+
+- A missing operand at the end of a line (`i = i + 1 +`) is reported at the line's
+  terminator, which stays unconsumed: it is the statement's end, not part of the
+  expression. [[src/ast/expr/mod.rs:parse_primary]]
+
 ## The Rule Registry
 
 The complete registry follows, grouped by subsystem. All 270 registry entries are listed;

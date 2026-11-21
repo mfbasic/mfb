@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Diagnostics (misplaced primary error + cascade; a following statement silently dropped)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/errors/dangling-operator-keeps-next-line-invalid — repro 1 must report exactly one diagnostic at line 6; repro 2 must report the line-5 error AND the line-6 error
+Status: Fixed (bug-staging-59, agent A)
+Regression Test: tests/syntax/parser/dangling-operator-keeps-next-line-invalid
 Found by: bug hunt 2026-11-11 (b4)
 
 `FileParser::parse_primary` (`src/ast/expr/mod.rs`) does `let token = self.advance().clone()`
@@ -144,3 +144,21 @@ terminators are never consumed by a failed primary. Expect goldens whose cascade
 
 - Report location: at the dangling operator (previous token) rather than at the newline would
   read better; either is acceptable.
+
+## Fix (bug-staging-59, agent A)
+
+`parse_primary` (`src/ast/expr/mod.rs`) steps the cursor back over a `Newline`/`Colon` its
+`advance()` just took before reporting `MFB_PARSE_EXPECTED_EXPRESSION`: a failed primary never
+consumes the statement terminator, so the statement fails at the dangling operator and the
+parser resumes at the start of the NEXT line (bug-89's EOF guard and the bracket rule are
+untouched). Shares the "a failed statement resumes at the next line" contract with bug-1884.
+
+Report location: the line terminator (the end of the dangling operator's own line).
+
+Measured: `tests/syntax/parser/dangling-operator-keeps-next-line-invalid` (repro 1: one
+diagnostic at the dangling-operator line and the `END IF` still closes; repro 2: the line-5
+error plus the line-6 `MFB_PARSE_INVALID_IDENTIFIER`) is RED on the unfixed compiler (the next
+line was discarded; 5 cascade diagnostics) and green now; the loop-header form
+(`WHILE i < 5000 +`) is pinned by `tests/syntax/parser/failed-block-header-no-cascade-invalid`
+(bug-1886's fixture). Existing goldens expected to move from this change alone: none
+(`test-accept.sh` over the 23 fixtures whose golden carries an `MFB_PARSE_` rule passes).
