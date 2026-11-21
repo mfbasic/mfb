@@ -189,3 +189,9 @@ is empty; the `-ncode` diff is 587 lines, all `mov_imm` line/column values). Mea
 `scripts/artifact-gate.sh target/release/mfb collections` reports 5 diffs
 (`collections_codegen_cover_rt.{linux-aarch64,linux-riscv64,linux-x86_64,macos-aarch64,windows-x86_64}.ncode`);
 `... strings` reports 0. The full set across tests/ was not swept (the coordinator proves and regenerates).
+
+Also moves (measured, `scripts/test-accept.sh target/release/mfb <dir> 'func_collection_*'`): the two `rt-error` goldens that
+pinned the bug, `rt-error/collections/func_collection_insert_inplace_out_of_range/golden/build.log`
+(`Location: src/main.mfb:0:0` -> `src/main.mfb:15:8`) and
+`rt-error/collections/func_collection_removeAt_inplace_out_of_range/golden/build.log`
+(`src/main.mfb:0:0` -> `src/main.mfb:12:8`); each new line is the right-hand call's line and column in that fixture.
