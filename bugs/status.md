@@ -304,6 +304,21 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 41 (bug-staging-60, list fixed when its first agent starts):** MED, diagnostics and locations. A (parser, native
   LINK, paths): 1594, 1591, 1549, 1869 (agent numbers 2320-2329). B (template cascades and error locations): 1544 and
   1769 (one fix), 1546, 1780, 1945 (agent numbers 2330-2339).
+  Landed: 1594, 1591, 1549, 1869, 1544, 1769, 1546, 1780, 1945. 1591: one duplicate-clause check shared by every
+  native FUNC clause (BIND STATE wording), repeated ABI slot names are `SYMBOL_DUPLICATE_LOCAL`, duplicate native
+  FUNC names per LINK alias `SYMBOL_DUPLICATE_TOP_LEVEL`; six `native-library-*` fixtures that declared the same slot
+  name twice were renamed (a slot name binds by name, so `RETURN value` was ambiguous). 1544/1769: when
+  monomorphization refuses a call over an argument only verify can judge (an `Unknown` part, a lambda), the build
+  keeps verifying so the root error is printed; the cascade verify itself prints (a duplicate mismatch,
+  `TYPE_UNKNOWN_VALUE`) still follows it (bug-937 class; suppressing it needs a cross-pass 'already reported' fact,
+  an owner decision). 1546: one report per helper call remains. 1945: the in-place self-update arms install their
+  call's location, so every in-place error exit (including allocation failure and size overflow) carries its
+  line/column; 114 native goldens moved (exits with different locations no longer share one stub). Gate: artifact-gate
+  all 133 diffs, all explained (13 `.ir` + 1 build.log are 1780's file name; 6 `.ast` and 4 `.mfp` are the fixture slot
+  rename; 114 native are 1945: the same tree with only the 1945 hunk reverted leaves exactly the first two sets);
+  after regeneration 0 diffs. test-accept full: the ten parse/diagnostic build.logs proven and regenerated plus the
+  environmental `openFileNoFollow` mismatch under the symlinked `target/`; test-fast ok; man 1146 checked, 0 failed;
+  check-generated ok; clippy nothing on touched lines.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
