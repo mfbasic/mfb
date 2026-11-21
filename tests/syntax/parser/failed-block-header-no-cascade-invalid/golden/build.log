@@ -1,0 +1,50 @@
+$ mfb build -ast -ir tests/syntax/parser/failed-block-header-no-cascade-invalid
+   8 | FUNC ifWithoutThen() AS Nothing
+   9 |   LET i = 1
+  10 |   IF i = 1
+     |           ^
+tests/syntax/parser/failed-block-header-no-cascade-invalid/src/main.mfb:10 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               IF statements must include THEN.
+  16 | ' `WHILE` condition missing.
+  17 | FUNC whileWithoutCondition() AS Nothing
+  18 |   WHILE
+     |        ^
+tests/syntax/parser/failed-block-header-no-cascade-invalid/src/main.mfb:18 error[1-102-0001 MFB_PARSE_EXPECTED_EXPRESSION]: parser expected an expression
+               Expected an expression.
+  25 | FUNC headerKeepsBody() AS Nothing
+  26 |   MUT i AS Integer = 0
+  27 |   WHILE i < 5000 +
+     |                   ^
+tests/syntax/parser/failed-block-header-no-cascade-invalid/src/main.mfb:27 error[1-102-0001 MFB_PARSE_EXPECTED_EXPRESSION]: parser expected an expression
+               Expected an expression.
+  33 | ' `FOR` without TO.
+  34 | FUNC forWithoutTo() AS Nothing
+  35 |   FOR i = 1 3
+     |             ^
+tests/syntax/parser/failed-block-header-no-cascade-invalid/src/main.mfb:35 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               FOR loop must include TO before the end value.
+  44 |   IF i = 1 THEN
+  45 |     io::print("one")
+  46 |   ELSEIF i = 2
+     |               ^
+tests/syntax/parser/failed-block-header-no-cascade-invalid/src/main.mfb:46 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               ELSEIF clauses must include THEN.
+  52 | ' `MATCH` with no subject.
+  53 | FUNC matchWithoutSubject() AS Nothing
+  54 |   MATCH
+     |        ^
+tests/syntax/parser/failed-block-header-no-cascade-invalid/src/main.mfb:54 error[1-102-0001 MFB_PARSE_EXPECTED_EXPRESSION]: parser expected an expression
+               Expected an expression.
+  62 | FUNC strayEndIf() AS Nothing
+  63 |   io::print("a")
+  64 |   END IF
+     |   ^^^
+tests/syntax/parser/failed-block-header-no-cascade-invalid/src/main.mfb:64 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               END IF closes no open block.
+  69 | FUNC bareEnd() AS Nothing
+  70 |   io::print("a")
+  71 |   END
+     |   ^^^
+tests/syntax/parser/failed-block-header-no-cascade-invalid/src/main.mfb:71 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               END must name the block kind it closes.
+[exit 1]

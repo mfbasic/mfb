@@ -1,0 +1,77 @@
+IMPORT io
+
+' bug-1886: a block header that fails to parse still consumes its block up to the
+' matching END, so the body stays inside it and the END is not stray; a stray END
+' of another kind is reported once and does not end the function.
+
+' `IF` without THEN.
+FUNC ifWithoutThen() AS Nothing
+  LET i = 1
+  IF i = 1
+    io::print("one")
+  END IF
+  io::print("after")
+END FUNC
+
+' `WHILE` condition missing.
+FUNC whileWithoutCondition() AS Nothing
+  WHILE
+    io::print("body")
+  END WHILE
+  io::print("after")
+END FUNC
+
+' A dangling operator in a loop header keeps the first body line (bug-1885).
+FUNC headerKeepsBody() AS Nothing
+  MUT i AS Integer = 0
+  WHILE i < 5000 +
+    i = i + 1
+  END WHILE
+  io::print("after")
+END FUNC
+
+' `FOR` without TO.
+FUNC forWithoutTo() AS Nothing
+  FOR i = 1 3
+    io::print("body")
+  NEXT
+  io::print("after")
+END FUNC
+
+' `ELSEIF` without THEN.
+FUNC elseIfWithoutThen() AS Nothing
+  LET i = 1
+  IF i = 1 THEN
+    io::print("one")
+  ELSEIF i = 2
+    io::print("two")
+  END IF
+  io::print("after")
+END FUNC
+
+' `MATCH` with no subject.
+FUNC matchWithoutSubject() AS Nothing
+  MATCH
+    CASE 1
+      io::print("one")
+  END MATCH
+  io::print("after")
+END FUNC
+
+' A stray `END IF` (its IF is gone) is reported once and skipped.
+FUNC strayEndIf() AS Nothing
+  io::print("a")
+  END IF
+  io::print("b")
+END FUNC
+
+' A bare `END` is reported once and skipped.
+FUNC bareEnd() AS Nothing
+  io::print("a")
+  END
+  io::print("b")
+END FUNC
+
+FUNC main() AS Nothing
+  io::print("main")
+END FUNC

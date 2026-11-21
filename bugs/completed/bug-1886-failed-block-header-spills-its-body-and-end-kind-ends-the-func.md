@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Diagnostics (misleading message + cascade after one real error)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/errors/failed-block-header-no-cascade-invalid — repro 1 must report only "IF statements must include THEN." at line 5; repro 2 must report one diagnostic that names line 4
+Status: Fixed (bug-staging-59, agent A)
+Regression Test: tests/syntax/parser/failed-block-header-no-cascade-invalid
 Found by: bug hunt 2026-11-11 (b4)
 
 Two cooperating defects. (1) When a block header fails (`parse_if` cannot find `THEN`,
@@ -141,3 +141,24 @@ goldens that pin this shape (inspect each; nothing covered may gain lines).
 ## Open Decisions
 
 - Whether bug-1587 and this bug land as one change (recommended: yes for defect (2)).
+
+## Fix (bug-staging-59, agent A)
+
+Fixed by the END-pairing change in the bug-1681 commit (one design; see its "Fix" section for the
+code). The two defects here: (1) a failed block header returns before its body, so the body
+spilled into the enclosing block: `IF`, `ELSEIF`, `MATCH`/`CASE`, `FOR`, `FOR EACH`, `WHILE`,
+`DO` now parse their body and END after a failed header (`src/ast/block_stmts.rs`), an `IF`
+header line carrying an inline statement (a `THEN` followed by something, or tokens after a
+condition with no `THEN`) being the one shape that is not a block header; (2) `parse_function`
+took any `END` for its own and demanded `FUNC`: it now takes only `END FUNC` (or a bare `END`
+that is the last thing in the body), and any other END reaches `reject_stray_closer`: reported
+once ("END IF closes no open block.", or "END must name the block kind it closes." for a bare
+`END` mid-body) and skipped, never ending the function.
+
+Measured: `tests/syntax/parser/failed-block-header-no-cascade-invalid` (IF without THEN, a
+`WHILE` with no condition, a `WHILE` header ending in a dangling operator, FOR without TO,
+ELSEIF without THEN, MATCH with no subject, a stray `END IF`, a bare `END` mid-body) reports one
+diagnostic per mistake and no top-level cascade; the unfixed compiler cascaded on every one of
+them. Repro 2 of the bug (a deleted `WHILE`) is the bug-1889 case (the header line is a valid
+expression statement): its `END WHILE` is now reported once as stray, but the missing `WHILE`
+line itself is still not named because that needs bug-1889's check (see that doc).
