@@ -5,8 +5,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Diagnostics (cascading errors after one real error)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/errors/trapped-statement-parse-error-no-cascade-invalid — the repro below must report exactly the one `MFB_PARSE_RECORD_FIELD_ASSIGNMENT`
+Status: Open — the inline-TRAP form is fixed (bug-staging-59, agent A); the lambda-as-FUNC form is still open (see Fix)
+Regression Test: tests/syntax/parser/trapped-statement-parse-error-no-cascade-invalid (the TRAP repro); a lambda-as-FUNC fixture is still owed
 Found by: bug hunt 2026-11-11 (E)
 
 When a statement with a postfix inline `TRAP(e) ... END TRAP` fails to parse, the
@@ -85,3 +85,20 @@ back to top level.
 ## Validation Plan
 
 - Regression test: the repro as a `tests/syntax` invalid fixture with its exact diagnostic list; a second fixture with the lambda-as-`FUNC` mistake.
+
+## Fix (bug-staging-59, agent A)
+
+The inline-`TRAP` form is fixed by the END-pairing change in the bug-1681 commit: a failed
+statement whose line ends with a `TRAP` / `TRAP(e)` header skips the handler block with it
+(`synchronize_statement`, `src/ast/block_pairing.rs`), and any `END <kind>` met by the function
+body loop is reported once instead of ending the function.
+`tests/syntax/parser/trapped-statement-parse-error-no-cascade-invalid` (this doc's first repro)
+reports exactly the one `MFB_PARSE_RECORD_FIELD_ASSIGNMENT` (the unfixed compiler: 5).
+
+STILL OPEN: the second repro, `LET f = FUNC(x AS Integer) AS Integer ... END FUNC` written inside
+a function. `FUNC` in expression position is a block header that fails (`parse_primary` reports
+"Expected an expression" and the line is skipped), but nothing pairs the inner `END FUNC` with
+it, so it closes the enclosing function (4 diagnostics instead of 9; every later line of
+`main` is "unexpected statement" at the top level). Closing it means treating `FUNC` met in
+expression position as a failed block header whose body is parsed to its `END FUNC`; that is a
+new diagnostic text for the lambda mistake, left for the owner to decide.

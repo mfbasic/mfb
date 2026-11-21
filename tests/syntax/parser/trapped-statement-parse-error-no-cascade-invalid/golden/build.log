@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/parser/trapped-statement-parse-error-no-cascade-invalid
+   5 | FUNC main() AS Nothing
+   6 |   MUT p = 1
+   7 |   p.x = toInteger("1") TRAP(e)
+     |       ^
+tests/syntax/parser/trapped-statement-parse-error-no-cascade-invalid/src/main.mfb:7 error[1-102-0013 MFB_PARSE_RECORD_FIELD_ASSIGNMENT]: record field assignment is not supported
+               Cannot assign to record field `x` — `=` in statement position is the equality operator, so this is a discarded comparison, not a write. Update the record with `p = WITH p { x := <value> }`.
+[exit 1]
