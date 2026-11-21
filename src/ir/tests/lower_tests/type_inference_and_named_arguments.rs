@@ -670,8 +670,8 @@ fn untyped_record_and_variant_constructor_and_field_types() {
              TYPE Cat\n  lives AS Integer\nEND TYPE\n\
              UNION Animal\n  Dog\n  Cat\nEND UNION\n\
              FUNC main() AS Integer\n\
-               LET p = Point(1, 2)\n\
-               LET a = Dog(4)\n\
+               LET p = Point[1, 2]\n\
+               LET a = Dog[4]\n\
                LET v = p.x\n\
                RETURN v\n\
              END FUNC\n",
