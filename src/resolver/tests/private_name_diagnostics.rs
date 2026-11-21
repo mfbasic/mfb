@@ -37,7 +37,7 @@ fn resolve_files(files: &[(&str, &str)]) -> Vec<(String, String)> {
     let (result, diagnostics) = collecting_diagnostics(|| {
         let mut ast = crate::ast::manifest::parse_project("app", dir.path(), &manifest)
             .expect("project parses");
-        crate::ast::scope_privates::scope_privates(&mut ast);
+        crate::ast::scope_privates::scope_privates(&mut ast, std::path::Path::new(""));
         crate::resolver::resolve_project(dir.path(), &manifest, &ast)
     });
     assert!(result.is_err(), "every program here has a resolver error");

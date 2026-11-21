@@ -1,0 +1,17 @@
+' bug-1869: the located diagnostics of the build-boundary checks (EXPORT in an executable,
+' a PRIVATE declaration shadowing a PUBLIC one) name this project's own file and render the
+' snippet from it, whatever directory the build is run from.
+IMPORT io
+EXPORT FUNC add(a AS Integer, b AS Integer) AS Integer
+  RETURN a + b
+END FUNC
+PRIVATE FUNC dup() AS Integer
+  RETURN 1
+END FUNC
+FUNC dup(a AS Integer) AS Integer
+  RETURN a
+END FUNC
+FUNC main() AS Integer
+  io::print(toString(add(1, 2)))
+  RETURN 0
+END FUNC

@@ -119,6 +119,13 @@ A located diagnostic (a rule name, a detail message, a file, a line, and
 1-based start/end columns) renders a source-context window, a caret underline,
 the header line, and a detail line. [[src/rules/mod.rs:show_diagnostic]]
 
+**The file a diagnostic names.** The path is the project directory joined with the file's
+project-relative path, so it prints relative to the working directory and the source-context
+window below is read from that same file, wherever the build is run from. Every producer of a
+located diagnostic builds its path this way, including the ones that run at the build
+boundary (`EXPORT_IN_EXECUTABLE`, `PRIVATE_SHADOWS_PUBLIC`, `PRIVATE_PATH_HASH_COLLISION`).
+[[src/ir/shape/mod.rs:export_in_executable_diagnostics]] [[src/ast/scope_privates.rs:scope_privates]]
+
 **Source-context window.** Up to three lines of context are printed, ending at
 the offending line. The displayed line is clamped into the file's line range;
 the window starts two lines earlier (clamped at line 1). Each context line is
@@ -248,6 +255,9 @@ mistakes. [[src/ast/block_pairing.rs:recover_failed_statement]]
   malformed reports its own mistake and the function is not also reported as missing it
   (`MFB_PARSE_MISSING_NATIVE_SYMBOL` / `MFB_PARSE_MISSING_NATIVE_ABI` mean the clause was
   never written). [[src/ast/link_items.rs:parse_link_block]]
+- A file that fails to lex or parse does not hide the others: every selected source file is
+  parsed, each file's diagnostics print in file order, and the project then fails once, before
+  resolution. [[src/ast/manifest.rs:parse_project]]
 - `ELSE IF` is not a clause: it is reported once (`MFB_PARSE_UNEXPECTED_TOKEN`, "write
   `ELSEIF`") and read as the `ELSEIF` clause it stands for, so the `IF` still closes at
   its own `END IF`. [[src/ast/block_stmts.rs:parse_if_tail]]
@@ -255,9 +265,6 @@ mistakes. [[src/ast/block_pairing.rs:recover_failed_statement]]
 An `END <kind>`, `NEXT` or `LOOP` pairs with the innermost open block of that kind.
 [[src/ast/block_pairing.rs:close_block]]
 
-- A file that fails to lex or parse does not hide the others: every selected source file is
-  parsed, each file's diagnostics print in file order, and the project then fails once, before
-  resolution. [[src/ast/manifest.rs:parse_project]]
 - A block's body ends at its own end, at the end of any enclosing open block, at the start
   of a top-level function or type declaration, or at end-of-file. When it ends at anything
   but its own end the block is missing its `END`: `MFB_PARSE_UNTERMINATED_BLOCK` is

@@ -132,7 +132,7 @@ END TESTING
 #[test]
 fn renames_private_decls_and_rewrites_references() {
     let mut project = project_from_src(BROAD);
-    let diagnostics = scope_privates(&mut project);
+    let diagnostics = scope_privates(&mut project, std::path::Path::new(""));
     // No PUBLIC is shadowed and no path-hash collides.
     assert!(
         diagnostics.is_empty(),
@@ -159,7 +159,7 @@ fn locals_shadow_private_names_and_are_left_alone() {
     // is the local, so those references must NOT be mangled. The private
     // `secret` is still mangled at its declaration and in the earlier uses.
     let mut project = project_from_src(BROAD);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     let json = project.to_json();
     // The local `shadow`/`secret` reads after the rebind stay bare — there is
     // still at least one bare `total = total + secret` (the local) referencing
@@ -174,7 +174,7 @@ fn a_file_with_no_private_items_is_untouched() {
     let src = "FUNC main() AS Integer\n  RETURN 1\nEND FUNC\n";
     let mut project = project_from_src(src);
     let before = project.to_json();
-    let diagnostics = scope_privates(&mut project);
+    let diagnostics = scope_privates(&mut project, std::path::Path::new(""));
     assert!(diagnostics.is_empty());
     // The rename map is empty, so the file is returned byte-for-byte identical.
     assert_eq!(before, project.to_json());
@@ -187,7 +187,7 @@ fn private_shadowing_a_public_of_the_same_name_warns() {
     let src =
         "FUNC shared() AS Integer\n  RETURN 1\nEND FUNC\n\nPRIVATE LET shared AS Integer = 2\n";
     let mut project = project_from_src(src);
-    let diagnostics = scope_privates(&mut project);
+    let diagnostics = scope_privates(&mut project, std::path::Path::new(""));
     assert!(
         diagnostics
             .iter()
@@ -204,7 +204,7 @@ fn item_name_vis_and_line_cover_non_visibility_items() {
     // `Link`/`Doc`/`Testing` items carry no visibility and report line 0.
     let src = "IMPORT io\n\nLINK \"libc\" AS c\nEND LINK\n\nPRIVATE FUNC keep() AS Integer\n  RETURN 1\nEND FUNC\n";
     let mut project = project_from_src(src);
-    let diagnostics = scope_privates(&mut project);
+    let diagnostics = scope_privates(&mut project, std::path::Path::new(""));
     assert!(diagnostics.is_empty());
     assert!(project.to_json().contains(&mangled("keep")));
 }
@@ -215,7 +215,7 @@ fn private_type_used_in_nested_type_strings_is_rewritten() {
     // rewritten while the keywords (`List`, `OF`, `Map`, `TO`) are left alone.
     let src = "PRIVATE TYPE Box\n  v AS Integer\nEND TYPE\n\nPRIVATE LET store AS List OF Box = []\n\nFUNC use() AS Integer\n  LET m AS Map OF Integer TO Box = Map OF Integer TO Box { }\n  RETURN 0\nEND FUNC\n";
     let mut project = project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     let json = project.to_json();
     // The `Box` token inside `List OF Box` / `Map OF Integer TO Box` is mangled.
     assert!(json.contains(&mangled("Box")));
@@ -234,7 +234,7 @@ fn private_binding_used_as_state_assign_target_is_rewritten() {
     let src =
         "PRIVATE MUT g AS Integer = 0\n\nFUNC f() AS Integer\n  g.state = 5\n  RETURN 0\nEND FUNC\n";
     let mut project = project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     let json = project.to_json();
     // The StateAssign target reference is mangled, not left bare.
     assert!(
@@ -256,7 +256,7 @@ fn a_local_shadowing_a_private_keeps_its_state_assign_target_bare() {
     // rename map only rewrites references the local scope does not cover.
     let src = "PRIVATE MUT g AS Integer = 0\n\nFUNC f() AS Integer\n  LET g AS Integer = 1\n  g.state = 5\n  RETURN 0\nEND FUNC\n";
     let mut project = project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     let json = project.to_json();
     assert!(
         json.contains("\"resource\": \"g\""),
@@ -272,7 +272,7 @@ fn a_local_named_like_a_private_func_is_left_alone() {
     // by the function's name: the declaration is mangled, the call stays bare.
     let src = "PRIVATE FUNC helper() AS Integer\n  RETURN 42\nEND FUNC\n\nFUNC f() AS Integer\n  LET helper = LAMBDA() -> 7\n  RETURN helper()\nEND FUNC\n";
     let mut project = project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     let json = project.to_json();
     assert!(
         json.contains(&mangled("helper")),
@@ -306,13 +306,32 @@ fn two_files_sharing_a_path_hit_the_duplicate_hash_arm() {
         name: "t".to_string(),
         files: vec![one, two],
     };
-    let diagnostics = scope_privates(&mut dup);
+    let diagnostics = scope_privates(&mut dup, std::path::Path::new(""));
     // The identical-path case is NOT a collision — no such diagnostic fires.
     assert!(
         !diagnostics
             .iter()
             .any(|d| d.rule == "PRIVATE_PATH_HASH_COLLISION"),
         "identical paths must not be reported as a hash collision"
+    );
+}
+
+#[test]
+fn shadow_warning_path_is_rooted_at_the_project_directory() {
+    // bug-1869: the path is the project directory joined with the file's
+    // project-relative path, so the snippet renderer opens the right file.
+    let src =
+        "FUNC shared() AS Integer\n  RETURN 1\nEND FUNC\n\nPRIVATE LET shared AS Integer = 2\n";
+    let mut project = project_from_src(src);
+    let file_path = project.files[0].path.clone();
+    let diagnostics = scope_privates(&mut project, std::path::Path::new("../exepkg"));
+    let warning = diagnostics
+        .iter()
+        .find(|d| d.rule == "PRIVATE_SHADOWS_PUBLIC")
+        .expect("a shadow warning");
+    assert_eq!(
+        warning.path,
+        std::path::Path::new("../exepkg").join(file_path)
     );
 }
 
@@ -331,7 +350,7 @@ fn shadow_warning_reports_the_line_of_each_decl_kind() {
              FUNC Dup4 AS io::print\n\
              PRIVATE FUNC Dup4 AS io::print\n";
     let mut project = crate::testutil::project_from_src(src);
-    let diagnostics = scope_privates(&mut project);
+    let diagnostics = scope_privates(&mut project, std::path::Path::new(""));
     let shadows = diagnostics
         .iter()
         .filter(|d| d.rule == "PRIVATE_SHADOWS_PUBLIC")
@@ -364,7 +383,7 @@ fn function_param_state_type_is_rewritten() {
     let src = "PRIVATE TYPE Meta\n  x AS Integer\nEND TYPE\n\n\
              FUNC f(h AS File STATE Meta)\n  h.state = 0\nEND FUNC\n";
     let mut project = crate::testutil::project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     assert!(project.to_json().contains(&mangled("Meta")));
 }
 
@@ -375,7 +394,7 @@ fn resource_close_fn_naming_a_private_func_is_rewritten() {
     let src = "PRIVATE FUNC closer() AS Nothing\n  RETURN\nEND FUNC\n\n\
              RESOURCE H CLOSE BY closer\n";
     let mut project = crate::testutil::project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     assert!(project.to_json().contains(&mangled("closer")));
 }
 
@@ -393,7 +412,7 @@ fn link_block_signatures_referencing_a_private_type_are_rewritten() {
              \x20 END FUNC\n\
              END LINK\n";
     let mut project = crate::testutil::project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     assert!(project.to_json().contains(&mangled("Priv")));
 }
 
@@ -404,7 +423,7 @@ fn let_binding_state_type_is_rewritten() {
     let src = "PRIVATE TYPE Meta2\n  x AS Integer\nEND TYPE\n\n\
              FUNC g() AS Integer\n  RES conn AS File STATE Meta2 = open()\n  RETURN 0\nEND FUNC\n";
     let mut project = crate::testutil::project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     assert!(project.to_json().contains(&mangled("Meta2")));
 }
 
@@ -415,7 +434,7 @@ fn set_literal_element_type_and_elements_are_rewritten() {
     let src = "PRIVATE TYPE Elem\n  x AS Integer\nEND TYPE\n\n\
              FUNC h() AS Integer\n  LET s AS Set OF Elem = Set OF Elem { Elem[1] }\n  RETURN 0\nEND FUNC\n";
     let mut project = crate::testutil::project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     assert!(project.to_json().contains(&mangled("Elem")));
 }
 
@@ -441,7 +460,7 @@ fn a_public_overload_beside_a_private_overload_keeps_its_name() {
              FUNC r(x AS Boolean) AS String\n  RETURN \"bool\"\nEND FUNC\n\n\
              PRIVATE FUNC r(x AS String) AS String\n  RETURN \"str\"\nEND FUNC\n";
     let mut project = project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     assert_eq!(
         declared_functions(&project),
         vec![
@@ -473,7 +492,7 @@ fn a_public_func_beside_a_private_non_function_is_still_renamed() {
     let src =
         "FUNC shared() AS Integer\n  RETURN 1\nEND FUNC\n\nPRIVATE LET shared AS Integer = 2\n";
     let mut project = project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     assert_eq!(
         declared_functions(&project),
         vec![(mangled("shared"), Visibility::Public)]
@@ -486,7 +505,7 @@ fn an_untyped_binding_initialized_from_a_private_is_rewritten() {
     // initializer has a reference to rewrite.
     let src = "PRIVATE LET seed AS Integer = 2\nLET derived = seed\n";
     let mut project = project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     let Item::Binding(derived) = &project.files[0].items[1] else {
         panic!("the second item is the binding");
     };
@@ -505,7 +524,7 @@ fn declarations_with_nothing_to_rewrite_in_an_optional_slot_still_parse_and_pass
     let src = "PRIVATE TYPE T\n  n AS Integer\nEND TYPE\nMUT pending AS T\n\
                FUNC go(t AS T)\n  pending = t\nEND FUNC\n";
     let mut project = project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     let json = project.to_json();
     assert!(json.contains(&mangled("T")), "{json}");
 }
@@ -519,7 +538,7 @@ fn a_link_parameter_default_naming_a_private_func_is_rewritten() {
              SYMBOL \"nap\"\n    ABI (ms CInt32) AS status CInt32\n    RETURN status\n  \
              END FUNC\nEND LINK\n";
     let mut project = crate::testutil::project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     let json = project.to_json();
     let link = &json[json.find("\"nap\"").expect("the LINK function survives")..];
     assert!(link.contains(&mangled("seed")), "{link}");
@@ -534,7 +553,7 @@ fn a_lambda_assigning_to_its_own_parameter_keeps_the_parameter_name() {
              FUNC f() AS Integer\n  LET g = LAMBDA(counter AS Integer) -> counter = counter + 1\n  \
              RETURN counter\nEND FUNC\n";
     let mut project = crate::testutil::project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     let json = project.to_json();
     assert!(json.contains("\"assignTarget\": \"counter\""), "{json}");
     assert!(json.contains(&mangled("counter")), "{json}");
@@ -566,7 +585,7 @@ fn a_union_member_naming_a_private_type_follows_the_rename() {
                UNION AB\n  A\n  Bar\n  Box OF A\nEND UNION\n\
                PRIVATE UNION PAB\n  A\nEND UNION\n";
     let mut project = project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     assert_eq!(
         union_members(&project, "AB"),
         vec![
@@ -607,7 +626,7 @@ fn a_doc_header_naming_a_private_declaration_follows_the_rename() {
                DOC\n  FUNC pick\n  DESC family\nEND DOC\n\
                DOC\n  FUNC other\n  DESC unrelated\nEND DOC\n";
     let mut project = project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     assert_eq!(
         doc_headers(&project),
         vec![
@@ -631,7 +650,7 @@ fn a_lambda_parameter_annotation_naming_a_private_type_follows_the_rename() {
                LET g = LAMBDA(c AS Color, k AS FUNC(Hid) AS Integer, h AS Hid) -> k(h)\n  \
                RETURN 0\nEND FUNC\n";
     let mut project = project_from_src(src);
-    scope_privates(&mut project);
+    scope_privates(&mut project, std::path::Path::new(""));
     let Item::Function(function) = &project.files[0].items[2] else {
         panic!("the third item is the function");
     };

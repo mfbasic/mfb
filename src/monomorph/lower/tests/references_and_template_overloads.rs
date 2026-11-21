@@ -269,7 +269,7 @@ END FUNC
         ),
     ];
     let mut ast = project(&files);
-    crate::ast::scope_privates::scope_privates(&mut ast);
+    crate::ast::scope_privates::scope_privates(&mut ast, std::path::Path::new(""));
     let (result, diagnostics) = collecting_diagnostics(|| {
         super::super::monomorphize_project(&std::env::temp_dir(), &crate::hir::elaborate(&ast))
     });
@@ -309,7 +309,7 @@ END FUNC
         ),
     ];
     let mut ast = project(&files);
-    crate::ast::scope_privates::scope_privates(&mut ast);
+    crate::ast::scope_privates::scope_privates(&mut ast, std::path::Path::new(""));
     let (result, diagnostics) = collecting_diagnostics(|| {
         super::super::monomorphize_project(&std::env::temp_dir(), &crate::hir::elaborate(&ast))
     });
@@ -416,7 +416,7 @@ END FUNC
         ),
     ];
     let mut ast = project(&files);
-    crate::ast::scope_privates::scope_privates(&mut ast);
+    crate::ast::scope_privates::scope_privates(&mut ast, std::path::Path::new(""));
     let (result, diagnostics) = collecting_diagnostics(|| {
         super::super::monomorphize_project(&std::env::temp_dir(), &crate::hir::elaborate(&ast))
     });

@@ -29,12 +29,12 @@ use crate::ast::{
 use crate::internal_name::{file_scope_hash, mangle_private};
 use crate::rules::PendingDiagnostic;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::Path;
 
 /// Rename file-local `PRIVATE` top-level declarations to `#<hash>$name` and
 /// rewrite their in-file references. Returns shadow warnings and (should never
 /// fire) file-hash collisions.
-pub fn scope_privates(project: &mut AstProject) -> Vec<PendingDiagnostic> {
+pub fn scope_privates(project: &mut AstProject, project_dir: &Path) -> Vec<PendingDiagnostic> {
     let mut diagnostics = Vec::new();
 
     // 1. Per-file hash + collision guard (distinct paths must hash distinctly).
@@ -51,7 +51,7 @@ pub fn scope_privates(project: &mut AstProject) -> Vec<PendingDiagnostic> {
                         "file-scope hash collision between `{prev}` and `{}`",
                         file.path
                     ),
-                    path: PathBuf::from(&file.path),
+                    path: project_dir.join(&file.path),
                     line: 1,
                 }),
                 Some(_) => {}
@@ -102,7 +102,7 @@ pub fn scope_privates(project: &mut AstProject) -> Vec<PendingDiagnostic> {
                             "PRIVATE `{name}` shadows a PUBLIC declaration of the same name \
                              within this file."
                         ),
-                        path: PathBuf::from(&file.path),
+                        path: project_dir.join(&file.path),
                         line: item_line(item),
                     });
                 }

@@ -598,9 +598,26 @@ fn export_in_executable_flags_each_item_kind() {
         name: "t".to_string(),
         files: vec![file],
     };
-    let diags = export_in_executable_diagnostics(false, &project);
+    let diags = export_in_executable_diagnostics(false, std::path::Path::new(""), &project);
     assert!(diags.iter().all(|d| d.rule == "EXPORT_IN_EXECUTABLE"));
     assert!(diags.len() >= 5, "expected an EXPORT diagnostic per item");
+}
+
+#[test]
+fn export_in_executable_path_is_rooted_at_the_project_directory() {
+    use crate::ast::{parse_source, AstProject};
+    // bug-1869: the path is the project directory joined with the file's
+    // project-relative path, like every other located diagnostic, so the snippet
+    // renderer opens the file that holds the EXPORT whatever the cwd is.
+    let src = "EXPORT FUNC f() AS Integer\n  RETURN 1\nEND FUNC\n";
+    let file = parse_source(Path::new("src/main.mfb"), "src/main.mfb", src).expect("parse");
+    let project = AstProject {
+        name: "t".to_string(),
+        files: vec![file],
+    };
+    let diags = export_in_executable_diagnostics(false, Path::new("../exepkg"), &project);
+    assert_eq!(diags.len(), 1);
+    assert_eq!(diags[0].path, Path::new("../exepkg/src/main.mfb"));
 }
 
 #[test]
@@ -613,7 +630,7 @@ fn export_in_executable_empty_for_package_project() {
         files: vec![file],
     };
     // A package project never flags EXPORT (that is its purpose).
-    assert!(export_in_executable_diagnostics(true, &project).is_empty());
+    assert!(export_in_executable_diagnostics(true, std::path::Path::new(""), &project).is_empty());
 }
 
 #[test]
@@ -626,7 +643,7 @@ fn export_in_executable_no_export_no_diagnostic() {
         name: "t".to_string(),
         files: vec![file],
     };
-    assert!(export_in_executable_diagnostics(false, &project).is_empty());
+    assert!(export_in_executable_diagnostics(false, std::path::Path::new(""), &project).is_empty());
 }
 
 #[test]

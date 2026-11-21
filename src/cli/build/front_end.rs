@@ -116,7 +116,7 @@ pub(crate) fn front_end(request: &FrontEndRequest) -> Result<FrontEnd, ()> {
     // should-never-fire hash-collision.
     let scope_diagnostics = {
         let _span = crate::trace::span("scope_privates");
-        crate::ast::scope_privates::scope_privates(&mut ast)
+        crate::ast::scope_privates::scope_privates(&mut ast, location)
     };
     // The `-ast` dump shows the parsed TESTING syntax (post-rename), so snapshot
     // after `scope_privates` but before the blocks are lowered away — only when
@@ -336,7 +336,7 @@ pub(crate) fn front_end(request: &FrontEndRequest) -> Result<FrontEnd, ()> {
     // `ir::shape::export_in_executable_diagnostics`).
     let is_package = crate::manifest::project_kind(manifest) == "package";
     diagnostics.extend(ir::shape::export_in_executable_diagnostics(
-        is_package, &ast,
+        is_package, location, &ast,
     ));
     // bug-624 B: a package's EXPORT surface may not name a type it does not
     // export — the `.mfp` type table would not carry it, and every importer

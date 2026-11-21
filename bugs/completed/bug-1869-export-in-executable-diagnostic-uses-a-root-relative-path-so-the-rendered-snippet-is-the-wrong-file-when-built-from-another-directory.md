@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Diagnostics (wrong file shown under the caret; the real line is never displayed)
 
-Status: Open
-Regression Test: (proposed) `tests/syntax/` golden for `EXPORT FUNC` in an executable built via `mfb build ../exepkg` from a sibling project that has its own `src/main.mfb`; the path must be `./../exepkg/src/main.mfb:2` and the snippet line 2 must be the `EXPORT FUNC` line
+Status: Fixed (bug-staging-60, agent A)
+Regression Test: tests/syntax/functions/export-in-executable-path-invalid; unit tests `export_in_executable_path_is_rooted_at_the_project_directory` (`src/ir/shape/tests/walker_and_call_arguments.rs`) and `shadow_warning_path_is_rooted_at_the_project_directory` (`src/ast/scope_privates/tests/mod.rs`)
 
 Found by: bug hunt 2026-11-11 (c8)
 
@@ -103,3 +103,35 @@ the cwd, and prints whatever file is there.
 - Other `PendingDiagnostic` producers in `src/ir/shape/mod.rs` — unaffected (already joined).
 - bug-1845 (runtime `Error.source.filename` is package-relative) — same class of defect at
   run time; not touched here.
+
+## Fix (bug-staging-60, agent A)
+
+Mechanism: a producer of `PendingDiagnostic`s built the path from the AST file's project-relative
+`file.path` alone, where every other producer (`ir/shape/calls.rs`, `ir/shape/mod.rs`
+`export_names_non_exported_type_diagnostics`, `ir/verify`) joins it onto the project directory it
+is given. Two producers had the slip, found with `grep -rn 'PathBuf::from(&.*path)' src`:
+
+- `export_in_executable_diagnostics` (`src/ir/shape/mod.rs`) now takes `project_dir` and emits
+  `project_dir.join(&file.path)` (`EXPORT_IN_EXECUTABLE`).
+- `scope_privates` (`src/ast/scope_privates.rs`) had the same slip for `PRIVATE_SHADOWS_PUBLIC` and
+  `PRIVATE_PATH_HASH_COLLISION`: measured with the repro project, building `../exepkg` from `impK`
+  drew the warning over `impK/src/main.mfb` too. It takes `project_dir` likewise; its callers are
+  `build_front_end` and `mfb doc` (`src/cli/doc.rs`, where `path` is the project directory).
+
+Measured (`cd impK && mfb build -q ../exepkg`): the error and the warning now print
+`../exepkg/src/main.mfb:2` / `:5` with the `EXPORT FUNC` / `PRIVATE FUNC` lines as the snippet; the
+unfixed binary printed `src/main.mfb:2` over impK's `IMPORT tinypkg`. The path is `../exepkg/...`
+(no `./` prefix), as for every other located diagnostic of the same build.
+
+Existing goldens that move (reported, not edited; `test-accept.sh` mismatches, path and snippet only,
+the rule, line, and detail unchanged): the bug is baked into them as a bare `src/<file>.mfb:N`
+header with no snippet (the repo root has no `src/`):
+`rt-behavior/scope/private-overload-beside-export-rt`,
+`rt-behavior/scope/private-type-in-lambda-param-shadows-public-rt`,
+`rt-behavior/scope/private-type-union-member-shadows-public-rt`,
+`syntax/doc/private-decl-doc-block-shadows-public-valid`, `syntax/doc/private-decl-doc-block-valid`,
+`syntax/functions/func_visibility_export_in_executable_invalid`,
+`syntax/functions/func_visibility_private_shadows_public_valid`,
+`syntax/packages/package-private-overload-export`. Each build.log gains the
+`tests/<fixture>/src/<file>.mfb:N` path and a snippet. The replay shards compare rule codes only
+and do not see this.

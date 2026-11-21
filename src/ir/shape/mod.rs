@@ -213,6 +213,7 @@ struct ShapeParam {
 /// rather than the concrete HIR the pass walks.
 pub(crate) fn export_in_executable_diagnostics(
     is_package: bool,
+    project_dir: &std::path::Path,
     ast: &crate::ast::AstProject,
 ) -> Vec<crate::rules::PendingDiagnostic> {
     // Reads the ORIGINAL source AST at the build boundary, before elaboration —
@@ -245,7 +246,7 @@ pub(crate) fn export_in_executable_diagnostics(
                     detail: "EXPORT is only valid in a package project; use PUBLIC (the \
                              default) in an executable."
                         .to_string(),
-                    path: std::path::PathBuf::from(&file.path),
+                    path: project_dir.join(&file.path),
                     line,
                 });
             }

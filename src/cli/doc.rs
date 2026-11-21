@@ -87,7 +87,7 @@ fn build_source_doc_page(path: &Path) -> Result<(doc::DocPage, bool), String> {
         // same-named PRIVATE FUNCs collide and a DOC header binds every `helper` in
         // the project instead of its own file's. The page renders the names back
         // through `internal_name::display_text` (`doc::from_source`).
-        let scope_diagnostics = crate::ast::scope_privates::scope_privates(&mut ast);
+        let scope_diagnostics = crate::ast::scope_privates::scope_privates(&mut ast, path);
         let scoped = !scope_diagnostics
             .iter()
             .any(|diagnostic| crate::rules::is_error(&diagnostic.rule));
