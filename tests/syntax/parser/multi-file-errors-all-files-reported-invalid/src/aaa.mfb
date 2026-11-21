@@ -1,0 +1,5 @@
+' bug-1549: every selected file is parsed, so each file's syntax error is reported in one
+' build (files in name order), and the build stops before resolution.
+FUNC first() AS Integer
+  RETURN 1 +
+END FUNC

@@ -1,0 +1,5 @@
+IMPORT io
+FUNC main() AS Nothing
+  io::print(helper())
+  LET x = 1 +
+END FUNC

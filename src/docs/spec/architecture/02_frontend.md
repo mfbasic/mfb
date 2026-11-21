@@ -45,6 +45,12 @@ For each source file:
 3. The parser turns the tokens into the file's AST.
 4. The file path is stored relative to the project directory.
 
+Every selected file is parsed, even after an earlier one failed: each file's lexer and
+parser diagnostics are printed as the file is parsed, so they appear in file order, and the
+project then fails once, after the last file, before resolution begins (a file that failed
+contributes no AST, so nothing resolves against a partial project).
+[[src/ast/manifest.rs:parse_project]]
+
 The AST keeps imports, type declarations, function declarations, statements,
 expressions, visibility, parameters, default values, and source line positions.
 `mfb build --ast` serializes this structure to `<project>.ast`.

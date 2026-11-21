@@ -1,0 +1,4 @@
+FUNC helper() AS String
+  LET s = "unterminated
+  RETURN s
+END FUNC

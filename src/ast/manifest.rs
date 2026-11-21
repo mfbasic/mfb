@@ -82,14 +82,24 @@ pub fn parse_project(
     // this), so the parser can ask what a package really exports before it
     // rewrites a `pkg::Leaf` written in a type position.
     let package_type_names = crate::manifest::package::imported_type_names(project_dir, manifest);
+    // bug-1549: every selected file is parsed, even after an earlier one failed: a file's
+    // diagnostics are printed as it is parsed (so they come out in file order) and the
+    // project fails once, after the last file, before anything resolves.
+    let mut failed = false;
     for source_file in collect_selected_source_files(project_dir, &canonical_project_dir, manifest)?
     {
-        files.push(parse_file(
+        match parse_file(
             project_dir,
             &source_file.actual_path,
             &source_file.display_path,
             &package_type_names,
-        )?);
+        ) {
+            Ok(file) => files.push(file),
+            Err(()) => failed = true,
+        }
+    }
+    if failed {
+        return Err(());
     }
 
     // bug-1568: a member a project union INCLUDES from an imported union is

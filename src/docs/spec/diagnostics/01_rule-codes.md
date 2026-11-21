@@ -255,6 +255,9 @@ mistakes. [[src/ast/block_pairing.rs:recover_failed_statement]]
 An `END <kind>`, `NEXT` or `LOOP` pairs with the innermost open block of that kind.
 [[src/ast/block_pairing.rs:close_block]]
 
+- A file that fails to lex or parse does not hide the others: every selected source file is
+  parsed, each file's diagnostics print in file order, and the project then fails once, before
+  resolution. [[src/ast/manifest.rs:parse_project]]
 - A block's body ends at its own end, at the end of any enclosing open block, at the start
   of a top-level function or type declaration, or at end-of-file. When it ends at anything
   but its own end the block is missing its `END`: `MFB_PARSE_UNTERMINATED_BLOCK` is

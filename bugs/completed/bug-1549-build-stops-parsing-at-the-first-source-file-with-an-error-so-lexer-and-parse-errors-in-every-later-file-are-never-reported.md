@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (diagnostics; a multi-file project reveals its syntax errors one file per build)
 
-Status: Open
-Regression Test: (proposed) `tests/syntax/parser/multi-file-errors-all-files-reported-invalid/` — `src/aaa.mfb` and `src/util.mfb` each with one parse error, `src/main.mfb` with an unterminated string; the expected diagnostics name all three files
+Status: Fixed (bug-staging-60, agent A)
+Regression Test: tests/syntax/parser/multi-file-errors-all-files-reported-invalid (`aaa.mfb` and `main.mfb` each with one parse error, `util.mfb` with an unterminated string)
 
 Found by: bug hunt 2026-11-11 (c5)
 
@@ -172,3 +172,17 @@ Commit: —
 
 A loop-control fix in `parse_project`; the engineering risk is nil, the user-facing gain is
 that a multi-file project's syntax errors show up in one build instead of one per build.
+
+## Fix (bug-staging-60, agent A)
+
+`parse_project` (`src/ast/manifest.rs`) matches each `parse_file` result instead of `?`-returning
+it: an `Err` sets a `failed` flag, the loop moves on to the next file, and the project returns
+`Err(())` once after the last file, before the prelude/augmentation and everything after parsing
+(so resolution still never sees a partial project). Each file's diagnostics print while it is
+parsed, so they come out in file order. `mfb test`, `mfb doc`, `mfb audit` share the function.
+
+Measured: the fixture is RED on the unfixed compiler (only `aaa.mfb` is reported) and now reports
+`aaa.mfb:4`, `main.mfb:4` and `util.mfb:2 MFB_LEX_UNTERMINATED_STRING`. Existing goldens expected
+to move: none (the fixture is the only multi-file source tree under `tests/` whose golden carries
+an `MFB_PARSE_`/`MFB_LEX_` rule: `grep -rlE 'MFB_PARSE_|MFB_LEX_' tests --include=build.log` then
+counting `*.mfb` per fixture).

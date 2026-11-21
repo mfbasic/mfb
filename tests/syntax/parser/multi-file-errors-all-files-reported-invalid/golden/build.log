@@ -1,0 +1,19 @@
+$ mfb build -ast -ir tests/syntax/parser/multi-file-errors-all-files-reported-invalid
+   2 | ' build (files in name order), and the build stops before resolution.
+   3 | FUNC first() AS Integer
+   4 |   RETURN 1 +
+     |             ^
+tests/syntax/parser/multi-file-errors-all-files-reported-invalid/src/aaa.mfb:4 error[1-102-0001 MFB_PARSE_EXPECTED_EXPRESSION]: parser expected an expression
+               Expected an expression.
+   2 | FUNC main() AS Nothing
+   3 |   io::print(helper())
+   4 |   LET x = 1 +
+     |              ^
+tests/syntax/parser/multi-file-errors-all-files-reported-invalid/src/main.mfb:4 error[1-102-0001 MFB_PARSE_EXPECTED_EXPRESSION]: parser expected an expression
+               Expected an expression.
+   1 | FUNC helper() AS String
+   2 |   LET s = "unterminated
+     |           ^^^^^^^^^^^^^
+tests/syntax/parser/multi-file-errors-all-files-reported-invalid/src/util.mfb:2 error[1-101-0002 MFB_LEX_UNTERMINATED_STRING]: string literal is unterminated
+               String literal reached the end of the line before a closing quote.
+[exit 1]
