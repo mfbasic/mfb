@@ -126,7 +126,7 @@ impl<'a> FileParser<'a> {
             let token = self.peek().clone();
             self.report("MFB_PARSE_UNEXPECTED_TOKEN", detail, &token);
         }
-        self.synchronize();
+        self.synchronize_statement();
     }
 
     pub(super) fn consume_simple_statement_end(

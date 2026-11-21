@@ -1,0 +1,62 @@
+$ mfb build -ast -ir tests/syntax/parser/unclosed-nested-block-invalid
+   5 | ' after it parse normally (and `main` is not reported).
+   6 | FUNC helper(n AS Integer) AS Integer
+   7 |   IF n > 0 THEN
+     |   ^^
+tests/syntax/parser/unclosed-nested-block-invalid/src/main.mfb:7 error[1-102-0006 MFB_PARSE_UNTERMINATED_BLOCK]: parser reached end-of-file inside a block
+               IF block must end with END IF.
+  12 | FUNC unclosedWhile() AS Nothing
+  13 |   MUT i AS Integer = 0
+  14 |   WHILE i < 3
+     |   ^^^^^
+tests/syntax/parser/unclosed-nested-block-invalid/src/main.mfb:14 error[1-102-0006 MFB_PARSE_UNTERMINATED_BLOCK]: parser reached end-of-file inside a block
+               WHILE block must end with END WHILE.
+  17 | 
+  18 | FUNC unclosedFor() AS Nothing
+  19 |   FOR i = 1 TO 3
+     |   ^^^
+tests/syntax/parser/unclosed-nested-block-invalid/src/main.mfb:19 error[1-102-0006 MFB_PARSE_UNTERMINATED_BLOCK]: parser reached end-of-file inside a block
+               FOR block must end with NEXT.
+  22 | 
+  23 | FUNC unclosedForEach() AS Nothing
+  24 |   FOR EACH i IN [1, 2, 3]
+     |   ^^^
+tests/syntax/parser/unclosed-nested-block-invalid/src/main.mfb:24 error[1-102-0006 MFB_PARSE_UNTERMINATED_BLOCK]: parser reached end-of-file inside a block
+               FOR EACH block must end with NEXT.
+  27 | 
+  28 | FUNC unclosedDo() AS Nothing
+  29 |   DO
+     |   ^^
+tests/syntax/parser/unclosed-nested-block-invalid/src/main.mfb:29 error[1-102-0006 MFB_PARSE_UNTERMINATED_BLOCK]: parser reached end-of-file inside a block
+               DO block must end with LOOP.
+  33 | FUNC unclosedMatch() AS Nothing
+  34 |   LET i = 1
+  35 |   MATCH i
+     |   ^^^^^
+tests/syntax/parser/unclosed-nested-block-invalid/src/main.mfb:35 error[1-102-0006 MFB_PARSE_UNTERMINATED_BLOCK]: parser reached end-of-file inside a block
+               MATCH block must end with END MATCH.
+  45 |   MUT i AS Integer = 0
+  46 |   WHILE i < 3
+  47 |     IF i = 1 THEN
+     |     ^^
+tests/syntax/parser/unclosed-nested-block-invalid/src/main.mfb:47 error[1-102-0006 MFB_PARSE_UNTERMINATED_BLOCK]: parser reached end-of-file inside a block
+               IF block must end with END IF.
+  55 |   MUT i AS Integer = 0
+  56 |   WHILE i < 3
+  57 |     IF i = 1 THEN
+     |     ^^
+tests/syntax/parser/unclosed-nested-block-invalid/src/main.mfb:57 error[1-102-0006 MFB_PARSE_UNTERMINATED_BLOCK]: parser reached end-of-file inside a block
+               IF block must end with END IF.
+  54 | FUNC twoUnclosed() AS Nothing
+  55 |   MUT i AS Integer = 0
+  56 |   WHILE i < 3
+     |   ^^^^^
+tests/syntax/parser/unclosed-nested-block-invalid/src/main.mfb:56 error[1-102-0006 MFB_PARSE_UNTERMINATED_BLOCK]: parser reached end-of-file inside a block
+               WHILE block must end with END WHILE.
+  62 | FUNC unclosedTrap() AS Integer
+  63 |   RETURN toInteger("x")
+  64 |   TRAP(e)
+     |   ^^^^
+tests/syntax/parser/unclosed-nested-block-invalid/src/main.mfb:64 error[1-102-0006 MFB_PARSE_UNTERMINATED_BLOCK]: parser reached end-of-file inside a block
+               TRAP block must end with END TRAP.
+[exit 1]

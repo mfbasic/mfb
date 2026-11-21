@@ -174,6 +174,10 @@ pub(super) struct FileParser<'a> {
     /// speculative parse that backtracks (a union `CASE` probe) and then re-reads the
     /// same name reports it once.
     pub(super) refused_package_roots: HashSet<usize>,
+    /// The blocks the parser is inside, outermost first, each with the header it was
+    /// opened by. An `END <kind>` / `NEXT` / `LOOP` pairs with the innermost open block
+    /// of its kind (`block_pairing`).
+    pub(super) open_blocks: Vec<OpenBlock>,
     /// How many diagnostics `report`/`report_at` have issued so far, counting the ones
     /// the depth latch swallowed. A statement that has already reported something is
     /// not reported again for the same mistake (`statement_mark`).
@@ -226,6 +230,7 @@ impl<'a> FileParser<'a> {
             package_type_names: HashMap::new(),
             builtin_package,
             refused_package_roots: HashSet::new(),
+            open_blocks: Vec::new(),
             diagnostics: 0,
             statement_mark: usize::MAX,
         }

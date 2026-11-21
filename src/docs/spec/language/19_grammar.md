@@ -202,6 +202,12 @@ foreachStmt    = "FOR" "EACH" ident "IN" expr block "NEXT" ;
 whileStmt      = "WHILE" expr block "END" "WHILE" ;
 doStmt         = "DO" block "LOOP" "UNTIL" expr
                | "DO" "WHILE" expr block "LOOP" ;
+(* A block's closer (`END IF`, `END MATCH`, `END WHILE`, `END TRAP`, `NEXT`, `LOOP`)
+   pairs with the innermost open block of its kind. A closer met inside a nested block
+   that is not that block's own closes nothing there: the nested block is reported as
+   missing its END, at its header, and the closer pairs with the enclosing block
+   (`mfb spec diagnostics rule-codes`, "Parser recovery"). `ELSEIF` is one word; `ELSE
+   IF` is reported once and read as `ELSEIF`. *)
 
 failStmt       = "FAIL" expr ;
 propagateStmt  = "PROPAGATE" ;

@@ -96,6 +96,7 @@ impl<'a> FileParser<'a> {
 
         let mut body = Vec::new();
         let mut trap = None;
+        self.open_block(Closer::Func, &kind_token);
         while !self.is_at_end() {
             if self.check_keyword(Keyword::Trap) {
                 if trap.is_some() {
@@ -112,12 +113,39 @@ impl<'a> FileParser<'a> {
                 self.skip_separators();
                 continue;
             }
-            if self.check_keyword(Keyword::End) {
+            // A declaration start no function can contain: this function is missing its
+            // `END FUNC`. Reported once, at the function's header, and left for the
+            // top level to parse the declaration.
+            if self.at_declaration_start() {
+                self.open_blocks.pop();
+                self.report(
+                    "MFB_PARSE_UNTERMINATED_BLOCK",
+                    "Function block is missing its END FUNC before the next declaration.",
+                    &kind_token,
+                );
+                return None;
+            }
+            // The function's own `END FUNC`, or a bare `END` that ends the body: that is this
+            // function's own END written without its `FUNC`, reported once. Any other END
+            // met here closes no open block and is reported by the statement parser
+            // without ending the function.
+            let closes = if self.is_end_block(Keyword::Func) {
                 self.advance();
-                if !self.consume_keyword(Keyword::Func, "END must name the block kind it closes.") {
-                    self.synchronize();
-                    return None;
-                }
+                self.advance();
+                true
+            } else if self.at_bare_end_of_function() {
+                let token = self.advance().clone();
+                self.report(
+                    "MFB_PARSE_UNEXPECTED_TOKEN",
+                    "END must name the block kind it closes.",
+                    &token,
+                );
+                true
+            } else {
+                false
+            };
+            if closes {
+                self.open_blocks.pop();
                 self.consume_statement_end("Expected end of statement after END.");
                 return Some(Function {
                     visibility: Visibility::Private,
@@ -134,7 +162,7 @@ impl<'a> FileParser<'a> {
                 });
             }
 
-            if trap.is_some() {
+            if trap.is_some() && !self.check_keyword(Keyword::End) {
                 let token = self.peek().clone();
                 self.report(
                     "MFB_PARSE_UNEXPECTED_STATEMENT",
@@ -143,14 +171,16 @@ impl<'a> FileParser<'a> {
                 );
             }
 
+            let start = self.current;
             if let Some(statement) = self.parse_statement() {
                 body.push(statement);
             } else {
-                self.synchronize();
+                self.recover_failed_statement(start);
             }
             self.skip_separators();
         }
 
+        self.open_blocks.pop();
         self.report(
             "MFB_PARSE_UNTERMINATED_BLOCK",
             "Function block reached end-of-file before its END statement.",
@@ -182,19 +212,24 @@ impl<'a> FileParser<'a> {
         self.consume_statement_end("Expected end of statement after TRAP header.");
         self.skip_separators();
 
+        // A function-level handler is a block like an inline one: its `END TRAP` pairs with
+        // it, and one missing its END is reported at its header when the function's own
+        // `END FUNC` (an enclosing closer) is met first (`block_pairing`).
+        self.open_block(Closer::Trap, &token);
         let mut body = Vec::new();
         self.bare_trap_depth += usize::from(is_synthetic_trap_binding(&name));
-        while !self.is_at_end() && !self.is_end_block(Keyword::Trap) {
+        while !self.is_at_end() && !self.at_block_end() {
+            let start = self.current;
             if let Some(statement) = self.parse_statement() {
                 body.push(statement);
             } else {
-                self.synchronize();
+                self.recover_failed_statement(start);
             }
             self.skip_separators();
         }
         self.bare_trap_depth -= usize::from(is_synthetic_trap_binding(&name));
-        if !self.consume_end_block(Keyword::Trap, "TRAP block must end with END TRAP.") {
-            return None;
+        if self.close_block(Closer::Trap, "TRAP block must end with END TRAP.") {
+            self.consume_end_block(Keyword::Trap, "TRAP block must end with END TRAP.");
         }
         Some(Trap {
             name,

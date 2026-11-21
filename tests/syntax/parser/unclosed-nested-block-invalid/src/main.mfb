@@ -1,0 +1,75 @@
+IMPORT io
+
+' bug-1681: a nested block missing its END is reported once, at the open block's
+' header; the enclosing END FUNC still closes the function, so the functions
+' after it parse normally (and `main` is not reported).
+FUNC helper(n AS Integer) AS Integer
+  IF n > 0 THEN
+    RETURN n
+  RETURN 0
+END FUNC
+
+FUNC unclosedWhile() AS Nothing
+  MUT i AS Integer = 0
+  WHILE i < 3
+    i = i + 1
+END FUNC
+
+FUNC unclosedFor() AS Nothing
+  FOR i = 1 TO 3
+    io::print("x")
+END FUNC
+
+FUNC unclosedForEach() AS Nothing
+  FOR EACH i IN [1, 2, 3]
+    io::print("x")
+END FUNC
+
+FUNC unclosedDo() AS Nothing
+  DO
+    io::print("x")
+END FUNC
+
+FUNC unclosedMatch() AS Nothing
+  LET i = 1
+  MATCH i
+    CASE 1
+      io::print("one")
+    CASE ELSE
+      io::print("other")
+END FUNC
+
+' An IF inside a WHILE: the END WHILE pairs with the WHILE, so only the IF is
+' reported, at its own header.
+FUNC unclosedIfInsideWhile() AS Nothing
+  MUT i AS Integer = 0
+  WHILE i < 3
+    IF i = 1 THEN
+      io::print("one")
+    i = i + 1
+  END WHILE
+END FUNC
+
+' Two nested blocks missing their END: one diagnostic per open block.
+FUNC twoUnclosed() AS Nothing
+  MUT i AS Integer = 0
+  WHILE i < 3
+    IF i = 1 THEN
+      io::print("one")
+END FUNC
+
+' A function-level TRAP missing its END TRAP.
+FUNC unclosedTrap() AS Integer
+  RETURN toInteger("x")
+  TRAP(e)
+    io::print("x")
+    RETURN 1
+END FUNC
+
+FUNC other() AS Integer
+  RETURN 2
+END FUNC
+
+FUNC main() AS Nothing
+  io::print(toString(helper(1) + other()))
+END FUNC

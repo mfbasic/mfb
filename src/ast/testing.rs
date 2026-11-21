@@ -10,10 +10,15 @@ impl<'a> FileParser<'a> {
     /// (only `TESTING` is a reserved keyword) so they remain usable as names
     /// everywhere else.
     pub(super) fn parse_testing_block(&mut self) -> Option<TestingBlock> {
-        let line = self.peek().line;
+        let header = self.peek().clone();
+        let line = header.line;
         self.consume_keyword(Keyword::Testing, "Expected TESTING.");
         self.consume_statement_end("Expected end of line after TESTING.");
         self.skip_separators();
+        // These blocks pair their own `END`s below; they are on the open-block stack so a
+        // control-flow block inside a `TCASE` that is missing its END is reported at its
+        // header when the `END TCASE` (an enclosing closer) is met (`block_pairing`).
+        self.open_block(Closer::Testing, &header);
 
         let mut groups = Vec::new();
         while !self.is_at_end() && !self.is_end_block(Keyword::Testing) {
@@ -33,6 +38,7 @@ impl<'a> FileParser<'a> {
             self.skip_separators();
         }
 
+        self.open_blocks.pop();
         self.consume_end_block(Keyword::Testing, "Expected END TESTING to close the block.");
         Some(TestingBlock { groups, line })
     }
@@ -51,12 +57,14 @@ impl<'a> FileParser<'a> {
     }
 
     fn parse_test_group_inner(&mut self) -> Option<TestGroup> {
-        let line = self.peek().line;
+        let header = self.peek().clone();
+        let line = header.line;
         self.match_identifier_ci("TGROUP");
         let description =
             self.consume_test_description("A TGROUP requires a string-literal description.")?;
         self.consume_statement_end("Expected end of line after the TGROUP description.");
         self.skip_separators();
+        self.open_block(Closer::Tgroup, &header);
 
         let mut members = Vec::new();
         while !self.is_at_end()
@@ -83,6 +91,7 @@ impl<'a> FileParser<'a> {
             self.skip_separators();
         }
 
+        self.open_blocks.pop();
         self.consume_end_contextual("TGROUP", "Expected END TGROUP to close the group.");
         Some(TestGroup {
             description,
@@ -92,23 +101,27 @@ impl<'a> FileParser<'a> {
     }
 
     fn parse_test_case(&mut self) -> Option<TestCase> {
-        let line = self.peek().line;
+        let header = self.peek().clone();
+        let line = header.line;
         self.match_identifier_ci("TCASE");
         let description =
             self.consume_test_description("A TCASE requires a string-literal description.")?;
         self.consume_statement_end("Expected end of line after the TCASE description.");
         self.skip_separators();
+        self.open_block(Closer::Tcase, &header);
 
         let mut body = Vec::new();
         while !self.is_at_end() && !self.is_case_body_terminator() {
+            let start = self.current;
             if let Some(statement) = self.parse_statement() {
                 body.push(statement);
             } else {
-                self.synchronize();
+                self.recover_failed_statement(start);
             }
             self.skip_separators();
         }
 
+        self.open_blocks.pop();
         self.consume_end_contextual("TCASE", "Expected END TCASE to close the case.");
         Some(TestCase {
             description,
