@@ -1,5 +1,7 @@
 # bug-1544: an error inside a lambda passed to a source-generic helper (`collections::any`, `all`, `findIndex`, …) is never reported; only "cannot infer template arguments from FUNC(…) AS …" appears
 
+> **Cause (coordinator, phase 41).** Monomorphization runs before `ir::verify` in the front end and returns early on its own failure (`cannot infer template arguments from FUNC(…)` / `from Unknown`), so the verify-stage root error (a lambda body's error in 1544, an initializer's arity/argument error in 1769) is never printed. One cause for both: when monomorphization fails because an argument type is Unknown/erroneous, the root diagnostics of the arguments must still be reported (run the verify-stage checks over the user source before the template-inference refusal, or report the source diagnostics collected so far with it). Fix once at the front-end sequencing, 1544 and 1769 together.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

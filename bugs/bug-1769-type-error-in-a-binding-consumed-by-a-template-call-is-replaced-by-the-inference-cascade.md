@@ -1,5 +1,7 @@
 # bug-1769: a type error in a binding's initializer is never reported when the binding later feeds a source-generic call — only the cascade "cannot infer template arguments from `Unknown`" appears (monomorphization aborts the front end before `ir::verify` runs)
 
+> **Cause (coordinator, phase 41).** Same cause as 1544 (front end monomorphizes before it verifies and a monomorphization failure returns early, dropping the verify-stage root error): one fix in the front-end sequencing, shared by both bugs. This doc pins the mechanism; 1544 is the lambda-body instance.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

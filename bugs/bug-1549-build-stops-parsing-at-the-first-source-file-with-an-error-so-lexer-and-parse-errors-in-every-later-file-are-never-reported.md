@@ -1,5 +1,7 @@
 # bug-1549: `mfb build` stops parsing at the first source file with a lexer/parse error, so errors in every later file are never reported (and which file is "first" is filename order)
 
+> **Cause (coordinator, phase 41).** `src/ast/manifest.rs:parse_project` uses `?` on each `parse_file(...)`, which returns `Err(())` after printing that file's diagnostics, so the first failing file ends the loop. Fix: parse every selected file, collect the failure, and fail once after the loop (diagnostics in file order); the pipeline still stops before resolution.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,7 @@
 # bug-1594: one invalid native `FUNC` in a `LINK` block (missing `SYMBOL`, or any `ABI` line that fails to parse) swallows the following line — the next `FUNC` header or the `END LINK` — so every later line is reported, `FUNC main` is parsed as a native function, and the program's real error is buried
 
+> **Cause (coordinator, phase 41).** `parse_link_function` (`src/ast/link_items.rs`) consumes `END FUNC` and its newline and THEN reports the missing clause and returns `None`; the LINK block loop reads `None` as 'the header failed here' and calls `synchronize()`, which skips the next line. Fix: an incomplete native FUNC that reached its own END returns its diagnostic without the caller resynchronizing (the caller must resume at the next line), and say 'name needed' for `AS CVoid`. Same resync contract phase 40 settled in `src/ast/block_pairing.rs` (`recover_failed_statement`): reuse it, do not add a second rule.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

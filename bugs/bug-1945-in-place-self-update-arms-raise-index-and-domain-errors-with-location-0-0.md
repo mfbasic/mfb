@@ -1,5 +1,7 @@
 # bug-1945: an in-place self-update arm (`xs = collections::removeAt(xs, 0)`, `s = strings::mid(s, 5, 1)`, …) raises its index/domain error with `Location: src/main.mfb:0:0`
 
+> **Cause (coordinator, phase 41).** An in-place self-update arm (`xs = collections::removeAt(xs, 0)`, `mid`, `set`, `insert`, `repeat`) is lowered outside a `lower_value` frame, so the error origin (line/column of the right-hand call) is never set and the runtime reports `0:0`. Fix: give the in-place arm lowering the same origin frame the copying form gets (find where the in-place rewrite builds its call and set the origin there), at the local, global, record-field and `FOR EACH` sites alike — one mechanism, not four.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

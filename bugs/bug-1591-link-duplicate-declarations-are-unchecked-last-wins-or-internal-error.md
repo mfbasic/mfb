@@ -1,5 +1,7 @@
 # bug-1591: duplicate declarations inside a `LINK` block are never diagnosed — a second `RETURN`/`SUCCESS_ON`/`SYMBOL`/`ABI` clause silently replaces the first, a repeated ABI slot name is accepted, and two native `FUNC`s with one name die with the unlocated internal error "NIR import 'n.f' is declared more than once"
 
+> **Cause (coordinator, phase 41).** The native-FUNC clause parser (`src/ast/link_items.rs`) keeps one `Option` per clause and overwrites it; `BIND STATE`/`BUFFER` already reject a duplicate, the other clauses do not, and LINK-level duplicate function names are first seen by NIR validation. Fix: one duplicate-clause check shared by every clause (the existing BIND STATE/BUFFER wording), a repeated ABI slot name check, and a duplicate native FUNC check at the LINK alias where names are collected. Spec says one `RETURN` (rule `NATIVE_ABI_RESULT_MARKER`).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

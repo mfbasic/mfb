@@ -1,5 +1,7 @@
 # bug-1780: a run-time error raised inside a generic builtin helper (`collections::findIndex`, `findLastIndex`, …) reports `Location: src/main.mfb:<helper line>` — a line the user's file does not have
 
+> **Cause (coordinator, phase 41).** Root cause is in the doc's own 'Root Cause' section: `src/monomorph/lower/mod.rs:into_project` re-hosts a source-generic builtin helper into the user's first file (`user_files`, the bug-911 comment) so its `ErrorLoc` filename is the user's file while its line/column are the helper body's; `instantiate.rs:lower_function` keeps the compile-time attribution right. Fix: keep the helper's own origin file (`builtins/collections.mfb`) for the run-time location, the shape non-generic helpers already have.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

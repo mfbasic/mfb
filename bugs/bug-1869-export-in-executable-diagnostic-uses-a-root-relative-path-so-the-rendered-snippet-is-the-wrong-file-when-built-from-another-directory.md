@@ -1,5 +1,7 @@
 # bug-1869: `EXPORT_IN_EXECUTABLE` is reported with a project-root-relative path (`src/main.mfb`) instead of a cwd-relative one, so `mfb build <other dir>` and a source-dependency build render the caret over the *invoking* project's `src/main.mfb`
 
+> **Cause (coordinator, phase 41).** `EXPORT_IN_EXECUTABLE` is reported from `src/ir/shape/mod.rs` with a root-relative file path (`src/main.mfb:2`) built from the module path, not the display path every other located diagnostic uses, so building another project from outside it names the wrong file and snippet. Fix: take the file's display path from the same place the other shape diagnostics do (confirm the site; the doc points at `shape/mod.rs` lines 360-362).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

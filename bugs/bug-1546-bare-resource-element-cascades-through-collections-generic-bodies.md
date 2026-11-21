@@ -1,5 +1,7 @@
 # bug-1546: one bare-resource `List OF fs::File` declaration cascades into repeated "In the body of `collections::…`" errors per call, and an unlocated one at line 1
 
+> **Cause (coordinator, phase 41).** A bare resource element type is rejected once at the declaration (`TYPE_RESOURCE_REQUIRES_RES`), then every instantiation of a source-generic helper re-verifies its monomorphized body with that element type and repeats the rule (several copies per call, plus `zip`'s compiler-built `Pair OF (Integer, fs.File)` at line 1). Fix: a template instantiation whose type argument was already reported adds nothing (or one per call site), decided where the instance is verified — not by listing helper names. Likely the same front-end sequencing as 1544/1769 (an instance of an already-rejected type); check and share the mechanism.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

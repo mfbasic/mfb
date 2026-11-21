@@ -301,6 +301,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   diagnostic), plus the environmental `openFileNoFollow` mismatch under the symlinked `target/`; test-fast ok;
   man 1146 checked, 0 failed; check-generated ok; clippy nothing on touched lines. Two unit-test asserts corrected
   with the four-question proof (`with_update_typing`, `untyped_record_and_variant_constructor`).
+* **Phase 41 (bug-staging-60, list fixed when its first agent starts):** MED, diagnostics and locations. A (parser, native
+  LINK, paths): 1594, 1591, 1549, 1869 (agent numbers 2320-2329). B (template cascades and error locations): 1544 and
+  1769 (one fix), 1546, 1780, 1945 (agent numbers 2330-2339).
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
