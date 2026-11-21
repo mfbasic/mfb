@@ -285,12 +285,26 @@ impl TypeEnv {
         if !sites.is_empty() {
             let mut diags = self.diags.borrow_mut();
             for site in sites.iter() {
-                diags.push(Diagnostic {
+                let relocated = Diagnostic {
                     rule: rule.to_string(),
                     detail: site.describe(&detail),
                     file: site.file.clone(),
                     line: site.line as u32,
-                });
+                };
+                // One report per call site (bug-1546): a body's several
+                // declarations that fail the same rule for the same type argument
+                // are one mistake at the call, not one report per declaration.
+                if !diags.iter().any(|seen| {
+                    (&seen.rule, &seen.detail, &seen.file, seen.line)
+                        == (
+                            &relocated.rule,
+                            &relocated.detail,
+                            &relocated.file,
+                            relocated.line,
+                        )
+                }) {
+                    diags.push(relocated);
+                }
             }
             return;
         }

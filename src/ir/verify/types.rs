@@ -31,7 +31,12 @@ impl TypeEnv {
             self.current_line.set(ty.loc.line);
             match ty.kind.as_str() {
                 "type" | "record" => {
-                    for field in &ty.fields {
+                    // bug-1546: a record the toolchain's own template was
+                    // instantiated into has no declaration of the user's to judge
+                    // (its fields are type arguments checked where they were
+                    // spelled), and no source line to locate a report at.
+                    let toolchain_made = self.link_spans.toolchain_types.contains(&ty.name);
+                    for field in ty.fields.iter().filter(|_| !toolchain_made) {
                         self.current_line.set(field.loc.line);
                         self.check_map_key_comparable(&field.type_);
                         self.check_thread_sendability(&field.type_);

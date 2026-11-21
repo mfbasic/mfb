@@ -616,7 +616,12 @@ monomorphizer's own `report` (to the current site), `ir::shape`'s `emit`, and
 `ir::verify`'s `emit`, which reads the sites from `LinkSpans::instantiation_sites`
 because the IR carries no call position. Each emits the diagnostic once per site,
 at the call's line, with the detail prefixed by "In the body of `collections::sort`,
-instantiated by this call:". [[src/ir/verify/mod.rs:TypeEnv]]
+instantiated by this call:"; several declarations of one body that fail the same
+rule the same way are one report at that site, not one each. A record the
+toolchain's own template is instantiated into (the prelude's `Pair`, `Partition`;
+`HirTypeDecl::toolchain_origin`, `LinkSpans::toolchain_types`) is no declaration of the
+user's and has no source line, so `ir::verify`'s declaration rules over a type's fields
+skip it: its field types are type arguments checked where the user spelled them. [[src/ir/verify/mod.rs:TypeEnv]]
 [[src/ir/lower_link.rs:LinkSpans]] The same public spelling replaces the internal
 `__collections_sort` in the call-level arity and inference messages
 `instantiate_function` reports.

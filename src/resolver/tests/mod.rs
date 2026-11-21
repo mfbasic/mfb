@@ -407,6 +407,7 @@ fn type_and_resource_names_registered() {
             variants: Vec::new(),
             members: Vec::new(),
             line: 1,
+            toolchain_origin: false,
         }),
         binding_at("Widget", 2),
     ]);

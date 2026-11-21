@@ -269,6 +269,7 @@ fn elaborate_type_decl(decl: &crate::ast::TypeDecl) -> HirTypeDecl {
             .collect(),
         members: decl.members.clone(),
         line: decl.line,
+        toolchain_origin: false,
     }
 }
 

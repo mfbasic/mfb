@@ -1,0 +1,16 @@
+' bug-1546: a bare `List OF fs::File` is TYPE_RESOURCE_REQUIRES_RES once, at its
+' declaration. Passing it to source-generic helpers adds at most ONE report per
+' call site (never one per declaration inside the helper's body), and nothing at
+' a line of the compiler-built `Pair` record `zip` returns.
+IMPORT io
+IMPORT fs
+IMPORT collections
+
+FUNC main() AS Nothing
+  RES a = fs::openData("alpha", "r")
+  LET files AS List OF fs::File = [a]
+  LET top = collections::take(files, 1)
+  LET zipped = collections::zip([1], files)
+  LET parts = collections::partition(files, LAMBDA(f AS fs::File) -> (fs::size(f) > 5))
+  io::print(toString(len(top)))
+END FUNC

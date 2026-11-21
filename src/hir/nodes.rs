@@ -250,6 +250,12 @@ pub(crate) struct HirTypeDecl {
     /// Enum members carry only a name, so the AST node is reused verbatim.
     pub(crate) members: Vec<crate::ast::EnumMember>,
     pub(crate) line: usize,
+    /// Set by the monomorphizer on an instantiation of a template the toolchain
+    /// declares (the prelude's `Pair`, `Partition`): the record is the compiler's,
+    /// not a declaration the user wrote, and its field types are type arguments the
+    /// user spelled (and had checked) elsewhere. The declaration rules do not judge
+    /// it (bug-1546).
+    pub(crate) toolchain_origin: bool,
 }
 
 /// One `UNION` variant — the elaborated mirror of
