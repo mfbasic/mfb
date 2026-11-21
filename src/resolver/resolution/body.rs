@@ -464,8 +464,11 @@ impl Resolver<'_> {
             // Assertion builtins are compiler-lowered; their arguments are
             // resolved by the caller. Placement (TCASE-only) is enforced earlier
             // by `crate::testing::validate_expect_placement`.
-        } else if locals.contains_key(callee) {
-        } else if self.report_type_name_called(file, callee, line, imports) {
+        } else if locals.contains_key(callee)
+            || self.report_type_name_called(file, callee, line, imports)
+        {
+            // A local is called through its function value; a type name was
+            // reported (bug-1893). Either way the callee is resolved.
         } else if !self.function_visible_in_file(file, callee)
             && !self.top_level_visible_in_file(file, callee)
         {
