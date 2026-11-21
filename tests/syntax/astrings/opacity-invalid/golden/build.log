@@ -3,12 +3,6 @@ $ mfb build -ast -ir tests/syntax/astrings/opacity-invalid
    7 |   ' Field read on the opaque type: `text` is not user-visible.
    8 |   LET t AS String = a.text
      | ^
-tests/syntax/astrings/opacity-invalid/src/main.mfb:8 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
-               Initializer for binding `t` does not have a known type.
-   6 |   MUT a AS AttributedString
-   7 |   ' Field read on the opaque type: `text` is not user-visible.
-   8 |   LET t AS String = a.text
-     | ^
 tests/syntax/astrings/opacity-invalid/src/main.mfb:8 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
                field access requires a record value, got `AttributedString`, an opaque built-in type with no fields; read it through its package's functions.
    8 |   LET t AS String = a.text
