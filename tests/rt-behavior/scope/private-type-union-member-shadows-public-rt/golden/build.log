@@ -1,11 +1,17 @@
 $ mfb build -ast -ir tests/rt-behavior/scope/private-type-union-member-shadows-public-rt
-src/main.mfb:2 warn[2-201-0017 PRIVATE_SHADOWS_PUBLIC]: PRIVATE declaration shadows a PUBLIC declaration of the same name within its file
+   1 | IMPORT io
+   2 | PRIVATE TYPE A
+     | ^
+tests/rt-behavior/scope/private-type-union-member-shadows-public-rt/src/main.mfb:2 warn[2-201-0017 PRIVATE_SHADOWS_PUBLIC]: PRIVATE declaration shadows a PUBLIC declaration of the same name within its file
                PRIVATE `A` shadows a PUBLIC declaration of the same name within this file.
 Wrote AST to tests/rt-behavior/scope/private-type-union-member-shadows-public-rt/private_type_union_member_shadows_public_rt.ast
 Wrote IR to tests/rt-behavior/scope/private-type-union-member-shadows-public-rt/private_type_union_member_shadows_public_rt.ir
 [exit 0]
 $ mfb build tests/rt-behavior/scope/private-type-union-member-shadows-public-rt
-src/main.mfb:2 warn[2-201-0017 PRIVATE_SHADOWS_PUBLIC]: PRIVATE declaration shadows a PUBLIC declaration of the same name within its file
+   1 | IMPORT io
+   2 | PRIVATE TYPE A
+     | ^
+tests/rt-behavior/scope/private-type-union-member-shadows-public-rt/src/main.mfb:2 warn[2-201-0017 PRIVATE_SHADOWS_PUBLIC]: PRIVATE declaration shadows a PUBLIC declaration of the same name within its file
                PRIVATE `A` shadows a PUBLIC declaration of the same name within this file.
 Wrote executable to tests/rt-behavior/scope/private-type-union-member-shadows-public-rt/build/private_type_union_member_shadows_public_rt.out
 [exit 0]
