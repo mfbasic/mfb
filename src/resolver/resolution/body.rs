@@ -621,8 +621,11 @@ impl Resolver<'_> {
                 return;
             }
             self.resolve_package_qualified_name(file, name, line, imports);
-        } else if locals.contains_key(name) {
-        } else if self.report_type_name_as_value(file, name, line, imports) {
+        } else if locals.contains_key(name)
+            || self.report_type_name_as_value(file, name, line, imports)
+        {
+            // A local is a value; a type name was reported (bug-1986). Either way
+            // the name is resolved.
         } else if !self.top_level_visible_in_file(file, name)
             && !self.function_visible_in_file(file, name)
             && !crate::codegen::builtins::general::is_general_call(name)
