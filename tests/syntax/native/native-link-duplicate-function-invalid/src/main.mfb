@@ -1,0 +1,34 @@
+' bug-1591: a native function name is declared once per LINK alias, across every LINK
+' block of that alias; a repeat is reported at its own FUNC and the first is kept.
+IMPORT io
+LINK "n" AS n
+  FUNC f(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+  FUNC f(a AS Float) AS Float
+    SYMBOL "dbl"
+    ABI (a CDouble) AS r CDouble
+    RETURN r
+  END FUNC
+END LINK
+LINK "n" AS n
+  FUNC f(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+  FUNC g(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+END LINK
+FUNC f(a AS Integer) AS Integer
+  RETURN n::g(a)
+END FUNC
+FUNC main AS Integer
+  io::print(toString(f(1)))
+  RETURN 0
+END FUNC

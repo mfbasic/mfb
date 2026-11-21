@@ -1,0 +1,19 @@
+' bug-1591: the ABI slots and the native return share one namespace; a repeated name is
+' reported at the repeating slot, naming it.
+IMPORT io
+LINK "n" AS n
+  FUNC dupSlot(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt32, a CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+  FUNC slotIsReturn(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt32, r OUT CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+END LINK
+FUNC main AS Integer
+  io::print(toString(n::dupSlot(1)))
+  RETURN 0
+END FUNC

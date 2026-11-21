@@ -1,0 +1,15 @@
+{
+  "name": "native_link_duplicate_function_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "sources": [ { "root": "src", "role": "main", "include": ["**/*.mfb"] } ],
+  "entry": "main",
+  "targets": ["native"],
+  "libraries": {
+    "n": [
+      { "os": "macos", "type": "system", "source": "libn.dylib" },
+      { "os": "linux", "type": "system", "source": "libn.so.1" }
+    ]
+  }
+}

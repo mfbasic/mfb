@@ -1,0 +1,14 @@
+$ mfb build -ast -ir tests/syntax/native/native-link-duplicate-function-invalid
+   8 |     RETURN r
+   9 |   END FUNC
+  10 |   FUNC f(a AS Float) AS Float
+     | ^
+tests/syntax/native/native-link-duplicate-function-invalid/src/main.mfb:10 error[2-201-0010 SYMBOL_DUPLICATE_TOP_LEVEL]: top-level symbol is declared more than once
+               Native function `f` was already declared in LINK `n` at src/main.mfb:5.
+  15 | END LINK
+  16 | LINK "n" AS n
+  17 |   FUNC f(a AS Integer) AS Integer
+     | ^
+tests/syntax/native/native-link-duplicate-function-invalid/src/main.mfb:17 error[2-201-0010 SYMBOL_DUPLICATE_TOP_LEVEL]: top-level symbol is declared more than once
+               Native function `f` was already declared in LINK `n` at src/main.mfb:5.
+[exit 1]

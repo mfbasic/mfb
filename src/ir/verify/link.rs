@@ -264,6 +264,24 @@ impl TypeEnv {
             }
         }
 
+        // bug-1591: the slots and the native return share one namespace (`BIND IN`,
+        // `CONST`, `BUFFER`, and the `SUCCESS_ON`/`RETURN` expressions all name them),
+        // so a repeated name is ambiguous. Reported at the second occurrence.
+        let mut declared: HashSet<&str> = HashSet::new();
+        declared.insert(function.abi_return_name.as_str());
+        for (index, slot) in function.abi_slots.iter().enumerate() {
+            if !declared.insert(slot.name.as_str()) {
+                self.locate(file, slot_line(index));
+                self.emit(
+                    "SYMBOL_DUPLICATE_LOCAL",
+                    format!(
+                        "Native function `{}` declares the ABI name `{}` more than once.",
+                        function.name, slot.name
+                    ),
+                );
+            }
+        }
+
         // Every ABI slot must be satisfied by exactly one of: a wrapper parameter
         // (matched by name), an OUT direction (native storage the callee fills,
         // surfaced if at all by `RETURN`), a CONST pin, or — for an IN struct

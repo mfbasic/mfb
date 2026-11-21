@@ -1,0 +1,63 @@
+' bug-1591: a once-only clause of a native FUNC (or of its FREE block) is declared once;
+' a repeat is reported at the repeating clause and the first declaration is the one kept.
+IMPORT io
+LINK "n" AS n
+  FUNC twoReturns(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    RETURN r
+    RETURN 99
+  END FUNC
+  FUNC twoGates(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    SUCCESS_ON r = 2
+    SUCCESS_ON r = 1
+    RETURN r
+  END FUNC
+  FUNC gateThenError(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    SUCCESS_ON r = 1
+    ERROR_ON r = 1
+    RETURN r
+  END FUNC
+  FUNC twoSymbols(a AS Integer) AS Integer
+    SYMBOL "no_such_symbol"
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+  FUNC twoAbis(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (a CInt32) AS r CInt32
+    ABI (a CInt32) AS q CInt32
+    RETURN r
+  END FUNC
+  FUNC twoFrees(a AS Integer) AS String
+    SYMBOL "i32text"
+    ABI (a CInt32) AS text CPtr
+    RETURN text
+    FREE text
+      SYMBOL "free_a"
+      SYMBOL "free_b"
+      ABI (ptr CPtr) AS CVoid
+      ABI (ptr CPtr) AS CVoid
+    END FREE
+    FREE text
+      SYMBOL "free_c"
+      ABI (ptr CPtr) AS CVoid
+    END FREE
+  END FUNC
+  FUNC fine(a AS Integer) AS Integer
+    SYMBOL "i32id"
+    CONST a = 1
+    CONST a = 2
+    ABI (a CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+END LINK
+FUNC main AS Integer
+  io::print(toString(n::fine(1)))
+  RETURN 0
+END FUNC

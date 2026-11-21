@@ -417,6 +417,16 @@ itself; it is not a dataflow analysis, and the ambiguous cases warn.
 | `2-201-0024` | `SYMBOL_TOP_LEVEL_FORWARD_REFERENCE` | error | top-level initializer reads a binding that is initialized after it |
 | `2-201-0025` | `SYMBOL_TYPE_NAME_AS_VALUE` | error | type name used where a value is expected |
 
+Duplicates inside a native `LINK` block are reported under the rules above, each at the
+repeating declaration. A native function name declared twice in one `LINK` alias (across
+every block of the alias) is `SYMBOL_DUPLICATE_TOP_LEVEL`
+[[src/resolver/mod.rs:collect_top_level_symbols]]; an ABI slot name repeated within one
+function, the native return's name included, is `SYMBOL_DUPLICATE_LOCAL`
+[[src/ir/verify/link.rs:check_link_function]]; a once-only clause of a native `FUNC` or
+`FREE` block written twice (`SYMBOL`, `ABI`, one `SUCCESS_ON`/`ERROR_ON` gate, `BIND STATE`,
+`FREE`) is `MFB_PARSE_UNEXPECTED_STATEMENT`, and a second `RETURN` is
+`NATIVE_ABI_RESULT_MARKER`. [[src/ast/link_items.rs:first_clause]]
+
 ### `2-203` — Type checking, ownership, and native ABI
 
 This subsystem covers typing, declaration validation, control flow, resource ownership,

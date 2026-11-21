@@ -1,6 +1,13 @@
 use super::*;
 use crate::operators::UnaryOp;
 
+/// The rule a repeated once-only native clause is reported under (the one `BIND STATE`
+/// always used); a repeated `RETURN` is `NATIVE_ABI_RESULT_MARKER` instead.
+const PARSE_RULE: &str = "MFB_PARSE_UNEXPECTED_STATEMENT";
+
+/// `SUCCESS_ON` and `ERROR_ON` are one clause: a native FUNC has one success condition.
+const GATE_CLAUSE: &str = "SUCCESS_ON or ERROR_ON";
+
 impl<'a> FileParser<'a> {
     pub(super) fn parse_link_block(&mut self) -> Option<LinkBlock> {
         let keyword = self.advance().clone(); // the `LINK` contextual keyword
@@ -201,10 +208,10 @@ impl<'a> FileParser<'a> {
 
         let mut symbol: Option<String> = None;
         let mut abi: Option<AbiSpec> = None;
-        // A SYMBOL / ABI clause that is present but malformed has reported its own
-        // mistake; the function is not also reported as missing it.
-        let mut symbol_written = false;
-        let mut abi_written = false;
+        // The once-only clauses written so far (see `first_clause`). A SYMBOL / ABI
+        // clause that is present but malformed has reported its own mistake; the
+        // function is not also reported as missing it.
+        let mut seen: Vec<&'static str> = Vec::new();
         let mut consts = Vec::new();
         let mut success_on: Option<Expression> = None;
         let mut result: Option<Expression> = None;
@@ -228,10 +235,14 @@ impl<'a> FileParser<'a> {
                 break;
             }
             if self.match_identifier_ci("SYMBOL") {
-                symbol_written = true;
-                symbol = self.parse_string_literal("SYMBOL requires a native symbol name string.");
-                if symbol.is_some() {
-                    self.consume_statement_end("Expected end of statement after SYMBOL.");
+                if self.first_clause(&mut seen, "native FUNC", "SYMBOL", PARSE_RULE) {
+                    symbol =
+                        self.parse_string_literal("SYMBOL requires a native symbol name string.");
+                    if symbol.is_some() {
+                        self.consume_statement_end("Expected end of statement after SYMBOL.");
+                    } else {
+                        self.synchronize();
+                    }
                 } else {
                     self.synchronize();
                 }
@@ -239,7 +250,11 @@ impl<'a> FileParser<'a> {
                 continue;
             }
             if self.match_identifier_ci("ABI") {
-                abi_written = true;
+                if !self.first_clause(&mut seen, "native FUNC", "ABI", PARSE_RULE) {
+                    self.synchronize();
+                    self.skip_separators();
+                    continue;
+                }
                 abi = self.parse_abi_spec();
                 if abi.is_some() {
                     self.consume_statement_end("Expected end of statement after ABI.");
@@ -258,12 +273,21 @@ impl<'a> FileParser<'a> {
                 continue;
             }
             if self.match_identifier_ci("SUCCESS_ON") {
-                success_on = self.parse_expression();
-                self.consume_statement_end("Expected end of statement after SUCCESS_ON.");
+                if self.first_clause(&mut seen, "native FUNC", GATE_CLAUSE, PARSE_RULE) {
+                    success_on = self.parse_expression();
+                    self.consume_statement_end("Expected end of statement after SUCCESS_ON.");
+                } else {
+                    self.synchronize();
+                }
                 self.skip_separators();
                 continue;
             }
             if self.match_identifier_ci("ERROR_ON") {
+                if !self.first_clause(&mut seen, "native FUNC", GATE_CLAUSE, PARSE_RULE) {
+                    self.synchronize();
+                    self.skip_separators();
+                    continue;
+                }
                 // ERROR_ON is the De Morgan complement of SUCCESS_ON; store the
                 // negation so downstream stages see a single success condition.
                 let (error_line, error_column) = (self.previous().line, self.previous().start);
@@ -285,6 +309,16 @@ impl<'a> FileParser<'a> {
             // RESULT. No grammar ambiguity: a native FUNC body holds clauses, not
             // statements, so `Keyword::Return` here can only be this clause.
             if self.match_keyword(Keyword::Return) {
+                if !self.first_clause(
+                    &mut seen,
+                    "native FUNC",
+                    "RETURN",
+                    "NATIVE_ABI_RESULT_MARKER",
+                ) {
+                    self.synchronize();
+                    self.skip_separators();
+                    continue;
+                }
                 result = self.parse_expression();
                 // plan-58-B: `RETURN <expr> LENGTH <expr>`. `LENGTH` is an
                 // ordinary identifier, not an operator, so `parse_expression`
@@ -301,16 +335,10 @@ impl<'a> FileParser<'a> {
                 // (plan-50-E). STATE is a single-line clause; IN opens a block.
                 if self.check_identifier_ci("STATE") {
                     self.advance(); // STATE
-                    if let Some(bs) = self.parse_bind_state() {
-                        if bind_state.is_some() {
-                            self.report(
-                                "MFB_PARSE_UNEXPECTED_STATEMENT",
-                                "A native FUNC may declare at most one BIND STATE.",
-                                &func_token,
-                            );
-                        } else {
-                            bind_state = Some(bs);
-                        }
+                    if self.first_clause(&mut seen, "native FUNC", "BIND STATE", PARSE_RULE) {
+                        bind_state = self.parse_bind_state();
+                    } else {
+                        self.synchronize();
                     }
                 } else if let Some(bind) = self.parse_bind_in() {
                     bind_in.push(bind);
@@ -319,7 +347,13 @@ impl<'a> FileParser<'a> {
                 continue;
             }
             if self.match_identifier_ci("FREE") {
-                free = self.parse_free_block();
+                // A repeated FREE is still read as a block (its body is not the
+                // function's clauses); its result is dropped.
+                let first = self.first_clause(&mut seen, "native FUNC", "FREE", PARSE_RULE);
+                let block = self.parse_free_block();
+                if first {
+                    free = block;
+                }
                 self.skip_separators();
                 continue;
             }
@@ -346,7 +380,7 @@ impl<'a> FileParser<'a> {
         }
 
         let Some(symbol) = symbol else {
-            if !symbol_written {
+            if !seen.contains(&"SYMBOL") {
                 self.report(
                     "MFB_PARSE_MISSING_NATIVE_SYMBOL",
                     "A native FUNC must declare its native SYMBOL.",
@@ -356,7 +390,7 @@ impl<'a> FileParser<'a> {
             return None;
         };
         let Some(abi) = abi else {
-            if !abi_written {
+            if !seen.contains(&"ABI") {
                 self.report(
                     "MFB_PARSE_MISSING_NATIVE_ABI",
                     "A native FUNC must declare its ABI signature.",
@@ -384,6 +418,32 @@ impl<'a> FileParser<'a> {
             free,
             line: func_token.line,
         })
+    }
+
+    /// Claim a once-only clause of `owner` (a native FUNC or a FREE block): the first
+    /// occurrence returns `true`; any later one reports `A <owner> may declare at most
+    /// one <clause>.` at the clause keyword the cursor has just passed and returns
+    /// `false`, so the caller drops the repeat and the first occurrence is the one kept.
+    /// One check for every once-only clause; a clause that may repeat (`CONST`,
+    /// `BIND IN`, `BUFFER`) does not call it.
+    fn first_clause(
+        &mut self,
+        seen: &mut Vec<&'static str>,
+        owner: &str,
+        clause: &'static str,
+        rule: &str,
+    ) -> bool {
+        if seen.contains(&clause) {
+            let token = self.previous().clone();
+            self.report(
+                rule,
+                &format!("A {owner} may declare at most one {clause}."),
+                &token,
+            );
+            return false;
+        }
+        seen.push(clause);
+        true
     }
 
     /// `BUFFER <slot> SIZE <expr>` — a single-line clause (plan-58-A §4.2). The
@@ -515,6 +575,7 @@ impl<'a> FileParser<'a> {
         self.consume_statement_end("Expected end of statement after FREE <slot>.");
         self.skip_separators();
 
+        let mut seen: Vec<&'static str> = Vec::new();
         let mut symbol: Option<String> = None;
         let mut param: Option<(String, String)> = None;
         let mut return_ctype: Option<String> = None;
@@ -536,12 +597,22 @@ impl<'a> FileParser<'a> {
                 break;
             }
             if self.match_identifier_ci("SYMBOL") {
-                symbol = self.parse_string_literal("SYMBOL requires a native symbol name string.");
-                self.consume_statement_end("Expected end of statement after SYMBOL.");
+                if self.first_clause(&mut seen, "FREE block", "SYMBOL", PARSE_RULE) {
+                    symbol =
+                        self.parse_string_literal("SYMBOL requires a native symbol name string.");
+                    self.consume_statement_end("Expected end of statement after SYMBOL.");
+                } else {
+                    self.synchronize();
+                }
                 self.skip_separators();
                 continue;
             }
             if self.match_identifier_ci("ABI") {
+                if !self.first_clause(&mut seen, "FREE block", "ABI", PARSE_RULE) {
+                    self.synchronize();
+                    self.skip_separators();
+                    continue;
+                }
                 if !self.consume_kind(
                     TokenKind::LParen,
                     "FREE ABI requires a `(` to open its slot.",

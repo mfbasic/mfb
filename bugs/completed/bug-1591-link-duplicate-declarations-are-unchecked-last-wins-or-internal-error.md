@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Diagnostics (invalid program accepted / internal error instead of a diagnostic)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/native/native-link-duplicate-clause-invalid and tests/syntax/native/native-link-duplicate-function-invalid
+Status: Fixed (bug-staging-60, agent A)
+Regression Test: tests/syntax/native/native-link-duplicate-clause-invalid, tests/syntax/native/native-link-duplicate-function-invalid, tests/syntax/native/native-link-duplicate-slot-invalid
 Found by: bug hunt 2026-11-11 (d5)
 
 Within a native `FUNC`, the parser keeps one `Option` per clause and overwrites it each
@@ -137,3 +137,44 @@ within an alias, so the duplicate first surfaces in `src/target/shared/validate/
   covered too).
 - `src/ast/link_items.rs:parse_free_block` — same unconditional `symbol = …` /
   `param = Some(…)` overwrite for `SYMBOL`/`ABI` inside `FREE` (read in source; not run).
+
+## Fix (bug-staging-60, agent A)
+
+One mechanism per layer, each at the place the name is first collected:
+
+- Once-only clauses: `first_clause` (`src/ast/link_items.rs`) is the one duplicate-clause check
+  for a native `FUNC` (`SYMBOL`, `ABI`, one `SUCCESS_ON`/`ERROR_ON` gate, `RETURN`, `BIND STATE`,
+  `FREE`) and for a `FREE` block (`SYMBOL`, `ABI`), in the wording `BIND STATE` already used ("A
+  native FUNC may declare at most one X."), reported at the repeating clause (BIND STATE's report
+  used to sit on the `FUNC` header; it now sits on the repeat like the others) with the first
+  clause kept. A second `RETURN` is `NATIVE_ABI_RESULT_MARKER` (the spec's rule for an ambiguous
+  RETURN); every other repeat is `MFB_PARSE_UNEXPECTED_STATEMENT`. `CONST`, `BIND IN`, `BUFFER`
+  stay plural. A repeated `FREE` is still read as a block so its body is not read as the
+  function's clauses. This also replaces the ad-hoc `bind_state.is_some()` check.
+- Repeated ABI slot name: `check_link_function` (`src/ir/verify/link.rs`, so the `.mfp` package
+  path is covered too) reports `SYMBOL_DUPLICATE_LOCAL` at the repeating slot's line; the native
+  return's name shares the namespace (`RETURN`, `SUCCESS_ON`, `BIND IN`, `CONST`, `BUFFER` all name
+  slots and the return by one name), so a slot named like the return is the same error.
+- Duplicate native FUNC name: `collect_top_level_symbols` (`src/resolver/mod.rs`), where LINK
+  alias namespaces are collected (it keeps the first and used to overwrite with the last; the
+  blocks of one alias merge), reports `SYMBOL_DUPLICATE_TOP_LEVEL` at the repeat, naming the first
+  declaration's file:line. A LINK function and an ordinary top-level `FUNC` of the same name still
+  coexist (the fixture keeps one), and two blocks of one alias declaring different names merge.
+
+Measured (`target/release/mfb build -q`): the three fixtures above are RED on the unfixed compiler
+(repro 1 and 2 build and run / die with `NIR import 'n.f' is declared more than once`) and now
+report 8, 2 and 2 located diagnostics. `bash scripts/test-fast.sh --accept 'native-link-*' ...
+'native-library-*' 'native-free-*' 'native-abi-*' 'native-bind-*' 'native-cbuffer-*' 'bug90_*'`:
+51 fixtures ran.
+
+Existing goldens that move (reported, not edited): six "valid"/library fixtures declare the same
+ABI slot name twice and relied on the old acceptance. Each line reads
+`ABI (value CInt32, value OUT CInt32) AS status CInt32` (an input slot bound to the wrapper's
+`value` parameter and an OUT slot also named `value`, returned by `RETURN value`); the new
+`SYMBOL_DUPLICATE_LOCAL` check fails their build (function: `check_link_function`'s name check):
+`native-library-missing-invalid`, `native-library-uncovered-valid`, `native-library-unused-valid`,
+`native-library-vendor-hash-valid`, `native-library-vendor-missing-invalid`,
+`native-library-vendor-rpath-valid` (all `tests/syntax/native/`; also replay shards 11, 12, 13 and
+the accept harness). They are about library location, not slot naming, so the slot name is
+incidental; whether the fixtures are renamed or the rule is narrowed to same-direction repeats is
+the coordinator's call. `native-abi-return-slot-invalid` moves from bug-1594 alone.

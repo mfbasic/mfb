@@ -392,6 +392,7 @@ struct DefaultScope {
 struct LinkFnSig {
     params: Vec<Option<crate::types::ParameterType>>,
     param_resource: Vec<bool>,
+    file_path: String,
     line: usize,
 }
 
@@ -471,7 +472,20 @@ impl<'a> Resolver<'a> {
             for item in &file.items {
                 if let HirItem::Link(link) = item {
                     let entry = self.link_functions.entry(link.alias.clone()).or_default();
+                    // bug-1591: a native function name is declared once per LINK alias
+                    // (the blocks of one alias merge into one namespace); the first
+                    // declaration is kept and each repeat is reported at its own line.
+                    let mut repeats = Vec::new();
                     for function in &link.functions {
+                        if let Some(previous) = entry.get(&function.name) {
+                            repeats.push((
+                                function.name.clone(),
+                                function.line,
+                                previous.file_path.clone(),
+                                previous.line,
+                            ));
+                            continue;
+                        }
                         entry.insert(
                             function.name.clone(),
                             LinkFnSig {
@@ -491,8 +505,20 @@ impl<'a> Resolver<'a> {
                                     .iter()
                                     .map(|param| param.resource)
                                     .collect(),
+                                file_path: file.path.clone(),
                                 line: function.line,
                             },
+                        );
+                    }
+                    for (name, line, previous_path, previous_line) in repeats {
+                        self.report(
+                            "SYMBOL_DUPLICATE_TOP_LEVEL",
+                            &format!(
+                                "Native function `{}` was already declared in LINK `{}` at {}:{}.",
+                                name, link.alias, previous_path, previous_line
+                            ),
+                            file,
+                            line,
                         );
                     }
                 }

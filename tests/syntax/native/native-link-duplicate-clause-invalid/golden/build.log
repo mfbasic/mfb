@@ -1,0 +1,50 @@
+$ mfb build -ast -ir tests/syntax/native/native-link-duplicate-clause-invalid
+   7 |     ABI (a CInt32) AS r CInt32
+   8 |     RETURN r
+   9 |     RETURN 99
+     |     ^^^^^^
+tests/syntax/native/native-link-duplicate-clause-invalid/src/main.mfb:9 error[2-203-0093 NATIVE_ABI_RESULT_MARKER]: a native function's ABI result marker is malformed
+               A native FUNC may declare at most one RETURN.
+  13 |     ABI (a CInt32) AS r CInt32
+  14 |     SUCCESS_ON r = 2
+  15 |     SUCCESS_ON r = 1
+     |     ^^^^^^^^^^
+tests/syntax/native/native-link-duplicate-clause-invalid/src/main.mfb:15 error[1-102-0004 MFB_PARSE_UNEXPECTED_STATEMENT]: parser found an unexpected statement
+               A native FUNC may declare at most one SUCCESS_ON or ERROR_ON.
+  20 |     ABI (a CInt32) AS r CInt32
+  21 |     SUCCESS_ON r = 1
+  22 |     ERROR_ON r = 1
+     |     ^^^^^^^^
+tests/syntax/native/native-link-duplicate-clause-invalid/src/main.mfb:22 error[1-102-0004 MFB_PARSE_UNEXPECTED_STATEMENT]: parser found an unexpected statement
+               A native FUNC may declare at most one SUCCESS_ON or ERROR_ON.
+  25 |   FUNC twoSymbols(a AS Integer) AS Integer
+  26 |     SYMBOL "no_such_symbol"
+  27 |     SYMBOL "i32id"
+     |     ^^^^^^
+tests/syntax/native/native-link-duplicate-clause-invalid/src/main.mfb:27 error[1-102-0004 MFB_PARSE_UNEXPECTED_STATEMENT]: parser found an unexpected statement
+               A native FUNC may declare at most one SYMBOL.
+  32 |     SYMBOL "i32id"
+  33 |     ABI (a CInt32) AS r CInt32
+  34 |     ABI (a CInt32) AS q CInt32
+     |     ^^^
+tests/syntax/native/native-link-duplicate-clause-invalid/src/main.mfb:34 error[1-102-0004 MFB_PARSE_UNEXPECTED_STATEMENT]: parser found an unexpected statement
+               A native FUNC may declare at most one ABI.
+  41 |     FREE text
+  42 |       SYMBOL "free_a"
+  43 |       SYMBOL "free_b"
+     |       ^^^^^^
+tests/syntax/native/native-link-duplicate-clause-invalid/src/main.mfb:43 error[1-102-0004 MFB_PARSE_UNEXPECTED_STATEMENT]: parser found an unexpected statement
+               A FREE block may declare at most one SYMBOL.
+  43 |       SYMBOL "free_b"
+  44 |       ABI (ptr CPtr) AS CVoid
+  45 |       ABI (ptr CPtr) AS CVoid
+     |       ^^^
+tests/syntax/native/native-link-duplicate-clause-invalid/src/main.mfb:45 error[1-102-0004 MFB_PARSE_UNEXPECTED_STATEMENT]: parser found an unexpected statement
+               A FREE block may declare at most one ABI.
+  45 |       ABI (ptr CPtr) AS CVoid
+  46 |     END FREE
+  47 |     FREE text
+     |     ^^^^
+tests/syntax/native/native-link-duplicate-clause-invalid/src/main.mfb:47 error[1-102-0004 MFB_PARSE_UNEXPECTED_STATEMENT]: parser found an unexpected statement
+               A native FUNC may declare at most one FREE.
+[exit 1]

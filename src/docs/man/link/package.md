@@ -116,6 +116,13 @@ the native return, or compute a value from the slots
 names reaches the program. Slot names are ordinary identifiers; `return` is a
 keyword and cannot name a slot.
 
+Each of `SYMBOL`, `ABI`, `RETURN`, `BIND STATE` and `FREE` appears at most once in
+a native `FUNC`, and so does a result gate: `SUCCESS_ON` and `ERROR_ON` together
+are one clause. The ABI slot names and the native return's name are all
+different, and a native function name is declared once per `LINK` alias, even
+when the alias is spread over several `LINK` blocks. Each repeat is a build error
+at the repeating line.
+
 A native function may declare at most as many non-floating-point slots as the
 target passes in registers (six on x86-64, eight on AArch64 and riscv64),
 including `OUT` and `CONST` slots; more is a build error, so a binding that builds
@@ -317,6 +324,9 @@ wrap native handles in `RESOURCE` types instead.
 | --- | --- | --- |
 | `1-102-0008` | `MFB_PARSE_MISSING_NATIVE_SYMBOL` | a native `FUNC` omits `SYMBOL` |
 | `1-102-0009` | `MFB_PARSE_MISSING_NATIVE_ABI` | a native `FUNC` omits `ABI` |
+| `1-102-0004` | `MFB_PARSE_UNEXPECTED_STATEMENT` | a native `FUNC` or `FREE` block writes `SYMBOL`, `ABI`, a result gate, `BIND STATE` or `FREE` a second time |
+| `2-201-0009` | `SYMBOL_DUPLICATE_LOCAL` | a native function's ABI slot names and its native return name are not all different |
+| `2-201-0010` | `SYMBOL_DUPLICATE_TOP_LEVEL` | a native function name is declared twice in one `LINK` alias |
 | `2-203-0089` | `RESOURCE_CLOSE_NOT_NATIVE` | a resource `CLOSE BY` target is not a native `LINK` function |
 | `2-203-0090` | `RESOURCE_CLOSE_MISSING` | a resource names a missing function in a known `LINK` alias |
 | `2-203-0091` | `RESOURCE_CLOSE_SIGNATURE` | a close op does not take exactly one parameter of the resource type |
