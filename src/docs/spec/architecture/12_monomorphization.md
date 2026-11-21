@@ -9,7 +9,7 @@ internalized. The rest of the pipeline consumes this concrete HIR, never the
 original. Because the pass *introduces* new declarations and rewrites names, the
 build runs the resolver again immediately afterward (see
 `./mfb spec architecture frontend`).
-[[src/monomorph/mod.rs:monomorphize_project]]
+[[src/monomorph/mod.rs:monomorphize_project_checked]]
 
 This pass owns **user `FUNC` overload resolution and symbol mangling**. Those
 callees are already mangled before the second resolver pass and type checking.
@@ -24,9 +24,23 @@ selection outside this pass, including trailing-default handling; see
 AST -> augment/elaborate/resolve -> generic HIR -> MONOMORPHIZE -> concrete HIR -> resolve again -> entry validation -> shape pass -> IR -> IR verifier
 ```
 
-`monomorphize_project` builds a `Monomorphizer`, calls `run` to lower the
+`monomorphize_project_checked` builds a `Monomorphizer`, calls `run` to lower the
 seed (non-template) types and functions, then `into_project` to emit the result.
-Any diagnostic sets `had_error` and the pass returns `Err(())`.
+Any diagnostic sets `had_error`, and `monomorphize_project_checked` reports the
+outcome as one of three. `Concrete` is the project. `Refused` (a template whose known
+argument types do not bind, an ambiguous template overload, an instantiation limit)
+stops the front end at the refusal. `RefusedOverUncheckedArgument` is a refused
+template call whose argument has a type this pass cannot vouch for: a type with an
+`Unknown` part (a binding whose initializer is ill-typed) or a lambda (typed from a
+body that `ir::verify` judges). The error behind such a refusal belongs to the later
+checks, so the front end keeps the partial project, in which every refused call stays
+as written, skips the second resolver pass (it would call a refused template "not a
+top-level function", a cascade of the refusal already rendered), still runs entry
+validation, the shape pass, lowering and `ir::verify`, and fails the build whatever
+they found. The refusal is rendered first; the error it hid (a lambda body's own
+error, an initializer's arity or argument error) follows at its own line, so a
+refusal never stands in for the root error behind it.
+[[src/cli/build/front_end.rs:front_end]] [[src/monomorph/mod.rs:MonomorphOutcome]]
 
 ## Symbol scheme: `$`-delimited concrete names
 
@@ -232,7 +246,11 @@ A template the toolchain declares — a built-in package's injected source, the
 prelude's `Pair`/`Partition` — has no user file. Its instantiations are emitted
 into the project's **first** source file, and a function among them is marked
 `HirFunction::internal_origin` and carries its own call-site attribution (see
-"Diagnostics inside a built-in package's body").
+"Diagnostics inside a built-in package's body"). It also carries the injected file its
+template was written in (`HirFunction::origin_file`, `builtins/collections.mfb`), and IR
+lowering stamps `IrFunction::file` — so the `ErrorLoc.filename` of a runtime failure in
+the body, which is that file's line — with it, exactly as for a non-generic injected
+helper, never with the hosting user file.[[src/ir/lower/decls.rs:lower_function]]
 
 A hosted body can name a package its file never imported: a type argument is
 spelled where the call is written, as the canonical `<package>.<Type>`, and a
@@ -602,7 +620,12 @@ monomorphizer's own `report` (to the current site), `ir::shape`'s `emit`, and
 `ir::verify`'s `emit`, which reads the sites from `LinkSpans::instantiation_sites`
 because the IR carries no call position. Each emits the diagnostic once per site,
 at the call's line, with the detail prefixed by "In the body of `collections::sort`,
-instantiated by this call:". [[src/ir/verify/mod.rs:TypeEnv]]
+instantiated by this call:"; several declarations of one body that fail the same
+rule the same way are one report at that site, not one each. A record the
+toolchain's own template is instantiated into (the prelude's `Pair`, `Partition`;
+`HirTypeDecl::toolchain_origin`, `LinkSpans::toolchain_types`) is no declaration of the
+user's and has no source line, so `ir::verify`'s declaration rules over a type's fields
+skip it: its field types are type arguments checked where the user spelled them. [[src/ir/verify/mod.rs:TypeEnv]]
 [[src/ir/lower_link.rs:LinkSpans]] The same public spelling replaces the internal
 `__collections_sort` in the call-level arity and inference messages
 `instantiate_function` reports.

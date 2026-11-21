@@ -96,12 +96,16 @@ impl<'a> Monomorphizer<'a> {
             .get(&function.name)
             .cloned()
             .or(saved_file.clone());
-        let internal_origin = self
+        let origin_file = self
             .function_files
             .get(&function.name)
-            .is_some_and(|path| self.internal_files.contains(path));
+            .filter(|path| self.internal_files.contains(*path))
+            .cloned();
         let mut result = self.lower_function_inner(function, substitutions, concrete_name);
-        result.internal_origin |= internal_origin;
+        result.internal_origin |= origin_file.is_some();
+        if origin_file.is_some() {
+            result.origin_file = origin_file;
+        }
         self.current_file = saved_file;
         result
     }
@@ -290,6 +294,7 @@ impl<'a> Monomorphizer<'a> {
                 Ok(args) => applicable.push((index, args)),
                 Err(failure) => {
                     if lone {
+                        self.note_refusal_inputs(arguments, arg_types);
                         self.report_binding_failure(&display, template, failure, line);
                         return None;
                     }
@@ -299,6 +304,7 @@ impl<'a> Monomorphizer<'a> {
         let (index, args) = match applicable.len() {
             0 => {
                 if plain.is_none() {
+                    self.note_refusal_inputs(arguments, arg_types);
                     self.report(
                         "TYPE_CALL_ARGUMENT_MISMATCH",
                         &format!(
@@ -520,6 +526,23 @@ impl<'a> Monomorphizer<'a> {
                     .is_some_and(|bound| !bound.has_unknown_part())
             })
             .then_some(seeded)
+    }
+
+    /// Records, for a template call this pass is about to refuse, whether the
+    /// refusal rests on an argument type that only the later checks can vouch
+    /// for: a type with an `Unknown` part (the argument is a binding whose
+    /// initializer is ill-typed), or a lambda, whose type comes from a body that
+    /// `ir::verify` judges and may reject. The front end then checks the rest of
+    /// the program too, because the error behind such a refusal is `ir::verify`'s
+    /// and would otherwise never be reported (bug-1544, bug-1769).
+    fn note_refusal_inputs(&mut self, arguments: &[HirCallArg], arg_types: &[ParameterType]) {
+        let lambda = |argument: &HirCallArg| {
+            let (HirCallArg::Positional(value) | HirCallArg::Named { value, .. }) = argument;
+            matches!(value, HirExpression::Lambda { .. })
+        };
+        if arg_types.iter().any(ParameterType::has_unknown_part) || arguments.iter().any(lambda) {
+            self.refusal_over_unchecked_argument = true;
+        }
     }
 
     /// Report why a lone template's call does not bind.

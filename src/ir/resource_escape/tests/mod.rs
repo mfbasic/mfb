@@ -21,6 +21,7 @@ fn func(body: Vec<HirStatement>) -> HirFunction {
         trap: None,
         line: 1,
         internal_origin: false,
+        origin_file: None,
         instantiated_at: Vec::new(),
     }
 }

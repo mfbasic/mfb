@@ -1,0 +1,62 @@
+' bug-1780: an error raised inside a source-generic builtin helper (`FUNC __collections_x OF T`)
+' names the file the helper body was written in, exactly as a non-generic injected helper does -
+' never the user's file with a line that file does not have. A user template names its own
+' file and line.
+IMPORT io
+IMPORT collections
+IMPORT strings
+
+FUNC pick OF T(xs AS List OF T) AS T
+  IF len(xs) = 0 THEN
+    FAIL error(1, "empty")
+  END IF
+  RETURN collections::get(xs, 0)
+END FUNC
+
+FUNC report(label AS String, e AS Error) AS Nothing
+  io::print(label & " " & e.source.filename & " inUserFile=" & toString(e.source.filename = "src/main.mfb") & " lineKnown=" & toString(e.source.line > 0))
+END FUNC
+
+FUNC findLastIndexMiss() AS Integer
+  LET xs = [1, 2, 3]
+  RETURN collections::findLastIndex(xs, LAMBDA(x AS Integer) -> (x < 0))
+  TRAP(e)
+    report("findLastIndex", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC findIndexMiss() AS Integer
+  LET xs = [1, 2, 3]
+  RETURN collections::findIndex(xs, LAMBDA(x AS Integer) -> (x < 0))
+  TRAP(e)
+    report("findIndex", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC chunksZero() AS Integer
+  LET xs = [1, 2, 3]
+  RETURN len(collections::chunks(xs, 0))
+  TRAP(e)
+    report("chunks", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC userTemplate() AS Integer
+  LET xs AS List OF Integer = []
+  RETURN pick(xs)
+  TRAP(e)
+    report("userTemplate", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC main() AS Integer
+  LET a = findLastIndexMiss()
+  LET b = findIndexMiss()
+  LET c = chunksZero()
+  LET d = userTemplate()
+  RETURN 0
+END FUNC

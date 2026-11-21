@@ -78,6 +78,10 @@ pub(crate) struct LinkSpans {
     pub(crate) functions: HashMap<(String, String), LinkFunctionSpans>,
     pub(crate) cstructs: HashMap<(String, String), CStructSpans>,
     pub(crate) instantiation_sites: HashMap<String, Vec<crate::hir::InstantiationSite>>,
+    /// The records the toolchain's own templates were instantiated into (`Pair OF
+    /// (Integer, fs.File)`), by concrete name: no user wrote the declaration, so the
+    /// declaration rules `ir::verify` runs over a type skip them (bug-1546).
+    pub(crate) toolchain_types: std::collections::HashSet<String>,
 }
 
 /// Derive the LINK declarations' source spans from the HIR (which mirrors the
@@ -87,6 +91,11 @@ pub(crate) fn link_spans(hir: &crate::hir::HirProject) -> LinkSpans {
     let mut spans = LinkSpans::default();
     for file in &hir.files {
         for item in &file.items {
+            if let crate::hir::HirItem::Type(type_decl) = item {
+                if type_decl.toolchain_origin {
+                    spans.toolchain_types.insert(type_decl.name.clone());
+                }
+            }
             if let crate::hir::HirItem::Function(function) = item {
                 if !function.instantiated_at.is_empty() {
                     spans

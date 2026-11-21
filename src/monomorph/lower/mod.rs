@@ -290,6 +290,7 @@ impl<'a> Monomorphizer<'a> {
             total_instantiations: 0,
             instantiation_limit_reached: false,
             had_error: false,
+            refusal_over_unchecked_argument: false,
         }
     }
 
@@ -447,12 +448,17 @@ impl<'a> Monomorphizer<'a> {
         // Per file, the generated types precede the generated functions, each
         // sorted by name — the order the first file has always had.
         let mut placed: Vec<(usize, HirItem)> = Vec::new();
-        for (key, type_decl) in generated_types {
+        for (key, mut type_decl) in generated_types {
             let template = self
                 .type_instantiations
                 .get(&key)
                 .map(|(template, _)| template);
-            let index = host(template.and_then(|template| self.type_template_files.get(template)));
+            let template_file =
+                template.and_then(|template| self.type_template_files.get(template));
+            type_decl.toolchain_origin = template_file.is_some_and(|path| {
+                self.internal_files.contains(path) || path == crate::ast::BUILTIN_PRELUDE_PATH
+            });
+            let index = host(template_file);
             placed.push((index.unwrap_or(0), HirItem::Type(type_decl)));
         }
         for function in generated_functions {

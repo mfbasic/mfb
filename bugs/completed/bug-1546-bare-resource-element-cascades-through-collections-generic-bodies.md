@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Diagnostics quality (cascading, duplicated, unlocated)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/resources/bare-resource-list-into-generic-helpers-invalid — the two programs below, golden showing exactly the one declaration diagnostic
+Status: Fixed (bug-staging-60, agent B)
+Regression Test: tests/syntax/resources/bare-resource-list-into-generic-helpers-invalid
 
 Found by: bug hunt 2026-11-11 (C)
 
@@ -110,3 +110,28 @@ the error), and to never emit at a span-less compiler-made record.
 
 - Regression test: the proposed syntax fixture.
 - Landing gate: syntax goldens per `.ai/testing-gates.md`.
+
+## Fix (bug-staging-60, agent B)
+
+A SEPARATE mechanism from bug-1544/1769 (those are a monomorphization refusal that stops the
+front end; here monomorphization succeeds and `ir::verify` over the instantiated body repeats
+a rule). Two defects, both where the instance is verified:
+
+1. `src/ir/verify/env.rs:emit` relocates a body diagnostic to each instantiation site; the
+   several declarations of one body that fail the same rule with the same detail each pushed
+   their own copy at the same site (take: 5, groupBy: 8). The relocated diagnostic is now
+   pushed once per `(rule, detail, file, line)`, the "once per site" the spec already states.
+2. The prelude's `Pair`/`Partition` instantiations are compiler-made records with line-0 spans,
+   hosted in the user's first file, so `check_type_declarations` reported their bare-resource
+   fields at line 1. Monomorphization now marks an instantiation of a toolchain template
+   (`HirTypeDecl::toolchain_origin`, from the template's declaring file being internal or the
+   prelude), `LinkSpans::toolchain_types` carries it, and the field-level declaration rules
+   skip such a record (its field types are type arguments checked where the user spelled them).
+
+Result: the declaration line reports once; each helper call adds exactly one report at its own
+line (the doc allows "at most one per call site"); nothing at line 1. A user template's body is
+untouched. Not done: suppressing the one-per-call-site report entirely (that would need verify
+to know the type argument was already reported, a new cross-pass fact).
+
+Existing goldens that move: none (`grep -rl "In the body of" tests/*/*/*/golden/build.log` finds
+only bug642-generic-builtin-error-at-call-invalid, which still passes).

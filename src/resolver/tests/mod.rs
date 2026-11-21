@@ -68,6 +68,7 @@ fn func(name: &str, params: Vec<HirParam>) -> HirFunction {
         trap: None,
         line: 1,
         internal_origin: false,
+        origin_file: None,
         instantiated_at: Vec::new(),
     }
 }
@@ -407,6 +408,7 @@ fn type_and_resource_names_registered() {
             variants: Vec::new(),
             members: Vec::new(),
             line: 1,
+            toolchain_origin: false,
         }),
         binding_at("Widget", 2),
     ]);

@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (diagnostic missing; the reported error names the wrong line and an unfollowable fix)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/diagnostics/template-cascade-keeps-root-error-invalid — the two programs below; golden must contain the line-5 `TYPE_CALL_ARITY_MISMATCH` / `TYPE_CALL_ARGUMENT_MISMATCH` for the initializer
+Status: Fixed (bug-staging-60, agent B)
+Regression Test: tests/syntax/monomorph/template-cascade-keeps-root-error-invalid
 Found by: bug hunt 2026-11-11 (f6)
 
 When a `LET g = <call>` initializer has an ordinary type error (wrong arity, wrong argument
@@ -189,3 +189,35 @@ Commit: —
 ## Summary
 
 Risk is in the front-end stage ordering; the diagnostics content itself already exists.
+
+## Fix (bug-staging-60, agent B; bug-1544 and bug-1769 are ONE fix)
+
+Cause confirmed: `front_end` took `monomorph::monomorphize_project(..)?` and returned
+at the first refusal, so `ir::shape` / `ir::verify` never ran over the partial program.
+The monomorphizer now returns a `MonomorphOutcome` (`src/monomorph/mod.rs:
+monomorphize_project_checked`). A refusal of a template call whose argument type the
+monomorphizer cannot vouch for (a type with an `Unknown` part: a binding whose initializer
+is ill-typed; or a lambda, whose type comes from a body `ir::verify` judges) is
+`RefusedOverUncheckedArgument(partial project)`; the front end then skips the second
+resolver pass (it would call the refused template "not a top-level function", a cascade of
+the refusal), runs entry validation, shape, lowering and `ir::verify` as usual, and fails
+the build at the end whatever they found. Every other refusal (limits, ambiguity, a
+template whose known argument types do not bind) still stops at the refusal exactly as
+before, so no genuine-refusal output moves except as listed below.
+
+Order of the output: the refusal first (it is rendered when found), then shape's and
+verify's stream: the lambda body's / initializer's root error at its own line, then the
+cascade verify itself prints for a native helper in the same position (a duplicate call
+mismatch, `TYPE_UNKNOWN_VALUE`).
+
+Regression tests (new fixtures, goldens created with `scripts/test-fast.sh --accept`):
+`tests/syntax/collections/generic-hof-lambda-body-error-invalid` (1544: `any`, `all`,
+`findIndex`, a user template, `+` body, and a `filter` line whose errors survive) and
+`tests/syntax/monomorph/template-cascade-keeps-root-error-invalid` (1769: both repros).
+
+Existing golden that moves: `tests/syntax/monomorph/template-func-argument-mismatch-spelling-invalid`
+gains one line, `TYPE_CALL_ARGUMENT_MISMATCH` "Call to `toString` has argument type(s)
+(Unknown)" at the consumer of the refused call. The refused call there has a lambda
+argument, so the checks now run, and the refused call's result is `Unknown` to its
+consumer, a cascade of the refusal (the same one a native helper's refusal prints).
+Not edited: the coordinator proves and regenerates it.

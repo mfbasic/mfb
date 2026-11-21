@@ -269,6 +269,7 @@ fn elaborate_type_decl(decl: &crate::ast::TypeDecl) -> HirTypeDecl {
             .collect(),
         members: decl.members.clone(),
         line: decl.line,
+        toolchain_origin: false,
     }
 }
 
@@ -311,6 +312,7 @@ fn elaborate_function(function: &crate::ast::Function) -> HirFunction {
             .map(|trap| elaborate_trap(trap, type_params)),
         line: function.line,
         internal_origin: false,
+        origin_file: None,
         instantiated_at: Vec::new(),
     }
 }

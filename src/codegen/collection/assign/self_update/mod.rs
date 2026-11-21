@@ -26,6 +26,7 @@ use crate::codegen::collection::assign::builder_inplace_sort::{
 };
 use crate::codegen::collection::assign::inplace_dest::InPlaceDest;
 use crate::codegen::engine::builder::*;
+use crate::codegen::engine::value::value_loc;
 use crate::codegen::error::constants::*;
 use crate::target::shared::abi;
 use crate::target::shared::nir::visit::{walk_value, NirVisitor};
@@ -521,6 +522,25 @@ impl CodeBuilder<'_> {
     /// every arm declined and nothing was emitted; the caller takes the copying
     /// reassignment.
     pub(crate) fn try_inplace_self_update(
+        &mut self,
+        site: &SelfUpdateSite<'_>,
+        value: &NirValue,
+    ) -> Result<bool, String> {
+        // bug-1945: an arm that accepts lowers the statement itself, and never
+        // passes the call through `lower_value`, whose frame is what installs the
+        // source location an error raised below stamps. Install the call's here,
+        // once, for every arm at every site, and put the caller's back after;
+        // the operands an arm lowers restore it themselves.
+        let saved_loc = self.current_loc;
+        if let Some(loc) = value_loc(value) {
+            self.current_loc = loc;
+        }
+        let accepted = self.dispatch_self_update_arms(site, value);
+        self.current_loc = saved_loc;
+        accepted
+    }
+
+    fn dispatch_self_update_arms(
         &mut self,
         site: &SelfUpdateSite<'_>,
         value: &NirValue,

@@ -1,0 +1,22 @@
+' bug-1544: an error inside a lambda passed to a source-generic helper
+' (`collections::any`, `all`, `findIndex`, ...) or a user template is reported
+' at the lambda body, as it is for a native helper (`collections::filter`);
+' the template's inference refusal never stands in for it. The `filter` line
+' proves a later line's own errors survive the refusals above it.
+IMPORT io
+IMPORT collections
+
+FUNC myAny OF T(items AS List OF T, p AS FUNC(T) AS Boolean) AS Boolean
+  RETURN FALSE
+END FUNC
+
+FUNC main() AS Nothing
+  LET xs = ["a", "b", "c", "d"]
+  LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
+  LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
+  LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
+  LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
+  LET anyPlus = collections::any(xs, LAMBDA(v AS String) -> v + 1)
+  LET kept = collections::filter(xs, LAMBDA(v AS String) -> v = "d")
+  io::print(toString(anyAssign))
+END FUNC
