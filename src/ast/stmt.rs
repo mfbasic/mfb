@@ -72,6 +72,15 @@ impl<'a> FileParser<'a> {
         &mut self,
         allow_else_terminator: bool,
     ) -> Option<Statement> {
+        // Whatever this statement reports, its terminator check and the generic
+        // fallback do not add a second diagnostic for the same mistake.
+        let outer = std::mem::replace(&mut self.statement_mark, self.diagnostics);
+        let statement = self.parse_simple_statement_inner(allow_else_terminator);
+        self.statement_mark = outer;
+        statement
+    }
+
+    fn parse_simple_statement_inner(&mut self, allow_else_terminator: bool) -> Option<Statement> {
         if self.check_keyword(Keyword::If)
             || self.check_keyword(Keyword::Match)
             || self.check_keyword(Keyword::For)
@@ -449,11 +458,13 @@ impl<'a> FileParser<'a> {
         let token = self.peek().clone();
         let expression = self.parse_expression();
         if expression.is_none() {
-            self.report(
-                "MFB_PARSE_UNEXPECTED_STATEMENT",
-                "Statement is not recognized by the current parser.",
-                &token,
-            );
+            if self.diagnostics <= self.statement_mark {
+                self.report(
+                    "MFB_PARSE_UNEXPECTED_STATEMENT",
+                    "Statement is not recognized by the current parser.",
+                    &token,
+                );
+            }
             return None;
         }
         let expression = self.maybe_attach_postfix_trap(
@@ -603,7 +614,19 @@ impl<'a> FileParser<'a> {
     }
 
     pub(super) fn parse_if_tail(&mut self) -> Vec<Statement> {
-        if self.match_keyword(Keyword::Else) {
+        if self.check_keyword(Keyword::Else) {
+            let else_token = self.advance().clone();
+            if self.check_keyword(Keyword::If) {
+                // `ELSE IF` is not a spelling of `ELSEIF`: reported once, then read as the
+                // `ELSEIF` clause it was meant to be so the IF still closes at its END IF.
+                let token = self.advance().clone();
+                self.report(
+                    "MFB_PARSE_UNEXPECTED_TOKEN",
+                    "`ELSE IF` is not a clause; write `ELSEIF`.",
+                    &token,
+                );
+                return self.parse_elseif_clause(&else_token);
+            }
             self.consume_statement_end("Expected end of statement after ELSE.");
             self.skip_separators();
             return self.parse_statement_block(&[BlockTerminator::EndIf]);
@@ -611,29 +634,35 @@ impl<'a> FileParser<'a> {
 
         if self.match_keyword(Keyword::ElseIf) {
             let token = self.previous().clone();
-            let Some(condition) = self.parse_expression() else {
-                return Vec::new();
-            };
-            if !self.consume_keyword(Keyword::Then, "ELSEIF clauses must include THEN.") {
-                return Vec::new();
-            }
-            self.consume_statement_end("Expected end of statement after ELSEIF header.");
-            self.skip_separators();
-            let then_body = self.parse_statement_block(&[
-                BlockTerminator::Else,
-                BlockTerminator::ElseIf,
-                BlockTerminator::EndIf,
-            ]);
-            let else_body = self.parse_if_tail();
-            return vec![Statement::If {
-                condition,
-                then_body,
-                else_body,
-                line: token.line,
-            }];
+            return self.parse_elseif_clause(&token);
         }
 
         Vec::new()
+    }
+
+    /// An `ELSEIF` clause, the cursor just past its keyword: the nested `IF` it stands
+    /// for, with its own clauses after it.
+    fn parse_elseif_clause(&mut self, token: &Token) -> Vec<Statement> {
+        let Some(condition) = self.parse_expression() else {
+            return Vec::new();
+        };
+        if !self.consume_keyword(Keyword::Then, "ELSEIF clauses must include THEN.") {
+            return Vec::new();
+        }
+        self.consume_statement_end("Expected end of statement after ELSEIF header.");
+        self.skip_separators();
+        let then_body = self.parse_statement_block(&[
+            BlockTerminator::Else,
+            BlockTerminator::ElseIf,
+            BlockTerminator::EndIf,
+        ]);
+        let else_body = self.parse_if_tail();
+        vec![Statement::If {
+            condition,
+            then_body,
+            else_body,
+            line: token.line,
+        }]
     }
 
     pub(super) fn parse_match_statement(&mut self) -> Option<Statement> {

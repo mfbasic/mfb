@@ -174,6 +174,15 @@ pub(super) struct FileParser<'a> {
     /// speculative parse that backtracks (a union `CASE` probe) and then re-reads the
     /// same name reports it once.
     pub(super) refused_package_roots: HashSet<usize>,
+    /// How many diagnostics `report`/`report_at` have issued so far, counting the ones
+    /// the depth latch swallowed. A statement that has already reported something is
+    /// not reported again for the same mistake (`statement_mark`).
+    pub(super) diagnostics: usize,
+    /// The value of `diagnostics` when the simple statement being parsed began
+    /// (`usize::MAX` outside one). A statement-end check or the generic "statement is
+    /// not recognized" fallback that finds `diagnostics` past it stays silent: the
+    /// statement's mistake was already reported once.
+    pub(super) statement_mark: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -217,6 +226,8 @@ impl<'a> FileParser<'a> {
             package_type_names: HashMap::new(),
             builtin_package,
             refused_package_roots: HashSet::new(),
+            diagnostics: 0,
+            statement_mark: usize::MAX,
         }
     }
 
@@ -464,6 +475,7 @@ impl<'a> FileParser<'a> {
 
     pub(super) fn report(&mut self, rule: &str, detail: &str, token: &Token) {
         self.had_error = true;
+        self.diagnostics += 1;
         // After the statement-depth cap latches, the deeply nested block unwinds
         // through ~256 `consume_end_block` calls that each see `Eof`; swallow their
         // diagnostics so only the single `MFB_PARSE_BLOCK_TOO_DEEP` is shown.
@@ -475,6 +487,7 @@ impl<'a> FileParser<'a> {
 
     pub(super) fn report_at(&mut self, rule: &str, detail: &str, line: usize) {
         self.had_error = true;
+        self.diagnostics += 1;
         if self.depth_exceeded {
             return;
         }

@@ -113,10 +113,20 @@ impl<'a> FileParser<'a> {
             self.skip_separators();
             true
         } else {
-            let token = self.peek().clone();
-            self.report("MFB_PARSE_UNEXPECTED_TOKEN", detail, &token);
+            self.reject_statement_tail(detail);
             false
         }
+    }
+
+    /// Something other than the end of the statement follows it: report it once (unless
+    /// the statement already reported its mistake) and discard the rest of the line, so
+    /// the leftovers are not parsed as new statements (bug-1884).
+    fn reject_statement_tail(&mut self, detail: &str) {
+        if self.diagnostics <= self.statement_mark {
+            let token = self.peek().clone();
+            self.report("MFB_PARSE_UNEXPECTED_TOKEN", detail, &token);
+        }
+        self.synchronize();
     }
 
     pub(super) fn consume_simple_statement_end(
@@ -139,8 +149,7 @@ impl<'a> FileParser<'a> {
         if allow_else_terminator && self.check_keyword(Keyword::Else) {
             return true;
         }
-        let token = self.peek().clone();
-        self.report("MFB_PARSE_UNEXPECTED_TOKEN", detail, &token);
+        self.reject_statement_tail(detail);
         false
     }
 }

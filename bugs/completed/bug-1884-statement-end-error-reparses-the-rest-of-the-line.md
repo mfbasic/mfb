@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Diagnostics (cascading errors after one real error)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/errors/statement-end-error-single-diagnostic-invalid — each repro below must report exactly one located diagnostic
+Status: Fixed (bug-staging-59, agent A)
+Regression Test: tests/syntax/parser/statement-end-error-single-diagnostic-invalid
 Found by: bug hunt 2026-11-11 (b4)
 
 `consume_statement_end` and `consume_simple_statement_end` (`src/ast/lexical.rs`) report
@@ -169,3 +169,40 @@ on "no diagnostic was issued while parsing this statement". For `ELSE IF`, detec
 
 - Whether `ELSE IF` should be accepted as a spelling of `ELSEIF` (the spec grammar names only
   `ELSEIF`) or reported with a hint — recommend report-with-hint.
+
+## Fix (bug-staging-59, agent A)
+
+Shares one resync contract with bug-1885: after a failed statement the parser resumes at the
+start of the next line, and the generic fallback is never added to a diagnostic the statement
+already issued. One fix, three places:
+
+- `src/ast/lexical.rs:consume_statement_end` / `consume_simple_statement_end` now report
+  (unless the statement already reported) and `synchronize()` to the end of the line, so the
+  leftovers are no longer fed back to `parse_statement` as new statements.
+- `src/ast/parser.rs`: `diagnostics` counts every `report`/`report_at` (also the ones the depth
+  latch swallows) and `statement_mark` holds its value when the simple statement being parsed
+  began (`parse_simple_statement` wraps `parse_simple_statement_inner`). The statement-end
+  check and the `MFB_PARSE_UNEXPECTED_STATEMENT` "not recognized" fallback stay silent when
+  `diagnostics` is past the mark (the primary's `MFB_PARSE_EXPECTED_EXPRESSION` already
+  spoke for that token).
+- `src/ast/stmt.rs:parse_if_tail`: `ELSE IF` is reported once (`MFB_PARSE_UNEXPECTED_TOKEN`,
+  "`ELSE IF` is not a clause; write `ELSEIF`.", at the `IF`) and read as the `ELSEIF` clause it
+  stands for (`parse_elseif_clause`, the old ELSEIF code, unchanged), so the outer IF still
+  closes at its `END IF`. Decision taken per the doc's "report with a hint" recommendation: the
+  grammar names only `ELSEIF`, so the spelling is refused, not accepted.
+
+Measured: `tests/syntax/parser/statement-end-error-single-diagnostic-invalid` (dropped `(`,
+`MUT i AS Integer := 0`, stray `)`, `x := 1` as a statement, `ELSE IF` with a trailing `ELSE`)
+reports exactly one located diagnostic per function; on the unfixed compiler the same file
+reported 4, 3, 3, 3 and 5. Spec: `mfb spec diagnostics rule-codes`, "Parser recovery".
+
+Existing goldens that move with this commit (cascade lines vanish only; none gains a line from
+bug-1884 itself): `syntax/lexical/bracket-comma-invalid` (the three `[,]`/`[, 1]`/`[1,, 2]`
+bindings lose their "Expected end of statement", duplicate "Expected an expression" and
+"Statement is not recognized" trailers), `syntax/native/native-abi-return-slot-invalid` (the
+`return` slot line loses "Expected end of statement after RETURN" and the native-body
+"unexpected statement"), `syntax/functions/isolated_non_func_invalid` (the line-21 "Expected end
+of statement after binding" that followed the same statement's "Expected an expression"),
+`syntax/control-flow/while-wend-removed-invalid` (the "Statement is not recognized" trailer
+after the line-6 "Expected an expression"), and `syntax/trap/inline-bare-trap-illegal-position`
+(see the END-pairing commit: its inline-IF `TRAP` leftovers move again there). Not regenerated.

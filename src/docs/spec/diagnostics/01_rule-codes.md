@@ -224,9 +224,18 @@ A syntax mistake is reported once, where it stands, and the parser then resumes 
 start of the next line, so the lines after it are still read and report their own
 mistakes.
 
+- A failed statement discards the rest of its line and nothing more. The failed
+  statement-end check (`Expected end of statement after …`) discards the leftovers of
+  the line rather than parsing them as new statements, and neither it nor the generic
+  `MFB_PARSE_UNEXPECTED_STATEMENT` fallback ("Statement is not recognized by the current
+  parser.") is added to a diagnostic the statement already issued.
+  [[src/ast/lexical.rs:reject_statement_tail]]
 - A missing operand at the end of a line (`i = i + 1 +`) is reported at the line's
   terminator, which stays unconsumed: it is the statement's end, not part of the
   expression. [[src/ast/expr/mod.rs:parse_primary]]
+- `ELSE IF` is not a clause: it is reported once (`MFB_PARSE_UNEXPECTED_TOKEN`, "write
+  `ELSEIF`") and read as the `ELSEIF` clause it stands for, so the `IF` still closes at
+  its own `END IF`. [[src/ast/stmt.rs:parse_if_tail]]
 
 ## The Rule Registry
 
