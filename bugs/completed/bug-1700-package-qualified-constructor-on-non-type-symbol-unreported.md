@@ -2,13 +2,13 @@
 
 > **Cause (coordinator, phase 40).** `pkg::Name[...]` resolves because the package exports `Name` (as a binding/function) and the type checker leaves the constructor `Unknown` without a report; non-exported types are accepted by the resolver the same way. Fix at the package-qualified constructor resolution: require an exported record type, reporting `SYMBOL_UNKNOWN_TYPE` / `TYPE_CONSTRUCTOR_REQUIRES_RECORD` / the 'does not export' wording as in the bug. Same family as 1986/1893.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-21
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (diagnostic missing; internal error reaches the user; in-project twin is located)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/packages/qualified-constructor-non-type-invalid — a `file:` package exporting `LET Names AS List OF String`, `FUNC answer()`, `MUT counter`, and a non-exported `TYPE Hidden` that is a variant of an exported union; the consumer writes `pkg::Names[]`, `pkg::answer[]`, `pkg::counter[x := 1]`, `pkg::Hidden[w := 1]` and `io::print(pkg::Names[1])`, one located diagnostic each
+Status: Fixed (bug-staging-59, agent B)
+Regression Test: tests/syntax/packages/qualified-constructor-non-type-invalid
 
 Found by: bug hunt 2026-11-11 (K)
 
@@ -186,3 +186,35 @@ Commit: —
 ## Summary
 
 Risk is in the resolver (choosing the right export-table partition); nothing in codegen changes.
+
+## Resolution
+
+Fixed (bug-staging-59, agent B).
+
+Hypothesis 1 was right. The resolver's export gate (`resolve_package_qualified_name`) asks only
+whether the package exports the NAME, which a binding, function, constant or enum member satisfies, so
+such a name used in a type position resolved and typed `Unknown`. Two checks at the type/constructor
+leaf, both in the resolver (the first place that sees the name):
+
+- `src/resolver/resolution/types.rs:report_package_member_not_a_type`: a package-qualified name in a
+  type position (annotation, constructor, pattern) must name an exported TYPE; an exported
+  binding/function/constant is `SYMBOL_UNKNOWN_TYPE`, the rule the in-project twin gets. The set of
+  type names comes from the package type table plus the resource table
+  (`PackageTypeNames`, `packages.rs:install_package_type_names`). A built-in package's functions and
+  constants (`strings::find[...]`, `math::pi[]`) are the same rule through `qualified_builtin_type`.
+- `check_package_constructor_exported`: a constructor over a variant record of an exported union that
+  the package does not export (`uni::Hidden[w := 1]`) is `SYMBOL_UNKNOWN_IDENTIFIER` "Package `uni`
+  does not export `Hidden`." (the open decision's recommendation). Bare `CASE uni::Hidden` arms are
+  unchanged (the check is for constructors only).
+
+The "a ENUM" article is fixed where the bug asked: `TYPE_CONSTRUCTOR_REQUIRES_RECORD` now reads "an
+ENUM" through the shared `rules::declaration_kind_article`. Existing golden expected to move:
+`tests/syntax/types/types-constructor-invalid/golden/build.log`, one line ("`Color` is a ENUM" ->
+"`Color` is an ENUM", main.mfb:16).
+
+The exported-enum constructor `shapes::Color[]` is unchanged: `TYPE_CONSTRUCTOR_REQUIRES_RECORD` from
+`ir::verify`, still followed by the `TYPE_UNKNOWN_VALUE` cascade (the in-project union/enum golden
+`types-constructor-invalid` pins both; bug-937 family).
+
+Regression test: `tests/syntax/packages/qualified-constructor-non-type-invalid` (package built from the
+doc's source, `packages/shapes.mfp`). Spec: `mfb spec language modules-and-packages`.

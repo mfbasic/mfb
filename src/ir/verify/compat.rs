@@ -903,7 +903,10 @@ impl TypeEnv {
             if let Some(kind) = kind {
                 self.emit(
                     "TYPE_CONSTRUCTOR_REQUIRES_RECORD",
-                    format!("`{type_name}` is a {kind}, not a record TYPE."),
+                    format!(
+                        "`{type_name}` is {} {kind}, not a record TYPE.",
+                        crate::rules::declaration_kind_article(kind)
+                    ),
                 );
             }
             return;

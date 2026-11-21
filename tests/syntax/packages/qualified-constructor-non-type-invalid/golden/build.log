@@ -1,0 +1,39 @@
+$ mfb build -ast -ir tests/syntax/packages/qualified-constructor-non-type-invalid
+uses shapes - [Unsigned]
+   8 | 
+   9 | FUNC main() AS Integer
+  10 |   LET a = shapes::Names[]
+     | ^
+tests/syntax/packages/qualified-constructor-non-type-invalid/src/main.mfb:10 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
+               `shapes::Names` is not a type exported by package `shapes`; a binding, function or constant cannot be used as a type.
+   9 | FUNC main() AS Integer
+  10 |   LET a = shapes::Names[]
+  11 |   LET b = shapes::answer[]
+     | ^
+tests/syntax/packages/qualified-constructor-non-type-invalid/src/main.mfb:11 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
+               `shapes::answer` is not a type exported by package `shapes`; a binding, function or constant cannot be used as a type.
+  10 |   LET a = shapes::Names[]
+  11 |   LET b = shapes::answer[]
+  12 |   LET d = shapes::counter[x := 1]
+     | ^
+tests/syntax/packages/qualified-constructor-non-type-invalid/src/main.mfb:12 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
+               `shapes::counter` is not a type exported by package `shapes`; a binding, function or constant cannot be used as a type.
+  11 |   LET b = shapes::answer[]
+  12 |   LET d = shapes::counter[x := 1]
+  13 |   LET e = shapes::Pi[]
+     | ^
+tests/syntax/packages/qualified-constructor-non-type-invalid/src/main.mfb:13 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
+               `shapes::Pi` is not a type exported by package `shapes`; a binding, function or constant cannot be used as a type.
+  12 |   LET d = shapes::counter[x := 1]
+  13 |   LET e = shapes::Pi[]
+  14 |   LET g = shapes::Hidden[w := 1]
+     | ^
+tests/syntax/packages/qualified-constructor-non-type-invalid/src/main.mfb:14 error[2-201-0011 SYMBOL_UNKNOWN_IDENTIFIER]: identifier could not be resolved
+               Package `shapes` does not export `Hidden`.
+  13 |   LET e = shapes::Pi[]
+  14 |   LET g = shapes::Hidden[w := 1]
+  15 |   io::print(shapes::Names[1])
+     | ^
+tests/syntax/packages/qualified-constructor-non-type-invalid/src/main.mfb:15 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
+               `shapes::Names` is not a type exported by package `shapes`; a binding, function or constant cannot be used as a type.
+[exit 1]

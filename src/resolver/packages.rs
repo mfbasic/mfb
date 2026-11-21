@@ -128,6 +128,9 @@ impl Resolver<'_> {
         // refused where it is written instead of typing as `Unknown` and
         // surfacing as an argument-type error at an unrelated call.
         let mut visible: HashSet<String> = HashSet::new();
+        // bug-1700: which exported names are types, and which of those are variant
+        // records of an exported union that are not exported themselves.
+        let mut type_names = PackageTypeNames::default();
         for export in exports {
             self.types
                 .insert(crate::types::ParameterType::named(&format!(
@@ -146,6 +149,7 @@ impl Resolver<'_> {
                 self.type_kinds
                     .insert(format!("{name}.{}", export.name), kind);
             }
+            type_names.exported.insert(export.name.clone());
             visible.insert(export.name.clone());
             visible.extend(export.members.iter().cloned());
             for variant in export.variants {
@@ -157,9 +161,13 @@ impl Resolver<'_> {
                 self.type_kinds
                     .entry(format!("{name}.{}", variant.name))
                     .or_insert("TYPE");
+                type_names.variant_only.insert(variant.name.clone());
                 visible.insert(variant.name);
             }
         }
+        type_names
+            .variant_only
+            .retain(|variant| !type_names.exported.contains(variant));
         let Ok(exports) = binary_repr::read_package_exports(package_file) else {
             // The type table read but the export table did not. Both come off one
             // container, so this is a corrupt `.mfp` the shape pass reports as
@@ -189,6 +197,7 @@ impl Resolver<'_> {
         //     `13_modules-and-packages.md` calls visible to importers.
         if let Ok(resources) = binary_repr::read_package_resources(package_file) {
             for resource in resources {
+                type_names.exported.insert(resource.type_name.clone());
                 visible.insert(resource.type_name);
                 if let Some(close) = resource.close_function {
                     // Built-in close ops are dotted (`fs.close`); the importer
@@ -205,6 +214,7 @@ impl Resolver<'_> {
             }
         }
         self.package_exports.insert(name.to_string(), visible);
+        self.package_type_names.insert(name.to_string(), type_names);
     }
 
     /// Validate a source-directory dependency's own manifest. Returns whether it

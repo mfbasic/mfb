@@ -172,12 +172,105 @@ impl Resolver<'_> {
             if self.is_imported_canonical_type(type_, imports) {
                 return;
             }
+            if self.report_package_member_not_a_type(file, name, line, imports) {
+                return;
+            }
             self.resolve_package_qualified_name(file, name, line, imports);
         } else if !self.types.contains(&ParameterType::declared(name)) {
             self.report_unknown_type(file, name, line);
         } else {
             self.check_type_argument_count(file, type_, name, 0, line);
         }
+    }
+
+    /// bug-1700: a package-qualified name in a TYPE position (an annotation, a
+    /// constructor, a pattern) must name a type the package exports. The export
+    /// gate in [`Self::resolve_package_qualified_name`] only asks whether the
+    /// package exports the NAME, which a binding, a function or an enum member
+    /// satisfies, so such a name used as a type resolved and typed `Unknown` with
+    /// nothing reported. Reports it as `SYMBOL_UNKNOWN_TYPE`, the rule an
+    /// in-project non-type gets; returns whether it did. A package whose table was
+    /// not read contributes no positive knowledge and is never rejected here.
+    fn report_package_member_not_a_type(
+        &mut self,
+        file: &HirFile,
+        name: &str,
+        line: usize,
+        imports: &HashMap<String, String>,
+    ) -> bool {
+        let Some((root, member)) = name.split_once('.') else {
+            return false;
+        };
+        let Some(package) = package_of_root(root, imports) else {
+            return false;
+        };
+        let head = member.split('.').next().unwrap_or(member);
+        let is_type = if builtins::is_builtin_import(package) {
+            // A built-in package's TYPES resolve through `qualified_builtin_type`
+            // (`resolve_package_qualified_name` accepts them); a call or constant
+            // it also exports is a member, not a type.
+            let qualified = qualify_package_name(name, root, package);
+            builtins::qualified_builtin_type(&qualified).is_some()
+                || !builtins::is_builtin_member(&qualified)
+        } else {
+            let (Some(exports), Some(types)) = (
+                self.package_exports.get(package),
+                self.package_type_names.get(package),
+            ) else {
+                return false;
+            };
+            !exports.contains(head)
+                || types.exported.contains(head)
+                || types.variant_only.contains(head)
+        };
+        if is_type {
+            return false;
+        }
+        self.report(
+            "SYMBOL_UNKNOWN_TYPE",
+            &format!(
+                "`{root}::{member}` is not a type exported by package `{package}`; a binding, function or constant cannot be used as a type."
+            ),
+            file,
+            line,
+        );
+        true
+    }
+
+    /// bug-1700: a record constructor `pkg::Name[...]` names an EXPORTED type. A
+    /// variant record of an exported union that the package does not export is in
+    /// the type table of no importer (spec modules-and-packages: "a union's variant
+    /// record itself need not be exported"), so it cannot be constructed here; the
+    /// package does not export it. Reports `SYMBOL_UNKNOWN_IDENTIFIER`, the rule a
+    /// `pkg::member` the package does not export gets.
+    pub(super) fn check_package_constructor_exported(
+        &mut self,
+        file: &HirFile,
+        type_: &ParameterType,
+        line: usize,
+        imports: &HashMap<String, String>,
+    ) {
+        let name = type_.name();
+        let Some((root, member)) = name.split_once('.') else {
+            return;
+        };
+        let Some(package) = package_of_root(root, imports) else {
+            return;
+        };
+        let head = member.split('.').next().unwrap_or(member);
+        if !self
+            .package_type_names
+            .get(package)
+            .is_some_and(|types| types.variant_only.contains(head))
+        {
+            return;
+        }
+        self.report(
+            "SYMBOL_UNKNOWN_IDENTIFIER",
+            &format!("Package `{package}` does not export `{head}`."),
+            file,
+            line,
+        );
     }
 
     /// Whether `type_` is the canonical `<package>.<Name>` identity of a type this

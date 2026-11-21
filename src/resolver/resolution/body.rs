@@ -356,6 +356,7 @@ impl Resolver<'_> {
                 // is an ordinary name like `Ok` (bug-945, bug-1562).
                 if !type_.is_named("Error") {
                     self.resolve_inferred_type(file, type_, line, imports);
+                    self.check_package_constructor_exported(file, type_, line, imports);
                 }
                 for argument in arguments {
                     self.resolve_expression(

@@ -1,0 +1,19 @@
+{
+  "name": "qualified_constructor_non_type_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1700: `pkg::Name[...]` where Name is an exported binding or function, or a type the package does not export, is reported at the constructor.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "packages": [
+    {
+      "name": "shapes",
+      "version": "=0.1.0",
+      "source": "file:packages/shapes.mfp",
+      "direct": true,
+      "requiredBy": []
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

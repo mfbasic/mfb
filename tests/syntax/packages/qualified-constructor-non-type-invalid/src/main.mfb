@@ -1,0 +1,21 @@
+' A package-qualified constructor `pkg::Name[...]` needs `Name` to be an exported
+' record TYPE (bug-1700). An exported binding, function or constant, and a type the
+' package does not export are each one located error at the constructor, in a binding
+' and as a call argument alike, with no TYPE_UNKNOWN_VALUE cascade and nothing
+' reaching native lowering. `shapes::Circle[...]` stays valid.
+IMPORT io
+IMPORT shapes
+
+FUNC main() AS Integer
+  LET a = shapes::Names[]
+  LET b = shapes::answer[]
+  LET d = shapes::counter[x := 1]
+  LET e = shapes::Pi[]
+  LET g = shapes::Hidden[w := 1]
+  io::print(shapes::Names[1])
+
+  ' Valid contrast.
+  LET ok = shapes::Circle[radius := 1.0]
+  io::print(toString(ok.radius))
+  RETURN 0
+END FUNC

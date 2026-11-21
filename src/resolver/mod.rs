@@ -339,6 +339,10 @@ struct Resolver<'a> {
     /// be read has already been reported, and an absent entry means "no positive
     /// knowledge", never "exports nothing" (bug-480).
     package_exports: HashMap<String, HashSet<String>>,
+    /// For the same packages as `package_exports`: which of the exported names are
+    /// TYPES (bug-1700). A `pkg::Name` in a type or constructor position must name
+    /// one; `package_exports` alone cannot tell a type from a binding or function.
+    package_type_names: HashMap<String, PackageTypeNames>,
     active_template_params: HashSet<String>,
     /// Each declared template type's parameter count (`TYPE Box OF T` → 1),
     /// recorded with the declaration: a use site must supply exactly that many
@@ -364,6 +368,17 @@ struct Resolver<'a> {
     /// local checks it (`check_new_local`, `SYMBOL_SHADOWS_ENUM`).
     top_level_enums: HashMap<String, Vec<String>>,
     had_error: bool,
+}
+
+/// The type names an imported user package carries (bug-1700), by bare name.
+#[derive(Default)]
+struct PackageTypeNames {
+    /// Every top-level type the package exports, and every resource type.
+    exported: HashSet<String>,
+    /// Variant records of an exported union that the package does not export
+    /// themselves: the type table carries only exported types, so no importer can
+    /// construct one.
+    variant_only: HashSet<String>,
 }
 
 /// The parameter whose default is being resolved and every parameter name of its
@@ -428,6 +443,7 @@ impl<'a> Resolver<'a> {
             hir,
             dependency_packages: dependency_packages(manifest),
             top_levels: HashMap::new(),
+            package_type_names: HashMap::new(),
             type_kinds: HashMap::new(),
             functions: HashMap::new(),
             types: BUILTIN_TYPES

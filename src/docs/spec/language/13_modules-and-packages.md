@@ -147,6 +147,8 @@ Rules:
     on `host`, and `net::PingStatus.Ok` prefixes the enum, not `Ok`.
   - Inside a package, its own members are local, so they are written bare.
 
+  A package-qualified name in a type position — an annotation, a constructor `pkg::Name[...]`, a pattern — must name a type the package exports: an exported binding, function, constant or enum member written there (`pkg::Names[1]`, `LET x AS pkg::answer`) is `SYMBOL_UNKNOWN_TYPE`, as an in-project non-type is, reported at the use so the value it would type is never `Unknown`. A constructor over a variant record of an exported union that the package does not export is `SYMBOL_UNKNOWN_IDENTIFIER` ("Package `pkg` does not export `Hidden`."): the type table of a package carries only exported types, so no importer can construct it. [[src/resolver/resolution/types.rs:report_package_member_not_a_type]] [[src/resolver/resolution/types.rs:check_package_constructor_exported]]
+
   A bare imported type is refused with `SYMBOL_UNKNOWN_TYPE`; two packages may
   therefore export the same leaf name without colliding (`http::Stream` and
   `process::Stream` are different types). The one exception is a member that a
