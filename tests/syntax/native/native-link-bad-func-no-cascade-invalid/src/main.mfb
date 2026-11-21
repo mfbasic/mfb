@@ -1,0 +1,41 @@
+' bug-1594: an incomplete or malformed native FUNC reports its own mistake once and
+' the line after its END FUNC (the next FUNC header, or END LINK) is parsed normally.
+IMPORT io
+LINK "n" AS n
+  FUNC a(x AS Integer) AS Integer
+    ABI (x CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+  FUNC b(x AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (x CInt32) AS r CInt32
+    RETURN r
+  END FUNC
+END LINK
+LINK "m" AS m
+  FUNC v(x AS Integer) AS Nothing
+    SYMBOL "i32id"
+    ABI (x CInt32) AS CVoid
+  END FUNC
+END LINK
+LINK "k" AS k
+  FUNC c(x AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (x) AS r CInt32
+    RETURN r
+  END FUNC
+  FUNC d(x AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (x CInt32) AS r
+    RETURN r
+  END FUNC
+  FUNC e(x AS Integer) AS Integer
+    SYMBOL "i32id"
+    ABI (x CInt32) r CInt32
+    RETURN r
+  END FUNC
+END LINK
+FUNC main AS Integer
+  io::print(toString(n::b(1)))
+  RETURN 0
+END FUNC

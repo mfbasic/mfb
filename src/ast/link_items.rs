@@ -47,19 +47,23 @@ impl<'a> FileParser<'a> {
                 });
             }
             if self.check_keyword(Keyword::Func) {
+                let start = self.current;
                 if let Some(function) = self.parse_link_function() {
                     functions.push(function);
                 } else {
-                    self.synchronize();
+                    // A FUNC that reached its own END has already consumed its line
+                    // end; only a header that failed mid-line discards the rest of it.
+                    self.recover_failed_statement(start);
                 }
                 self.skip_separators();
                 continue;
             }
             if self.match_identifier_ci("CSTRUCT") {
+                let start = self.current - 1;
                 if let Some(cstruct) = self.parse_cstruct() {
                     cstructs.push(cstruct);
                 } else {
-                    self.synchronize();
+                    self.recover_failed_statement(start);
                 }
                 self.skip_separators();
                 continue;
@@ -197,6 +201,10 @@ impl<'a> FileParser<'a> {
 
         let mut symbol: Option<String> = None;
         let mut abi: Option<AbiSpec> = None;
+        // A SYMBOL / ABI clause that is present but malformed has reported its own
+        // mistake; the function is not also reported as missing it.
+        let mut symbol_written = false;
+        let mut abi_written = false;
         let mut consts = Vec::new();
         let mut success_on: Option<Expression> = None;
         let mut result: Option<Expression> = None;
@@ -220,14 +228,24 @@ impl<'a> FileParser<'a> {
                 break;
             }
             if self.match_identifier_ci("SYMBOL") {
+                symbol_written = true;
                 symbol = self.parse_string_literal("SYMBOL requires a native symbol name string.");
-                self.consume_statement_end("Expected end of statement after SYMBOL.");
+                if symbol.is_some() {
+                    self.consume_statement_end("Expected end of statement after SYMBOL.");
+                } else {
+                    self.synchronize();
+                }
                 self.skip_separators();
                 continue;
             }
             if self.match_identifier_ci("ABI") {
+                abi_written = true;
                 abi = self.parse_abi_spec();
-                self.consume_statement_end("Expected end of statement after ABI.");
+                if abi.is_some() {
+                    self.consume_statement_end("Expected end of statement after ABI.");
+                } else {
+                    self.synchronize();
+                }
                 self.skip_separators();
                 continue;
             }
@@ -328,19 +346,23 @@ impl<'a> FileParser<'a> {
         }
 
         let Some(symbol) = symbol else {
-            self.report(
-                "MFB_PARSE_MISSING_NATIVE_SYMBOL",
-                "A native FUNC must declare its native SYMBOL.",
-                &func_token,
-            );
+            if !symbol_written {
+                self.report(
+                    "MFB_PARSE_MISSING_NATIVE_SYMBOL",
+                    "A native FUNC must declare its native SYMBOL.",
+                    &func_token,
+                );
+            }
             return None;
         };
         let Some(abi) = abi else {
-            self.report(
-                "MFB_PARSE_MISSING_NATIVE_ABI",
-                "A native FUNC must declare its ABI signature.",
-                &func_token,
-            );
+            if !abi_written {
+                self.report(
+                    "MFB_PARSE_MISSING_NATIVE_ABI",
+                    "A native FUNC must declare its ABI signature.",
+                    &func_token,
+                );
+            }
             return None;
         };
 
@@ -639,6 +661,17 @@ impl<'a> FileParser<'a> {
             return None;
         }
         let return_name = self.parse_abi_slot_name()?;
+        if self.is_statement_end() {
+            // The one identifier is the C type (`AS CVoid`), not a name: the return
+            // is `AS <name> <ctype>`, so the name is what is missing.
+            let token = self.previous().clone();
+            self.report(
+                "MFB_PARSE_INVALID_IDENTIFIER",
+                "The ABI native return must be `AS <name> <ctype>`: a name, then its C type (e.g. `AS r CVoid`).",
+                &token,
+            );
+            return None;
+        }
         let return_ctype = self.parse_c_type_name()?;
         Some(AbiSpec {
             slots,

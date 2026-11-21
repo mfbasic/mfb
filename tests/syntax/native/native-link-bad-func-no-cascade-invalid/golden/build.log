@@ -1,0 +1,32 @@
+$ mfb build -ast -ir tests/syntax/native/native-link-bad-func-no-cascade-invalid
+   3 | IMPORT io
+   4 | LINK "n" AS n
+   5 |   FUNC a(x AS Integer) AS Integer
+     |   ^^^^
+tests/syntax/native/native-link-bad-func-no-cascade-invalid/src/main.mfb:5 error[1-102-0008 MFB_PARSE_MISSING_NATIVE_SYMBOL]: a native LINK function must declare its native SYMBOL
+               A native FUNC must declare its native SYMBOL.
+  16 |   FUNC v(x AS Integer) AS Nothing
+  17 |     SYMBOL "i32id"
+  18 |     ABI (x CInt32) AS CVoid
+     |                       ^^^^^
+tests/syntax/native/native-link-bad-func-no-cascade-invalid/src/main.mfb:18 error[1-102-0003 MFB_PARSE_INVALID_IDENTIFIER]: identifier is invalid
+               The ABI native return must be `AS <name> <ctype>`: a name, then its C type (e.g. `AS r CVoid`).
+  22 |   FUNC c(x AS Integer) AS Integer
+  23 |     SYMBOL "i32id"
+  24 |     ABI (x) AS r CInt32
+     |           ^
+tests/syntax/native/native-link-bad-func-no-cascade-invalid/src/main.mfb:24 error[1-102-0003 MFB_PARSE_INVALID_IDENTIFIER]: identifier is invalid
+               Expected an ABI slot C type (e.g. CPtr, CString, CInt32).
+  27 |   FUNC d(x AS Integer) AS Integer
+  28 |     SYMBOL "i32id"
+  29 |     ABI (x CInt32) AS r
+     |                       ^
+tests/syntax/native/native-link-bad-func-no-cascade-invalid/src/main.mfb:29 error[1-102-0003 MFB_PARSE_INVALID_IDENTIFIER]: identifier is invalid
+               The ABI native return must be `AS <name> <ctype>`: a name, then its C type (e.g. `AS r CVoid`).
+  32 |   FUNC e(x AS Integer) AS Integer
+  33 |     SYMBOL "i32id"
+  34 |     ABI (x CInt32) r CInt32
+     |                    ^
+tests/syntax/native/native-link-bad-func-no-cascade-invalid/src/main.mfb:34 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               ABI requires `AS <name> <ctype>` for the native return.
+[exit 1]

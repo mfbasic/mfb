@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Diagnostics (cascade after one real error; misleading message)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/native/native-link-bad-func-no-cascade-invalid — repro 1 must report only `MFB_PARSE_MISSING_NATIVE_SYMBOL` at line 3; repro 2 only one diagnostic at line 5
+Status: Fixed (bug-staging-60, agent A)
+Regression Test: tests/syntax/native/native-link-bad-func-no-cascade-invalid
 Found by: bug hunt 2026-11-11 (d5)
 
 When `parse_link_function` reaches its `END FUNC` but then finds the function incomplete
@@ -128,3 +128,29 @@ an ABI slot C type" text when the token after `AS` is the type rather than a nam
   type") is a duplicate for one mistake.
 - `parse_abi_spec` early returns — leave the cursor at line end so the caller's recovery
   is uniform.
+
+## Fix (bug-staging-60, agent A)
+
+`parse_link_block` (`src/ast/link_items.rs`) resumes after a failed native `FUNC` / `CSTRUCT`
+through `recover_failed_statement(start)` (`src/ast/block_pairing.rs`), phase 40's resync
+contract, instead of an unconditional `synchronize()`: a function that reached its own
+`END FUNC` has consumed its line end and the block resumes at the next line; only a header
+that failed mid-line discards the rest of its line. Two further sites of the same
+"one mistake, several diagnostics" class in `parse_link_function`: a `SYMBOL` / `ABI` clause
+that is present but malformed (`symbol_written` / `abi_written`) reports its own mistake and is
+not also reported missing, and a failed clause discards the rest of its line instead of running
+the statement-end check on the leftovers. `AS CVoid` (a single identifier after the return's
+`AS`) reports "The ABI native return must be `AS <name> <ctype>`" at that identifier.
+
+Measured: `tests/syntax/native/native-link-bad-func-no-cascade-invalid` (repro 1 plus five
+malformed-ABI shapes in one file, `FUNC main` after them) was RED on the unfixed compiler
+(21 diagnostics, `mfb build -q` with `/tmp/main-dbg-target/release/mfb`) and is green with five
+(one per mistake).
+
+Existing golden that moves: `tests/syntax/native/native-abi-return-slot-invalid/golden/build.log`
+(also replayed by `build_replay::replay_shard_04`): its ABI line `return OUT CInt32` reports
+`MFB_PARSE_INVALID_IDENTIFIER` ("Expected an ABI slot name") and then, in the old golden, three
+cascade diagnostics (`MFB_PARSE_UNEXPECTED_TOKEN` "Expected end of statement after ABI",
+`MFB_PARSE_MISSING_NATIVE_ABI`, `MFB_PARSE_UNTERMINATED_BLOCK` for the LINK block that the
+swallowed `END LINK` left open); only the first line remains. Written for plan-50-H (`return`
+is no longer magic); it still protects that rejection, which is still reported.

@@ -241,6 +241,13 @@ mistakes. [[src/ast/block_pairing.rs:recover_failed_statement]]
   with a bad pattern) still opens its block: the body stays inside it and its `END` is
   its own. An `IF` header line that carries an inline statement is not a block header.
   [[src/ast/block_stmts.rs:recover_if_header]]
+- A native `FUNC` or `CSTRUCT` in a `LINK` block that fails to parse is recovered by the
+  same rule: one that reached its own `END FUNC` has already consumed its line end and the
+  block resumes at the next line (the next `FUNC`, or `END LINK`); only a header that fails
+  mid-line discards the rest of its line. A `SYMBOL` or `ABI` clause that is present but
+  malformed reports its own mistake and the function is not also reported as missing it
+  (`MFB_PARSE_MISSING_NATIVE_SYMBOL` / `MFB_PARSE_MISSING_NATIVE_ABI` mean the clause was
+  never written). [[src/ast/link_items.rs:parse_link_block]]
 - `ELSE IF` is not a clause: it is reported once (`MFB_PARSE_UNEXPECTED_TOKEN`, "write
   `ELSEIF`") and read as the `ELSEIF` clause it stands for, so the `IF` still closes at
   its own `END IF`. [[src/ast/block_stmts.rs:parse_if_tail]]
