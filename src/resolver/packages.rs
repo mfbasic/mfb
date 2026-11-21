@@ -134,6 +134,18 @@ impl Resolver<'_> {
                     "{name}.{}",
                     export.name
                 )));
+            // The kind word `visible_type_kind` reports; a variant record is a TYPE
+            // unless its own export (any order) says otherwise.
+            let kind = match export.kind {
+                binary_repr::BinaryReprExportKind::Union => Some("UNION"),
+                binary_repr::BinaryReprExportKind::Enum => Some("ENUM"),
+                binary_repr::BinaryReprExportKind::Type => Some("TYPE"),
+                binary_repr::BinaryReprExportKind::Func => None,
+            };
+            if let Some(kind) = kind {
+                self.type_kinds
+                    .insert(format!("{name}.{}", export.name), kind);
+            }
             visible.insert(export.name.clone());
             visible.extend(export.members.iter().cloned());
             for variant in export.variants {
@@ -142,6 +154,9 @@ impl Resolver<'_> {
                         "{name}.{}",
                         variant.name
                     )));
+                self.type_kinds
+                    .entry(format!("{name}.{}", variant.name))
+                    .or_insert("TYPE");
                 visible.insert(variant.name);
             }
         }

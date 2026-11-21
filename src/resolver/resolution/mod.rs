@@ -3,7 +3,8 @@ use super::*;
 mod body;
 mod docs;
 mod types;
-use types::{peel_res, roots_at_imported_package};
+pub(super) use types::package_of_root;
+use types::peel_res;
 
 impl Resolver<'_> {
     pub(super) fn resolve(&mut self) {

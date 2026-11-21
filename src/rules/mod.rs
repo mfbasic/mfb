@@ -436,6 +436,16 @@ fn render_located(
     out
 }
 
+/// `a` or `an` for a declaration kind word as it is spoken (`an ENUM`, `a UNION`,
+/// `a TYPE`), so a diagnostic naming a declaration kind reads right.
+pub(crate) fn declaration_kind_article(kind: &str) -> &'static str {
+    if kind == "ENUM" {
+        "an"
+    } else {
+        "a"
+    }
+}
+
 pub fn show_general_diagnostic(rule_name: &str, detailed_message: &str) {
     let rule = rule_for(rule_name);
     eprintln!(

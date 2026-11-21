@@ -339,4 +339,11 @@ pub(super) const RULES: &[Rule] = &[
         severity: Severity::Error,
         message: "top-level initializer reads a binding that is initialized after it",
     },
+    // bug-1986: a TYPE, UNION, ENUM or RESOURCE name is not a value.
+    Rule {
+        code: "2-201-0025",
+        name: "SYMBOL_TYPE_NAME_AS_VALUE",
+        severity: Severity::Error,
+        message: "type name used where a value is expected",
+    },
 ];

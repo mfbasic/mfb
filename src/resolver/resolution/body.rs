@@ -248,17 +248,37 @@ impl Resolver<'_> {
         match pattern {
             HirMatchPattern::Else => {}
             HirMatchPattern::Literal(pattern) => {
-                self.resolve_expression(file, pattern, line, imports, locals);
+                self.resolve_case_pattern(file, pattern, line, imports, locals);
             }
             HirMatchPattern::Union { type_, .. } => {
                 self.resolve_inferred_type(file, type_, line, imports);
             }
             HirMatchPattern::OneOf(patterns) => {
                 for pattern in patterns {
-                    self.resolve_expression(file, pattern, line, imports, locals);
+                    self.resolve_case_pattern(file, pattern, line, imports, locals);
                 }
             }
         }
+    }
+
+    /// A `CASE` pattern expression. A payload-less union variant is written as
+    /// its bare type name (`CASE Quit`), so a type name here is the pattern, not a
+    /// value (the one position where `SYMBOL_TYPE_NAME_AS_VALUE` does not apply);
+    /// anything else is an ordinary expression.
+    fn resolve_case_pattern(
+        &mut self,
+        file: &HirFile,
+        pattern: &HirExpression,
+        line: usize,
+        imports: &HashMap<String, String>,
+        locals: &HashMap<String, Symbol>,
+    ) {
+        if let HirExpression::Identifier(name) = pattern {
+            if !locals.contains_key(name) && self.visible_type_kind(file, name, imports).is_some() {
+                return;
+            }
+        }
+        self.resolve_expression(file, pattern, line, imports, locals);
     }
 
     pub(super) fn resolve_expression(
@@ -383,7 +403,13 @@ impl Resolver<'_> {
             }
             HirExpression::MemberAccess { target, .. } => {
                 if let HirExpression::Identifier(name) = target.as_ref() {
-                    if self.is_declared_type_name(name) {
+                    // The type name on the left of `EnumType.Member`; a
+                    // package-qualified one is spelled with the import binding
+                    // (`s::Color.Red` under `IMPORT shapes AS s`).
+                    if self.is_declared_type_name(name)
+                        || (name.contains('.')
+                            && self.visible_type_kind(file, name, imports).is_some())
+                    {
                         return;
                     }
                 }
@@ -585,13 +611,16 @@ impl Resolver<'_> {
             // bug-1842: a builtin value type named in an expression (`CASE j::JsonNull`
             // under `IMPORT json AS j`) reaches here already rewritten by the parser to
             // its canonical `json.JsonNull`; it resolves where the file imports the
-            // package under any binding, as the type-position leaf does.
-            if roots_at_imported_package(name, imports) && self.is_declared_type_name(name) {
+            // package under any binding, as the type-position leaf does. In a value
+            // position it is still a type name, not a value (bug-1986); a `CASE`
+            // pattern does not come through here (`resolve_case_pattern`).
+            if self.report_type_name_as_value(file, name, line, imports) {
                 return;
             }
             self.resolve_package_qualified_name(file, name, line, imports);
-        } else if !locals.contains_key(name)
-            && !self.top_level_visible_in_file(file, name)
+        } else if locals.contains_key(name) {
+        } else if self.report_type_name_as_value(file, name, line, imports) {
+        } else if !self.top_level_visible_in_file(file, name)
             && !self.function_visible_in_file(file, name)
             && !crate::codegen::builtins::general::is_general_call(name)
         {
@@ -608,5 +637,45 @@ impl Resolver<'_> {
                 line,
             );
         }
+    }
+
+    /// bug-1986: a type name is not a value. Reported at the identifier, the first
+    /// place that sees it, so no position-specific cascade ever types it; returns
+    /// whether `name` denotes a type (and was reported). The caller has already
+    /// ruled out a local of that spelling.
+    fn report_type_name_as_value(
+        &mut self,
+        file: &HirFile,
+        name: &str,
+        line: usize,
+        imports: &HashMap<String, String>,
+    ) -> bool {
+        let Some(kind) = self.visible_type_kind(file, name, imports) else {
+            return false;
+        };
+        self.report(
+            "SYMBOL_TYPE_NAME_AS_VALUE",
+            &format!(
+                "`{}` is {} {kind}, not a value; {}.",
+                crate::internal_name::display_name(name),
+                crate::rules::declaration_kind_article(kind),
+                type_name_value_hint(kind, name)
+            ),
+            file,
+            line,
+        );
+        true
+    }
+}
+
+/// What to write where a type name was used as a value or called: the form that
+/// does produce a value of that kind. Shared by the identifier and the call path.
+fn type_name_value_hint(kind: &str, name: &str) -> String {
+    let shown = crate::internal_name::display_name(name);
+    match kind {
+        "ENUM" => format!("write `{shown}.Member`"),
+        "UNION" => "construct one of its member types, `Member[...]`".to_string(),
+        "RESOURCE" => "a resource is obtained from the function that opens it".to_string(),
+        _ => format!("construct it with `{shown}[...]`"),
     }
 }

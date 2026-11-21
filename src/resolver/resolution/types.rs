@@ -363,3 +363,17 @@ pub(super) fn roots_at_imported_package(name: &str, imports: &HashMap<String, St
     name.split_once('.')
         .is_some_and(|(root, _)| imports.values().any(|package| package == root))
 }
+
+/// The package a dotted name's root denotes in this file: a binding of `imports`,
+/// or the canonical package name the parser rewrote a type-position binding to.
+pub(in crate::resolver) fn package_of_root<'a>(
+    root: &'a str,
+    imports: &'a HashMap<String, String>,
+) -> Option<&'a str> {
+    imports.get(root).map(String::as_str).or_else(|| {
+        imports
+            .values()
+            .any(|package| package == root)
+            .then_some(root)
+    })
+}

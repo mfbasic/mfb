@@ -322,6 +322,11 @@ struct Resolver<'a> {
     functions: HashMap<String, Vec<FunctionSymbol>>,
     /// plan-111-B: the declared/imported TYPES this project knows.
     types: HashSet<crate::types::ParameterType>,
+    /// The kind word (`TYPE`, `UNION`, `ENUM`, `RESOURCE`) of every top-level type
+    /// declaration, keyed like `top_levels`. A type name is not a value and not a
+    /// function: `visible_type_kind` is the one lookup the identifier and the call
+    /// path both ask (bug-1986, bug-1893).
+    type_kinds: HashMap<String, &'static str>,
     /// LINK alias namespaces: alias (e.g. `sqliteLink`) → its native functions
     /// keyed by name. Members are resolved as `alias::func` qualified names
     /// (plan-link-update.md §5b).
@@ -423,6 +428,7 @@ impl<'a> Resolver<'a> {
             hir,
             dependency_packages: dependency_packages(manifest),
             top_levels: HashMap::new(),
+            type_kinds: HashMap::new(),
             functions: HashMap::new(),
             types: BUILTIN_TYPES
                 .iter()
@@ -524,6 +530,14 @@ impl<'a> Resolver<'a> {
                         ) {
                             self.types
                                 .insert(crate::types::ParameterType::declared(&type_decl.name));
+                            self.type_kinds.insert(
+                                type_decl.name.clone(),
+                                match type_decl.kind {
+                                    TypeDeclKind::Type => "TYPE",
+                                    TypeDeclKind::Union => "UNION",
+                                    TypeDeclKind::Enum => "ENUM",
+                                },
+                            );
                             if !type_decl.template_params.is_empty() {
                                 self.template_arity.insert(
                                     type_decl.name.clone(),
@@ -553,6 +567,7 @@ impl<'a> Resolver<'a> {
                         ) {
                             self.types
                                 .insert(crate::types::ParameterType::declared(&resource.name));
+                            self.type_kinds.insert(resource.name.clone(), "RESOURCE");
                         }
                     }
                     // A re-export alias publishes a LINK function under a package
@@ -889,6 +904,42 @@ impl<'a> Resolver<'a> {
         self.top_levels
             .get(name)
             .is_some_and(|symbol| self.visible_from(file, symbol.visibility, &symbol.file_path))
+    }
+
+    /// The kind word (`TYPE`, `UNION`, `ENUM`, `RESOURCE`) of the type `name`
+    /// denotes in `file`, or `None` when it is not a type: a top-level
+    /// declaration visible from the file, or a package-qualified type of a
+    /// package the file imports. The one lookup behind "a type name is not a
+    /// value" (bug-1986) and "a type name is not a function" (bug-1893).
+    fn visible_type_kind(
+        &self,
+        file: &HirFile,
+        name: &str,
+        imports: &HashMap<String, String>,
+    ) -> Option<&'static str> {
+        // A package-qualified name is written with the import BINDING in a value or
+        // call position (`s::Color` under `IMPORT shapes AS s`) and arrives
+        // canonical (`shapes.Color`) in a type position; the type set is keyed
+        // canonical.
+        if let Some((root, member)) = name.split_once('.') {
+            let package = resolution::package_of_root(root, imports)?;
+            let canonical = format!("{package}.{member}");
+            let type_ = ParameterType::declared(&canonical);
+            if !self.types.contains(&type_) {
+                return None;
+            }
+            return Some(self.type_kinds.get(&canonical).copied().unwrap_or_else(|| {
+                if crate::codegen::resource::is_builtin_resource(&type_) {
+                    "RESOURCE"
+                } else {
+                    "TYPE"
+                }
+            }));
+        }
+        if !self.top_level_visible_in_file(file, name) {
+            return None;
+        }
+        self.type_kinds.get(name).copied()
     }
 
     fn function_visible_in_file(&self, file: &HirFile, name: &str) -> bool {

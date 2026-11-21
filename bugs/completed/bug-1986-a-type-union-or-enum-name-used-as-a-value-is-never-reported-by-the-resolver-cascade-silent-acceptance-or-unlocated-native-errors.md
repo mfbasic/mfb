@@ -2,13 +2,13 @@
 
 > **Cause (coordinator, phase 40).** A bare TYPE/UNION/ENUM name in value position resolves to an untyped local named after the type (resolver identifier path in `src/resolver/resolution/`), so nothing reports and later passes see `Unknown`. Fix at the resolver identifier path: report once at the identifier that the name is a TYPE/UNION/ENUM, not a value (rule per kind), in all positions. Sibling of 1893 (called form) — share the 'name denotes a type' lookup helper rather than two copies.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-21
 Effort: small (<1h)
 Severity: MED
 Class: Correctness (invalid program accepted; unlocated internal errors; cascading diagnostics)
 
-Status: Open
-Regression Test: tests/syntax/scope/type-name-as-value-invalid (one fixture per position: LET initializer, bare statement, call argument, MATCH scrutinee, IF operand, enum/union/record name each; every fixture expects one located `SYMBOL_UNKNOWN_IDENTIFIER`-class error naming the kind of declaration)
+Status: Fixed (bug-staging-59, agent B)
+Regression Test: tests/syntax/scope/type-name-as-value-invalid
 
 Found by: bug hunt 2026-11-11 (f8)
 
@@ -169,3 +169,29 @@ Commit: —
 
 One missing kind check in the resolver's identifier path; the risk is only in not disturbing
 the qualified `Type.Member` resolution that legitimately sees the type name on the left.
+
+## Resolution
+
+Fixed (bug-staging-59, agent B), one fix shared with bug-1893.
+
+`src/resolver/mod.rs:visible_type_kind` is the one lookup "this name denotes a type": a
+visible top-level `TYPE`/`UNION`/`ENUM`/`RESOURCE` declaration (kind recorded in the new
+`type_kinds` table beside `top_levels`), or a package-qualified type of an imported package
+under any import binding (`s::Color` under `IMPORT shapes AS s`; the kind comes from the package
+type table, `src/resolver/packages.rs:install_package_type_names`). The identifier path,
+`src/resolver/resolution/body.rs:resolve_identifier` -> `report_type_name_as_value`, reports
+`SYMBOL_TYPE_NAME_AS_VALUE` (new rule `2-201-0025`, the open decision's recommendation) once at the
+identifier, in every position, because the resolver is the first place that sees the name; a local
+of that spelling shadows it. Nothing reaches shape or lowering, so the position-specific cascades
+(`TYPE_UNKNOWN_VALUE`, `(Unknown)` mismatch, the three unlocated native errors) never form.
+
+One position takes a type name and is exempt: a `CASE` pattern naming a payload-less union variant
+(`CASE Quit`, `CASE json::JsonNull`; `examples/water`, `examples/dungeon`, `examples/weather` use it,
+and `resolve_case_pattern` keeps it a pattern). The first version of the fix rejected it; the
+`-ast -ir` build of those three examples caught it.
+
+Regression test: `tests/syntax/scope/type-name-as-value-invalid` (LET with and without annotation,
+each kind, bare statement, call argument, MATCH scrutinee, IF operand; the valid contrasts include
+a bare variant `CASE`). Spec: `mfb spec language types` §4.5, `mfb spec diagnostics rule-codes`.
+Existing goldens expected to move: none (checked: every golden carrying a type-related
+diagnostic was re-run with `scripts/test-accept.sh`, see the final report).

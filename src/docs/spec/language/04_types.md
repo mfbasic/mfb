@@ -500,6 +500,8 @@ END MATCH
 
 The `.` token is used for both enum member access and record field access. `EnumType.Member` is resolved from a type name on the left; `value.field` is resolved from a value expression on the left.
 
+A type name is not a value. A bare `TYPE`, `UNION`, `ENUM` or `RESOURCE` name in value position — a binding initializer, an expression statement, a call argument, a `MATCH` scrutinee, an operand — is `SYMBOL_TYPE_NAME_AS_VALUE`, reported once at the identifier with the form to write (`Color.Member`, `Circle[...]`); a local of the same spelling shadows the name and is a value, and a package-qualified type name (`pkg::Color`, under any import binding) is the same. The one position that takes a type name is a `CASE` pattern naming a payload-less union variant (`CASE Quit`, `CASE json::JsonNull`), where it is the pattern, not a value. The same name called with parentheses (`P(1)`) is `SYMBOL_NOT_CALLABLE`, naming the constructor form `P[...]`. Both rules ask one lookup, the visible top-level type declaration of that name. [[src/resolver/mod.rs:visible_type_kind]] [[src/resolver/resolution/body.rs:report_type_name_as_value]] [[src/resolver/resolution/body.rs:resolve_case_pattern]]
+
 An enum has a default value, its first declared member, so `MUT c AS Color` with no initializer holds `Color.Red` (§4.10).
 
 A member's `toInteger` is its 0-based declaration index: `toInteger(Color.Red)` is `0` and `toInteger(Color.Blue)` is `2`, and its `toString` is its name as declared, without the type: `toString(Color.Blue)` is `"Blue"` (§18.1).

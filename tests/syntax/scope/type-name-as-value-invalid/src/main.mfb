@@ -1,0 +1,74 @@
+' A TYPE, UNION, ENUM or RESOURCE name is not a value (bug-1986): used as one, in any
+' position, it is one located SYMBOL_TYPE_NAME_AS_VALUE at the identifier, with no
+' TYPE_UNKNOWN_VALUE or (Unknown) cascade after it. The valid contrasts at the end
+' (`Color.Red`, `Circle[r := 1.0]`, a local that reuses a type name's spelling in a
+' different case, a name in an `AS` position, and a payload-less union variant named as
+' a bare `CASE` pattern) are accepted.
+IMPORT io
+
+TYPE Circle
+  r AS Float
+END TYPE
+
+UNION Shape
+  Circle
+END UNION
+
+ENUM Color
+  Red, Green
+END ENUM
+
+TYPE Stop
+END TYPE
+
+UNION Command
+  Stop
+  Circle
+END UNION
+
+FUNC takes(n AS Integer) AS Integer
+  RETURN n
+END FUNC
+
+FUNC describe(c AS Color) AS String
+  RETURN toString(c)
+END FUNC
+
+FUNC main() AS Integer
+  ' Binding initializer, each kind, with and without an annotation.
+  LET a = Color
+  LET b = Shape
+  LET c = Circle
+  LET d AS Color = Color
+
+  ' A bare expression statement.
+  Color
+
+  ' A call argument.
+  io::print(toString(takes(Color)))
+
+  ' A MATCH scrutinee.
+  MATCH Color
+    CASE Color.Red
+      io::print("red")
+    CASE ELSE
+      io::print("other")
+  END MATCH
+
+  ' A comparison operand.
+  IF Color = Color.Red THEN
+    io::print("eq")
+  END IF
+
+  ' Valid contrasts.
+  LET ok1 = Color.Red
+  LET ok2 = Circle[r := 1.0]
+  LET ok3 AS Shape = Circle[r := 2.0]
+  io::print(describe(ok1))
+  LET cmd AS Command = Stop[]
+  MATCH cmd
+    CASE Stop : io::print("stop")
+    CASE Circle(k) : io::print(toString(k.r))
+  END MATCH
+  RETURN 0
+END FUNC
