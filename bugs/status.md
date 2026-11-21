@@ -288,6 +288,19 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 40 (bug-staging-59, list fixed when its first agent starts):** MED, diagnostics. A (parser recovery): 1884,
   1885, 1681, 1886, 1889 (agent numbers 2300-2309). B (names that denote a type, and package constructors): 1986,
   1893, 1969, 1921, 1700 (agent numbers 2310-2319). 1892 (caret columns, large) and 1701 are not in this phase.
+  Landed: 1885, 1884, 1681, 1886 (one open-block stack in `src/ast/block_pairing.rs`: an `END <kind>` pairs with the
+  innermost open block of that kind; a block missing its END is reported once at its header; a failed statement
+  resumes at the next line), 1986, 1893 (one `visible_type_kind` lookup), 1969, 1921 (closes 2001; one
+  `fieldless_class` classifier shared by verify and shape), 1700. Bug-1587 half fixed (inline TRAP form; the
+  lambda-as-FUNC form stays open). NOT done: 1889 (the proposed `TYPE_EXPRESSION_STATEMENT_NO_EFFECT` would reject
+  five existing fixtures, three of which pin a discarded arithmetic statement trapping at run time: owner question,
+  reject only expressions that cannot trap, or reject all and change those fixtures). Owner question: the
+  `MFB_PARSE_UNTERMINATED_BLOCK` registry message still reads 'reached end-of-file inside a block' although it now
+  also reports a block whose END was never met before an enclosing END; reword it, or add a rule (moves the LINK
+  goldens). Gate: artifact-gate all 0 diffs; test-accept full: ten proven goldens moved (six parser, four
+  diagnostic), plus the environmental `openFileNoFollow` mismatch under the symlinked `target/`; test-fast ok;
+  man 1146 checked, 0 failed; check-generated ok; clippy nothing on touched lines. Two unit-test asserts corrected
+  with the four-question proof (`with_update_typing`, `untyped_record_and_variant_constructor`).
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
