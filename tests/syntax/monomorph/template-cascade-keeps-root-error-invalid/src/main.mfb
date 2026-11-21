@@ -1,0 +1,22 @@
+' bug-1769: a type error in a binding's initializer is reported when the binding
+' later feeds a source-generic call; the template's inference refusal
+' ("cannot infer template arguments from `Unknown`") never replaces it.
+IMPORT io
+IMPORT collections
+
+FUNC wrongArity() AS Nothing
+  LET xs AS List OF Float = [1.5, 2.5, 1.25]
+  LET g = collections::groupBy(xs, LAMBDA(x AS Float) -> x)
+  io::print(toString(len(collections::sort(collections::keys(g)))))
+END FUNC
+
+FUNC wrongArgument() AS Nothing
+  LET xs AS List OF Float = [1.5, 2.5, 1.25]
+  LET g = collections::get(xs, "zero")
+  io::print(toString(collections::get(collections::sortBy(xs, LAMBDA(x AS Float) -> x + g), 0)))
+END FUNC
+
+FUNC main() AS Nothing
+  wrongArity()
+  wrongArgument()
+END FUNC
