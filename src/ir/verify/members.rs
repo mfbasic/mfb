@@ -246,77 +246,44 @@ impl TypeEnv {
     /// or `None` when `type_` carries fields (a record, `Error`/`ErrorLoc`, a
     /// resource, a `MapEntry`) or is one this checker cannot resolve (`Unknown`,
     /// a type variable, an unresolved nominal), whose read is left to the rules
-    /// that can judge it.
-    ///
-    /// The variant dispatch is a `match` with no `_` arm (`.ai/codegen-invariants.md`,
-    /// "A classifier's fall-through default is a decision nobody made"): a new
-    /// `ParameterType` variant fails to compile here until someone decides whether
-    /// it has fields. The list this replaces let every unlisted type through
-    /// (bug-1491).
-    #[deny(clippy::wildcard_enum_match_arm)]
-    fn fieldless_reason(&self, type_: &ParameterType, member: &str) -> Option<String> {
-        // A top-level `STATE` clause IS a field: `.state` reads it, whatever the
-        // base (a resource, a resource union, a `ThreadWorker` view).
-        if member == "state" && type_.state().is_some() {
-            return None;
-        }
+    /// that can judge it. The classification is [`fieldless_class`]'s, the one
+    /// `ir::shape` asks too; this adds the reader-facing text and hint.
+    pub(super) fn fieldless_reason(&self, type_: &ParameterType, member: &str) -> Option<String> {
+        let (class, type_) =
+            fieldless_class(type_, member, &|t| self.unions.contains_key(t), &|t| {
+                self.enums.contains_key(t)
+            })?;
         let type_name = type_.name();
-        // A UNION is not a record, and its payload is reached with `MATCH` (spec
-        // §4.3, §9) — there is no field to read on the union itself. Asked before
-        // the variant dispatch because a union is a nominal (`Named` or a generic
-        // `UserOf`). The hint names `MATCH`, since a reader who wrote this wanted
-        // the payload.
-        if self.unions.contains_key(type_) {
-            return Some(format!(
+        Some(match class {
+            // The hint names `MATCH`, since a reader who wrote this wanted the
+            // payload.
+            Fieldless::Union => format!(
                 "union `{type_name}`. A union's payload is reached with `MATCH`: `MATCH value` / `CASE {type_name}Variant(v)` / `v.{member}`."
-            ));
-        }
-        // A thread handle — structurally, or by a truncated spelling a decoded
-        // package can carry (`is_thread_type`) — exposes no fields; its outcome and
-        // messages go through the `thread` package.
-        if is_thread_type(type_) {
-            return Some(format!(
+            ),
+            // bug-1969: a member is addressed from the TYPE name,
+            // `EnumType.Member` (spec §4.5), never off a value.
+            Fieldless::Enum => {
+                let named = self
+                    .enums
+                    .get(type_)
+                    .is_some_and(|members| members.contains(member));
+                let hint = if named {
+                    // A package enum is written `pkg::Enum.Member` in source.
+                    let source = type_name.replacen('.', "::", 1);
+                    format!("; write `{source}.{member}` to name the member")
+                } else {
+                    String::new()
+                };
+                format!("enum `{type_name}`, which has no fields{hint}.")
+            }
+            Fieldless::Thread => format!(
                 "`{type_name}`, a thread handle with no fields; use the `thread` package's functions (`thread::waitFor(t)` retrieves the worker outcome)."
-            ));
-        }
-        let plain = || Some(format!("`{type_name}`."));
-        match type_ {
-            // An opaque built-in exposes no field (bug-1115); it is a nominal, so
-            // it is told apart from a record by name.
-            ParameterType::Named(_) if is_opaque_builtin(type_) => Some(format!(
+            ),
+            Fieldless::Opaque => format!(
                 "`{type_name}`, an opaque built-in type with no fields; read it through its package's functions."
-            )),
-            // A primitive spelled as a nominal (`Scalar`, or a decoded package's
-            // `Named("Integer")`) is still a primitive.
-            ParameterType::Named(_) if PRIMITIVE_TYPES.contains(&type_name.as_ref()) => plain(),
-            // A record, a resource, `Error`/`ErrorLoc`, or a nominal this checker
-            // has no table for: the record lookup after this judges the member.
-            ParameterType::Named(_) | ParameterType::UserOf(_, _) => None,
-            ParameterType::MapEntryOf(_, _) => None,
-            // The `RES` marker and a top-level `STATE` clause wrap a type; any
-            // member but the state (judged above) is the wrapped type's question.
-            ParameterType::Res(inner) => self.fieldless_reason(inner, member),
-            ParameterType::Stateful { base, .. } => self.fieldless_reason(base, member),
-            // Unresolved here: an `Unknown` already carries (or will get) its own
-            // report, and a type variable or argument echo is not a concrete type.
-            ParameterType::Unknown | ParameterType::Var(_) | ParameterType::Arg(_) => None,
-            ParameterType::AttributeString
-            | ParameterType::Boolean
-            | ParameterType::Byte
-            | ParameterType::Integer
-            | ParameterType::Fixed
-            | ParameterType::Float
-            | ParameterType::Money
-            | ParameterType::Nothing
-            | ParameterType::String
-            | ParameterType::ListOf(_)
-            | ParameterType::SetOf(_)
-            | ParameterType::MapOf(_, _)
-            | ParameterType::ResultOf(_)
-            | ParameterType::Func(_, _, _)
-            | ParameterType::C(_)
-            | ParameterType::ThreadHandle { .. } => plain(),
-        }
+            ),
+            Fieldless::Plain => format!("`{type_name}`."),
+        })
     }
 
     /// Whether field `member` of `type_` is hidden from the declaration being
@@ -335,5 +302,100 @@ impl TypeEnv {
         self.type_homes
             .get(type_)
             .is_some_and(|home| !self.visible_from_here(home, *visibility))
+    }
+}
+
+/// Which kind of fieldless type a read or `WITH` target is (see [`fieldless_class`]).
+pub(crate) enum Fieldless {
+    Union,
+    Enum,
+    /// A thread handle, structurally or by a truncated decoded spelling.
+    Thread,
+    /// An opaque built-in (`AttributedString`, bug-1115).
+    Opaque,
+    /// A primitive, collection, `FUNC` value, `#Result` or C ABI type.
+    Plain,
+}
+
+/// The one classification of a type that carries NO fields, with the type it
+/// was decided on (`RES`/`STATE` peeled), or `None` when the type has fields (a
+/// record, `Error`/`ErrorLoc`, a resource, a `MapEntry`) or cannot be resolved
+/// here (`Unknown`, a type variable, an unresolved nominal), whose read is left
+/// to the rules that can judge it. `ir::verify` reports a field read or `WITH`
+/// over such a type (`TYPE_FIELD_ACCESS_REQUIRES_RECORD`) and `ir::shape` asks
+/// the same question to leave its own `Unknown`-value cascade out
+/// (bug-1969), so the two can never disagree on what a record is.
+///
+/// A union and an enum are nominals the caller's tables identify (`is_union`,
+/// `is_enum`). The variant dispatch is a `match` with no `_` arm
+/// (`.ai/codegen-invariants.md`, "A classifier's fall-through default is a decision
+/// nobody made"): a new `ParameterType` variant fails to compile here until
+/// someone decides whether it has fields. The list this replaces let every
+/// unlisted type through (bug-1491).
+#[deny(clippy::wildcard_enum_match_arm)]
+pub(crate) fn fieldless_class<'t>(
+    type_: &'t ParameterType,
+    member: &str,
+    is_union: &dyn Fn(&ParameterType) -> bool,
+    is_enum: &dyn Fn(&ParameterType) -> bool,
+) -> Option<(Fieldless, &'t ParameterType)> {
+    // A top-level `STATE` clause IS a field: `.state` reads it, whatever the
+    // base (a resource, a resource union, a `ThreadWorker` view).
+    if member == "state" && type_.state().is_some() {
+        return None;
+    }
+    // A UNION is not a record, and its payload is reached with `MATCH` (spec
+    // §4.3, §9). Asked before the variant dispatch because a union is a nominal
+    // (`Named` or a generic `UserOf`).
+    if is_union(type_) {
+        return Some((Fieldless::Union, type_));
+    }
+    // An ENUM value has no fields (bug-1969). It is a nominal with no record
+    // table, so without this arm the access fell to the unchecked case and typed
+    // `Unknown` with nothing reported.
+    if is_enum(type_) {
+        return Some((Fieldless::Enum, type_));
+    }
+    // A thread handle — structurally, or by a truncated spelling a decoded
+    // package can carry (`is_thread_type`) — exposes no fields.
+    if is_thread_type(type_) {
+        return Some((Fieldless::Thread, type_));
+    }
+    match type_ {
+        // An opaque built-in exposes no field (bug-1115); it is a nominal, so it
+        // is told apart from a record by name.
+        ParameterType::Named(_) if is_opaque_builtin(type_) => Some((Fieldless::Opaque, type_)),
+        // A primitive spelled as a nominal (`Scalar`, or a decoded package's
+        // `Named("Integer")`) is still a primitive.
+        ParameterType::Named(_) if PRIMITIVE_TYPES.contains(&type_.name().as_ref()) => {
+            Some((Fieldless::Plain, type_))
+        }
+        // A record, a resource, `Error`/`ErrorLoc`, or a nominal this checker has
+        // no table for: the record lookup after this judges the member.
+        ParameterType::Named(_) | ParameterType::UserOf(_, _) => None,
+        ParameterType::MapEntryOf(_, _) => None,
+        // The `RES` marker and a top-level `STATE` clause wrap a type; any member
+        // but the state (judged above) is the wrapped type's question.
+        ParameterType::Res(inner) => fieldless_class(inner, member, is_union, is_enum),
+        ParameterType::Stateful { base, .. } => fieldless_class(base, member, is_union, is_enum),
+        // Unresolved here: an `Unknown` already carries (or will get) its own
+        // report, and a type variable or argument echo is not a concrete type.
+        ParameterType::Unknown | ParameterType::Var(_) | ParameterType::Arg(_) => None,
+        ParameterType::AttributeString
+        | ParameterType::Boolean
+        | ParameterType::Byte
+        | ParameterType::Integer
+        | ParameterType::Fixed
+        | ParameterType::Float
+        | ParameterType::Money
+        | ParameterType::Nothing
+        | ParameterType::String
+        | ParameterType::ListOf(_)
+        | ParameterType::SetOf(_)
+        | ParameterType::MapOf(_, _)
+        | ParameterType::ResultOf(_)
+        | ParameterType::Func(_, _, _)
+        | ParameterType::C(_)
+        | ParameterType::ThreadHandle { .. } => Some((Fieldless::Plain, type_)),
     }
 }

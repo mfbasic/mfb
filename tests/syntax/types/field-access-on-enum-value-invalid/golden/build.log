@@ -1,0 +1,32 @@
+$ mfb build -ast -ir tests/syntax/types/field-access-on-enum-value-invalid
+  19 |   LET p = P[1]
+  20 | 
+  21 |   IF c.Blue = C.Red THEN
+     | ^
+tests/syntax/types/field-access-on-enum-value-invalid/src/main.mfb:21 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               field access requires a record value, got enum `C`, which has no fields; write `C.Blue` to name the member.
+  23 |   END IF
+  24 | 
+  25 |   MATCH c.Blue
+     | ^
+tests/syntax/types/field-access-on-enum-value-invalid/src/main.mfb:25 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               field access requires a record value, got enum `C`, which has no fields; write `C.Blue` to name the member.
+  28 |   END MATCH
+  29 | 
+  30 |   io::print(c.Blue)
+     | ^
+tests/syntax/types/field-access-on-enum-value-invalid/src/main.mfb:30 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               field access requires a record value, got enum `C`, which has no fields; write `C.Blue` to name the member.
+  30 |   io::print(c.Blue)
+  31 | 
+  32 |   LET d = c.Blue
+     | ^
+tests/syntax/types/field-access-on-enum-value-invalid/src/main.mfb:32 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               field access requires a record value, got enum `C`, which has no fields; write `C.Blue` to name the member.
+  31 | 
+  32 |   LET d = c.Blue
+  33 |   LET e = c.Zed
+     | ^
+tests/syntax/types/field-access-on-enum-value-invalid/src/main.mfb:33 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
+               field access requires a record value, got enum `C`, which has no fields.
+[exit 1]

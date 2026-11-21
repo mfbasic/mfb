@@ -1482,6 +1482,7 @@ mod link;
 mod link_pairing;
 mod matching;
 mod members;
+pub(crate) use members::fieldless_class;
 mod module_init;
 mod operands;
 mod ops;

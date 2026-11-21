@@ -583,6 +583,34 @@ impl<'a> Walker<'a> {
                     }
                 }
             }
+            // bug-1969: a read off a value KNOWN to have no fields (a scalar, a
+            // collection, a union, an enum, ...) types `Unknown`, but
+            // `ir::verify` reports the read (`TYPE_FIELD_ACCESS_REQUIRES_RECORD`),
+            // so a binding of it is not a second, `Unknown`-value report. The
+            // classification is verify's own, `fieldless_class`.
+            HirExpression::MemberAccess { target, member } => {
+                if let Some(target_type) = lower::expression_type(target, locals, &self.context) {
+                    let kind_of = |t: &ParameterType, union: bool| {
+                        self.types.get(t).is_some_and(|info| {
+                            if union {
+                                info.is_union
+                            } else {
+                                info.is_enum
+                            }
+                        })
+                    };
+                    if crate::ir::verify::fieldless_class(
+                        &target_type,
+                        member,
+                        &|t| kind_of(t, true),
+                        &|t| kind_of(t, false),
+                    )
+                    .is_some()
+                    {
+                        return false;
+                    }
+                }
+            }
             _ => {}
         }
         matches!(

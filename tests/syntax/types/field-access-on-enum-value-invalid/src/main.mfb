@@ -1,0 +1,41 @@
+' A `.member` read off an ENUM VALUE (bug-1969): an enum has no fields, and a member is
+' addressed from the TYPE name (`C.Blue`), never off a value. Each read is one located
+' TYPE_FIELD_ACCESS_REQUIRES_RECORD, in a comparison, a MATCH scrutinee, a call
+' argument and a binding alike (a binding gets no TYPE_UNKNOWN_VALUE cascade after it),
+' and nothing reaches native lowering. `C.Blue` itself, a record field read and an enum
+' comparison stay valid.
+IMPORT io
+
+ENUM C
+  Red, Blue
+END ENUM
+
+TYPE P
+  a AS Integer
+END TYPE
+
+FUNC main() AS Integer
+  LET c = C.Red
+  LET p = P[1]
+
+  IF c.Blue = C.Red THEN
+    io::print("eq")
+  END IF
+
+  MATCH c.Blue
+    CASE ELSE
+      io::print("x")
+  END MATCH
+
+  io::print(c.Blue)
+
+  LET d = c.Blue
+  LET e = c.Zed
+
+  ' Valid contrasts.
+  IF c = C.Blue THEN
+    io::print("blue")
+  END IF
+  io::print(toString(p.a))
+  RETURN 0
+END FUNC
