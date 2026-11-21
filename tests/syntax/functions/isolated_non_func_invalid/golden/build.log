@@ -23,10 +23,4 @@ tests/syntax/functions/isolated_non_func_invalid/src/main.mfb:18 error[1-102-000
      |           ^^^^^^^^
 tests/syntax/functions/isolated_non_func_invalid/src/main.mfb:21 error[1-102-0001 MFB_PARSE_EXPECTED_EXPRESSION]: parser expected an expression
                Expected an expression.
-  19 | 
-  20 | FUNC main AS Integer
-  21 |   LET f = ISOLATED LAMBDA(x AS Integer) -> x
-     |                    ^^^^^^
-tests/syntax/functions/isolated_non_func_invalid/src/main.mfb:21 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
-               Expected end of statement after binding.
 [exit 1]
