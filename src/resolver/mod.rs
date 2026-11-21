@@ -940,12 +940,14 @@ impl<'a> Resolver<'a> {
         if let Some((root, member)) = name.split_once('.') {
             let package = resolution::package_of_root(root, imports)?;
             let canonical = format!("{package}.{member}");
-            let type_ = ParameterType::declared(&canonical);
-            if !self.types.contains(&type_) {
+            if !self.is_declared_type_name(&canonical) {
                 return None;
             }
             return Some(self.type_kinds.get(&canonical).copied().unwrap_or_else(|| {
-                if crate::codegen::resource::is_builtin_resource(&type_) {
+                if matches!(
+                    crate::codegen::registry::registry().resolve_type(&canonical),
+                    Some(crate::codegen::registry::ResolvedType::Resource(_))
+                ) {
                     "RESOURCE"
                 } else {
                     "TYPE"

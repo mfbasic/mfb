@@ -601,7 +601,7 @@ impl Resolver<'_> {
     }
 
     /// Whether the project or an imported package declares a type spelled `name`.
-    fn is_declared_type_name(&self, name: &str) -> bool {
+    pub(in crate::resolver) fn is_declared_type_name(&self, name: &str) -> bool {
         self.types.contains(&ParameterType::declared(name))
     }
 
