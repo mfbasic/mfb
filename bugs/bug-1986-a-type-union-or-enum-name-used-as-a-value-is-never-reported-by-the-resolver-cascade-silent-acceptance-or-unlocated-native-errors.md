@@ -1,5 +1,7 @@
 # bug-1986: a TYPE, UNION or ENUM name used as a value (`LET c = Color`, `takes(Color)`, `MATCH Color`, `IF Color = Color.Red`) is never reported by the resolver — a `LET` gets only the `TYPE_UNKNOWN_VALUE` cascade, a bare `Color` statement builds and runs, and an argument, scrutinee or operand position fails with an unlocated native error
 
+> **Cause (coordinator, phase 40).** A bare TYPE/UNION/ENUM name in value position resolves to an untyped local named after the type (resolver identifier path in `src/resolver/resolution/`), so nothing reports and later passes see `Unknown`. Fix at the resolver identifier path: report once at the identifier that the name is a TYPE/UNION/ENUM, not a value (rule per kind), in all positions. Sibling of 1893 (called form) — share the 'name denotes a type' lookup helper rather than two copies.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

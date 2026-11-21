@@ -1,5 +1,7 @@
 # bug-1885: a binary operator left dangling at the end of a line (`i = i + 1 +`) consumes the newline, so the whole next line is silently discarded — an `END IF`/`END WHILE` there is lost and the block cascades to end-of-file
 
+> **Cause (coordinator, phase 40).** `parse_primary` (`src/ast/expr/mod.rs`) advances before matching, so its error arm has already eaten the `Newline` terminator and the following `synchronize()` discards the next line. Fix: do not consume a `Newline`/EOF/terminator token in the error arm. Shares the resync contract with 1884 (a failed statement resumes at the start of the next line).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

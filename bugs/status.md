@@ -285,6 +285,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   import/template/walker/trap test binaries ok, test-accept 1936 ran with the one environmental mismatch
   (`openFileNoFollow` under the symlinked `target/`), man 1146 checked (one canvas example failed under load and passed
   twice alone), check-generated ok.
+* **Phase 40 (bug-staging-59, list fixed when its first agent starts):** MED, diagnostics. A (parser recovery): 1884,
+  1885, 1681, 1886, 1889 (agent numbers 2300-2309). B (names that denote a type, and package constructors): 1986,
+  1893, 1969, 1921, 1700 (agent numbers 2310-2319). 1892 (caret columns, large) and 1701 are not in this phase.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what

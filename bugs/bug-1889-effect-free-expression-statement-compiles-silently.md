@@ -1,5 +1,7 @@
 # bug-1889: an expression statement with no possible effect — a bare identifier (`ENDIF`, `NXET`), a literal, a comparison (`5 = i`, `i < 5000`), an arithmetic expression (`i + 1`) — compiles with no diagnostic, so a dropped `RETURN`/`WHILE` keyword or a misspelled `END IF`/`NEXT` is never reported at its line
 
+> **Cause (coordinator, phase 40).** No pass asks whether a non-call expression statement can have an effect (`exprStmt = expr`); the parser accepts it and no later check rejects it. Fix: one new check (proposed `TYPE_EXPRESSION_STATEMENT_NO_EFFECT`) at the statement-typing site rejecting any expression statement that is not a call (or trapped call); call statements stay accepted. Independent of 1681/1884–1886 beyond being a statement-level rule — check that existing fixtures/examples/packages do not already contain effect-free statements before choosing the site.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

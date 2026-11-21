@@ -1,5 +1,7 @@
 # bug-1969: `.member` on an ENUM *value* (`c.Blue` where `c = C.Red`) has no root diagnostic — a cascade `TYPE_UNKNOWN_VALUE` at best, and in a comparison, MATCH scrutinee or call argument the build dies unlocated in native lowering
 
+> **Cause (coordinator, phase 40).** Member access on an ENUM-typed value types as `Unknown` in `ir/verify/members.rs` (the record-required check covers `Integer`/`String` but the enum case never reaches it). Fix: report `TYPE_FIELD_ACCESS_REQUIRES_RECORD` for an enum value (with a `C.Blue` hint when the member exists) and suppress the cascade. Same cause-family as 1921/1986/1893: a shape yields `Unknown` with no reporting branch.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

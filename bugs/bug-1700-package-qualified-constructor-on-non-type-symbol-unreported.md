@@ -1,5 +1,7 @@
 # bug-1700: `pkg::Name[...]` where `Name` is an exported binding/function, or a type the package does not export, is not reported as such — a `LET` sees only `TYPE_UNKNOWN_VALUE`, and a direct use (`io::print(pkg::Names[1])`) reaches native lowering as an unlocated internal error
 
+> **Cause (coordinator, phase 40).** `pkg::Name[...]` resolves because the package exports `Name` (as a binding/function) and the type checker leaves the constructor `Unknown` without a report; non-exported types are accepted by the resolver the same way. Fix at the package-qualified constructor resolution: require an exported record type, reporting `SYMBOL_UNKNOWN_TYPE` / `TYPE_CONSTRUCTOR_REQUIRES_RECORD` / the 'does not export' wording as in the bug. Same family as 1986/1893.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

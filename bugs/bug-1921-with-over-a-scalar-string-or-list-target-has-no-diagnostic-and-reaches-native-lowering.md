@@ -1,5 +1,7 @@
 # bug-1921: `WITH` over a non-record data value (an `Integer`, a `String`, a `List`) has no diagnostic; in an argument position it reaches native lowering as an unlocated internal error
 
+> **Cause (coordinator, phase 40).** `WITH` target typing in `ir/shape/expressions.rs` / `ir/verify/members.rs` yields `Unknown` for a non-record, non-resource target without a diagnostic, so `TYPE_UNKNOWN_VALUE` is the only report and native lowering later fails unlocated. Fix: report once at the `WITH` naming the target type; also covers bug-1762's resource target if it is the same branch (check; if 1762 is a separate branch leave it).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

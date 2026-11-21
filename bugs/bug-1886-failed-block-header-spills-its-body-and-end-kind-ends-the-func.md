@@ -1,5 +1,7 @@
 # bug-1886: a block header that fails to parse (`IF x` without THEN, a deleted/misspelled `WHILE`/`FOR`, a bare `END`) spills its body into the function, and the block's own `END IF`/`END WHILE` then ends the FUNC with the false message "END must name the block kind it closes" — every later line is an "unexpected top-level statement"
 
+> **Cause (coordinator, phase 40).** (1) a failed block header returns `None` so its body spills into the enclosing block; (2) `parse_function` (`src/ast/items.rs`) treats any `END` as its own and demands `FUNC`. Fix both with the END-pairing contract shared with 1681 and 1587: a failed header still parses its block to the matching `END <kind>`; a stray `END <other-kind>` in the function-body loop is reported once and skipped.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

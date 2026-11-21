@@ -1,5 +1,7 @@
 # bug-1884: a statement that fails at its terminator is not resynchronized — the rest of the line is parsed as new statements, so one typo yields 3–4 diagnostics at one spot (often two identical), and `ELSE IF …` swallows the IF's own `END IF`
 
+> **Cause (coordinator, phase 40).** `consume_statement_end` / `consume_simple_statement_end` (`src/ast/lexical.rs`) report and return `false` without consuming; every caller in `parse_statement` returns `Some(stmt)` anyway, so `parse_statement_block` never calls `synchronize()` and the rest of the line becomes new statements. Same root as 1885 (resync position after a failed statement) — fix `synchronize` use + `ELSE IF` once, with 1885.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

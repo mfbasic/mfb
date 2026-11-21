@@ -1,5 +1,7 @@
 # bug-1893: calling a TYPE or ENUM name with parentheses (`P(1)`) has no diagnostic of its own: an unlocated NIR error as a statement, a bare `TYPE_UNKNOWN_VALUE` or an `(Unknown)` argument mismatch otherwise
 
+> **Cause (coordinator, phase 40).** The resolver/verify call path (`src/ir/verify/calls.rs` callee resolution) finds a TYPE/ENUM name where a callee is expected and falls through to `Unknown` without reporting; `SYMBOL_NOT_CALLABLE` exists but is only issued for other callee kinds. Fix: report `SYMBOL_NOT_CALLABLE` (naming the `Name[…]` constructor form) at the callee when the name resolves to a type, in statement, binding and argument positions, and suppress the cascade.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

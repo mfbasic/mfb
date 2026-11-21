@@ -1,5 +1,7 @@
 # bug-1681: a nested block missing its `END` (IF/WHILE/FOR/function-level TRAP) is reported as "expected an expression" at the enclosing `END FUNC`, swallows every later function, and never names the open block's line
 
+> **Cause (coordinator, phase 40).** An unclosed nested block never sees `END FUNC` as its closer: the block loops (`parse_statement_block` / the function-body loop in `src/ast/items.rs:parse_function`) feed `END FUNC` to the statement parser. Fix: a block loop that meets an `END` of an enclosing kind reports one 'missing END <kind>' at the open block's header and returns without consuming it. Same END-pairing contract as 1886 (an `END <kind>` pairs with the innermost open block of that kind) — do 1681 and 1886 as one design.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
