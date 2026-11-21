@@ -246,7 +246,11 @@ A template the toolchain declares — a built-in package's injected source, the
 prelude's `Pair`/`Partition` — has no user file. Its instantiations are emitted
 into the project's **first** source file, and a function among them is marked
 `HirFunction::internal_origin` and carries its own call-site attribution (see
-"Diagnostics inside a built-in package's body").
+"Diagnostics inside a built-in package's body"). It also carries the injected file its
+template was written in (`HirFunction::origin_file`, `builtins/collections.mfb`), and IR
+lowering stamps `IrFunction::file` — so the `ErrorLoc.filename` of a runtime failure in
+the body, which is that file's line — with it, exactly as for a non-generic injected
+helper, never with the hosting user file.[[src/ir/lower/decls.rs:lower_function]]
 
 A hosted body can name a package its file never imported: a type argument is
 spelled where the call is written, as the canonical `<package>.<Type>`, and a

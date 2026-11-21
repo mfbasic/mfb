@@ -96,12 +96,16 @@ impl<'a> Monomorphizer<'a> {
             .get(&function.name)
             .cloned()
             .or(saved_file.clone());
-        let internal_origin = self
+        let origin_file = self
             .function_files
             .get(&function.name)
-            .is_some_and(|path| self.internal_files.contains(path));
+            .filter(|path| self.internal_files.contains(*path))
+            .cloned();
         let mut result = self.lower_function_inner(function, substitutions, concrete_name);
-        result.internal_origin |= internal_origin;
+        result.internal_origin |= origin_file.is_some();
+        if origin_file.is_some() {
+            result.origin_file = origin_file;
+        }
         self.current_file = saved_file;
         result
     }

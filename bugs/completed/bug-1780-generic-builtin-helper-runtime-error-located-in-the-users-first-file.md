@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (wrong `Error.source.filename` / uncaught-report `Location`)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/errors/generic-builtin-helper-error-location-rt — a 7-line `main.mfb` whose `collections::findLastIndex` misses; the report must not name `src/main.mfb` with a line past the file's end
+Status: Fixed (bug-staging-60, agent B)
+Regression Test: tests/rt-behavior/errors/generic-builtin-helper-error-location-rt
 
 Found by: bug hunt 2026-11-11 (O)
 
@@ -145,3 +145,35 @@ Commit: —
 Risk is in `into_project`'s hosting rule: changing where internal instantiations are hosted touches
 import/visibility resolution (bug-911), so prefer stamping only the runtime file. Nothing in
 user-template handling moves.
+
+## Fix (bug-staging-60, agent B)
+
+The hosting rule stays (bug-911's placement is untouched); only the function's own file changes.
+`instantiate.rs:lower_function` already knew the template's declaring file (`function_files`); it now
+records it on the instantiation (`HirFunction::origin_file`, set exactly when `internal_origin` is),
+and `ir/lower/decls.rs:lower_function` lowers such a function with `context.current_file` set to it, so
+`IrFunction::file`, the `ErrorLoc` of every `FAIL`/raise in the body, and the lambdas the body
+makes all name `builtins/collections.mfb`, restoring the hosting file after. This is the file stamp
+a non-generic injected helper already has, so verify/package homing (`home_declarations`,
+`injected_source_package`) already know it.
+
+Measured: the repro prints `Location: builtins/collections.mfb:197:8`; a source package using
+`sortBy`/`zip`/`chunks`/`findIndex`, built into an app (probe in /tmp, not committed), builds, runs
+and reports `builtins/collections.mfb` (before: `src/lib.mfb`). Regression test: the fixture above
+(`findLastIndex`, `findIndex`, `chunks` name `builtins/collections.mfb`; a user template still names
+`src/main.mfb`).
+
+Existing goldens that move (measured: `scripts/test-accept.sh` over `*generic*`, `*template*`,
+`func_collection_*`, `func_collections_*`, `collection-*`, the fixture names `test-fast`'s `replay_shard_*`
+failures list, and `bug642*`, `bug911*`, `bug107*`): the `fail` ops' `ErrorLoc` filename in these `.ir`
+goldens, `src/main.mfb` -> `builtins/collections.mfb`: byte-identity/collections/collections_codegen_cover_rt;
+rt-behavior/collections/{collections-artifact-coverage-rt, generic-hof-template-record-element-rt,
+bug752-res-element-callbacks-rt, chunks-string-native-rt, collection-accelerator-declines-rt,
+empty-literal-seeded-by-declared-type-rt, findlast-native-rt, negative-index-rule-rt,
+window-string-native-rt}; rt-behavior/resources/bug643-collection-helpers-keep-caller-handles-rt;
+rt-error/collections/{func_collection_findLastIndex_not_found, func_collection_findLastIndex_out_of_range}
+(`.ir`), and rt-error/collections/func_collection_findLastIndex_not_found `build.log`:
+`Location: src/main.mfb:183:10` -> `Location: builtins/collections.mfb:183:10` (the golden pinned the
+bug). Native goldens (`.ncode`/`.nir` filename strings) of every fixture instantiating a
+source-generic helper whose body can fail are expected to move the same way and were NOT swept
+(coordinator proves and regenerates).

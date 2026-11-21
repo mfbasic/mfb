@@ -174,7 +174,18 @@ pub(super) fn lower_function(function: &HirFunction, context: &mut LowerContext<
     // reference (or writable through a capture).
     let previous_mutable_locals = std::mem::take(&mut context.mutable_locals);
     context.current_return_type = Some(returns.clone());
+    // bug-1780: an instantiation of a built-in package's generic body is hosted in
+    // the user's first file but written in the package's injected one; its
+    // `ErrorLoc`s and its own file are that one's, as a non-generic helper's are.
+    let hosting_file = function
+        .origin_file
+        .as_ref()
+        .map(|origin| std::mem::replace(&mut context.current_file, origin.clone()));
     let body = lower_function_body(function, &locals, context);
+    let file = context.current_file.clone();
+    if let Some(hosting_file) = hosting_file {
+        context.current_file = hosting_file;
+    }
     context.current_return_type = previous_return_type;
     context.loop_targets = previous_loop_targets;
     context.mutable_locals = previous_mutable_locals;
@@ -193,7 +204,7 @@ pub(super) fn lower_function(function: &HirFunction, context: &mut LowerContext<
             .collect(),
         returns,
         body,
-        file: context.current_file.clone(),
+        file,
         loc: IrSourceLoc {
             line: function.line as u32,
             column: 1,

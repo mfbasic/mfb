@@ -312,6 +312,7 @@ fn elaborate_function(function: &crate::ast::Function) -> HirFunction {
             .map(|trap| elaborate_trap(trap, type_params)),
         line: function.line,
         internal_origin: false,
+        origin_file: None,
         instantiated_at: Vec::new(),
     }
 }

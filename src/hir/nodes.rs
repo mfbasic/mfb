@@ -311,6 +311,12 @@ pub(crate) struct HirFunction {
     /// is still the package's code: the resolver exempts it from the rules an
     /// internal file is exempt from.
     pub(crate) internal_origin: bool,
+    /// bug-1780: for an `internal_origin` instantiation, the injected file its
+    /// template was written in (`builtins/collections.mfb`). The instantiation is
+    /// hosted in the user's first file, but its body's lines and its run-time
+    /// `ErrorLoc` are that file's, so IR lowering stamps the function with this
+    /// file, as it does a non-generic injected helper, which is never re-hosted.
+    pub(crate) origin_file: Option<String>,
     /// bug-642: for an `internal_origin` instantiation, every user call that
     /// reaches it, in the order monomorphization met them (one instantiation
     /// serves every call with the same type arguments). The instantiated body's own

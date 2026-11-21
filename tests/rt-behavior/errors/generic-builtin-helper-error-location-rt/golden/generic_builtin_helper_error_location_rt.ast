@@ -1,0 +1,162 @@
+{
+  "project": "generic_builtin_helper_error_location_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 5 },
+    { "module": "collections", "line": 6 },
+    { "module": "strings", "line": 7 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "pick",
+      "templateParams": ["T"],
+      "line": 9,
+      "params": [
+      { "name": "xs", "type": "List OF T", "default": null, "line": 9 }
+      ],
+      "returnType": "T",
+      "body": [
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "xs" }] }, "right": { "kind": "number", "value": "0" } },
+        "line": 10,
+        "then": [
+        { "kind": "fail", "error": { "kind": "call", "callee": "error", "arguments": [{ "kind": "number", "value": "1" }, { "kind": "string", "value": "empty" }] }, "line": 11 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "return", "value": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "number", "value": "0" }] }, "line": 13 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "report",
+      "line": 16,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 16 },
+      { "name": "e", "type": "Error", "default": null, "line": 16 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "filename" } }, "right": { "kind": "string", "value": " inUserFile=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "filename" }, "right": { "kind": "string", "value": "src/main.mfb" } }] } }, "right": { "kind": "string", "value": " lineKnown=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "binary", "operator": ">", "left": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }, "right": { "kind": "number", "value": "0" } }] } }] }, "line": 17 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "findLastIndexMiss",
+      "line": 20,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "xs", "type": null, "value": { "kind": "list", "values": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] }, "line": 21 },
+      { "kind": "return", "value": { "kind": "call", "callee": "collections.findLastIndex", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Integer", "default": null, "line": 22 }], "body": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "0" } } }] }, "line": 22 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 23,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "findLastIndex" }, { "kind": "identifier", "value": "e" }] }, "line": 24 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 25 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "findIndexMiss",
+      "line": 29,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "xs", "type": null, "value": { "kind": "list", "values": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] }, "line": 30 },
+      { "kind": "return", "value": { "kind": "call", "callee": "collections.findIndex", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Integer", "default": null, "line": 31 }], "body": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "0" } } }] }, "line": 31 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 32,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "findIndex" }, { "kind": "identifier", "value": "e" }] }, "line": 33 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 34 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "chunksZero",
+      "line": 38,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "xs", "type": null, "value": { "kind": "list", "values": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] }, "line": 39 },
+      { "kind": "return", "value": { "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "collections.chunks", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "number", "value": "0" }] }] }, "line": 40 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 41,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "chunks" }, { "kind": "identifier", "value": "e" }] }, "line": 42 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 43 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "userTemplate",
+      "line": 47,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "xs", "type": "List OF Integer", "value": { "kind": "list", "values": [] }, "line": 48 },
+      { "kind": "return", "value": { "kind": "call", "callee": "pick", "arguments": [{ "kind": "identifier", "value": "xs" }] }, "line": 49 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 50,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "userTemplate" }, { "kind": "identifier", "value": "e" }] }, "line": 51 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 52 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 56,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "a", "type": null, "value": { "kind": "call", "callee": "findLastIndexMiss", "arguments": [] }, "line": 57 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": null, "value": { "kind": "call", "callee": "findIndexMiss", "arguments": [] }, "line": 58 },
+      { "kind": "binding", "mutable": false, "name": "c", "type": null, "value": { "kind": "call", "callee": "chunksZero", "arguments": [] }, "line": 59 },
+      { "kind": "binding", "mutable": false, "name": "d", "type": null, "value": { "kind": "call", "callee": "userTemplate", "arguments": [] }, "line": 60 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 61 }
+      ]
+    }
+    ]
+  }
+  ]
+}

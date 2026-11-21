@@ -68,6 +68,7 @@ fn func(name: &str, params: Vec<HirParam>) -> HirFunction {
         trap: None,
         line: 1,
         internal_origin: false,
+        origin_file: None,
         instantiated_at: Vec::new(),
     }
 }
