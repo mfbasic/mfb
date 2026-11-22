@@ -1,5 +1,7 @@
 # bug-1906: on windows-x86_64, `os::prog()` in a program whose `main` takes no `args` fails to build: `native code external relocation target 'GetCommandLineW' is not imported`
 
+> **Cause (coordinator, phase 47).** `os.prog` turns on argv capture (`module_layout.rs`: `capture_args` for `os.args` or `os.prog`) but the Windows import tables in `src/target/win_x86_64/plan.rs` (`entry_imports`) add the argv imports only when `entry.accepts_args`. Fix: derive the imports from the same condition that emits `emit_build_argv_utf8` (one predicate shared by both), not a second list.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

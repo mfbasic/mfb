@@ -1,5 +1,7 @@
 # bug-2140: a record holding a `RES` field and a `FUNC` field, returned by a call and consumed in one statement, leaks its block and its closure (80 B per call)
 
+> **Cause (coordinator, phase 47).** Not traced by the filer. Start at `adopt_statement_temp` / `emit_statement_temp_drop` (`src/codegen/engine/value/builder_values/pending_temps.rs`): a record temporary that holds both a `RES` field and a `FUNC` field must have every component freed by its drop plan (closure and block), the way a record holding either kind alone is. Fix the drop plan's composition, not a shape check; add the leak count test first.
+
 > **Cause (coordinator, phase 34; NOT traced).** Rule: a call result that is a statement temporary is freed exactly once after its consumer, and every resource and closure it holds is closed/freed with it (bug-842, bug-1529's reclaim, bug-1964's closure drain).
 > Place: `src/codegen/engine/value/builder_values/pending_temps.rs` (`adopt_statement_temp`, `emit_statement_temp_drop`): which free the result block gets when the temporary has BOTH a resource list and a closure (FUNC) field.
 > Fix: CONFIRM by the `--debug` arena report on the doc's repro (80 B per call); then make the temp drop free the record block through the same record-free helper the one-kind cases use, regardless of which kinds the record holds; no field-kind case list. `live_bytes 0` at -O0..-O3.

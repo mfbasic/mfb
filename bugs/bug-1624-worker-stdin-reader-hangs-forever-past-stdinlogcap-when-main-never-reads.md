@@ -1,5 +1,7 @@
 # bug-1624: a worker that reads standard input hangs forever after `stdinLogCap` bytes when `main` never reads — the implicit main subscription stalls the stream
 
+> **Cause (coordinator, phase 47).** `lower_stdin_subscribe` registers the main thread's stdin cursor at program entry whenever the module has any stdin builtin, and `lower_stdin_next_byte` computes the log's reclaim `base` as the minimum cursor over every subscriber, so a main thread that never reads pins `base` at 0 and a worker blocks forever once the log reaches `stdinLogCap`. Fix: the implicit main subscription must not hold the log back when main is not reading (subscribe lazily at main's first stdin read, or advance an idle subscriber), per the spec's startup rule.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

@@ -1,5 +1,7 @@
 # bug-2120: `src/ir/verify/link.rs` is 1015 code lines, over the 1000-line budget (`cargo test --test file_size_budget` banner)
 
+> **Cause (coordinator, phase 47).** bug-1590 and bug-1592 added call sites to one verifier file without moving a cohesive group out, so `src/ir/verify/link.rs` is over the 1000-code-line budget. Fix: split it as pure motion per `.ai/build-tooling.md` (plan-176 mechanics), sweep `[[path:symbol]]` citations, compiler output byte-identical. bug-2431 reports the same file: close it with this one.
+
 Last updated: 2026-11-15
 Effort: small (<1h)
 Severity: LOW

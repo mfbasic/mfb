@@ -1,5 +1,7 @@
 # bug-2190: a multipart part whose head holds a non-UTF-8 byte (a Latin-1 `filename`) is silently dropped from `http::Request.parts`
 
+> **Cause (coordinator, phase 47).** `__http_addPart` decodes a part's head with `__http_bytesToText`, which returns "" for any invalid UTF-8, so one Latin-1 byte empties the head and the part is dropped silently. Decision (matches the client side, bug-1666): decode the part head with the same lenient rule `__http_headText` uses (UTF-8 when valid, else ISO-8859-1 per byte), sharing that helper, so the part is kept with its name and filename.
+
 Last updated: 2026-11-15
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,7 @@
 # bug-1866: on windows-x86_64, `fs::writeTextAtomic`/`fs::writeBytesAtomic` are not crash-durable — the "directory flush" opens the parent with access 0 and disposition 0 (always `ERROR_INVALID_PARAMETER`), and the `MoveFileExW` lacks `MOVEFILE_WRITE_THROUGH`
 
+> **Cause (coordinator, phase 47).** On Windows the shared atomic-write tail opens the parent directory with the flag word `o_cloexec(Windows)` = 0, which `emit_open_file` unpacks as disposition 0 / access 0 (invalid), and `emit_rename_path` calls `MoveFileExW` without `MOVEFILE_WRITE_THROUGH`; the parent scan also looks only for `/`. Fix: pass the real durability flags (`MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH`), make the directory flush open valid (or drop it where write-through already provides the guarantee), and scan for both separators.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

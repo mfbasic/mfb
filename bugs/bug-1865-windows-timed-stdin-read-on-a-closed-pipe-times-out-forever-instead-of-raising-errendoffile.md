@@ -1,5 +1,7 @@
 # bug-1865: on windows-x86_64, a timed stdin read (`io::readKey(t)`) on a pipe whose writer has closed raises `ErrTimeout` on every call instead of `ErrEndOfFile`, because `emit_poll_input` ignores `PeekNamedPipe` failing
 
+> **Cause (coordinator, phase 47).** `emit_poll_input` (`src/target/win_x86_64/code.rs`, the `PeekNamedPipe countdown` block) loads only the `avail` slot after the call and never tests the call's own result, so a failed peek on a closed pipe is read as an empty live pipe. Fix: test the `PeekNamedPipe` result and route a failure to the end-of-file path (and the infinite-timeout arm too), as the other pipe reads do.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
