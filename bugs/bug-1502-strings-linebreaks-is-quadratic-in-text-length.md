@@ -1,5 +1,7 @@
 # bug-1502: `strings::lineBreaks` is quadratic in the text length — 80,000 scalars take ~30 s, a 600,000-scalar text does not finish in minutes
 
+> **Cause (coordinator, phase 46).** `__strings_lbPush` (`src/codegen/builtins/strings/func_line_breaks.rs`) appends to a list PARAMETER, which cannot reuse the caller's buffer, so every unit copies the whole table (O(n²)). Fix: build the unit table where the list is local (no helper that takes and returns it per unit), keeping results identical; no size cut-offs.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

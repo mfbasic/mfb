@@ -1,5 +1,7 @@
 # bug-1926: `mfb dbg` `bp <address>` on memory that is not code writes `brk` into the program's data: a literal is corrupted even when the command reports failure, and a heap address breaks the value and makes its page read-only
 
+> **Cause (coordinator, phase 46).** `Task::patch` (`src/debugger/macos/threads.rs`) writes `brk` into any address whose 4 bytes can be read and forces R|X on the page afterwards; nothing checks the address is in executable memory, and a failed final protect leaves the bytes written. Fix: ask the kernel for the region's protection before patching, refuse a non-executable page with an error that leaves memory untouched, and restore the original bytes and protection on any failure.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

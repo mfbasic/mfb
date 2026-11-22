@@ -1,5 +1,7 @@
 # bug-1504: `regex::replace`, `regex::split` and `regex::findAllMatches` are O(matches × length) — each match re-slices the subject from byte 0
 
+> **Cause (coordinator, phase 46).** `__regex_replace`, `__regex_split`, `__regex_makeMatch` and `__regex_lookupNum` (`src/codegen/builtins/regex/`) slice the subject with `strings::mid` from byte 0 per match although `__regex_Ctx.cps` already holds its code points. Fix: slice from the context's code points (or carry a byte-offset cursor) so a match costs its own length, not its start; results identical.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

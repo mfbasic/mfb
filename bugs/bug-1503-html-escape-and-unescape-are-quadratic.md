@@ -1,5 +1,7 @@
 # bug-1503: `encoding::htmlEscape` and `encoding::htmlUnescape` are quadratic — a 256,000-character text takes over a minute
 
+> **Cause (coordinator, phase 46).** `__encoding_htmlUnescape`/`htmlEscape` (`src/codegen/builtins/encoding/`) read `strings::mid(text, i, 1)` per index and each `mid` walks from byte 0 (`lower_mid`), so the scan is O(n²). Fix: walk the text with a cursor that does not rescan (the scalar/byte stream the other builtins use), keeping the peak-live-bytes property the old comment protects; results identical.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

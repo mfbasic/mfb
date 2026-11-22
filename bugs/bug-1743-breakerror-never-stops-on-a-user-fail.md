@@ -1,5 +1,7 @@
 # bug-1743: `mfb dbg` `breakerror` (`be any`, `be <code>`) never stops on a user `FAIL error(code, msg)`, trapped or not, while `mfb man debug breakpoints` says it stops on every newly raised error
 
+> **Cause (coordinator, phase 46).** A user `FAIL` (`NirOp::Fail` → `emit_error_value_exit`) stores the `Error` block and branches to the error exit without calling `_mfb_rt_park_error`, the only place the debugger's `breakerror` watch looks (`src/debugger/breakpoints/errors.rs:PARK_ERROR`). Fix: make the FAIL path reach the same park point, but ONLY in builds made for the debugger (debug info on), so release code and every release-code golden stay byte-identical; if that is impossible, STOP and report which goldens would move.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

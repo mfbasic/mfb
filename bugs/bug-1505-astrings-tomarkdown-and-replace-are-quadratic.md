@@ -1,5 +1,7 @@
 # bug-1505: `astrings::toMarkdown` and `strings::replace` on an AttributedString are quadratic in the text length
 
+> **Cause (coordinator, phase 46).** `astrings::toMarkdown` resolves attributes per scalar (`__astrings_mdStateAt` → `getAttributes` re-reads the span list each call) and `__astrings_findMatches` calls `strings::mid` at every position, both O(n) per scalar. Fix: read the span list once and walk it with a cursor; scan for matches with a non-rescanning cursor; results identical.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

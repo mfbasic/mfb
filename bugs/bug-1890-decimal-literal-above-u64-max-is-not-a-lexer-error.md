@@ -1,5 +1,7 @@
 # bug-1890: a decimal literal above `u64::MAX` (`99999999999999999999999`) is not `MFB_LEX_NUMBER_OUT_OF_RANGE` as the spec says — it reaches the backend, where `toFloat(…)` dies with the unlocated `error: invalid immediate '99999999999999999999999'` and `toString(…)` prints the spelling
 
+> **Cause (coordinator, phase 46).** `lex_number` (`src/lexer/literals.rs`) pushes `TokenKind::Number` for a decimal integer with no magnitude check, unlike `lex_radix_number` (`u128::from_str_radix`, reports above `u64::MAX`). Fix: one magnitude rule for integer literals applied by both scanners (a decimal integer literal above `u64::MAX` is `MFB_LEX_NUMBER_OUT_OF_RANGE`, located); do not touch Float literals' range handling beyond what the doc settles.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
