@@ -4,6 +4,7 @@ mod accounts;
 mod blob_faults;
 mod browse_faults;
 mod identity;
+mod index_limit;
 mod log_routes;
 mod pages;
 mod publish;

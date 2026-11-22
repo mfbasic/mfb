@@ -278,49 +278,41 @@ impl Store {
             idents = fuzzy;
         }
 
-        // Attach each package's newest **active** release. Done per package
-        // rather than in the ranking query so the rank expression stays
-        // readable; the page is already capped by `limit`.
+        // Attach each package's **highest** active release (bug-2340), through the
+        // very selection `Store::latest_active_version` makes: the headline
+        // cannot differ from the package page's. Done per package rather than in
+        // the ranking query so the rank expression stays readable; the page is
+        // already capped by `limit`.
         //
-        // plan-126-A: the state predicate is the same allowlist
-        // `Store::latest_active_version` applies, and `pv.state` is selected
-        // alongside so the result chip can be badged. Before this, the search
+        // plan-126-A: the state allowlist is that selection's, and the state is
+        // returned alongside so the result chip can be badged. Before this, the search
         // page showed a yanked release as a package's current version with no
         // state marker of any kind — `SearchResultRow` carried no state field,
         // so there was nothing a renderer could have marked it with. That made
         // this the one surface where the missing filter was not merely cosmetic.
-        let mut latest_statement = conn
-            .prepare(
-                "SELECT pv.version, pv.created_at, pv.description, pv.state
-                 FROM package_versions pv
-                 JOIN packages p ON p.id = pv.package_id
-                 WHERE p.ident = ?1 AND pv.state IN ('available', 'deprecated')
-                 ORDER BY pv.created_at DESC, pv.id DESC
-                 LIMIT 1",
-            )
-            .map_err(|err| format!("failed to prepare latest-version query: {err}"))?;
         let mut results = Vec::new();
         for (ident, owner) in idents {
-            let latest = latest_statement
-                .query_row(params![ident], |row| {
-                    Ok((
-                        row.get::<_, String>(0)?,
-                        row.get::<_, i64>(1)?,
-                        row.get::<_, Option<String>>(2)?,
-                        row.get::<_, String>(3)?,
-                    ))
-                })
-                .optional()
-                .map_err(|err| format!("failed to read latest version: {err}"))?;
+            let latest =
+                versions::latest_active_release(&conn, &ident).map_err(|fault| match fault {
+                    versions::LatestFault::Prepare(err) => {
+                        format!("failed to prepare latest-version query: {err}")
+                    }
+                    versions::LatestFault::Read(err) => {
+                        format!("failed to read latest version: {err}")
+                    }
+                })?;
             // A match with no active release stays a match: the package exists
             // and the query found it. Only its headline version is absent, and
             // the page states that rather than dropping the row — a search that
             // silently hid a fully-yanked package would be the same truncation
             // the Overview's complete version table exists to prevent.
             let (latest_version, published_at, description, latest_state) = match latest {
-                Some((version, at, description, release_state)) => {
-                    (Some(version), Some(at), description, Some(release_state))
-                }
+                Some(release) => (
+                    Some(release.version),
+                    Some(release.published_at),
+                    release.description,
+                    Some(release.state),
+                ),
                 None => (None, None, None, None),
             };
             results.push(SearchResultRow {
@@ -361,7 +353,7 @@ impl Store {
 pub struct SearchResultRow {
     pub ident: String,
     pub owner: String,
-    /// The newest **active** release (plan-126-A). `None` for a package
+    /// The highest **active** release (plan-126-A, bug-2340). `None` for a package
     /// identity with no published version yet — and also for one whose every
     /// published version is yanked, blocked or legal-tombstoned.
     pub latest_version: Option<String>,

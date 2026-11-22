@@ -151,6 +151,17 @@ do not establish that the registry disclosed every version. The index's name
 binding authenticates the owner key, not the version array.
 [[repository/src/server/browse.rs:package_detail]][[repository/src/server/browse.rs:package_audit]][[repository/src/client/packages.rs:fetch_index_with_key]]
 
+**The headline "latest version"** (`latestVersion`/`latestState` on the package
+detail and on every search result, and the release the Docs tab documents) is the
+**highest** release whose state is `available` or `deprecated`, ordered by the
+one version order of `mfb spec tooling lockfile` ("Version ordering"), not the
+most recently published one. The registry and the install client call the same
+comparator (`mfb_wire::validation::compare_versions`), so a backport published
+after `1.10.0` (say `0.2.1`) never displaces it, and the headline is the version a
+floating `mfb pkg add` installs. The selection is `null` when
+every release is `yanked`, `blocked` or
+`legal-tombstoned`.[[repository/src/store/versions.rs:latest_active_release]][[wire/src/validation.rs:compare_versions]]
+
 **`description` is populated from the artifact, never from the request.** It is
 read out of MFPC section 18 inside the signed payload (see
 `./mfb spec package package-meta-section`), so the registry renders a string the publisher actually signed. A package
@@ -492,7 +503,9 @@ entry.[[repository/src/log.rs:root]]
 * `GET /log/consistency?from=M[&to=N]` → `{"from", "to", "path"}` — the
   consistency proof between two tree sizes. [[repository/src/server/log_proofs.rs:log_consistency_proof]]
 * `GET /log/publish?ident=<i>&version=<v>` → the publish entry's
-  `{"index", "leafHash"}`. [[repository/src/server/log_proofs.rs:log_publish_entry]]
+  `{"index", "leafHash"}`. `ident` and `version` are matched byte-exactly, so
+  releases that differ only in ASCII case (`1.0.0-RC`, `1.0.0-rc`) have distinct
+  entries. [[repository/src/server/log_proofs.rs:log_publish_entry]] [[repository/src/store/transparency.rs:publish_log_entry]]
 
 Client behaviour: the last-seen checkpoint is pinned per repository
 (`~/.mfb/<repo-hash>/checkpoint`, `"<size> <root-hex>"`). Every checkpoint
@@ -754,6 +767,19 @@ version list plus the owner's current ident key and a **server-signed name
 binding**, so a first `add` pins the ident against a registry-authenticated
 anchor rather than a bare field. An unknown owner or malformed ident yields
 `400`.[[repository/src/server/browse.rs:package_index]]
+
+The index lists **every** release with its `abiIndex` and releases are never
+removed, so its size only grows, and a client reads it through the 1 MiB JSON
+cap above. `/publish` therefore refuses a release that would make the package's
+index larger than that cap, with `400` and a message naming the ident, version,
+the resulting size and the byte limit (`... would make the package index N
+bytes, over the 1048576-byte limit clients read`); nothing is committed or
+logged for a refused release. The size it checks is the size of the index
+response itself with the new release appended, serialised as the endpoint
+serialises it, and publishes are serialised so two concurrent publishes cannot
+each fit and together cross the cap. Growth that is not a publish (a release
+state change, which can lengthen a `state` string, or an ownership transfer)
+is not bounded by this check.[[repository/src/server/index.rs:ensure_index_stays_readable]][[repository/src/server/index.rs:assemble_index]][[repository/src/server/wire.rs:MAX_JSON_RESPONSE_BYTES]]
 
 ```json
 {
@@ -1027,11 +1053,17 @@ seconds without overflow. The grace period is age-based, not a lock or lease
 against concurrent publishers.
 [[repository/src/gc.rs:run]][[repository/src/gc.rs:grace_seconds]][[repository/src/store/blobs.rs:unreachable_blobs]]
 
-Deletion removes the backing object before the database row. A failure between
-those operations leaves a row that a later run can collect again. Collection
-is not atomic with publication. Files without `package_blobs` rows are outside
-the candidate set.
-[[repository/src/gc.rs:run]][[repository/src/blobstore.rs:BlobStore]]
+Deletion removes the database row first and the backing object second. The row
+is removed in the same `BEGIN IMMEDIATE` write transaction that re-checks
+reachability, so a publish that lands during the sweep either commits its
+`package_version_blobs` edge first (the blob is then skipped and reported) or
+finds the row gone and is refused; a referenced blob's object is never deleted.
+A failure to delete the object puts the row back, so a later run collects it
+again. A crash after the row commit and before the object delete leaves an
+object with no row, which is outside the candidate set: a disk leak, never a
+dangling reference. Files without `package_blobs` rows are outside the
+candidate set.
+[[repository/src/gc.rs:run]][[repository/src/store/blobs.rs:forget_unreferenced_blob]][[repository/src/blobstore.rs:BlobStore]]
 
 The report obtains sizes from local file metadata or S3 `head_object` calls.
 `--json` also measures reachable blobs. Per-blob failures are reported while
@@ -1373,7 +1405,9 @@ Returns `PublishPackageResponse`:[[repository/src/server/wire.rs:PublishPackageR
 
 `/publish` re-runs the **full validation** internally first; if `valid` is false
 it returns `400 package validation failed: <diagnostics joined by "; ">`. On
-success it additionally enforces the per-owner version quota and validates
+success it additionally enforces the per-owner version quota, refuses a release
+that would push the package's `/index` past the client's 1 MiB cap (see Package
+Index), and validates
 header author/URL agreement with the payload MANIFEST before storing metadata.
 It captures description and decodable documentation sections best-effort. It
 then writes the artifact blob to `<hash>.mfp` (only if not already

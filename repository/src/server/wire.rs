@@ -642,6 +642,12 @@ pub struct AuditIdentRotation {
     pub issued: i64,
 }
 
+/// The most bytes of a JSON response the install client will buffer
+/// (`client::transport::MAX_JSON_BYTES` is this value). `GET /index/<ident>` is
+/// held to it at PUBLISH time (bug-1815): a package whose index would exceed it
+/// could never be installed again.
+pub const MAX_JSON_RESPONSE_BYTES: u64 = 1024 * 1024;
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct IndexVersion {
     pub version: String,

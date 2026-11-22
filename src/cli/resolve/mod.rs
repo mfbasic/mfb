@@ -27,6 +27,8 @@ use crate::manifest::{parse_project_json, validate_packages_array};
 
 use mfb_repository::client;
 use mfb_repository::server::IndexResponse;
+// The one version order, shared with the registry (bug-2340).
+pub(crate) use mfb_wire::validation::{compare_versions, is_prerelease};
 // From a part, `super` is `cli::resolve`; `closure.rs` spells `super::pkg` and
 // `super::local_paths_for_repo`, which live in `cli`.
 use super::{local_paths_for_repo, pkg};
@@ -609,104 +611,6 @@ fn load_import_edges(
         .collect::<Vec<_>>();
     cache.insert(hash.to_string(), edges.clone());
     Ok(edges)
-}
-
-/// Compare one dotted component of a version.
-///
-/// A component that is not a `u64` (`"2x"`, or a number too large to fit) must not
-/// be coerced to `0` — that silently ranks `"2x.0.0"` as `"0.0.0"`. Numeric
-/// components compare as numbers; a numeric component outranks a malformed one;
-/// two malformed components compare lexically, so the order is total and stable.
-fn compare_version_components(a: &str, b: &str) -> std::cmp::Ordering {
-    use std::cmp::Ordering;
-    match (a.parse::<u64>(), b.parse::<u64>()) {
-        (Ok(left), Ok(right)) => left.cmp(&right),
-        (Ok(_), Err(_)) => Ordering::Greater,
-        (Err(_), Ok(_)) => Ordering::Less,
-        (Err(_), Err(_)) => a.cmp(b),
-    }
-}
-
-/// Split a registry version into its dotted release components and its optional
-/// pre-release tag. `+build` metadata is dropped first: it never takes part in
-/// precedence (SemVer 2.0.0 §10), and the first `-` after it starts the tag.
-fn split_version(version: &str) -> (Vec<&str>, Option<&str>) {
-    let core = version.split_once('+').map_or(version, |(core, _)| core);
-    let (release, pre) = match core.split_once('-') {
-        Some((release, pre)) => (release, Some(pre)),
-        None => (core, None),
-    };
-    (release.split('.').collect(), pre)
-}
-
-/// Whether `version` carries a semantic-version pre-release tag (`1.0.0-beta.2`).
-pub(crate) fn is_prerelease(version: &str) -> bool {
-    split_version(version).1.is_some()
-}
-
-/// Compare two dot-separated pre-release tags by SemVer 2.0.0 §11.4: identifiers
-/// pairwise, all-digit identifiers numerically (by length then digits, so an
-/// arbitrarily long number needs no integer type), a numeric identifier below an
-/// alphanumeric one, alphanumerics in byte order, and the shorter tag lower when
-/// every shared identifier is equal.
-fn compare_prerelease_tags(a: &str, b: &str) -> std::cmp::Ordering {
-    use std::cmp::Ordering;
-    let numeric = |id: &str| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit());
-    let mut left = a.split('.');
-    let mut right = b.split('.');
-    loop {
-        match (left.next(), right.next()) {
-            (None, None) => return Ordering::Equal,
-            (None, Some(_)) => return Ordering::Less,
-            (Some(_), None) => return Ordering::Greater,
-            (Some(l), Some(r)) => {
-                let ordering = match (numeric(l), numeric(r)) {
-                    (true, true) => {
-                        let (l, r) = (l.trim_start_matches('0'), r.trim_start_matches('0'));
-                        l.len().cmp(&r.len()).then_with(|| l.cmp(r))
-                    }
-                    (true, false) => Ordering::Less,
-                    (false, true) => Ordering::Greater,
-                    (false, false) => l.cmp(r),
-                };
-                if ordering != Ordering::Equal {
-                    return ordering;
-                }
-            }
-        }
-    }
-}
-
-/// The one total order over registry version strings, used by every selection
-/// (`select_node`, `pkg update`, `pkg add`).
-///
-/// Precedence is SemVer 2.0.0: dotted release components numerically (a missing
-/// trailing component is zero), a pre-release below its release, pre-release
-/// tags by `compare_prerelease_tags`, `+build` metadata ignored. Distinct
-/// registry releases can tie on precedence (`3.1` and `3.1.0`, `1.0.0+a` and
-/// `1.0.0+b`) yet are different content, so the version string breaks the tie:
-/// no two distinct versions compare equal and none is unselectable.
-pub(crate) fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
-    use std::cmp::Ordering;
-    let (a_nums, a_pre) = split_version(a);
-    let (b_nums, b_pre) = split_version(b);
-    let width = a_nums.len().max(b_nums.len());
-    for index in 0..width {
-        let left = a_nums.get(index).copied().unwrap_or("0");
-        let right = b_nums.get(index).copied().unwrap_or("0");
-        match compare_version_components(left, right) {
-            Ordering::Equal => {}
-            other => return other,
-        }
-    }
-    // Equal release: a version WITHOUT a pre-release outranks one with.
-    let precedence = match (a_pre, b_pre) {
-        (None, None) => Ordering::Equal,
-        (None, Some(_)) => Ordering::Greater,
-        (Some(_), None) => Ordering::Less,
-        (Some(left), Some(right)) => compare_prerelease_tags(left, right),
-    };
-    precedence.then_with(|| a.cmp(b))
 }
 
 fn read_manifest(

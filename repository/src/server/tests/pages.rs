@@ -175,6 +175,42 @@ async fn package_detail_names_the_newest_active_release_not_a_yanked_newest() {
     assert_eq!(detail.versions.len(), 2, "still listed, still auditable");
 }
 
+/// bug-2340 — the handler seam again: the headline is the highest active release
+/// under the shared SemVer order, so a `0.2.1` backport published after `1.10.0`
+/// does not displace it (`mfb pkg add` installs `1.10.0`).
+#[tokio::test]
+async fn package_detail_names_the_highest_release_not_the_latest_published() {
+    let h = harness();
+    register_owner_with_all_keys(&h.store, "alice");
+    let alice_id = h.store.owner_with_ident_key("alice").unwrap().unwrap().0.id;
+    for version in ["1.10.0", "0.2.1"] {
+        h.store
+            .publish_package_version(
+                alice_id,
+                "alice#toolbox",
+                version,
+                &format!("hash-{version}"),
+                &format!("data/{version}.mfp"),
+                "{}",
+                &[],
+                &crate::store::PublishMetadata::default(),
+            )
+            .unwrap();
+    }
+    let detail = package_detail(
+        State(h.state.clone()),
+        axum::extract::Path("alice#toolbox".to_string()),
+    )
+    .await
+    .expect("detail served")
+    .0;
+    assert_eq!(detail.latest_version.as_deref(), Some("1.10.0"));
+    assert_eq!(detail.latest_state.as_deref(), Some("available"));
+    // The listing is untouched: both releases, newest-published first.
+    assert_eq!(detail.versions.len(), 2);
+    assert_eq!(detail.versions[0].version, "0.2.1");
+}
+
 /// plan-61-B §4: the audit route exposes an **inclusion proof** per publish,
 /// not just an index. A rendered log index nobody can verify proves nothing;
 /// the proof against the checkpoint in the same response is what lets a

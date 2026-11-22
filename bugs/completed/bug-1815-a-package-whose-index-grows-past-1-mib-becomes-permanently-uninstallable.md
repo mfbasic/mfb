@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (availability; no recovery path)
 
-Status: Open
-Regression Test: (proposed) `repository/src/server/tests/` — an index for a package whose versions' `abiIndex` total more than 1 MiB is still fetchable by `client::fetch_index` (or publish refuses the release that would cross the limit); plus the `tests/` package-add harness case below
+Status: Fixed (bug-staging-64; the owner-decision-free minimum: publish refuses the release, naming the limit)
+Regression Test: `repository/src/server/tests/index_limit.rs` `publish_refuses_a_release_that_would_make_the_index_unreadable` (fails without the guard: `expected an error response`, the second release is accepted) and `the_size_the_guard_measures_is_the_size_the_index_serves`
 
 Found by: bug hunt 2026-11-11 (h6)
 
@@ -110,3 +110,31 @@ mfb pkg add 'bob#big'; mfb pkg add 'bob#big@1.0.0'
 
 A size cap on one side and no matching bound on the other. The fix is a protocol/limit
 decision; the measurement shows real packages reach it.
+
+## Fix (bug-staging-64)
+
+The Cause note's minimum, and the doc's own "at minimum" clause: `publish_package` refuses the release that would make the index
+unreadable. The wider options (a larger per-route cap, paginating the index, per-version ABI endpoints) are protocol changes left
+to the Open Decisions.
+
+- `repository/src/server/index.rs` (new) holds the one assembly of the `/index` response, `assemble_index`; `package_index`
+  (`browse.rs`) is now a call to it. `ensure_index_stays_readable` assembles the same response with the release being published
+  appended (state `available`, the next log index, the publisher, the package's ownership epoch, the real ABI table), serialises it
+  the way axum's `Json` does (`serde_json::to_vec`) and compares its length with `MAX_JSON_RESPONSE_BYTES`
+  (`server/wire.rs`; `client::transport::MAX_JSON_BYTES` is now that constant, so the two caps cannot differ). The test
+  `the_size_the_guard_measures_is_the_size_the_index_serves` pins prediction == served size across two accepted publishes.
+- The check runs after the blob is staged and before the row commit; a refusal aborts the staged blob, returns `400` with
+  `publishing alice#toolbox@1.0.1 would make the package index N bytes, over the 1048576-byte limit clients read; ...`, and commits and
+  logs nothing. A process-wide async lock (`PUBLISH_INDEX_LOCK`) spans check and commit so concurrent publishes cannot both fit
+  and together cross the cap.
+- Repro measured at the unit level, not with 1,500-export packages end to end: two releases of 6,000 exports each (`function_number_NNNNN`,
+  about 92 bytes each in the index) built as MFPC payloads and published through the `publish_package` handler; the first leaves the
+  index over 0.5 MB (asserted) and within the cap, the second is refused. The doc's original figure (1,369,191 bytes after 10 releases of 1,500 exports) is
+  the same mechanism.
+- Residual, filed as bug-2402: a release-state change (`available` -> `legal-tombstoned` is 7 bytes longer per release) or an ownership
+  transfer can still grow an at-limit index; the check only bounds publishes. Also: the Blast Radius note that `/packages/<ident>`
+  and the HTML page embed every version is unchanged (they have no client cap).
+- Spec: `package-manager repository-protocol` (Package Index paragraph; `/publish` description).
+
+Existing goldens expected to move: none (no fixture or golden asserts an index size; the publish path of every existing fixture
+is a package far below the cap, and the repository lib suite passes).

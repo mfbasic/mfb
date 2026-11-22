@@ -160,12 +160,23 @@ pub(super) async fn publish_package(
                 .map_err(internal)?,
         )
     };
-    let owner_id = verify_session_token(&state.store, &request.session_token)
-        .map_err(bad_request)?
-        .owner_id;
+    let claims = verify_session_token(&state.store, &request.session_token).map_err(bad_request)?;
+    let owner_id = claims.owner_id;
     // Persist the ABI index alongside the version row (plan-10-B1); it is
     // parsed from the same validated artifact `report` covered.
     let abi_index = serde_json::to_string(&report.abi_index).unwrap_or_else(|_| "{}".to_string());
+    // bug-1815: refuse a release that would make the package's `/index` larger
+    // than the client reads. The lock spans this check and the commit below, so
+    // two concurrent publishes cannot each pass and together cross the cap.
+    let index_guard = PUBLISH_INDEX_LOCK.lock().await;
+    if let Err(refusal) =
+        ensure_release_fits_index(&state.store, &claims, &request, &hash, &abi_index)
+    {
+        if let Some(staged) = staged {
+            state.blob_store.abort(staged).await;
+        }
+        return Err(refusal);
+    }
     let published = match state.store.publish_package_version(
         owner_id,
         &request.ident,
@@ -184,6 +195,9 @@ pub(super) async fn publish_package(
             return Err(conflict_or_bad_request(err));
         }
     };
+    // The release is committed: later publishes now measure it, and the slow
+    // promote below needs no interlock.
+    drop(index_guard);
     let blob_stored = if let Some(staged) = staged {
         state.blob_store.promote(staged).await.map_err(internal)?;
         true

@@ -333,10 +333,9 @@ impl BlobStore {
     /// — the publish path's failure cleanup is [`BlobStore::abort`], which is
     /// deliberately narrower (see its docs on why S3 must not delete there).
     ///
-    /// An already-absent object is success, not an error: plan-49 §4.4 deletes
-    /// the object *before* the DB row precisely so that a crash in between
-    /// leaves a row the next `gc` re-lists, and that re-collection must be
-    /// idempotent.
+    /// An already-absent object is success, not an error: the collector removes
+    /// the DB row first and calls this only after that commits (bug-1825), and a
+    /// retry after a half-finished earlier sweep must be idempotent.
     pub async fn delete(&self, hash: &str, kind: BlobKind) -> Result<(), String> {
         match self {
             BlobStore::Local(local) => {

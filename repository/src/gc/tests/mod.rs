@@ -447,10 +447,11 @@ async fn a_failed_object_delete_leaves_the_row_in_place() {
     assert!(occupied.join("child").exists());
 }
 
-/// The DB refusing the metadata delete *after* the object is gone is
-/// §4.4's deliberately-chosen failure. It is reported rather than
-/// swallowed, is not counted as a delete, and the surviving row makes the
-/// next run finish the job.
+/// The DB refusing the metadata delete is reported rather than swallowed and is
+/// not counted as a delete. Since bug-1825 the row goes FIRST, so a refusal
+/// leaves the backing object untouched (the old order had already deleted it,
+/// which is exactly how a blob a publish had just referenced lost its bytes);
+/// the surviving row and object make the next run finish the job.
 ///
 /// The refusal is staged with a trigger because the real cause —
 /// `package_version_blobs`' foreign key firing on a publish that lands
@@ -483,23 +484,15 @@ async fn a_failed_row_delete_is_reported_and_the_next_run_self_heals() {
     assert!(report.failed());
     assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
     assert!(
-        report.errors[0].contains("deleted object for wedgedhash but failed to remove its row"),
+        report.errors[0].contains("skipped blob wedgedhash: could not collect it atomically"),
         "{:?}",
         report.errors
     );
-    assert!(
-        report.errors[0].contains("next gc run will re-collect it"),
-        "{:?}",
-        report.errors
-    );
-    assert_eq!(
-        report.deleted_count, 0,
-        "a half-finished delete is not a delete"
-    );
+    assert_eq!(report.deleted_count, 0, "a refused delete is not a delete");
     assert_eq!(report.deleted_bytes, 0);
     assert!(!report.unreachable[0].deleted);
-    // Object gone, row still present: exactly the state §4.4 picks.
-    assert!(!blobs.exists("wedgedhash", BlobKind::Native).await.unwrap());
+    // Row and object both survive: the object is only deleted after the row is.
+    assert!(blobs.exists("wedgedhash", BlobKind::Native).await.unwrap());
     assert!(store.blob_kind("wedgedhash").unwrap().is_some());
 
     // Once the DB stops refusing, a rerun completes it with no error.
@@ -510,9 +503,10 @@ async fn a_failed_row_delete_is_reported_and_the_next_run_self_heals() {
     assert!(!second.failed(), "{:?}", second.errors);
     assert_eq!(second.deleted_count, 1);
     assert_eq!(
-        second.deleted_bytes, 0,
-        "the object was already gone, so nothing new was freed"
+        second.deleted_bytes, 7,
+        "the object was still there to free"
     );
+    assert!(!blobs.exists("wedgedhash", BlobKind::Native).await.unwrap());
     assert!(store.blob_kind("wedgedhash").unwrap().is_none());
 }
 
@@ -522,7 +516,7 @@ async fn a_failed_row_delete_is_reported_and_the_next_run_self_heals() {
 ///
 /// The mid-sweep publish is staged as an `AFTER DELETE` trigger on the
 /// preceding candidate's row, which is the only deterministic way to land a
-/// new reference between `unreachable_blobs` and `blob_is_reachable`.
+/// new reference between `unreachable_blobs` and the atomic collection of `bbb`.
 #[tokio::test]
 async fn a_publish_landing_mid_sweep_saves_a_listed_candidate() {
     let (temp, store, blobs) = fixture();
@@ -586,6 +580,61 @@ async fn a_publish_landing_mid_sweep_saves_a_listed_candidate() {
         .map(|blob| (blob.hash.as_str(), blob.deleted))
         .collect();
     assert_eq!(listed, vec![("aaa", true), ("bbb", false)]);
+}
+
+/// bug-1825: a publish whose edge commits between gc's reachability re-check and
+/// its delete must not cost the blob its backing object. The race has no
+/// deterministic handle, so it is staged as a `BEFORE DELETE` trigger that
+/// inserts the version→blob edge from inside gc's own row delete: the foreign
+/// key then refuses that delete exactly as a publish that committed a moment
+/// earlier would. Object-before-row deleted the object first and kept the row, so
+/// a live edge pointed at a missing file (`GET /blob` 404, a permanently
+/// uninstallable version, and gc classing the hash reachable forever).
+#[tokio::test]
+async fn a_blob_referenced_between_the_recheck_and_the_delete_keeps_its_object() {
+    let (temp, store, blobs) = fixture();
+    let owner = owner_id(&store);
+    publish(&store, owner, "1.0.0", "livehash", &[]);
+    put_object(&blobs, "livehash", BlobKind::Package, b"live package").await;
+    raw_blob_row(&temp, "racehash", "native", now_unix() - 10 * DAY);
+    put_object(&blobs, "racehash", BlobKind::Native, b"native library").await;
+
+    let conn = raw_conn(&temp);
+    let version_id: i64 = conn
+        .query_row("SELECT id FROM package_versions", [], |row| row.get(0))
+        .unwrap();
+    conn.execute(
+        &format!(
+            "CREATE TRIGGER gc_test_racing_publish BEFORE DELETE ON package_blobs
+                 WHEN OLD.hash = 'racehash'
+                 BEGIN
+                   INSERT INTO package_version_blobs (package_version_id, hash)
+                   VALUES ({version_id}, 'racehash');
+                 END;"
+        ),
+        [],
+    )
+    .unwrap();
+
+    let options = GcOptions {
+        delete: true,
+        ..GcOptions::default()
+    };
+    let report = run(&store, &blobs, &options, now_unix() + 2 * DAY)
+        .await
+        .unwrap();
+
+    assert_eq!(report.deleted_count, 0, "{:?}", report.errors);
+    assert!(!report.unreachable[0].deleted);
+    // The object a live edge may point at is untouched, and so is its row.
+    assert!(
+        blobs.exists("racehash", BlobKind::Native).await.unwrap(),
+        "gc deleted the backing object of a blob a publish referenced"
+    );
+    assert_eq!(
+        store.blob_kind("racehash").unwrap().as_deref(),
+        Some("native")
+    );
 }
 
 /// `--json` totals the reachable side, and every way that accounting can

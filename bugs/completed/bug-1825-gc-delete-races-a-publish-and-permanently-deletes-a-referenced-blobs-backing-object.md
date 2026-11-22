@@ -6,8 +6,8 @@ Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness
-Status: Open
-Regression Test: repository/src/gc/tests/mod.rs `a_blob_referenced_between_the_recheck_and_the_delete_keeps_its_object`
+Status: Fixed (bug-staging-64)
+Regression Test: repository/src/gc/tests/mod.rs `a_blob_referenced_between_the_recheck_and_the_delete_keeps_its_object` (fails before the fix: `gc deleted the backing object of a blob a publish referenced`; `cargo test --release -p mfb_repository --lib -- a_blob_referenced_between`) and repository/src/store/tests/blobs.rs `forget_unreferenced_blob_waits_for_an_in_flight_publish_and_then_sees_its_edge`
 Found by: bug hunt 2026-11-11 (b7)
 
 `gc --delete` re-checks each candidate with `blob_is_reachable` and, if still
@@ -104,3 +104,35 @@ dangling row is permanently classed reachable and never re-collected. The
 spec's safety claim ("vendor blobs are protected, including references from
 yanked versions") and the `blob_is_reachable` doc's "FK is the backstop" both
 assume the backstop covers the object; it does not.
+
+## Fix (bug-staging-64)
+
+`Store::forget_unreferenced_blob` (`repository/src/store/blobs.rs`) re-checks reachability and deletes the `package_blobs` row
+inside one `BEGIN IMMEDIATE` transaction (the write lock is taken before the check, so a publish either committed its edge
+first and the blob is skipped, or finds the row gone and its edge insert is refused by the foreign key). `gc::run` calls it
+instead of `blob_is_reachable` + `blobs.delete` + `forget_blob`, and deletes the backing object only after the commit; a failed
+object delete puts the row back (`Store::restore_blob_row`) so the next run retries. `forget_blob`, the unconditional
+FK-guarded row delete, is gone: it was the second half of the object-first sequence.
+
+Cost of the new order (the Cause note's ruling; the old plan-49 §4.4 order was chosen for the opposite failure): a crash
+between the row commit and the object delete leaves an object with no row, outside the candidate set. That is a disk leak, not
+a dangling reference. Spec: `package-manager repository-protocol` "Blob garbage collection" (ordering, atomicity and the
+residual) and the `gc.rs`/`BlobStore::delete` doc comments.
+
+Existing tests whose premise this changes (proof they pinned the bug, not a contract):
+
+- `gc/tests/mod.rs` `a_failed_row_delete_is_reported_and_the_next_run_self_heals` (written for plan-49 §4.4, `git log -S`) staged a
+  refused row delete with a trigger and asserted the OBJECT WAS ALREADY GONE and the message `deleted object for ... but failed to
+  remove its row`. A refused row delete is precisely what a publish that referenced the blob causes (its own comment says so), so
+  that assertion is the dangling state this bug reports. Only those lines were corrected: the refused delete now leaves object
+  and row intact (`skipped blob wedgedhash: could not collect it atomically`), and the rerun frees the 7 bytes. Its structure (trigger
+  staging, second run completes, no error) is unchanged.
+- `store/tests/blobs.rs` `forget_blob_is_idempotent_and_fk_guarded` tested the removed `forget_blob`; it became
+  `forget_unreferenced_blob_is_idempotent_and_refuses_a_referenced_blob` with the same three assertions (a second call removes
+  nothing; a referenced blob is not collected and keeps its row).
+- Unchanged and passing: `a_failed_object_delete_leaves_the_row_in_place`, `interrupted_delete_is_recollected`,
+  `a_publish_landing_mid_sweep_saves_a_listed_candidate` (message kept), and the rest of `gc::tests`.
+
+Existing goldens expected to move: none. gc output is unit-tested; the one integration test that runs `mfb-repo gc`
+(`tests/cli/cli_repo_install.rs` `repo_gc_reclaims_an_orphaned_blob_and_leaves_live_packages_installable`, found with
+`grep -rln "mfb-repo gc" tests scripts`) has no golden, and was run after the fix.

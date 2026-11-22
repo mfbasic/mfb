@@ -178,14 +178,16 @@ impl Store {
         Ok(versions)
     }
 
-    /// The package's headline "latest" release: newest by `published_at` among
-    /// the versions whose state is **active** (plan-126-A).
+    /// The package's headline "latest" release: the **highest** version, by the
+    /// one SemVer order the install client uses, among the versions whose state
+    /// is **active** (plan-126-A, bug-2340).
     ///
     /// Returns `(version, state)`, or `None` when the package has no active
     /// release at all — every published version yanked, blocked or
     /// legal-tombstoned — which is a statement to render, not missing data.
     ///
-    /// This is the **only** server-side "latest version" selection. Before it
+    /// This is the **only** server-side "latest version" selection, shared by
+    /// the package page, the search results and the Docs tab. Before it
     /// existed, both the package page and the search results took
     /// `ORDER BY created_at DESC LIMIT 1` with no state predicate, so a package
     /// whose newest release was yanked advertised that release as its headline
@@ -197,33 +199,21 @@ impl Store {
     ///   matching [`crate::validation::state_is_active`] and through it the
     ///   install client's `state_is_floating_eligible`. Written as
     ///   `state != 'yanked'` it would admit `blocked` and `legal-tombstoned`.
-    /// * **Ordering is by publish time**, not semver. The install client no
-    ///   longer selects that way (`pkg add` takes the highest version by
-    ///   `compare_versions`, bug-1807), so the headline and `pkg add` disagree
-    ///   after a backport; bug-2340 tracks moving this to the same order.
+    /// * **Ordering is by version, in Rust**, with
+    ///   [`mfb_wire::validation::compare_versions`] — the comparator `pkg add`,
+    ///   `pkg update` and the resolver call. SQL cannot express it, and ordering
+    ///   by publish time named a later-published backport (`0.2.1` after
+    ///   `1.10.0`) while `pkg add` installed `1.10.0` (bug-2340).
     ///
     /// This filters the *selection* only. [`Self::package_detail`] still returns
     /// every version unfiltered; the transparency listing is never narrowed.
     pub fn latest_active_version(&self, ident: &str) -> Result<Option<(String, String)>, String> {
         let conn = self.conn();
-        conn.query_row(
-            // The two state literals are the SQL spelling of
-            // `validation::state_is_active`. Keep them in step: a state added to
-            // the active set there must be added here, and the
-            // `active_states_are_an_allowlist_matching_the_install_client` test
-            // plus this module's yanked/blocked/tombstoned tests are what catch
-            // a one-sided edit.
-            "SELECT pv.version, pv.state
-             FROM package_versions pv
-             JOIN packages p ON p.id = pv.package_id
-             WHERE p.ident = ?1 AND pv.state IN ('available', 'deprecated')
-             ORDER BY pv.created_at DESC, pv.id DESC
-             LIMIT 1",
-            params![ident],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .optional()
-        .map_err(|err| format!("failed to load latest active version: {err}"))
+        let latest = latest_active_release(&conn, ident).map_err(|fault| {
+            let (LatestFault::Prepare(err) | LatestFault::Read(err)) = fault;
+            format!("failed to load latest active version: {err}")
+        })?;
+        Ok(latest.map(|release| (release.version, release.state)))
     }
 
     /// Record the raw MFPC section-17 bytes for one version (plan-126-E).
@@ -594,4 +584,66 @@ fn insert_version_targets(
         .map_err(|err| format!("failed to record version target: {err}"))?;
     }
     Ok(())
+}
+
+/// The release the registry advertises as a package's latest, with the columns
+/// the search result attaches to it.
+pub(super) struct LatestActiveRelease {
+    pub(super) version: String,
+    pub(super) state: String,
+    pub(super) published_at: i64,
+    pub(super) description: Option<String>,
+}
+
+/// Where the latest-release read failed, so each caller keeps its own message
+/// for a statement that would not prepare and for a row it could not decode.
+pub(super) enum LatestFault {
+    Prepare(rusqlite::Error),
+    Read(rusqlite::Error),
+}
+
+/// The one "latest version" selection (see [`Store::latest_active_version`]):
+/// every active release of `ident` is read, then the highest by
+/// [`mfb_wire::validation::compare_versions`] wins. A caller that already holds
+/// the connection (the search query) passes it in; the lock is not re-entrant.
+pub(super) fn latest_active_release(
+    conn: &Connection,
+    ident: &str,
+) -> Result<Option<LatestActiveRelease>, LatestFault> {
+    // The two state literals are the SQL spelling of
+    // `validation::state_is_active`. Keep them in step: a state added to
+    // the active set there must be added here, and the
+    // `active_states_are_an_allowlist_matching_the_install_client` test
+    // plus this module's yanked/blocked/tombstoned tests are what catch
+    // a one-sided edit.
+    let mut statement = conn
+        .prepare_cached(
+            "SELECT pv.version, pv.state, pv.created_at, pv.description
+             FROM package_versions pv
+             JOIN packages p ON p.id = pv.package_id
+             WHERE p.ident = ?1 AND pv.state IN ('available', 'deprecated')",
+        )
+        .map_err(LatestFault::Prepare)?;
+    let rows = statement
+        .query_map(params![ident], |row| {
+            Ok(LatestActiveRelease {
+                version: row.get(0)?,
+                state: row.get(1)?,
+                published_at: row.get(2)?,
+                description: row.get(3)?,
+            })
+        })
+        .map_err(LatestFault::Read)?;
+    let mut latest: Option<LatestActiveRelease> = None;
+    for row in rows {
+        let release = row.map_err(LatestFault::Read)?;
+        let higher = latest.as_ref().is_none_or(|best| {
+            mfb_wire::validation::compare_versions(&release.version, &best.version)
+                == std::cmp::Ordering::Greater
+        });
+        if higher {
+            latest = Some(release);
+        }
+    }
+    Ok(latest)
 }

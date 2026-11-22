@@ -505,8 +505,8 @@ pub(super) async fn package_detail(
     }
 
     let (server_public, _server_private) = state.store.server_keypair().map_err(internal)?;
-    // plan-126-A: the headline version is the newest **active** release, not
-    // simply the newest row. `versions.first()` had no state predicate, so a
+    // plan-126-A: the headline version is the highest **active** release
+    // (bug-2340: by the install client's version order), not simply the newest row. `versions.first()` had no state predicate, so a
     // package whose newest release was yanked advertised that release here — and
     // API consumers read this field as "the version to use". `versions` itself
     // stays complete and unfiltered above; only this selection narrows.
@@ -634,105 +634,12 @@ pub(super) async fn package_audit(
 
 /// `GET /index/<owner>#<package>` (plan-10-A): serve the published version
 /// list, the owner's current ident key, and a server-signed name binding.
+///
+/// The response is built by [`assemble_index`], the same function the publish
+/// guard measures (bug-1815), so the size it refuses at is the size served here.
 pub(super) async fn package_index(
     State(state): State<AppState>,
     axum::extract::Path(ident): axum::extract::Path<String>,
 ) -> Result<Json<IndexResponse>, (StatusCode, Json<ErrorResponse>)> {
-    let Some((owner_part, package_part)) = ident.split_once('#') else {
-        return Err(bad_request("ident must use <owner>#<package>".to_string()));
-    };
-    if owner_part.is_empty() || package_part.is_empty() {
-        return Err(bad_request("ident must use <owner>#<package>".to_string()));
-    }
-    let Some((owner_record, ident_key)) = state
-        .store
-        .owner_with_ident_key(owner_part)
-        .map_err(internal)?
-    else {
-        return Err(bad_request("unknown owner".to_string()));
-    };
-    let mut versions = Vec::new();
-    for row in state
-        .store
-        .list_package_versions(&ident)
-        .map_err(internal)?
-    {
-        let log_entry = state
-            .store
-            .publish_log_entry(&ident, &row.version)
-            .map_err(internal)?
-            .map(|entry| LogEntry {
-                index: entry.index,
-                leaf_hash: hex::encode(entry.leaf_hash),
-            });
-        let abi_index =
-            serde_json::from_str(&row.abi_index).unwrap_or_else(|_| serde_json::json!({}));
-        let epoch = u32::try_from(row.transfer_epoch)
-            .map_err(|_| internal(format!("release {} has a negative epoch", row.version)))?;
-        versions.push(IndexVersion {
-            version: row.version,
-            hash: row.hash,
-            published_at: row.published_at,
-            state: row.state,
-            abi_index,
-            log_entry,
-            publisher: row.publisher_display.map(|owner| Publisher {
-                owner,
-                ident_fingerprint: row.publisher_ident_fingerprint,
-            }),
-            epoch,
-        });
-    }
-    let (server_public, server_private) = state.store.server_keypair().map_err(internal)?;
-    let name_binding = crypto::sign(
-        &server_private,
-        &crypto::name_binding_message(&owner_record.owner_display, &ident_key.fingerprint),
-    )
-    .map_err(internal)?;
-    let mut transfers = Vec::new();
-    for record in state.store.transfer_history(&ident).map_err(internal)? {
-        let Some((to_record, to_key)) = state
-            .store
-            .owner_with_ident_key(&record.to_owner)
-            .map_err(internal)?
-        else {
-            return Err(internal(format!(
-                "transfer recipient {} has no current ident key",
-                record.to_owner
-            )));
-        };
-        let to_binding = crypto::sign(
-            &server_private,
-            &crypto::name_binding_message(&to_record.owner_display, &to_key.fingerprint),
-        )
-        .map_err(internal)?;
-        transfers.push(TransferLink {
-            sequence: record.sequence,
-            from_owner: record.from_owner,
-            from_ident_key: record.from_ident_key.as_deref().map(metadata_key),
-            to_owner: record.to_owner,
-            to_ident_key: record.to_ident_key.as_deref().map(metadata_key),
-            release_digest: record.release_digest,
-            offer_signature: record.offer_signature.as_deref().map(crypto::encode_bytes),
-            accept_signature: record.accept_signature.as_deref().map(crypto::encode_bytes),
-            offered_at: record.offered_at,
-            accepted_at: record.accepted_at,
-            to_binding: OwnerBinding {
-                owner: to_record.owner_display,
-                ident_key: metadata_key(&to_key.public_key),
-                ident_fingerprint: to_key.fingerprint,
-                name_binding_signature: crypto::encode_bytes(&to_binding),
-            },
-        });
-    }
-    Ok(Json(IndexResponse {
-        ident: ident.clone(),
-        owner: owner_record.owner_display,
-        ident_key: metadata_key(&ident_key.public_key),
-        ident_fingerprint: ident_key.fingerprint,
-        name_binding_signature: crypto::encode_bytes(&name_binding),
-        server_fingerprint: crypto::fingerprint(&server_public),
-        versions,
-        transfers,
-    }))
+    Ok(Json(assemble_index(&state.store, &ident, None)?))
 }
