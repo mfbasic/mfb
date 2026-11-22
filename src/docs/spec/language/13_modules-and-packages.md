@@ -87,6 +87,12 @@ by this rule. [[src/ir/verify/init_order.rs:InitOrder]]
 [[src/target/shared/nir/lower.rs:lower_global_initializer]]
 [[src/optimizer/opt1/globals.rs:substitute_outside_initialization]]
 
+An error an initializer raises is located in the file of the binding that raised
+it (`Error.source.filename`, the uncaught report's `Location:`), whichever file
+the initializer sequence started in and whether the program was built or run
+under `mfb test` (`./mfb spec language error-model` §8.5a, §8.7).
+[[src/target/shared/nir/lower.rs:lower_binding_value]]
+
 Top-level initializers run once per program instance, and every started thread
 is a fresh instance that runs them again (§16). A top-level initializer
 therefore cannot start a thread, directly or through a function it calls or

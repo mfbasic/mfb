@@ -1094,6 +1094,10 @@ name = "rt_entry_error_location"
 path = "tests/runtime/rt_entry_error_location.rs"
 
 [[test]]
+name = "rt_global_initializer_error_location"
+path = "tests/runtime/rt_global_initializer_error_location.rs"
+
+[[test]]
 name = "rt_audio_alias_trap_resource_result"
 path = "tests/runtime/rt_audio_alias_trap_resource_result.rs"
 

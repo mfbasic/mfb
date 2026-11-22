@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (wrong `Error.source.filename` / uncaught-report `Location`)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/errors/global-initializer-error-location-rt — two source files, the failing initializer in the second; and a `mfb test` variant
+Status: Fixed (bug-staging-62, agent A)
+Regression Test: `tests/runtime/rt_global_initializer_error_location.rs` (`cargo test --release --test rt_global_initializer_error_location`): the two-file repro (`src/other.mfb:1:9`), the first-file case (`src/main.mfb:2:9`), and both under `mfb test` (no `builtins/` path)
 Found by: bug hunt 2026-11-11 (E)
 
 A failing top-level `LET` initializer in any file but the first one that holds a
@@ -89,3 +89,19 @@ instead of one function-wide file.
 
 - Regression test: the two-file repro (`Location: src/other.mfb:1:9`) and the `mfb test` variant (no `builtins/` path).
 - Doc sync: none expected.
+
+## Fix (bug-staging-62)
+
+The rule already existed: a node's `NirSourceLoc::file` names a file other than its function's (leaf
+inlining stamps it, `error_filename` reads it). `lower_global_initializer` now lowers each binding's value
+through `lower_binding_value`, which stamps every location-bearing node of a binding whose file differs
+from the function's with that binding's own file. No new NIR field and no per-file function (the
+initializer order spans files, so splitting would break it); `bug-05`'s guarantee (the function still carries
+a real file, so its filename constant exists) is untouched. The RED test failed 3 of 4 (the first-file case
+passed) before the fix and passes 4 of 4 after.
+
+Existing goldens expected to move: none. Measured: no fixture with a native/NIR golden
+(`find tests -name project.json` then `ls golden | grep -E 'ncode|nir|mir|nobj|nplan'`) has a global binding in
+a second file (only `callgraph-dce-rt` and `indexed-access-forms` hold bindings with such goldens, each one
+file); the `Location: builtins/` lines in `tests/rt-error/*/golden/build.log` are raises inside builtin
+function bodies, not initializers. Spec: `language modules-and-packages`, `architecture native-ir`.

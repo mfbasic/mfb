@@ -87,6 +87,10 @@ private `func` (returning `Nothing`) named `#mfb_init_globals_<project>` whose b
 per binding; it runs before user code to materialize global initializers. The name starts with the
 internal sigil `#`, which no user identifier can contain, so a user `FUNC __mfb_init_globals_<project>`
 is an ordinary, distinct function, and the initializer's symbol is in the internal `_mfb_ifn_` namespace.
+The function carries one `file` (the first binding's), so each binding's value is lowered with
+every location-bearing node stamped with that binding's own file (`NirSourceLoc::file`, the stamp leaf inlining
+also uses): an error a later file's initializer raises names that file, not the function's.
+[[src/target/shared/nir/lower.rs:lower_binding_value]]
 [[src/target/shared/nir/lower.rs:lower_functions]]
 [[src/target/shared/nir/lower.rs:lower_global_initializer]]
 [[src/target/shared/nir/symbols.rs:global_initializer_name]]
