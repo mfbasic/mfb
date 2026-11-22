@@ -1106,6 +1106,10 @@ name = "rt_capturing_lambda_hof_census"
 path = "tests/runtime/rt_capturing_lambda_hof_census.rs"
 
 [[test]]
+name = "rt_link_string_rss"
+path = "tests/runtime/rt_link_string_rss.rs"
+
+[[test]]
 name = "rt_audio_alias_trap_resource_result"
 path = "tests/runtime/rt_audio_alias_trap_resource_result.rs"
 

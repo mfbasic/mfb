@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (unbounded memory leak proportional to call count × string length)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_scope_drop_leaks.rs — `a_link_cstring_argument_is_not_leaked_per_call`: 200,000 calls of a `CString`-taking LINK wrapper (and one with a `CString` `BIND IN` field) with a 4,000-byte String run at constant RSS
+Status: Fixed — duplicate of bug-2141 (`bugs/completed/bug-2141-link-cstring-argument-copy-is-never-freed.md`), fixed at `60d52d7ce6` before this phase; closed by bug-staging-62 agent A with a regression test and the measurement below
+Regression Test: `tests/runtime/rt_link_string_rss.rs` (`cargo test --release --test rt_link_string_rss`): `a_link_cstring_argument_is_not_leaked_per_call` and `a_link_cstring_struct_field_is_not_leaked_per_call` (4,000-byte string, 2,000 and 8,000 calls, peak RSS flat to 8 MB, value asserted); bug-2141's `tests/runtime/rt_link_cstring_copy_free.rs` pins the alloc/free counts on every exit path
 Found by: bug hunt 2026-11-11 (d5)
 
 A `CString` ABI slot "is a null-terminated UTF-8 pointer produced from a MFBASIC String
@@ -120,3 +120,18 @@ copies are never released.
 - `struct_marshal.rs` CString field (IN/INOUT) — fixed here.
 - The CBuffer staging allocation is the returned list itself (owned by the result), not a
   leak — unaffected.
+
+## Closed as already fixed (bug-staging-62)
+
+Not a new fix: the leak this bug describes is bug-2141's, found independently by the 2026-11-11 hunt and the
+bs50 agent, and bug-2141 fixed it at `60d52d7ce6` (an ancestor of this tree: `git merge-base --is-ancestor
+60d52d7ce6 HEAD`). The coordinator's Cause note above is stale on one point: `arena_free` now exists under
+`src/codegen/link/thunk/link_thunk/`: `value_marshal.rs:CStringCopies` gives every `CString` copy (argument and
+`BIND IN` field) a frame word and the thunk's one `done` epilogue frees each, on success, a failed `SUCCESS_ON`
+gate and every marshalling error after the copy.
+
+Measured with this tree's compiler on the doc's own repro (`mfb build -q .`, then
+`/usr/bin/time -l ./build/r1595.out`, 20,000 calls over a 4,000-byte `String`, macOS aarch64; the loop bodies of the
+table above): `tot = tot + n::slen(s)` 1,196,032 bytes maximum resident set size, `n::cslen(s)` 1,261,568,
+`len(mk())` contrast 1,228,800: constant, against the 82,165,760 the table records before. No source or golden
+changes: existing goldens expected to move: none. Spec: `language native-libraries` already states the free (bug-2141).
