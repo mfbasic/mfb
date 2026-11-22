@@ -103,6 +103,8 @@ pub(crate) fn lower_function<'f>(
     closure_env_layouts: &mut Vec<ClosureEnvLayout>,
     // bug-1726: the module's liveness, shared by every lowering of a function.
     liveness: &crate::codegen::engine::analysis::last_use::LivenessCache<'f>,
+    // bug-1743: a `--debug` build (`NirModule::debug`), whose `FAIL` tells the debugger.
+    debug_hooks: bool,
 ) -> Result<CodeFunction, String> {
     let params = function
         .params
@@ -258,6 +260,7 @@ pub(crate) fn lower_function<'f>(
         string_shadow_env: std::collections::HashMap::new(),
         string_app_resource_base_env: None,
         module_name: module_name.to_string(),
+        debug_hooks,
     };
     // bug-789: a function that can recurse checks the stack at entry, before its
     // parameters are spilled: the check's two temporaries then never share a

@@ -123,3 +123,37 @@ fn a_watch_set_over_a_breakpoint_on_the_park_shares_it_both_ways() {
     breakpoints.clear_errors(&mut program).unwrap();
     assert_eq!(program.inserted, [PARK]);
 }
+
+/// bug-1743: a `--debug` build's `FAIL` calls its own hook, which the watch keeps a
+/// breakpoint on beside the park: a raise there is the stop, and clearing the watch
+/// takes both breakpoints away.
+#[test]
+fn a_fail_hook_is_watched_beside_the_park() {
+    let mut program = Program::new(vec![
+        RunStop::Breakpoints(vec![(0, FAIL)]),
+        RunStop::Breakpoints(vec![(0, RAISER)]),
+    ]);
+    program.bound = true;
+    program.fail_hook = true;
+    program.raised = vec![4242];
+    let mut breakpoints = Breakpoints::default();
+    breakpoints
+        .watch_errors(&mut program, ErrorCodes::Codes(vec![4242]), &[])
+        .unwrap();
+    assert_eq!(program.inserted, [PARK, FAIL]);
+    let (_, stop) = run(&mut breakpoints, &mut program).unwrap();
+    assert_eq!(stop, raised(4242));
+    breakpoints.clear_errors(&mut program).unwrap();
+    assert!(program.inserted.is_empty(), "{:?}", program.inserted);
+}
+
+/// A program built before the hook existed is watched through the park alone.
+#[test]
+fn a_program_without_the_fail_hook_is_watched_at_the_park_only() {
+    let mut program = Program::new(Vec::new());
+    let mut breakpoints = Breakpoints::default();
+    breakpoints
+        .watch_errors(&mut program, ErrorCodes::Any, &[])
+        .unwrap();
+    assert_eq!(program.inserted, [PARK]);
+}

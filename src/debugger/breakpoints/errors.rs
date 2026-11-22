@@ -8,6 +8,12 @@ use super::*;
 /// function that raised it.
 pub(crate) const PARK_ERROR: &str = "_mfb_rt_park_error";
 
+/// The function a `--debug` build's user `FAIL` of a freshly built `Error` calls once the
+/// error is stored (bug-1743), with the same inputs as [`PARK_ERROR`] (code in argument 1,
+/// origin `ErrorLoc` in argument 3) and returning to the function that raised it. A build
+/// from before it existed has no such function and is watched through the park alone.
+pub(crate) const FAIL_HOOK: &str = crate::codegen::error::constants::FAIL_HOOK_SYMBOL;
+
 /// Which errors `breakerror` stops on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ErrorCodes {
@@ -16,12 +22,14 @@ pub(crate) enum ErrorCodes {
     Codes(Vec<i64>),
 }
 
-/// `breakerror`'s watch: the errors, and the live address of [`PARK_ERROR`],
-/// where the debugger keeps a breakpoint of its own.
+/// `breakerror`'s watch: the errors, and the live addresses of [`PARK_ERROR`] and
+/// [`FAIL_HOOK`], where the debugger keeps a breakpoint of its own on each.
 #[derive(Debug)]
 pub(super) struct ErrorWatch {
     codes: ErrorCodes,
     pub(super) park: u64,
+    /// The `FAIL` hook, in a program that has one.
+    pub(super) fail: Option<u64>,
     /// The commands a stop for a watched error runs.
     pub(super) commands: Vec<String>,
 }
@@ -55,6 +63,15 @@ pub(super) fn park_address(inferior: &mut dyn Inferior) -> Result<u64, String> {
              names; rebuild the program with: mfb build --debug -O0 <project>"
                 .to_string()
         })
+}
+
+/// The live address of [`FAIL_HOOK`], when the program has one.
+pub(super) fn fail_hook_address(inferior: &mut dyn Inferior) -> Result<Option<u64>, String> {
+    Ok(inferior
+        .functions()?
+        .iter()
+        .find(|function| function.name == FAIL_HOOK && !function.linked)
+        .and_then(|function| function.address))
 }
 
 /// An error code as a sentence names it: `77050010 (errorCode::ErrOverflow)`.
@@ -210,9 +227,16 @@ impl Breakpoints {
             if !self.armed(park) {
                 inferior.insert_breakpoint(park)?;
             }
+            let fail = fail_hook_address(inferior)?;
+            if let Some(fail) = fail {
+                if !self.armed(fail) {
+                    inferior.insert_breakpoint(fail)?;
+                }
+            }
             self.errors = Some(ErrorWatch {
                 codes,
                 park,
+                fail,
                 commands: commands.to_vec(),
             });
         }
@@ -227,8 +251,10 @@ impl Breakpoints {
         let Some(watch) = self.errors.take() else {
             return Err("no errors are being watched for".to_string());
         };
-        if !self.armed(watch.park) {
-            inferior.remove_breakpoint(watch.park)?;
+        for address in std::iter::once(watch.park).chain(watch.fail) {
+            if !self.armed(address) {
+                inferior.remove_breakpoint(address)?;
+            }
         }
         Ok(vec!["Stopped watching for errors.".to_string()])
     }

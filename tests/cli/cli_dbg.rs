@@ -22,6 +22,9 @@ use std::time::Duration;
 mod common;
 
 #[cfg(target_os = "macos")]
+#[path = "cli_dbg/breakerror_fail.rs"]
+mod breakerror_fail;
+#[cfg(target_os = "macos")]
 #[path = "cli_dbg/breakpoint_refusal.rs"]
 mod breakpoint_refusal;
 #[cfg(target_os = "macos")]

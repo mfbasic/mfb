@@ -1586,6 +1586,14 @@ pub(crate) const STRING_CONCAT_SYMBOL: &str = "_mfb_rt_string_concat";
 /// the per-thread arena slot — which is why it can be ONE function per module
 /// rather than a block per function.
 pub(crate) const PARK_ERROR_SYMBOL: &str = "_mfb_rt_park_error";
+/// bug-1743: the debugger's view of a user `FAIL` of a freshly built `Error`. A
+/// `--debug` build's `FAIL` calls this after it has stored the error and before it
+/// leaves, with the error's code and origin `ErrorLoc` in the park's own input
+/// registers (code in `RESULT_VALUE_REGISTER`, `ErrorLoc` in
+/// `RESULT_ERROR_SOURCE_REGISTER`, null for none), so `breakerror` watches it as it
+/// watches [`PARK_ERROR_SYMBOL`]. It does nothing and returns; no other build
+/// carries the function or a call to it.
+pub(crate) const FAIL_HOOK_SYMBOL: &str = "_mfb_rt_fail_error";
 /// plan-158-A: raise an error whose message carries an OS status. Takes the
 /// `"<registered message> (<call>: "` prefix `String` (`x0`), the status (`x1`,
 /// low 32 bits), the error code (`x2`) and the error's static registered message

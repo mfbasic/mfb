@@ -552,6 +552,18 @@ pub(crate) fn lower_relocation_gated_helpers(
             type_model.clone(),
         )?);
     }
+    // bug-1743: the debugger's `FAIL` hook. Same relocation gate; only a `--debug`
+    // build's `FAIL` calls it, so no other build carries the function.
+    let uses_fail_hook = code_functions.iter().any(|function| {
+        function
+            .relocations
+            .iter()
+            .any(|relocation| relocation.to == FAIL_HOOK_SYMBOL)
+    });
+    if uses_fail_hook {
+        code_functions
+            .push(crate::codegen::error::emission::park_error_helper::lower_fail_hook_helper());
+    }
     // plan-118-C: the shared `String` concat. Same demand gate as the map
     // helpers — an internal `bl` target, emitted iff a lowered function
     // relocates against it.

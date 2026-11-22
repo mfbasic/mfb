@@ -190,9 +190,10 @@ Location: src/main.mfb:11:34
 
 Once a `TRAP` has caught the error, the slot is empty again and `show error`
 says `Thread 0 has no error in flight.` A good place to look is a breakpoint on
-`_mfb_rt_park_error`, the runtime function every failure goes through: after
-`finish` the error is in the slot and the `TRAP` has not run yet. `show error`
-needs a `--debug` build.
+`_mfb_rt_park_error`, the runtime function a failing operation goes through: after
+`finish` the error is in the slot and the `TRAP` has not run yet. (A `FAIL` you
+write goes through `_mfb_rt_fail_error` instead.) `show error` needs a `--debug`
+build.
 
 A crash is not an error. When a thread stops on a line that starts `--[XC]`,
 an instruction failed: nothing raised an error and no `TRAP` can catch it, so

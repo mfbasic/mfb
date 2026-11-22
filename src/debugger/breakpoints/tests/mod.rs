@@ -26,12 +26,16 @@ struct Program {
     /// Thread 0's `x0`, and the value it takes at each run, in turn.
     x0: u64,
     x0s: Vec<u64>,
+    /// The program has the `--debug` build's `FAIL` hook, at [`FAIL`].
+    fail_hook: bool,
 }
 
 /// Where [`Program`]'s memory starts.
 const MEMORY: u64 = 0x8000;
 
 const PARK: u64 = 0x2000;
+/// Where the `FAIL` hook is, in a program that has one.
+const FAIL: u64 = 0x2400;
 /// Where the park returns to, in the function that raised the error.
 const RAISER: u64 = 0x1124;
 
@@ -79,6 +83,7 @@ impl Program {
             code: false,
             x0: 0,
             x0s: Vec::new(),
+            fail_hook: false,
         }
     }
 }
@@ -104,6 +109,7 @@ impl Inferior for Program {
             function(&exit(), true, exit_at, None),
             function(&abort(), true, abort_at, None),
             function(PARK_ERROR, false, Some(PARK), Some(0x100)),
+            function(FAIL_HOOK, false, self.fail_hook.then_some(FAIL), Some(0x10)),
         ])
     }
     fn data_symbol(&mut self, _: &str) -> Result<Option<u64>, String> {

@@ -176,6 +176,57 @@ impl CodeBuilder<'_> {
     }
 }
 
+impl CodeBuilder<'_> {
+    /// bug-1743: tell the debugger a `FAIL` has raised a freshly built `Error`
+    /// (never a `FAIL e` that hands on one already held): in a `--debug` build,
+    /// publish the block in the current-error slot — where `show error` reads it —
+    /// and `bl _mfb_rt_fail_error` with the error's code and origin `ErrorLoc` in the
+    /// park's input registers. A release build emits nothing, so its code is
+    /// byte-identical.
+    ///
+    /// `code` and `source` are the registers [`Self::emit_load_error_fields`] filled.
+    /// The result registers are free at the call, so this runs before the exit sets
+    /// them. `keeps_slot` says whether the exit leaves the block in the slot (a
+    /// return does, for its catcher to adopt); one that does not (a jump to the
+    /// function's own `TRAP`, whose local owns the block) has the slot cleared again
+    /// once the debugger has had its stop, so the block never has two owners.
+    pub(crate) fn emit_fail_hook(
+        &mut self,
+        error: impl Into<abi::Reg>,
+        code: impl Into<abi::Reg>,
+        source: impl Into<abi::Reg>,
+        keeps_slot: bool,
+    ) {
+        if !self.debug_hooks {
+            return;
+        }
+        self.emit_store_current_error(error);
+        self.emit(abi::move_register(RESULT_VALUE_REGISTER, code));
+        self.emit(abi::move_register(RESULT_ERROR_SOURCE_REGISTER, source));
+        self.emit(abi::branch_link(FAIL_HOOK_SYMBOL));
+        self.push_internal_call_relocation(FAIL_HOOK_SYMBOL);
+        if !keeps_slot {
+            let zero = self.temporary_vreg();
+            self.emit(abi::move_immediate(zero, "Integer", "0"));
+            self.emit_store_current_error(zero);
+        }
+    }
+}
+
+/// bug-1743: synthesize `_mfb_rt_fail_error`, the function a `--debug` build's
+/// `FAIL` calls so the debugger has an address to watch ([`FAIL_HOOK_SYMBOL`]). It
+/// is a bare return: the call site's registers are all it reads, and the debugger
+/// reads them at its entry.
+pub(crate) fn lower_fail_hook_helper() -> CodeFunction {
+    finalize_vreg_helper(
+        "runtime.failError",
+        FAIL_HOOK_SYMBOL,
+        "Nothing",
+        vec![abi::label("entry"), abi::return_()],
+        Vec::new(),
+    )
+}
+
 /// Synthesize `_mfb_rt_drop_owned_string` — the scope-drop of one owned `String`
 /// (plan-118-E phase 3).
 ///

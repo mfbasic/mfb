@@ -737,6 +737,10 @@ pub(crate) struct CodeBuilder<'a> {
     /// resource suffix embeds (`share/<module>`). Empty in a synthesized function,
     /// which lowers no NIR statement and so no self-update.
     pub(crate) module_name: String,
+    /// bug-1743: whether this is a `--debug` build, whose `FAIL` of a fresh `Error`
+    /// calls [`FAIL_HOOK_SYMBOL`] for the debugger's `breakerror`. `false` in every
+    /// other build and in a synthesized function, so release code is untouched.
+    pub(crate) debug_hooks: bool,
 }
 
 impl<'a> CodeBuilder<'a> {
@@ -877,6 +881,7 @@ impl<'a> CodeBuilder<'a> {
             string_shadow_env: std::collections::HashMap::new(),
             string_app_resource_base_env: None,
             module_name: String::new(),
+            debug_hooks: false,
         }
     }
 }

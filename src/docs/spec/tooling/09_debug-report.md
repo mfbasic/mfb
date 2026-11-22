@@ -21,6 +21,12 @@ The report is emitted only for a module with an entry point. A package, or any
 build without `--debug`, gets no report code and no report data.
 [[src/codegen/debug/mod.rs:report_enabled]]
 
+A `--debug` build also carries what `mfb dbg` watches for: a user `FAIL` of a
+freshly built `Error` calls `_mfb_rt_fail_error` (a function that only returns) so
+`breakerror` can stop there (`./mfb spec tooling debugger`, *`breakerror`*); a
+build without `--debug` has neither the call nor the function.
+[[src/codegen/error/emission/park_error_helper.rs:emit_fail_hook]]
+
 ## When it prints
 
 The report is written by `_mfb_debug_shutdown`, called as the **last call** of

@@ -393,6 +393,7 @@ fn lower_module_functions(
                     None,
                     &mut closure_env_layouts,
                     &liveness,
+                    module.debug.enabled,
                 )
             },
         )?);
@@ -461,6 +462,7 @@ fn lower_module_functions(
                 Some(&variant),
                 &mut closure_env_layouts,
                 &liveness,
+                module.debug.enabled,
             )?);
         }
         crate::trace::count("owned variants", demand.len() as u64);
@@ -520,6 +522,7 @@ fn lower_module_functions(
                 Some(&variant),
                 &mut closure_env_layouts,
                 &liveness,
+                module.debug.enabled,
             )?);
         }
         crate::trace::count("destination variants", demand.len() as u64);

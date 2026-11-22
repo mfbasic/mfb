@@ -275,6 +275,7 @@ pub(crate) fn lower_abi_function_helper(
         string_shadow_env: std::collections::HashMap::new(),
         string_app_resource_base_env: None,
         module_name: String::new(),
+        debug_hooks: false,
     };
 
     // Hand the body its incoming ABI argument registers directly as `ValueResult`s
@@ -533,6 +534,7 @@ pub(crate) fn helper_code_builder<'a>(
         string_shadow_env: std::collections::HashMap::new(),
         string_app_resource_base_env: None,
         module_name: String::new(),
+        debug_hooks: false,
     }
 }
 

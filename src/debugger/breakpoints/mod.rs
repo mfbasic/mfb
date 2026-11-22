@@ -518,7 +518,7 @@ impl Breakpoints {
     /// them all.
     fn armed(&self, address: u64) -> bool {
         self.user_at(address)
-            || self.is_park(address)
+            || self.is_error_watch(address)
             || self.finishing.contains(&address)
             || self.report.holds(address)
     }
@@ -530,11 +530,12 @@ impl Breakpoints {
             .any(|breakpoint| breakpoint.address == Some(address))
     }
 
-    /// Whether `address` is the park `breakerror` keeps a breakpoint on.
-    fn is_park(&self, address: u64) -> bool {
+    /// Whether `address` is the park, or the `FAIL` hook, `breakerror` keeps a
+    /// breakpoint on.
+    fn is_error_watch(&self, address: u64) -> bool {
         self.errors
             .as_ref()
-            .is_some_and(|watch| watch.park == address)
+            .is_some_and(|watch| watch.park == address || watch.fail == Some(address))
     }
 
     /// Take away the breakpoints at `target`: every one there, whatever its

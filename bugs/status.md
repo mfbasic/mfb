@@ -630,6 +630,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2400   | LOW      | the package detail's `author`/`url`/`description` and `/search`'s description match come from the most recently published release, not the release the same response names as `latestVersion` (found by bug-2340) |
 | [ ]  | 2401   | LOW      | `PUT /blob/<hash>` answers `200` for a hash whose object exists but whose `package_blobs` row does not, so the upload records nothing and the next publish cannot reference it (found by bug-1825; read from the code, not reproduced) |
 | [ ]  | 2402   | LOW      | only `/publish` is held to the client's 1 MiB cap on `/index`; a release-state change (`available` -> `legal-tombstoned` adds 7 bytes per release) or an ownership transfer can still grow an at-limit index past it (found by bug-1815) |
+| [ ]  | 2431   | LOW      | `src/ir/verify/link.rs` is 1029 non-comment lines, over the 1000-line code budget, with no ceiling entry (`cargo test --test file_size_budget` banner: `NEW code 1029 > 1000`) |
 | [ ]  | 909    | LOW      | a malformed `.mfp` that only fails the lossy metadata readers is reported as an unrelated type/symbol/manifest error, never as an invalid package |
 | [ ]  | 916    | LOW      | `mfb pkg verify` reports a working `file:<dir>` source dependency as `Invalid Package`, and exits 0 when a dependency is `Invalid Package` or `Needs Update` |
 | [ ]  | 925    | LOW      | `mfb pkg install` with no registry dependencies but a leftover `mfb.lock` fails instead of "nothing to install" |
@@ -669,7 +670,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1743   | MED      | `mfb dbg` `be any` / `be <code>` never stops on a user `FAIL error(code, msg)`, trapped or not: FAIL never calls `_mfb_rt_park_error` (reported 4+ times in `debugger-report.md`, never filed) |
 | [ ]  | 942    | LOW      | debug report `perf` durations come from macOS `CLOCK_MONOTONIC`, which has microsecond resolution, so `mfb_alloc`/`mfb_free` read as 0 ns |
 | [ ]  | 1614   | LOW      | the `--debug` perf section of a program with workers loses 1.0–1.8M of 25.2M `mfb_alloc`/`mfb_free` events and pairs one thread's span start with another's end: the global perf tables have no lock |
 | [ ]  | 1927   | LOW      | `be any` stops twice for one `ErrStackOverflow` (first at `src/main.mfb:0:0`, then inside `_mfb_rt_restamp_parked_error`) and stops a `LINK` failure inside `_mfb_rt_locate_error` instead of the user function |

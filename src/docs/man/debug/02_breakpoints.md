@@ -201,7 +201,7 @@ for, as `list breakpoint` does after its list. It needs a `--debug` build.
 What `breakerror` does not catch, or does differently:
 
 - **An error raised again.** `FAIL e`, which raises an `Error` you already
-  hold, and the re-raise when a function's cleanup passes an error on, do not
+  hold (`FAIL error(4242, "too big")` builds a new one, and does stop), and the re-raise when a function's cleanup passes an error on, do not
   stop: they hand on an error that already exists rather than raising a new one.
   Watch for it where it was first raised.
 - **An error when memory has run out.** When there is no memory left to record
