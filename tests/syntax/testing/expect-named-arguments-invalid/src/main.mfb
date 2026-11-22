@@ -1,0 +1,24 @@
+FUNC main AS Integer
+  RETURN 0
+END FUNC
+
+FUNC boom(n AS Integer) AS Integer
+  FAIL error(1234, "boom")
+END FUNC
+
+TESTING
+  TGROUP "names"
+    TCASE "unknown names"
+      expectInteger(zzz := 1, qqq := 1)
+    END TCASE
+    TCASE "duplicate name"
+      expectInteger(actual := 1, actual := 2)
+    END TCASE
+    TCASE "unknown trap name"
+      expectTrap(boom(1), codee := 1234)
+    END TCASE
+    TCASE "omitted before a later name"
+      expectTrap(code := 1234)
+    END TCASE
+  END TGROUP
+END TESTING

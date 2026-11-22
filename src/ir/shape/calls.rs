@@ -62,7 +62,32 @@ impl<'a> Walker<'a> {
         locals: &HashMap<String, ParameterType>,
     ) {
         if crate::codegen::builtins_testing::is_testing_call(callee) {
-            self.check_expect_call(callee, arguments, line, locals);
+            // The assertions bind their named arguments through the binder every
+            // other builtin call uses (bug-1685). A name error ends the check: the
+            // call's operands are unreliable, and the arity/type rules would only
+            // cascade from it.
+            let has_named = arguments
+                .iter()
+                .any(|argument| matches!(argument, HirCallArg::Named { .. }));
+            let aliases = has_named
+                .then(|| {
+                    builtins::call_param_names(&crate::codegen::builtins_testing::registry_name(
+                        callee,
+                    ))
+                })
+                .flatten();
+            let operands = match aliases {
+                Some(aliases) => {
+                    let (bound, diagnosed) =
+                        self.bind_named_builtin_arguments(callee, &aliases, arguments, line);
+                    if diagnosed {
+                        return;
+                    }
+                    bound
+                }
+                None => source_order(arguments),
+            };
+            self.check_expect_call(callee, &operands, line, locals);
             return;
         }
         let has_named = arguments
@@ -250,68 +275,8 @@ impl<'a> Walker<'a> {
                     self.check_builtin_call(callee, &canonical, &normalized, line, locals);
                     return;
                 }
-                let mut ordered: Vec<Option<&HirExpression>> = vec![None; aliases.len()];
-                let mut extras: Vec<&HirExpression> = Vec::new();
-                let mut next_positional = 0usize;
-                let mut saw_unknown_named = false;
-                for argument in arguments {
-                    match argument {
-                        HirCallArg::Positional(value) => {
-                            while next_positional < ordered.len()
-                                && ordered[next_positional].is_some()
-                            {
-                                next_positional += 1;
-                            }
-                            if next_positional < ordered.len() {
-                                ordered[next_positional] = Some(value);
-                                next_positional += 1;
-                            } else {
-                                extras.push(value);
-                            }
-                        }
-                        HirCallArg::Named { name, value, line } => {
-                            let Some(index) = aliases
-                                .iter()
-                                .position(|aliases| aliases.iter().any(|alias| alias == name))
-                            else {
-                                self.report_unknown_name(callee, name, *line);
-                                saw_unknown_named = true;
-                                continue;
-                            };
-                            if ordered[index].is_some() {
-                                // Reported under the parameter's canonical
-                                // (first) alias, whichever alias the call wrote.
-                                self.report_duplicate_name(callee, aliases[index][0], *line);
-                                continue;
-                            }
-                            ordered[index] = Some(value);
-                        }
-                    }
-                }
-                // The checker's normalized list: the bound slots in parameter
-                // order, then the extras; an unknown or duplicate name binds
-                // nowhere and drops out of it.
-                let normalized: Vec<&HirExpression> =
-                    ordered.iter().flatten().copied().chain(extras).collect();
-                // An unknown name has already disarmed the omission check: the
-                // gap it left is its own diagnostic's.
-                if !saw_unknown_named {
-                    for (index, names) in aliases.iter().enumerate() {
-                        if ordered[index].is_none()
-                            && ordered[index + 1..].iter().any(|filled| filled.is_some())
-                        {
-                            self.emit(
-                                "TYPE_CALL_ARITY_MISMATCH",
-                                format!(
-                                    "Call to `{callee}` omits parameter `{}` before a later supplied argument.",
-                                    names[0]
-                                ),
-                                line,
-                            );
-                            break;
-                        }
-                    }
-                }
+                let (normalized, _) =
+                    self.bind_named_builtin_arguments(callee, &aliases, arguments, line);
                 if canonical == "thread.start"
                     && !self.thread_start_entry_valid(normalized.first().copied())
                 {
@@ -886,6 +851,88 @@ impl<'a> Walker<'a> {
                 );
             }
         }
+    }
+
+    /// Bind a call's named arguments to a builtin's parameter slots through its alias
+    /// table: positionals fill the first free slots, a name takes the slot whose alias
+    /// it is, and the result is the bound slots in parameter order followed by the
+    /// extras. An unknown name (`TYPE_UNKNOWN_ARGUMENT_NAME`), a repeated one
+    /// (`TYPE_DUPLICATE_ARGUMENT_NAME`) or a parameter left out before a later one
+    /// (`TYPE_CALL_ARITY_MISMATCH`) is reported here; the flag says whether any was.
+    /// Both the ordinary builtin calls and the assertion builtins bind through it
+    /// (bug-1685).
+    fn bind_named_builtin_arguments<'args>(
+        &mut self,
+        callee: &str,
+        aliases: &[Vec<&'static str>],
+        arguments: &'args [HirCallArg],
+        line: usize,
+    ) -> (Vec<&'args HirExpression>, bool) {
+        let mut ordered: Vec<Option<&HirExpression>> = vec![None; aliases.len()];
+        let mut extras: Vec<&HirExpression> = Vec::new();
+        let mut next_positional = 0usize;
+        let mut diagnosed = false;
+        let mut saw_unknown_named = false;
+        for argument in arguments {
+            match argument {
+                HirCallArg::Positional(value) => {
+                    while next_positional < ordered.len() && ordered[next_positional].is_some() {
+                        next_positional += 1;
+                    }
+                    if next_positional < ordered.len() {
+                        ordered[next_positional] = Some(value);
+                        next_positional += 1;
+                    } else {
+                        extras.push(value);
+                    }
+                }
+                HirCallArg::Named { name, value, line } => {
+                    let Some(index) = aliases
+                        .iter()
+                        .position(|aliases| aliases.iter().any(|alias| alias == name))
+                    else {
+                        self.report_unknown_name(callee, name, *line);
+                        saw_unknown_named = true;
+                        diagnosed = true;
+                        continue;
+                    };
+                    if ordered[index].is_some() {
+                        // Reported under the parameter's canonical
+                        // (first) alias, whichever alias the call wrote.
+                        self.report_duplicate_name(callee, aliases[index][0], *line);
+                        diagnosed = true;
+                        continue;
+                    }
+                    ordered[index] = Some(value);
+                }
+            }
+        }
+        // The checker's normalized list: the bound slots in parameter
+        // order, then the extras; an unknown or duplicate name binds
+        // nowhere and drops out of it.
+        let normalized: Vec<&HirExpression> =
+            ordered.iter().flatten().copied().chain(extras).collect();
+        // An unknown name has already disarmed the omission check: the
+        // gap it left is its own diagnostic's.
+        if !saw_unknown_named {
+            for (index, names) in aliases.iter().enumerate() {
+                if ordered[index].is_none()
+                    && ordered[index + 1..].iter().any(|filled| filled.is_some())
+                {
+                    self.emit(
+                        "TYPE_CALL_ARITY_MISMATCH",
+                        format!(
+                            "Call to `{callee}` omits parameter `{}` before a later supplied argument.",
+                            names[0]
+                        ),
+                        line,
+                    );
+                    diagnosed = true;
+                    break;
+                }
+            }
+        }
+        (normalized, diagnosed)
     }
 
     fn report_unknown_name(&mut self, callee: &str, name: &str, line: usize) {

@@ -357,19 +357,25 @@ fn lower_statement_inner(
                 if crate::codegen::builtins_testing::is_testing_call(callee) {
                     let uid = context.next_temp_id;
                     context.next_temp_id += 1;
+                    // Named arguments bind through the binder every builtin call
+                    // uses (bug-1685), so `actual` and `expected` reach the
+                    // expansion in parameter order whatever order the call wrote.
+                    let normalized = normalize_builtin_call_arguments(
+                        &crate::codegen::builtins_testing::registry_name(callee),
+                        arguments,
+                    );
+                    let bound: Vec<HirCallArg> = normalized
+                        .iter()
+                        .map(|value| HirCallArg::Positional((*value).clone()))
+                        .collect();
                     // bug-879: each operand's type picks how a failed
                     // equality renders it.
-                    let operands: Vec<Option<ParameterType>> = arguments
+                    let operands: Vec<Option<ParameterType>> = normalized
                         .iter()
-                        .map(|argument| match argument {
-                            HirCallArg::Positional(value) | HirCallArg::Named { value, .. } => {
-                                expression_type(value, locals, context)
-                            }
-                        })
+                        .map(|value| expression_type(value, locals, context))
                         .collect();
-                    let expanded = crate::testing::expand_expect(
-                        callee, arguments, uid, *call_line, &operands,
-                    );
+                    let expanded =
+                        crate::testing::expand_expect(callee, &bound, uid, *call_line, &operands);
                     return lower_statement_block(&expanded, locals, context, trap_name);
                 }
             }

@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (named arguments bind positionally; an invalid call is accepted)
 
-Status: Open
-Regression Test: (proposed) `tests/rt-behavior/testing/expect-named-arguments-rt` (the swapped-name case must report `expected want, got got`) plus `tests/syntax/testing/expect-named-arguments-invalid` (the unknown and duplicate names must be `TYPE_UNKNOWN_ARGUMENT_NAME` / `TYPE_DUPLICATE_ARGUMENT_NAME`, located at the call)
+Status: Fixed (bug-staging-61, agent B)
+Regression Test: `tests/rt-behavior/testing/expect-named-arguments-rt` (`.testrun`: `expected want, got got`; named `expectTrap(code := 1234, expression := boom(1))` passes) and `tests/syntax/testing/expect-named-arguments-invalid` (`.testrun`: `TYPE_UNKNOWN_ARGUMENT_NAME` x3, `TYPE_DUPLICATE_ARGUMENT_NAME`, and the omitted-parameter `TYPE_CALL_ARITY_MISMATCH`, each once, no assertion cascade)
 Found by: bug hunt 2026-11-11 (g5)
 
 `mfb man testing expectEqual` (and every sibling page) declares named parameters —
@@ -148,3 +148,14 @@ same rules the ordinary builtin path uses. Then pass the normalized list to both
 - Regression tests named above.
 - `mfb test` on the repro prints `expected want, got got`.
 - Doc sync: none expected. The man pages already describe named parameters.
+
+## Fix (bug-staging-61)
+
+One binder, not a second one. `check_call_shape` (`src/ir/shape/calls.rs`) now binds an assertion's
+named arguments through `bind_named_builtin_arguments`, the method extracted from the ordinary builtin
+arm (`CalleeParams::Builtin`), fed the registry's parameter names for `testing.<name>`
+(`builtins_testing::registry_name`); a call with a name error stops there (no arity/type cascade) and
+`check_expect_call` receives the operands in parameter order. Lowering binds through
+`normalize_builtin_call_arguments` (the binder every builtin call uses) and hands `expand_expect` the
+bound arguments, and the operand-type vector in the same order. Spec `language test-framework`
+(Assertion builtins) updated. No existing golden moved (positional calls are unchanged).

@@ -1,0 +1,106 @@
+{
+  "project": "expect_named_arguments_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 5,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "boom",
+      "line": 8,
+      "params": [
+      { "name": "n", "type": "Integer", "default": null, "line": 8 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "fail", "error": { "kind": "call", "callee": "error", "arguments": [{ "kind": "number", "value": "1234" }, { "kind": "string", "value": "boom" }] }, "line": 9 }
+      ]
+    },
+    {
+      "kind": "testing",
+      "line": 12,
+      "groups": [
+      {
+        "description": "named",
+        "line": 13,
+        "members": [
+        {
+          "description": "swapped by name",
+          "line": 14,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectString", "arguments": [{ "kind": "named", "name": "expected", "value": { "kind": "string", "value": "want" } }, { "kind": "named", "name": "actual", "value": { "kind": "string", "value": "got" } }] }, "line": 15 }
+          ]
+        },
+        {
+          "description": "in order by name",
+          "line": 17,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "named", "name": "actual", "value": { "kind": "number", "value": "4" } }, { "kind": "named", "name": "expected", "value": { "kind": "number", "value": "5" } }] }, "line": 18 }
+          ]
+        },
+        {
+          "description": "positional then named",
+          "line": 20,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectEqual", "arguments": [{ "kind": "number", "value": "7" }, { "kind": "named", "name": "expected", "value": { "kind": "number", "value": "8" } }] }, "line": 21 }
+          ]
+        },
+        {
+          "description": "inequality swapped by name",
+          "line": 23,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectNInteger", "arguments": [{ "kind": "named", "name": "expected", "value": { "kind": "number", "value": "3" } }, { "kind": "named", "name": "actual", "value": { "kind": "number", "value": "3" } }] }, "line": 24 }
+          ]
+        },
+        {
+          "description": "trap by name, swapped",
+          "line": 26,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectTrap", "arguments": [{ "kind": "named", "name": "code", "value": { "kind": "number", "value": "1234" } }, { "kind": "named", "name": "expression", "value": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "1" }] } }] }, "line": 27 }
+          ]
+        },
+        {
+          "description": "trap by name, in order",
+          "line": 29,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectTrap", "arguments": [{ "kind": "named", "name": "expression", "value": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "1" }] } }, { "kind": "named", "name": "code", "value": { "kind": "number", "value": "1234" } }] }, "line": 30 }
+          ]
+        },
+        {
+          "description": "trap code mismatch by name",
+          "line": 32,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectTrap", "arguments": [{ "kind": "named", "name": "code", "value": { "kind": "number", "value": "99" } }, { "kind": "named", "name": "expression", "value": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "1" }] } }] }, "line": 33 }
+          ]
+        },
+        {
+          "description": "no trap by name",
+          "line": 35,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectNTrap", "arguments": [{ "kind": "named", "name": "expression", "value": { "kind": "call", "callee": "boom", "arguments": [{ "kind": "number", "value": "1" }] } }] }, "line": 36 }
+          ]
+        }
+        ]
+      }
+      ]
+    }
+    ]
+  }
+  ]
+}

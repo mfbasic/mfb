@@ -826,11 +826,12 @@ impl<'a> Walker<'a> {
     /// comparisons + FAIL, or a trap-guarded evaluation (`testing::expand_expect`,
     /// `lower_statement`), so the IR never sees the assertion — only the HIR
     /// call names it. The rules and their order are the source checker's
-    /// `check_expect_call`.
+    /// `check_expect_call`. `values` are the call's operands in parameter order
+    /// (named arguments already bound).
     pub(super) fn check_expect_call(
         &mut self,
         callee: &str,
-        arguments: &[HirCallArg],
+        values: &[&HirExpression],
         line: usize,
         locals: &HashMap<String, ParameterType>,
     ) {
@@ -839,7 +840,7 @@ impl<'a> Walker<'a> {
             EXPECT_NTRAP, EXPECT_TRAP,
         };
         if let Some((min, max)) = expect_arity(callee) {
-            if arguments.len() < min || arguments.len() > max {
+            if values.len() < min || values.len() > max {
                 self.emit(
                     "TESTING_EXPECT_ARITY",
                     format!(
@@ -849,13 +850,12 @@ impl<'a> Walker<'a> {
                         } else {
                             format!("{min}\u{2013}{max}")
                         },
-                        arguments.len()
+                        values.len()
                     ),
                     line,
                 );
             }
         }
-        let values = source_order(arguments);
         // The checker's verdict on an operand: its inferred type, or `Unknown`
         // where the checker could not type it (see `checker_types_unknown`).
         let operand = |walker: &Self, index: usize| {

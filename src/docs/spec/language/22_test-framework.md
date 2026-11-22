@@ -59,6 +59,15 @@ failed assertion aborts its case, and sibling cases and groups continue.
 | `expectTrap(expr, code)` | evaluating `expr` traps **and** its `error.code = code` |
 | `expectNTrap(expr)` | evaluating `expr` does **not** trap |
 
+- The parameters are named — `actual`/`expected` for the equality and inequality
+  forms, `expression`/`code` for `expectTrap` (`expression` for `expectNTrap`) — and
+  arguments bind by name exactly as for every other builtin call (§6 named arguments,
+  the same binder): `expectString(expected := "want", actual := "got")` reports
+  `expected want, got got`. A name no parameter has is `TYPE_UNKNOWN_ARGUMENT_NAME`, a
+  repeated one `TYPE_DUPLICATE_ARGUMENT_NAME`, and a parameter left out before a later
+  named one `TYPE_CALL_ARITY_MISMATCH`; a call with such an error gets no further
+  assertion diagnostics. [[src/ir/shape/calls.rs:bind_named_builtin_arguments]]
+  [[src/ir/lower/call_args.rs:normalize_builtin_call_arguments]]
 - `expectEqual`/`expectNEqual` reuse the language `=`/`<>` operators — the operands
   must be comparable with `=` (`TESTING_EXPECT_INCOMPARABLE`) and printable for the
   failure message: a scalar, `String`, `Byte`, or `List OF Byte` (`TESTING_EXPECT_NOT_PRINTABLE`).
