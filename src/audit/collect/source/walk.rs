@@ -286,6 +286,13 @@ impl Visitor for EnumLets<'_> {
         }
         visit::walk_statement(self, statement);
     }
+
+    /// A lambda's parameter is a binding too, and (needing the same oracle as a
+    /// loop variable) never read as an enum.
+    fn visit_param(&mut self, param: &Param) {
+        self.shadowed.insert(param.name.clone());
+        visit::walk_param(self, param);
+    }
 }
 
 pub(super) fn collect_enum_lets(

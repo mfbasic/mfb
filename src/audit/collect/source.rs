@@ -45,7 +45,7 @@ pub(super) fn collect_source(
             // bug-679: this function's enum tables, so the per-call-site rows agree
             // with the per-declaration verdict above. A `toInteger(<enum>)` row listed
             // under a function the fixpoint just called total would contradict it.
-            let enum_locals = enum_valued_bindings(function, &enums);
+            let bindings = function_bindings(function, &enums);
 
             let mut calls = Vec::new();
             {
@@ -94,13 +94,7 @@ pub(super) fn collect_source(
                         });
                     }
                     if listed
-                        && is_fallible_call(
-                            callee,
-                            &fallible.callees,
-                            arguments,
-                            &enums,
-                            &enum_locals,
-                        )
+                        && is_fallible_call(callee, &fallible.callees, arguments, &enums, &bindings)
                     {
                         calls.push(CallSite {
                             callee: callee.to_string(),
@@ -218,6 +212,10 @@ struct Fallibility {
 struct Callees {
     /// Names with at least one fallible overload; the call-site test.
     fallible: HashSet<String>,
+    /// Every callee whose declaration the project holds: its functions, by name,
+    /// and every `LINK` function, as `<alias>.<name>`. A call to a name outside
+    /// this set (and not a built-in) has no body to inspect (bug-1742).
+    declared: HashSet<String>,
     /// Each overload's parameter names in order, by function name: the call-site
     /// test for which parameters a call leaves to their defaults.
     signatures: HashMap<String, Vec<Vec<String>>>,
@@ -286,16 +284,28 @@ fn declared_enums(ast: &ast::AstProject) -> HashSet<String> {
     enums
 }
 
-/// The bindings in one function that provably hold an enum value (bug-679): its
-/// enum-typed parameters, plus every `LET`/`MUT` with an explicit enum annotation.
-///
-/// Fails closed on shadowing. A name bound ANYWHERE in the function to something
-/// that is not an annotated enum is removed from the set, because this walk has no
-/// block scoping and would otherwise let a `LET n AS String` in one branch be read
-/// as the enum parameter of the same name in another — turning a real
-/// `toInteger(<String>)` into an unreported failure. Losing the verdict for a shadowed
-/// name only costs an over-report, which is the side this census already takes.
-fn enum_valued_bindings(function: &Function, enums: &HashSet<String>) -> HashSet<String> {
+/// The names bound in one function, and which of them provably hold an enum value.
+#[derive(Default)]
+struct Bindings {
+    /// Every name the function binds (parameters, `LET`/`MUT`, loop variables,
+    /// lambda parameters), whatever it holds. A call named by one of these is a
+    /// call through a function value, not to the project function of that name
+    /// (bug-1742).
+    names: HashSet<String>,
+    /// The bindings that provably hold an enum value (bug-679): enum-typed
+    /// parameters, plus every `LET`/`MUT` with an explicit enum annotation.
+    ///
+    /// Fails closed on shadowing. A name bound ANYWHERE in the function to
+    /// something that is not an annotated enum is removed from the set, because
+    /// this walk has no block scoping and would otherwise let a `LET n AS String`
+    /// in one branch be read as the enum parameter of the same name in another —
+    /// turning a real `toInteger(<String>)` into an unreported failure. Losing the
+    /// verdict for a shadowed name only costs an over-report, which is the side this
+    /// census already takes.
+    enums: HashSet<String>,
+}
+
+fn function_bindings(function: &Function, enums: &HashSet<String>) -> Bindings {
     let mut held = HashSet::new();
     let mut shadowed = HashSet::new();
     for param in &function.params {
@@ -312,8 +322,9 @@ fn enum_valued_bindings(function: &Function, enums: &HashSet<String>) -> HashSet
     if let Some(trap) = &function.trap {
         collect_enum_lets(&trap.body, enums, &mut held, &mut shadowed);
     }
+    let names = held.union(&shadowed).cloned().collect();
     held.retain(|name| !shadowed.contains(name));
-    held
+    Bindings { names, enums: held }
 }
 
 /// Whether `expression` provably evaluates to an enum value (bug-679).
@@ -327,10 +338,10 @@ fn enum_valued_bindings(function: &Function, enums: &HashSet<String>) -> HashSet
 fn expression_is_enum_valued(
     expression: &Expression,
     enums: &HashSet<String>,
-    enum_locals: &HashSet<String>,
+    bindings: &Bindings,
 ) -> bool {
     match expression {
-        Expression::Identifier(name) => enum_locals.contains(name),
+        Expression::Identifier(name) => bindings.enums.contains(name),
         Expression::MemberAccess { target, .. } => match target.as_ref() {
             Expression::Identifier(type_name) => enums.contains(type_name),
             _ => false,
@@ -360,7 +371,9 @@ fn fallible_functions(ast: &ast::AstProject) -> Fallibility {
         fallible: link_fallible_calls(ast),
         ..Callees::default()
     };
+    callees.declared = link_functions(ast);
     for (_, function) in &functions {
+        callees.declared.insert(function.name.clone());
         callees
             .signatures
             .entry(function.name.clone())
@@ -370,21 +383,16 @@ fn fallible_functions(ast: &ast::AstProject) -> Fallibility {
     // bug-679: the enum tables. Computed once per declaration rather than per
     // fixpoint pass — the declarations do not change as the verdicts converge.
     let enums = declared_enums(ast);
-    let enum_locals: Vec<HashSet<String>> = functions
+    let bindings: Vec<Bindings> = functions
         .iter()
-        .map(|(_, function)| enum_valued_bindings(function, &enums))
+        .map(|(_, function)| function_bindings(function, &enums))
         .collect();
-    let no_locals = HashSet::new();
+    let no_locals = Bindings::default();
     loop {
         let mut changed = false;
         for (index, (_, function)) in functions.iter().enumerate() {
             if !callees.fallible.contains(&function.name)
-                && block_escapes(
-                    relevant_block(function),
-                    &callees,
-                    &enums,
-                    &enum_locals[index],
-                )
+                && block_escapes(relevant_block(function), &callees, &enums, &bindings[index])
             {
                 callees.fallible.insert(function.name.clone());
                 changed = true;
@@ -422,7 +430,7 @@ fn fallible_functions(ast: &ast::AstProject) -> Fallibility {
                 relevant_block(function),
                 &callees,
                 &enums,
-                &enum_locals[*index],
+                &bindings[*index],
             )
         })
         .map(|(_, (path, function))| ((*path).to_string(), function.line))
@@ -438,14 +446,14 @@ fn fallible_functions(ast: &ast::AstProject) -> Fallibility {
 /// or a call to a fallible builtin or fallible user function. `callees` carries the
 /// name-union set, so a call resolves conservatively across overloads.
 ///
-/// `enums` names the project's declared `ENUM`s, and `enum_locals` the bindings
-/// in *this* function that provably hold one, so `toInteger(<enum>)` — the one
+/// `enums` names the project's declared `ENUM`s, and `bindings` the names bound
+/// in *this* function, those that provably hold an enum among them, so `toInteger(<enum>)` — the one
 /// conversion overload that cannot fail (bug-679) — is not counted.
 fn block_escapes(
     body: &[Statement],
     callees: &Callees,
     enums: &HashSet<String>,
-    enum_locals: &HashSet<String>,
+    bindings: &Bindings,
 ) -> bool {
     let mut escapes = false;
     // A call whose error an inline `TRAP … RECOVER` fully handles does not escape
@@ -453,7 +461,7 @@ fn block_escapes(
     // Previously every fallible call counted regardless, so a fully-recovered
     // call marked its function — and transitively every caller — fallible.
     let mut check = |callee: &str, _line: usize, in_trap: bool, arguments: &[CallArg]| {
-        if !in_trap && is_fallible_call(callee, callees, arguments, enums, enum_locals) {
+        if !in_trap && is_fallible_call(callee, callees, arguments, enums, bindings) {
             escapes = true;
         }
     };
@@ -608,13 +616,34 @@ fn link_fallible_calls(ast: &ast::AstProject) -> HashSet<String> {
     names
 }
 
+/// `<alias>.<func>` for every `LINK` function: a call to one is a call to a
+/// function the project declares (gated or not).
+fn link_functions(ast: &ast::AstProject) -> HashSet<String> {
+    let mut names = HashSet::new();
+    for file in &ast.files {
+        for item in &file.items {
+            if let Item::Link(link) = item {
+                for function in &link.functions {
+                    names.insert(format!("{}.{}", link.alias, function.name));
+                }
+            }
+        }
+    }
+    names
+}
+
 fn is_fallible_call(
     callee: &str,
     callees: &Callees,
     arguments: &[CallArg],
     enums: &HashSet<String>,
-    enum_locals: &HashSet<String>,
+    bindings: &Bindings,
 ) -> bool {
+    // bug-1742: a call named by a binding of this function is a call through a
+    // function value, whatever a built-in or project function of that name is.
+    if bindings.names.contains(callee) {
+        return true;
+    }
     // bug-679: `toInteger(<enum>)` is the ordinal the enum value already holds — a
     // register move that declares no error (plan-140-B) — so it is total, exactly
     // as `toString(<enum>)` is. It is the ONE `toInteger` overload that cannot fail;
@@ -625,7 +654,7 @@ fn is_fallible_call(
     // doc on why the two are deliberately separate).
     if callee == crate::codegen::builtins::general::TO_INTEGER && arguments.len() == 1 {
         let (CallArg::Positional(value) | CallArg::Named { value, .. }) = &arguments[0];
-        if expression_is_enum_valued(value, enums, enum_locals) {
+        if expression_is_enum_valued(value, enums, bindings) {
             return false;
         }
     }
@@ -639,7 +668,14 @@ fn is_fallible_call(
     if let Some(declares) = builtin_declares_error(callee) {
         return declares;
     }
-    callees.fallible.contains(callee) || callees.omits_failing_default(callee, arguments)
+    // bug-1742: a callee that is neither a built-in nor a function whose
+    // declaration the project holds is a function the audit has no body for: a
+    // function value, or an imported package's function (the audit does not
+    // reconstruct imported bodies and the interface carries no error information).
+    // It can raise, and the analysis never under-reports, so it is fallible.
+    callees.fallible.contains(callee)
+        || callees.omits_failing_default(callee, arguments)
+        || !callees.declared.contains(callee)
 }
 
 /// Whether `callee` is a built-in the inline-`TRAP` fallibility census

@@ -301,3 +301,90 @@ fn a_call_in_a_function_trap_body_is_labelled_return() {
         ]
     );
 }
+
+/// bug-1742: a call through a function value (a `FUNC` parameter) names no
+/// built-in and no function of the project, so it can run anything, including a
+/// function that raises: it is a fallible call, and so is every caller up the
+/// chain. A direct call to a total function stays total.
+#[test]
+fn a_call_through_a_function_value_is_fallible() {
+    let source = concat!(
+        "FUNC callsParam(f AS FUNC(String) AS Integer) AS Integer\n",
+        "  RETURN f(\"x\")\n",
+        "END FUNC\n",
+        "FUNC parse(s AS String) AS Integer\n",
+        "  RETURN toInteger(s)\n",
+        "END FUNC\n",
+        "FUNC caller() AS Integer\n",
+        "  RETURN callsParam(parse)\n",
+        "END FUNC\n",
+        "FUNC total(n AS Integer) AS Integer\n",
+        "  RETURN n\n",
+        "END FUNC\n",
+        "FUNC callsTotal() AS Integer\n",
+        "  RETURN total(1)\n",
+        "END FUNC\n",
+    );
+    let (flow, ..) = collect_source(&project(source));
+    assert!(flow_of(&flow, "callsParam").fallible);
+    assert_eq!(
+        call_rows(&flow, "callsParam"),
+        vec![("f".to_string(), 2, "return".to_string())]
+    );
+    assert!(flow_of(&flow, "caller").fallible);
+    assert_eq!(
+        call_rows(&flow, "caller"),
+        vec![("callsParam".to_string(), 8, "return".to_string())]
+    );
+    assert!(!flow_of(&flow, "callsTotal").fallible);
+}
+
+/// bug-1742: a binding is a function value whatever it is called: a parameter or
+/// local named like a total function of the project does not make a call through
+/// it that function.
+#[test]
+fn a_binding_named_like_a_total_function_is_still_a_function_value() {
+    let source = concat!(
+        "FUNC total(n AS Integer) AS Integer\n",
+        "  RETURN n\n",
+        "END FUNC\n",
+        "FUNC viaParam(total AS FUNC(Integer) AS Integer) AS Integer\n",
+        "  RETURN total(1)\n",
+        "END FUNC\n",
+        "FUNC viaLocal() AS Integer\n",
+        "  LET total = LAMBDA(n AS Integer) -> n\n",
+        "  RETURN total(1)\n",
+        "END FUNC\n",
+        "FUNC viaLambdaParam() AS Integer\n",
+        "  LET apply = LAMBDA(total AS FUNC(Integer) AS Integer) -> total(1)\n",
+        "  RETURN 0\n",
+        "END FUNC\n",
+        "FUNC direct() AS Integer\n",
+        "  RETURN total(1)\n",
+        "END FUNC\n",
+    );
+    let (flow, ..) = collect_source(&project(source));
+    assert!(flow_of(&flow, "viaParam").fallible);
+    assert!(flow_of(&flow, "viaLocal").fallible);
+    assert!(flow_of(&flow, "viaLambdaParam").fallible);
+    assert!(!flow_of(&flow, "direct").fallible);
+}
+
+/// bug-1742: a call to an imported package's function has no body for the audit
+/// to inspect (it does not reconstruct imported bodies), and the interface
+/// carries no error information, so the call is fallible rather than total.
+#[test]
+fn a_call_to_an_imported_package_function_is_fallible() {
+    let source = concat!(
+        "IMPORT ap\n",
+        "FUNC main() AS Integer\n",
+        "  RETURN ap::hello(\"x\")\n",
+        "END FUNC\n",
+    );
+    let (flow, ..) = collect_source(&project(source));
+    assert!(flow_of(&flow, "main").fallible);
+    assert_eq!(
+        call_rows(&flow, "main"),
+        vec![("ap.hello".to_string(), 3, "return".to_string())]
+    );
+}

@@ -332,14 +332,26 @@ fallible, the call's `capability` field).
 
 ### Fallible-call table
 
-A call is fallible if its callee is a built-in that declares an error, or if it
-names a user function already in the fallible set:[[src/audit/collect/source.rs:is_fallible_call]]
+A call is fallible if its callee is a built-in that declares an error, if it names
+a user function already in the fallible set, or if it names nothing the audit has a
+body for:[[src/audit/collect/source.rs:is_fallible_call]]
 
 ```text
-toInteger(<enum>):  total (checked first)
+a name bound in the calling function:  fallible (a call through a function value; checked first)
+toInteger(<enum>):  total
 any built-in:   fallible iff some overload declares an error
-otherwise:      callee ∈ fallible-user-function set
+a function or LINK function the project declares:  callee ∈ fallible-user-function set
+  (or it omits a parameter whose default can fail)
+otherwise:      fallible
 ```
+
+The last row is the "never under-reports" rule applied to a callee with no body to
+inspect: a call through a function value (a `FUNC` parameter, a local bound to a
+lambda, a lambda's own parameter, a record field) can run any function of that type,
+and a call to an imported package's function has no body in the audit (it does not
+reconstruct imported bodies, and the package interface carries no error
+information). A binding of the calling function that is named like a project
+function or built-in is still a function value: the binding wins.[[src/audit/collect/source.rs:Callees]] [[src/audit/collect/source.rs:Bindings]]
 
 The declared-error rule is the one the inline-`TRAP` census applies (`./mfb spec
 language error-model`, rule 11), read off the same registry descriptors, so for
