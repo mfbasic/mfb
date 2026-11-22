@@ -179,6 +179,10 @@ pub(crate) fn static_nir_value_type(
         | NirValue::LocalRef { type_, .. }
         | NirValue::Global { type_, .. }
         | NirValue::FunctionRef { type_, .. }
+        // bug-1768: a capturing lambda is a `Closure` whose `type_` is the same
+        // `FUNC(...) AS R` its non-capturing twin's `FunctionRef` carries, so a HOF
+        // fed one types exactly as it does fed the other.
+        | NirValue::Closure { type_, .. }
         | NirValue::Capture { type_, .. }
         | NirValue::Constructor { type_, .. }
         | NirValue::UnionExtract { type_, .. }
@@ -266,7 +270,7 @@ pub(crate) fn static_nir_value_type(
                 _ => None,
             }
         }
-        NirValue::UnionWrap { .. } | NirValue::Closure { .. } => None,
+        NirValue::UnionWrap { .. } => None,
     }
 }
 

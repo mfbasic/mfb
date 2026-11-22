@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; unlocated internal codegen error; `-O0` and `-O1` disagree)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/collections/sum-over-capturing-lambda-hof-rt — the repro below plus the `filter` twin, built at `-O0`..`-O3`, printing `2.50`
+Status: Fixed (bug-staging-62, agent A)
+Regression Test: `tests/runtime/rt_capturing_lambda_hof_census.rs` (`cargo test --release --test rt_capturing_lambda_hof_census`: nine rows, one per consumer in the contrast table: `sum` over a capturing `transform` and `filter`, Fixed + Float, Money * Float, Fixed > Float, unary minus, `MOD`, `^`, `DIV`; each builds at `-O0`..`-O3` and must print what the same expression prints with the HOF result first bound to an annotated local) and the unit test `a_hof_over_a_capturing_lambda_types_like_one_over_a_plain_lambda` (`src/codegen/engine/tests/type_oracle.rs`)
 Found by: bug hunt 2026-11-11 (f6)
 
 The Float-error-message pre-pass decides whether a module needs the
@@ -201,3 +201,26 @@ Commit: —
 
 Risk is confined to the module-analysis static typer; the fix is one arm. The audit of its
 other consumers is where the remaining value is.
+
+## Fix (bug-staging-62)
+
+One arm, as designed: `static_nir_value_type` (`src/codegen/engine/types/type_utils.rs`) now answers a
+`NirValue::Closure` with the `type_` it carries, exactly as it does for the `FunctionRef` a non-capturing lambda
+lowers to (`lower_expression` builds both from the same `ParameterType::Func(params, returns, false)`). Its two sibling
+oracles already did this (`static_type_name_with_types` in `static_names.rs`, `static_eval.rs`), so this was the
+one walk out of step. No per-builtin case: `sum`, the Fixed/Money promotions, `-`, `MOD`, `^` and `DIV` are all
+recognised through the same call/Binary typing once the HOF's argument list types. RED: all nine rows failed at
+`-O0` before the change with the unlocated `string literal '...' has no data object while lowering return`
+(measured by `cargo test --release --test rt_capturing_lambda_hof_census -- sum_over_a_capturing_filter`); all nine
+pass at `-O0..-O3` after.
+
+Audit of the consumers (non-goal kept: no literal is registered unconditionally): the oracle feeds the Float-error
+pre-pass (`value_may_emit_float_arithmetic_error`, `module_may_emit_float_numeric_error`) and the `ErrInvalidFormat`
+fallback it names; a local bound to a capturing lambda now also types as its `FUNC`, so a call through it answers the
+lambda's declared return, as a call through a `FUNC` parameter already did.
+
+Existing goldens expected to move: none. Measured: the only fixture with a native/NIR golden that contains a
+`LAMBDA` is `tests/byte-identity/collections` (`grep -rl --include='*.mfb' LAMBDA tests examples packages`, then
+`ls golden | grep -E 'ncode|nplan|nobj|mir'`), and `bash scripts/test-fast.sh --artifact collections` is green with this change.
+A program this widens did not build (or already registered the literal elsewhere), so no other golden can move.
+No spec topic names the oracle; none changes.

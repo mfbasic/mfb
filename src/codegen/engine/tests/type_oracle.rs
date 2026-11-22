@@ -40,6 +40,54 @@ fn locals(pairs: &[(&str, ParameterType)]) -> HashMap<String, ParameterType> {
         .collect()
 }
 
+/// bug-1768: a lambda that captures is a `Closure`, a lambda that does not is a
+/// `FunctionRef`, and both carry the same `FUNC(...) AS R`; a HOF over either types
+/// alike, so the census sees `sum` over a capturing `transform` as it sees it over a
+/// plain one.
+#[test]
+fn a_hof_over_a_capturing_lambda_types_like_one_over_a_plain_lambda() {
+    let fields = FieldTypes::new();
+    let scope = locals(&[("y", ParameterType::Float)]);
+    let func = ParameterType::Func(
+        vec![ParameterType::Float],
+        Box::new(ParameterType::Float),
+        false,
+    );
+    let plain = NirValue::FunctionRef {
+        name: "lambda".to_string(),
+        type_: func.clone(),
+    };
+    let capturing = NirValue::Closure {
+        name: "lambda".to_string(),
+        type_: func.clone(),
+        captures: vec![local("y")],
+    };
+    assert_eq!(
+        static_nir_value_type(&capturing, &scope, &fields),
+        Some(func)
+    );
+    let list = NirValue::ListLiteral {
+        type_: ParameterType::list_of(ParameterType::Float),
+        values: vec![constant(ParameterType::Float, "1.0")],
+    };
+    let transform =
+        |lambda: &NirValue| call("collections.transform", vec![list.clone(), lambda.clone()]);
+    let want = Some(ParameterType::list_of(ParameterType::Float));
+    assert_eq!(
+        static_nir_value_type(&transform(&plain), &scope, &fields),
+        want
+    );
+    assert_eq!(
+        static_nir_value_type(&transform(&capturing), &scope, &fields),
+        want
+    );
+    let sum = call("collections.sum", vec![transform(&capturing)]);
+    assert_eq!(
+        static_nir_value_type(&sum, &scope, &fields),
+        Some(ParameterType::Float)
+    );
+}
+
 /// Nodes that carry their type, nodes that derive it, and nodes that cannot be
 /// typed statically.
 #[test]

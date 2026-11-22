@@ -1102,6 +1102,10 @@ name = "rt_match_guard_only_features"
 path = "tests/runtime/rt_match_guard_only_features.rs"
 
 [[test]]
+name = "rt_capturing_lambda_hof_census"
+path = "tests/runtime/rt_capturing_lambda_hof_census.rs"
+
+[[test]]
 name = "rt_audio_alias_trap_resource_result"
 path = "tests/runtime/rt_audio_alias_trap_resource_result.rs"
 
