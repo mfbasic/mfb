@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (unbounded memory leak)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_scope_drop_leaks.rs — `an_unbound_link_string_result_runs_at_constant_rss`: the four leaking loop bodies below at constant RSS
+Status: Fixed (bug-staging-62, agent A)
+Regression Test: `tests/runtime/rt_link_string_rss.rs` (`cargo test --release --test rt_link_string_rss`): `an_unbound_link_string_argument_is_not_leaked_per_call`, `..._from_a_free_wrapper_...`, `..._operand_...`, `a_discarded_link_string_result_is_not_leaked_per_call` (the four leaking rows, peak RSS flat between 2,000 and 8,000 calls over 4,000-byte results), the pinned-positive `a_bound_link_string_and_a_user_function_string_stay_flat`, and `every_link_string_result_shape_leaves_the_arena_balanced` (`--debug`, 12 shapes: discarded, argument, operand, comparison, `FREE` wrapper, NULL result, nested call, bound, returned through a helper, stored in a list, stored in a record, passed to a user function; each ends with `alloc_calls = free_calls`, `live_bytes 0`, `double_free_skips 0`)
 Found by: bug hunt 2026-11-11 (d5)
 
 A `LINK` wrapper declared `AS String` over a `CPtr` return copies the C string into a
@@ -120,3 +120,33 @@ call site can mark the block, as built-in producers do via `mark_fresh_string`).
 - LINK wrappers returning a `CSTRUCT` record with a `CString` field — unaffected: measured,
   20,000 × `len(n::sget().s)` (a 4,000-byte field) stays at 1,261,568 (the record temp path
   is not gated on String freshness).
+
+## Fix (bug-staging-62)
+
+The promise now exists where the facts do. `IrLinkFunction::returns_fresh_string` (`src/ir/link.rs`) is the one
+predicate for "this wrapper's `String` result is the thunk's own copy of the C return": `RETURN` names the ABI
+return, which is a `CPtr`, and the wrapper is `AS String`. The thunk's copy-out (`emit_return_passthrough`,
+`needs_encoding` in `lower_thunk.rs`) now dispatches on it, and `TypeModel::fresh_string_links`
+(`validation.rs:fresh_string_links`) holds, from the same predicate, every call name that routes to such a wrapper
+(`alias.name` and each import name for its thunk, the keys `package_return_types` uses, so a re-export alias or an
+imported package's prefixed name is covered). `call_returns_fresh_string` (`ownership.rs`) answers `true` for those
+names, after the callable-value check, beside the `.mfb` callee rule: `pending_temp_is_freeable` then frees the temp at
+the end of its statement. No exemption by call shape (argument, operand, comparison, discarded): every unbound use
+takes one path. A `String` a wrapper produces any other way stays unpromised (fail-closed, as before), and a bound,
+returned or stored result is claimed by its owner exactly as a `.mfb` callee's fresh String is (the balanced-arena test
+pins all of them, including the returned and stored shapes, which also stop copying the block and leaking the original).
+
+RED before the change: the four RSS rows grew 23 MB between 2,000 and 8,000 calls (8 MB -> 32 MB) and 11 of the 12
+shapes ended `live_bytes` 160-640 (`discarded N=10: alloc_calls 12 free_calls 2 live_bytes 160`); only the `bound`
+shape was balanced. GREEN: all eight tests. Measured with this tree on the doc's own repro (`mfb build -q -O<n> .`,
+`/usr/bin/time -l ./build/r1595.out`, 20,000 iterations, 4,000-byte result), peak RSS at `-O0`/`-O1`/`-O3`:
+`len(n::bigstr())` 1,245,184/1,245,184/1,277,952; `len(n::bigdup())` 1,523,712/1,458,176/1,622,016;
+`len("a" & n::bigstr())` 1,277,952/1,261,568/1,277,952; `len(mk())` contrast unchanged (about 1.2 MB); before:
+82,165,760 to 82,427,904.
+
+Existing goldens expected to move: none. Measured: the 91 fixtures that declare a `LINK` (`grep -rl --include='*.mfb'
+'^LINK \|^  LINK \|EXPORT LINK' tests examples packages`, mapped to their project) include one with a native/NIR
+golden, `tests/byte-identity/link-const-pins`, and it has no `AS String` CPtr wrapper; `bash scripts/test-fast.sh
+--artifact link-const-pins` is green. The runtime fixtures that do return a LINK `String` (`native-link-free-rt`,
+`native-link-nested-success-rt`, `native-link-sqlite-rt`, `libsnd-open-file-info-rt`) were re-run with
+`--accept`. Spec: `language native-libraries`.

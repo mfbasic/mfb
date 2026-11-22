@@ -231,10 +231,11 @@ impl CodeBuilder<'_> {
     /// It is the exact complement of `call_returns_param_borrow` above, keyed off
     /// the same `functions` map and the same `callback_referenced_functions` set,
     /// and the predicate itself checks the borrow case first so a function can
-    /// never be both. A target that is not in `functions` at all — every native
-    /// intrinsic, every `LINK` symbol — answers `false` and keeps the plan-25
-    /// exemption, which is the fail-closed direction: an unmarked, unpromised
-    /// producer keeps leaking and is never wild-freed.
+    /// never be both. A target that is in neither `functions` nor
+    /// `TypeModel::fresh_string_links` — every native intrinsic, a `LINK` wrapper
+    /// whose result the thunk does not copy out fresh — answers `false` and keeps
+    /// the plan-25 exemption, which is the fail-closed direction: an unmarked,
+    /// unpromised producer keeps leaking and is never wild-freed.
     pub(super) fn call_returns_fresh_string(&self, value: &NirValue) -> bool {
         let target = match value {
             NirValue::Call { target, .. } | NirValue::CallResult { target, .. } => target.as_str(),
@@ -243,9 +244,13 @@ impl CodeBuilder<'_> {
         if let Some(returns) = self.callable_value_return_type(target) {
             return returns == ParameterType::String;
         }
-        self.functions
-            .get(target)
-            .is_some_and(|f| function_returns_fresh_string(f, &self.callback_referenced_functions))
+        // bug-1596: a `LINK` wrapper is not in `functions`, but its thunk copies the C
+        // string into a fresh arena block (`IrLinkFunction::returns_fresh_string`), the
+        // same promise a `.mfb` callee makes through `function_returns_fresh_string`.
+        self.type_model.fresh_string_links.contains(target)
+            || self.functions.get(target).is_some_and(|f| {
+                function_returns_fresh_string(f, &self.callback_referenced_functions)
+            })
     }
 
     /// bug-569: the return type of a call made THROUGH a callable value — a

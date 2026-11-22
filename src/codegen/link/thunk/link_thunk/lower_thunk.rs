@@ -174,10 +174,7 @@ pub(super) fn lower_link_thunk(
             .find(|c| c.alias == function.alias && slot.ctype.is_named(&c.name))
             .is_some_and(|c| c.fields.iter().any(|f| f.ctype.is_c_abi(CAbiType::Str)))
     });
-    let needs_encoding = struct_has_cstring_field
-        || (returns_value
-            && function.abi_return_ctype.is_c_abi(CAbiType::Ptr)
-            && matches!(function.return_type, crate::types::ParameterType::String));
+    let needs_encoding = struct_has_cstring_field || function.returns_fresh_string();
     // `needs_float` gates the `d0`-stash below (a `double` ABI *return* arrives
     // in `d0`, not `x0`), so it must stay narrow to the direct-return case.
     let returns_cfloat = returns_value && function.abi_return_ctype.is_c_abi(CAbiType::Float);

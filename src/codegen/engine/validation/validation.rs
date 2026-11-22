@@ -293,6 +293,31 @@ fn thread_exit_entry(module: &NirModule) -> Option<String> {
         .then(|| crate::target::shared::nir::function_symbol(&entry.name))
 }
 
+/// bug-1596: [`TypeModel::fresh_string_links`] — the call names of the `LINK` wrappers
+/// whose `String` result is the thunk's own fresh copy of the C return
+/// (`IrLinkFunction::returns_fresh_string`), spelled as a call spells them: the
+/// `alias.name` of the function and every import name routed to its thunk (a re-export
+/// alias, an imported package's prefixed name), the keys `package_return_types` uses.
+fn fresh_string_links(module: &NirModule) -> std::collections::HashSet<String> {
+    let mut names = std::collections::HashSet::new();
+    for function in module
+        .link_functions
+        .iter()
+        .filter(|function| function.returns_fresh_string())
+    {
+        names.insert(format!("{}.{}", function.alias, function.name));
+        let symbol = link_thunk_symbol(&function.alias, &function.name);
+        names.extend(
+            module
+                .imports
+                .iter()
+                .filter(|import| import.symbol == symbol)
+                .map(|import| import.name.clone()),
+        );
+    }
+    names
+}
+
 impl TypeModel {
     pub(crate) fn empty() -> Self {
         Self {
@@ -310,6 +335,7 @@ impl TypeModel {
             graph_drop_kinds: Vec::new(),
             closure_capture_types: Vec::new(),
             thread_exit_entry: None,
+            fresh_string_links: HashSet::new(),
         }
     }
 
@@ -366,6 +392,7 @@ impl TypeModel {
         model.closure_capture_types =
             crate::codegen::resource::closure_carry::closure_capture_types(&model, module);
         model.thread_exit_entry = thread_exit_entry(module);
+        model.fresh_string_links = fresh_string_links(module);
         Ok(model)
     }
 
@@ -565,6 +592,7 @@ impl TypeModel {
             graph_drop_kinds: Vec::new(),
             closure_capture_types: Vec::new(),
             thread_exit_entry: None,
+            fresh_string_links: HashSet::new(),
         })
     }
 
@@ -769,6 +797,7 @@ impl TypeModel {
         model.closure_capture_types =
             crate::codegen::resource::closure_carry::closure_capture_types(&model, module);
         model.thread_exit_entry = thread_exit_entry(module);
+        model.fresh_string_links = fresh_string_links(module);
         Ok(model)
     }
 

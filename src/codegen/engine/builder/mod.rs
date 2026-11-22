@@ -1572,4 +1572,9 @@ pub(crate) struct TypeModel {
     /// process exiting before its cleanups drop a `Thread` handle, so a worker that
     /// the drop cancels finishes without reporting (`emit_thread_exit_mark`).
     pub(crate) thread_exit_entry: Option<String>,
+    /// bug-1596: the call names of the `LINK` wrappers whose `String` result is the thunk's
+    /// own fresh arena copy of the C return (`IrLinkFunction::returns_fresh_string`). A
+    /// call to one is a producer that hands over a block no other value holds, so an
+    /// unbound use is freed at the end of its statement (`call_returns_fresh_string`).
+    pub(crate) fresh_string_links: HashSet<String>,
 }

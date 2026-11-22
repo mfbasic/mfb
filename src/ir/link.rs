@@ -550,6 +550,22 @@ pub(crate) struct IrLinkFunction {
     pub(crate) result_length: Option<IrLinkExpr>,
 }
 
+impl IrLinkFunction {
+    /// Whether the wrapper's `String` result is the thunk's own fresh copy of the C
+    /// return: `RETURN` names the ABI return, which is a `CPtr`, and the wrapper is
+    /// declared `AS String`. The thunk then copies the bytes into a new arena block
+    /// (`emit_copy_cstring_to_string`, which allocates on its NULL path too), so the
+    /// caller owns exactly one block no other value holds (bug-1596). The one
+    /// predicate behind both the thunk's copy-out and the call site's freshness
+    /// promise (`call_returns_fresh_string`), so the two cannot drift: a `String`
+    /// result produced any other way is not promised fresh.
+    pub(crate) fn returns_fresh_string(&self) -> bool {
+        matches!(&self.result, Some(IrLinkExpr::Var(name)) if *name == self.abi_return_name)
+            && self.abi_return_ctype.is_c_abi(CAbiType::Ptr)
+            && self.return_type == ParameterType::String
+    }
+}
+
 /// One `BUFFER <slot> SIZE <expr>` clause — the byte capacity of an `OUT CBuffer`
 /// slot (plan-58-A §4.2).
 ///

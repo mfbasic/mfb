@@ -31,7 +31,7 @@ pub(super) fn emit_return_passthrough(
         ));
     };
     match ctype {
-        CAbiType::Ptr if matches!(function.return_type, crate::types::ParameterType::String) => {
+        CAbiType::Ptr if function.returns_fresh_string() => {
             emit_copy_cstring_to_string(
                 symbol,
                 cret_off,
