@@ -1,0 +1,10 @@
+' bug-1701: the handle is a resource; `LET` is refused where it is written.
+IMPORT io
+IMPORT thread
+IMPORT consts
+
+FUNC main() AS Integer
+  LET h = thread::start(consts::work, 5)
+  io::print("started")
+  RETURN 0
+END FUNC

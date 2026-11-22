@@ -534,7 +534,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1701   | MED      | misuse of an imported record (hidden-field read/`WITH`/constructor, `LET` of an imported thread handle) is judged only by the merged-project gate (bare one-line error, first only); `t.nope` on an imported record gets no `TYPE_UNKNOWN_FIELD` |
 | [ ]  | 1889   | MED      | an effect-free expression statement (bare identifier `ENDIF`/`NXET`, a literal, `5 = i`, `i + 1`) compiles silently, so a dropped `RETURN`/`WHILE` or a misspelled `END IF`/`NEXT` is never reported (42 harness mutants accepted) |
 | [ ]  | 1892   | MED      | every resolver, shape/verify, DOC and entry diagnostic puts its caret in column 1 (145 rules), often inside the indentation: `Resolver::report`, `render_pending`, `Parser::report_at` and `manifest/entry.rs` hard-code `(1, 1)` though the HIR has the columns |
 | [ ]  | 1980   | MED      | a builtin written in MFBASIC (`compress`, `json`, `encoding`, `datetime`, `color`, `net`, `csv`, `regex`, `crypto::hkdf`/`argon2id`…) stamps `Error.source` (and the `Location:` banner) inside `builtins/<pkg>.mfb:<line>` instead of the user's call, contrary to `mfb man errors` |
@@ -650,9 +649,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 918    | SECURITY | `mfb audit` misses `AUDIT-TLS-RELAXED-TRUST` when `allowSelfSigned` is passed positionally |
-| [ ]  | 1512   | MED      | `mfb audit` calls a function total when its only failure is in a CASE value or a parameter default, and labels calls inside a function TRAP body `-> trap` (`audit/collect/source.rs` walkers) |
-| [ ]  | 1742   | MED      | `mfb audit` reports a call through a function value or to an imported package function as total, so functions an error escapes from show `fallible: false` (the spec promises it "never under-reports") |
-| [ ]  | 1870   | MED      | `mfb audit` on a `pin: true` version mismatch emits `TYPE_CALL_ARGUMENT_MISMATCH … (Unknown)` and exits 3 instead of `PACKAGE_PIN_MISMATCH`/`AUDIT-DEP-OUTDATED` (the unpinned twin reports correctly) |
 
 ## Formatter
 

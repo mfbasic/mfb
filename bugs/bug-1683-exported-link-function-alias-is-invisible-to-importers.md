@@ -118,3 +118,34 @@ export table does not carry either.
 - Package export metadata (`AbiIndex::from_project` per the comment there) — the
   alias's signature for the importer's type check; likely part of the fix.
 - `mfb man link` sqlite example — re-check that it can be completed once fixed.
+
+## Investigation (bug-staging-63, agent B): stopped, needs an owner decision on the `.mfp` format
+
+Not fixed. The Cause note is confirmed but incomplete: the fix needs new data in the package format, which the doc does not settle.
+
+Measured (worktree compiler, the doc's `cbind`/`absval` repro as a source-directory dependency; the fixture is kept at
+`/tmp/b63b/1683-fixture/native-link-func-alias-reexport-rt`, an `rt-behavior` shape ready to commit once the format question is decided):
+
+1. Visibility alone is not enough. Adding the IR trailer's `link_aliases` names to `install_package_type_names`'s `visible` set
+   (read through `binary_repr::read_package_ir_with_identity`) moves the error from `SYMBOL_UNKNOWN_IDENTIFIER` to
+   `TYPE_CALL_ARGUMENT_MISMATCH ... (Unknown)` at `toString(cbind::absval(-7))`: an importer has no signature for the alias.
+   `external_package_function_types_from_files` builds signatures from `decode.exports()` (ABI export rows backed by FUNCTION_TABLE
+   records); a re-exported LINK function has no function record (`mfb info` of such a package shows `functions: 0`, `exports: 1`).
+2. The data exists but is not marked: the package's IR trailer carries `link_functions` (typed `params` / `return_type`) and `link_aliases`
+   `(alias, target)` (`src/ir/binary/mod.rs:encode_project`), but `link_aliases(hir)` (`src/ir/lower_link.rs`) lists EVERY `FuncAlias`
+   whatever its visibility, and in-package calls to a non-exported alias are routed through the same list after the merge, so the list cannot
+   simply be filtered. Nothing in the `.mfp` says which aliases are `EXPORT`. The non-goal "non-exported aliases stay invisible to importers"
+   therefore cannot be met without recording exportedness.
+
+Options (each changes the `.mfp` bytes of every package that re-exports an alias, including the resource close-op aliases such as
+`tests/syntax/resources/native-resource-link-valid`, whose `.info`/`.mfp` goldens would move):
+- A: an append-only IR-trailer list of exported alias names (the trailer chain is optional-trailer based, so the existing
+  `link state` trailer would have to be written, possibly empty, whenever the new one is) plus an accessor on `BinaryReprPackageDecode` that
+  yields them as `BinaryReprExport` rows (params from the LINK function), feeding both the resolver's `visible` set and the signature map
+  from one reader (~250 non-test lines estimated).
+- B: a new optional `.mfp` section (like `NATIVE_LIBRARY_TABLE`, section 10) listing exported aliases with their signatures, written only when
+  non-empty; spec `package` container-format gains a section.
+- C: synthesize an exported wrapper function per alias at package build: rejected, it is not the "transparent re-export" the spec promises
+  and changes resource-return/close semantics.
+Decision needed: A or B (a format/wire contract). The importer side (resolver visible set, signature map, merge routing via
+`ir/package.rs:merge_package`, which already qualifies `package.alias`) is then small.

@@ -87,6 +87,8 @@ repeated fieldCount times:
   visibility    u32     ; 0 = unmarked (read as export), 1 = private, 2 = public, 3 = export
 ```
 
+An importer reads the visibility (`BinaryReprTypeField.visibility`, carried as `ImportedTypeField.visibility`) to seed the source-path verifier's field-visibility table, so a field that is not `export` is hidden from every file outside its package (`public`) or file (`private`) on the importer's own source, as it is on the merged IR. [[src/manifest/package.rs:imported_type_field]] [[src/ir/verify/env.rs:seed_imported_record]]
+
 ## Union payload
 
 MFBASIC unions are **tagged unions of named variants**, where each variant carries its own fields — not a structural union of member types. The payload is therefore variant-shaped:

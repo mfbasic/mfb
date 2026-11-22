@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Diagnostics (an audit tool mis-diagnoses a dependency-pin problem as a bug in the user's code and produces no report)
 
-Status: Open
-Regression Test: (proposed) `src/audit/tests/` or `tests/cli/` — project declaring `tinypkg` `version 9.9.9, pin: true` with `packages/tinypkg.mfp` at 0.1.0: `mfb audit` must either print the `PACKAGE_PIN_MISMATCH` diagnostic (exit 3) or produce a report carrying `AUDIT-DEP-OUTDATED`; it must emit no `TYPE_*` diagnostic. The unpinned twin (`pin: false`) must keep producing `AUDIT-DEP-OUTDATED` (warning, exit 0)
+Status: Fixed (bug-staging-63)
+Regression Test: `tests/cli/cli_audit_front_end.rs` `audit_refuses_a_pinned_dependency_installed_at_another_version` and `audit_reports_an_unpinned_dependency_at_another_version_as_outdated` (RED before the fix: audit exited 3 with `PACKAGE_INVALID`/`TYPE_*` on the user's code and no `PACKAGE_PIN_MISMATCH`). Proposed shape: project declaring `tinypkg` `version 9.9.9, pin: true` with `packages/tinypkg.mfp` at 0.1.0: `mfb audit` must either print the `PACKAGE_PIN_MISMATCH` diagnostic (exit 3) or produce a report carrying `AUDIT-DEP-OUTDATED`; it must emit no `TYPE_*` diagnostic. The unpinned twin (`pin: false`) must keep producing `AUDIT-DEP-OUTDATED` (warning, exit 0)
 
 Found by: bug hunt 2026-11-11 (c8)
 
@@ -103,3 +103,31 @@ front end the resolver reaches installed packages through
   through the build path and does get `PACKAGE_PIN_MISMATCH` (not measured here — guess);
   verify during the fix.
 - bug-1868 (installed name mismatch) — same cascade shape from a different missing gate.
+
+## Fix (bug-staging-63)
+
+`audit::run` now calls `cli::build::verify_installed_packages` right after the source-dependency interface
+build and before the front end, exactly where `build_project` calls its gate. It wraps
+`packages.rs:verify_declared_packages`, the per-package half of `verify_and_report_packages` (the two are
+thin wrappers over one `verify_packages` body, so the pin/classification code is shared, not copied): quiet,
+unsigned allowed (audit has no `--unsigned` flag and reports an unsigned package as `AUDIT-PKG-UNSIGNED`). A pin
+mismatch is now `PACKAGE_PIN_MISMATCH` (exit 3, no report, no `TYPE_*`); the same gate refuses, with the build's
+own diagnostics, a failed signature chain (`PACKAGE_SIGNATURE_INVALID`/`PACKAGE_INVALID`).
+
+Deliberately NOT run in audit: `refuse_inconsistent_closure` (the manifest closure check, `PACKAGE_DEPENDENCIES_INCONSISTENT`).
+The existing test `src/audit/tests/exits.rs:an_error_finding_exits_one` (written by the audit coverage pass,
+`f53544f8f0`; protects: `--locked` with no `mfb.lock` and a declared-but-uninstalled registry dependency is a report
+with error findings, exit 1, not a front-end refusal; its fixture omits `direct`/`requiredBy`) failed when the full gate
+ran in audit (`(3, [PACKAGE_DEPENDENCIES_INCONSISTENT x2])`), and audit's contract reports an uninstalled declared
+package as `AUDIT-DEP-MISSING`, so the closure check stays a build-only refusal and the test is untouched. Whether audit
+should also refuse an inconsistent closure is an owner question (it would change that test's contract).
+
+Measured with the worktree compiler on a built `audpkg` installed at 0.1.0 and declared `9.9.9`, `pin: true`:
+`mfb audit` prints `error[6-605-0012 PACKAGE_PIN_MISMATCH]` and exits 3 (before: `TYPE_CALL_ARGUMENT_MISMATCH`);
+a truncated `.mfp` prints the build's `PACKAGE_INVALID ... failed verification (truncated .mfp header)` (was
+`IMPORT_PACKAGE_INVALID`), both exit 3. The unpinned twin is unchanged (`needs-update`, `AUDIT-DEP-OUTDATED`, exit 0).
+`mfb doc` shares `build_source_dependency_interfaces` but types no call into the package, so it is unchanged (a pinned
+mismatch still documents, exit 0; not a type cascade).
+
+Existing goldens expected to move: none (`grep -rln 'AUDIT-DEP-OUTDATED\|AUDIT-PKG-VERIFY-FAILED' tests` is empty).
+Spec: `tooling audit-format`; man: `mfb man audit` exit 3.

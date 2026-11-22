@@ -1,0 +1,19 @@
+{
+  "name": "imported_record_field_misuse_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1701: misuse of an imported record in the importer's own source (a PRIVATE field read, set by WITH, set by a constructor, and a field the record does not have, read off an inferred binding and an annotated one) is judged by the source path: one located, snippet-rendered diagnostic per line, every error of the file in one run.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "packages": [
+    {
+      "name": "shapes",
+      "version": "=0.1.0",
+      "source": "file:packages/shapes",
+      "direct": true,
+      "requiredBy": []
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

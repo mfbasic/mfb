@@ -97,6 +97,14 @@ pub fn run(options: &AuditOptions) -> i32 {
         return 3;
     }
 
+    // bug-1870: the package verification step the build runs before resolution,
+    // so a dependency the build refuses (a `pin: true` version mismatch, a failed
+    // signature chain) is refused here by name instead of being absent from the
+    // resolver and cascading `Unknown` type errors onto the user's code.
+    if crate::cli::build::verify_installed_packages(&options.location, &manifest).is_err() {
+        return 3;
+    }
+
     // bug-850/bug-919: the build's own front end, so audit accepts exactly the
     // projects `mfb build` accepts and rejects (exit 3) exactly the ones it
     // rejects — type errors from `ir::verify` included.

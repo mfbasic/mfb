@@ -1,5 +1,8 @@
 use super::*;
 
+mod walk;
+use walk::*;
+
 pub(super) fn collect_source(
     ast: &ast::AstProject,
 ) -> (
@@ -42,20 +45,28 @@ pub(super) fn collect_source(
             // bug-679: this function's enum tables, so the per-call-site rows agree
             // with the per-declaration verdict above. A `toInteger(<enum>)` row listed
             // under a function the fixpoint just called total would contradict it.
-            let enum_locals = enum_valued_bindings(function, &enums);
+            let bindings = function_bindings(function, &enums);
 
             let mut calls = Vec::new();
             {
-                let mut visit = |callee: &str,
-                                 line: usize,
-                                 in_trap: bool,
-                                 arguments: &[CallArg]| {
+                // `under_function_trap`: whether the function-level `TRAP` handler
+                // covers the call, which it does for the function body and never for
+                // its own body (bug-1512). `listed`: whether the call is a call site
+                // OF THIS function; a parameter default's calls are not (the call
+                // that omits the argument runs them, bug-1512) but their capability
+                // and trust disclosures still are this function's.
+                let mut record = |callee: &str,
+                                  line: usize,
+                                  in_trap: bool,
+                                  arguments: &[CallArg],
+                                  under_function_trap: bool,
+                                  listed: bool| {
                     // Where this call's error actually goes (bug-280). The label
                     // used to be chosen from the *function's* trap alone, so a
                     // call fully recovered by an inline `TRAP … RECOVER` was
                     // reported as `return` — auto-propagates to the caller — which
                     // is the opposite of what happens.
-                    let propagation = if in_trap || has_trap {
+                    let propagation = if in_trap || under_function_trap {
                         "trap"
                     } else {
                         "return"
@@ -82,7 +93,9 @@ pub(super) fn collect_source(
                             line,
                         });
                     }
-                    if is_fallible_call(callee, &fallible.names, arguments, &enums, &enum_locals) {
+                    if listed
+                        && is_fallible_call(callee, &fallible.callees, arguments, &enums, &bindings)
+                    {
                         calls.push(CallSite {
                             callee: callee.to_string(),
                             line,
@@ -91,9 +104,26 @@ pub(super) fn collect_source(
                         });
                     }
                 };
-                walk_statements(&function.body, false, &mut visit);
+                for param in &function.params {
+                    walk_param_default(param, &mut |callee, line, in_trap, arguments| {
+                        record(callee, line, in_trap, arguments, false, false)
+                    });
+                }
+                walk_statements(
+                    &function.body,
+                    false,
+                    &mut |callee, line, in_trap, arguments| {
+                        record(callee, line, in_trap, arguments, has_trap, true)
+                    },
+                );
                 if let Some(trap) = &function.trap {
-                    walk_statements(&trap.body, false, &mut visit);
+                    walk_statements(
+                        &trap.body,
+                        false,
+                        &mut |callee, line, in_trap, arguments| {
+                            record(callee, line, in_trap, arguments, false, true)
+                        },
+                    );
                 }
             }
 
@@ -163,343 +193,64 @@ fn acquisition_callee(value: &Expression) -> Option<&str> {
     }
 }
 
-fn collect_resources(function: &str, path: &str, body: &[Statement], out: &mut Vec<ResourceEntry>) {
-    for statement in body {
-        match statement {
-            Statement::Let {
-                name,
-                value: Some(value),
-                line,
-                ..
-            } => {
-                if let Some((resource_type, close_op)) =
-                    acquisition_callee(value).and_then(resource_producer)
-                {
-                    out.push(ResourceEntry {
-                        function: function.to_string(),
-                        name: name.clone(),
-                        resource_type: resource_type.to_string(),
-                        close_op: close_op.to_string(),
-                        path: path.to_string(),
-                        line: *line,
-                        native: false,
-                        close_may_fail: true,
-                    });
-                }
-            }
-            // A resource acquired by reassignment (`h = fs::open(p)`) is an
-            // acquisition too — previously missed entirely (bug-211).
-            Statement::Assign { name, value, line } => {
-                if let Some((resource_type, close_op)) =
-                    acquisition_callee(value).and_then(resource_producer)
-                {
-                    out.push(ResourceEntry {
-                        function: function.to_string(),
-                        name: name.clone(),
-                        resource_type: resource_type.to_string(),
-                        close_op: close_op.to_string(),
-                        path: path.to_string(),
-                        line: *line,
-                        native: false,
-                        close_may_fail: true,
-                    });
-                }
-            }
-            Statement::If {
-                then_body,
-                else_body,
-                ..
-            } => {
-                collect_resources(function, path, then_body, out);
-                collect_resources(function, path, else_body, out);
-            }
-            Statement::Match { cases, .. } => {
-                for case in cases {
-                    collect_resources(function, path, &case.body, out);
-                }
-            }
-            Statement::For { body, .. }
-            | Statement::ForEach { body, .. }
-            | Statement::While { body, .. }
-            | Statement::DoUntil { body, .. } => {
-                collect_resources(function, path, body, out);
-            }
-            _ => {}
-        }
-
-        // An inline `TRAP` handler is a statement list too, and a fallback
-        // acquisition inside it is a real resource (bug-283 A4):
-        //
-        //     LET h = primary() TRAP(e) ... LET h2 = fs::open(alt) ... END TRAP
-        //
-        // bug-211 taught `acquisition_callee` to unwrap a `Trapped` *value* to
-        // its inner call, but nothing ever descended into the handler body, so
-        // `h2` was missing from Resources along with its close-may-fail finding.
-        // Handled after the match so every statement shape is covered, not just
-        // the `Let`/`Assign` arms above.
-        for handler in trapped_handlers(statement) {
-            collect_resources(function, path, handler, out);
-        }
-    }
-}
-
-/// The handler bodies of every inline `TRAP` appearing directly in a statement's
-/// own expressions (bug-283 A4).
-fn trapped_handlers(statement: &Statement) -> Vec<&[Statement]> {
-    let mut out = Vec::new();
-    match statement {
-        Statement::Let {
-            value: Some(value), ..
-        } => collect_trapped_handlers(value, &mut out),
-        Statement::Assign { value, .. } | Statement::StateAssign { value, .. } => {
-            collect_trapped_handlers(value, &mut out)
-        }
-        Statement::Expression { expression, .. } => collect_trapped_handlers(expression, &mut out),
-        Statement::Return {
-            value: Some(value), ..
-        } => collect_trapped_handlers(value, &mut out),
-        _ => {}
-    }
-    out
-}
-
-fn collect_trapped_handlers<'a>(expression: &'a Expression, out: &mut Vec<&'a [Statement]>) {
-    match expression {
-        Expression::Trapped {
-            expression,
-            handler,
-            ..
-        } => {
-            out.push(handler.as_slice());
-            collect_trapped_handlers(expression, out);
-        }
-        Expression::Call { arguments, .. } => {
-            for argument in arguments {
-                match argument {
-                    CallArg::Positional(value) => collect_trapped_handlers(value, out),
-                    CallArg::Named { value, .. } => collect_trapped_handlers(value, out),
-                }
-            }
-        }
-        Expression::Binary { left, right, .. } => {
-            collect_trapped_handlers(left, out);
-            collect_trapped_handlers(right, out);
-        }
-        Expression::Unary { operand, .. } => collect_trapped_handlers(operand, out),
-        _ => {}
-    }
-}
-
-/// Visits every statement and reports each call expression's callee and line.
-fn walk_statements(
-    body: &[Statement],
-    in_trap: bool,
-    visit: &mut impl FnMut(&str, usize, bool, &[CallArg]),
-) {
-    for statement in body {
-        match statement {
-            Statement::Let { value, line, .. } => {
-                if let Some(expr) = value {
-                    walk_expression(expr, *line, in_trap, visit);
-                }
-            }
-            Statement::Return { value, line } => {
-                if let Some(expr) = value {
-                    walk_expression(expr, *line, in_trap, visit);
-                }
-            }
-            Statement::Exit { .. } | Statement::Continue { .. } => {}
-            Statement::Fail { error, line } => walk_expression(error, *line, in_trap, visit),
-            Statement::Propagate { .. } => {}
-            Statement::Recover { value, line } => {
-                if let Some(expr) = value {
-                    walk_expression(expr, *line, in_trap, visit);
-                }
-            }
-            Statement::Assign { value, line, .. } => walk_expression(value, *line, in_trap, visit),
-            Statement::StateAssign { value, line, .. } => {
-                walk_expression(value, *line, in_trap, visit)
-            }
-            Statement::Expression { expression, line } => {
-                walk_expression(expression, *line, in_trap, visit)
-            }
-            Statement::If {
-                condition,
-                then_body,
-                else_body,
-                line,
-            } => {
-                walk_expression(condition, *line, in_trap, visit);
-                walk_statements(then_body, in_trap, visit);
-                walk_statements(else_body, in_trap, visit);
-            }
-            Statement::Match {
-                expression,
-                cases,
-                line,
-            } => {
-                walk_expression(expression, *line, in_trap, visit);
-                for case in cases {
-                    if let Some(guard) = &case.guard {
-                        walk_expression(guard, case.line, in_trap, visit);
-                    }
-                    walk_statements(&case.body, in_trap, visit);
-                }
-            }
-            Statement::For {
-                start,
-                end,
-                step,
-                body,
-                line,
-                ..
-            } => {
-                walk_expression(start, *line, in_trap, visit);
-                walk_expression(end, *line, in_trap, visit);
-                if let Some(step) = step {
-                    walk_expression(step, *line, in_trap, visit);
-                }
-                walk_statements(body, in_trap, visit);
-            }
-            Statement::ForEach {
-                iterable,
-                body,
-                line,
-                ..
-            } => {
-                walk_expression(iterable, *line, in_trap, visit);
-                walk_statements(body, in_trap, visit);
-            }
-            Statement::While {
-                kind: _,
-                condition,
-                body,
-                line,
-            } => {
-                walk_expression(condition, *line, in_trap, visit);
-                walk_statements(body, in_trap, visit);
-            }
-            Statement::DoUntil {
-                body,
-                condition,
-                line,
-            } => {
-                walk_statements(body, in_trap, visit);
-                walk_expression(condition, *line, in_trap, visit);
-            }
-        }
-    }
-}
-
-fn walk_expression(
-    expression: &Expression,
-    line: usize,
-    in_trap: bool,
-    visit: &mut impl FnMut(&str, usize, bool, &[CallArg]),
-) {
-    match expression {
-        Expression::Call {
-            callee, arguments, ..
-        } => {
-            for argument in arguments {
-                match argument {
-                    CallArg::Positional(value) => walk_expression(value, line, in_trap, visit),
-                    CallArg::Named { value, line, .. } => {
-                        walk_expression(value, *line, in_trap, visit)
-                    }
-                }
-            }
-            visit(callee, line, in_trap, arguments);
-        }
-        Expression::Binary { left, right, .. } => {
-            // The `op` field itself is never inspected: this walk only finds
-            // raise sites by recursing into nested *calls*. That is a
-            // deliberate blind spot for the string-concatenation operator
-            // `&`, which allocates a new `String` and can raise
-            // `ErrOutOfMemory` at runtime same as any other allocation, but
-            // is not counted as a raise site here, in the declared-errors
-            // guards, or in TRAP-handler-liveness (owner decision 2026-10-04,
-            // bug-814's open question — see `src/ir/fallible.rs`'s
-            // `ARITHMETIC_OPERATORS` doc comment for the full rationale). No
-            // other MFBASIC operator allocates, so `&` is this walk's entire
-            // blind spot here, not an example of a larger class.
-            walk_expression(left, line, in_trap, visit);
-            walk_expression(right, line, in_trap, visit);
-        }
-        Expression::Unary { operand, .. } => walk_expression(operand, line, in_trap, visit),
-        Expression::Lambda { body, .. } => walk_expression(body, line, in_trap, visit),
-        Expression::Constructor { arguments, .. } => {
-            for argument in arguments {
-                match argument {
-                    ConstructorArg::Positional(value) => {
-                        walk_expression(value, line, in_trap, visit)
-                    }
-                    ConstructorArg::Named { value, line, .. } => {
-                        walk_expression(value, *line, in_trap, visit)
-                    }
-                }
-            }
-        }
-        Expression::WithUpdate { target, updates } => {
-            walk_expression(target, line, in_trap, visit);
-            for update in updates {
-                walk_expression(&update.value, update.line, in_trap, visit);
-            }
-        }
-        Expression::ListLiteral(items) => {
-            for item in items {
-                walk_expression(item, line, in_trap, visit);
-            }
-        }
-        Expression::SetLiteral { elements, .. } => {
-            for item in elements {
-                walk_expression(item, line, in_trap, visit);
-            }
-        }
-        Expression::MapLiteral { entries, .. } => {
-            for (key, value) in entries {
-                walk_expression(key, line, in_trap, visit);
-                walk_expression(value, line, in_trap, visit);
-            }
-        }
-        Expression::MemberAccess { target, .. } => walk_expression(target, line, in_trap, visit),
-        Expression::Trapped {
-            expression,
-            handler,
-            line: trap_line,
-            ..
-        } => {
-            // An inline `TRAP … RECOVER` contains the guarded call's error, so
-            // calls inside it are walked as trapped (bug-280). A handler that
-            // itself `FAIL`s or `PROPAGATE`s does not contain anything, so in
-            // that case the guarded expression keeps the enclosing context —
-            // which may still be a trap one level out.
-            let contained = in_trap || !statements_fail_or_propagate(handler);
-            walk_expression(expression, *trap_line, contained, visit);
-            // The handler runs in the enclosing context, not under its own trap.
-            walk_statements(handler, in_trap, visit);
-        }
-        Expression::String(_)
-        | Expression::Number(_)
-        | Expression::Scalar(_)
-        | Expression::Boolean(_)
-        | Expression::Identifier(_) => {}
-    }
-}
-
 /// Which user functions let errors escape to their callers.
 ///
 /// Overloads share a name, so a verdict must be kept per *declaration*. A call
 /// site carries no types before monomorphization, though, so it cannot be
-/// resolved to one overload: `names` therefore unions the verdicts of every
-/// overload of a name, and a call to any of them counts as fallible. That
+/// resolved to one overload: `callees.fallible` therefore unions the verdicts of
+/// every overload of a name, and a call to any of them counts as fallible. That
 /// over-approximates a caller of a pure overload whose sibling is fallible, and
 /// never under-reports.
 struct Fallibility {
-    /// Names with at least one fallible overload; the call-site test.
-    names: HashSet<String>,
+    callees: Callees,
     /// Declarations that are themselves fallible, keyed by `(path, line)`.
     declarations: HashSet<(String, usize)>,
+}
+
+/// What the census knows about the functions a call can name.
+#[derive(Default)]
+struct Callees {
+    /// Names with at least one fallible overload; the call-site test.
+    fallible: HashSet<String>,
+    /// Every callee whose declaration the project holds: its functions, by name,
+    /// and every `LINK` function, as `<alias>.<name>`. A call to a name outside
+    /// this set (and not a built-in) has no body to inspect (bug-1742).
+    declared: HashSet<String>,
+    /// Each overload's parameter names in order, by function name: the call-site
+    /// test for which parameters a call leaves to their defaults.
+    signatures: HashMap<String, Vec<Vec<String>>>,
+    /// `(function, parameter)` pairs whose default expression can fail. A default
+    /// runs at each call that omits the argument, so it is the OMITTING call that
+    /// is fallible, not the declaring function (bug-1512).
+    failing_defaults: HashSet<(String, String)>,
+}
+
+impl Callees {
+    /// Whether a call to `callee` with `arguments` leaves a parameter to a default
+    /// that can fail, on any overload of the name (the over-approximation
+    /// [`Fallibility`] describes).
+    fn omits_failing_default(&self, callee: &str, arguments: &[CallArg]) -> bool {
+        let Some(overloads) = self.signatures.get(callee) else {
+            return false;
+        };
+        let positional = arguments
+            .iter()
+            .filter(|argument| matches!(argument, CallArg::Positional(_)))
+            .count();
+        let supplied = |index: usize, name: &str| {
+            index < positional
+                || arguments.iter().any(|argument| {
+                    matches!(argument, CallArg::Named { name: given, .. } if given == name)
+                })
+        };
+        overloads.iter().any(|params| {
+            params.iter().enumerate().any(|(index, name)| {
+                self.failing_defaults
+                    .contains(&(callee.to_string(), name.clone()))
+                    && !supplied(index, name)
+            })
+        })
+    }
 }
 
 /// The block whose escapes decide a function's fallibility: errors raised in the
@@ -533,16 +284,28 @@ fn declared_enums(ast: &ast::AstProject) -> HashSet<String> {
     enums
 }
 
-/// The bindings in one function that provably hold an enum value (bug-679): its
-/// enum-typed parameters, plus every `LET`/`MUT` with an explicit enum annotation.
-///
-/// Fails closed on shadowing. A name bound ANYWHERE in the function to something
-/// that is not an annotated enum is removed from the set, because this walk has no
-/// block scoping and would otherwise let a `LET n AS String` in one branch be read
-/// as the enum parameter of the same name in another — turning a real
-/// `toInteger(<String>)` into an unreported failure. Losing the verdict for a shadowed
-/// name only costs an over-report, which is the side this census already takes.
-fn enum_valued_bindings(function: &Function, enums: &HashSet<String>) -> HashSet<String> {
+/// The names bound in one function, and which of them provably hold an enum value.
+#[derive(Default)]
+struct Bindings {
+    /// Every name the function binds (parameters, `LET`/`MUT`, loop variables,
+    /// lambda parameters), whatever it holds. A call named by one of these is a
+    /// call through a function value, not to the project function of that name
+    /// (bug-1742).
+    names: HashSet<String>,
+    /// The bindings that provably hold an enum value (bug-679): enum-typed
+    /// parameters, plus every `LET`/`MUT` with an explicit enum annotation.
+    ///
+    /// Fails closed on shadowing. A name bound ANYWHERE in the function to
+    /// something that is not an annotated enum is removed from the set, because
+    /// this walk has no block scoping and would otherwise let a `LET n AS String`
+    /// in one branch be read as the enum parameter of the same name in another —
+    /// turning a real `toInteger(<String>)` into an unreported failure. Losing the
+    /// verdict for a shadowed name only costs an over-report, which is the side this
+    /// census already takes.
+    enums: HashSet<String>,
+}
+
+fn function_bindings(function: &Function, enums: &HashSet<String>) -> Bindings {
     let mut held = HashSet::new();
     let mut shadowed = HashSet::new();
     for param in &function.params {
@@ -559,66 +322,9 @@ fn enum_valued_bindings(function: &Function, enums: &HashSet<String>) -> HashSet
     if let Some(trap) = &function.trap {
         collect_enum_lets(&trap.body, enums, &mut held, &mut shadowed);
     }
+    let names = held.union(&shadowed).cloned().collect();
     held.retain(|name| !shadowed.contains(name));
-    held
-}
-
-/// Walks every nested block for `LET`/`MUT` bindings, recording each name as
-/// enum-annotated or not. A name that appears both ways ends up in `shadowed` and
-/// is dropped by the caller.
-fn collect_enum_lets(
-    body: &[Statement],
-    enums: &HashSet<String>,
-    held: &mut HashSet<String>,
-    shadowed: &mut HashSet<String>,
-) {
-    for statement in body {
-        match statement {
-            Statement::Let {
-                name, type_name, ..
-            } => match type_name.as_deref() {
-                Some(annotated) if enums.contains(annotated) => {
-                    held.insert(name.clone());
-                }
-                // An unannotated `LET` is not read as an enum even when its
-                // initializer is one: inferring it needs the type oracle this
-                // AST-level census does not have, and guessing is how a
-                // `toInteger(<String>)` would go unreported.
-                _ => {
-                    shadowed.insert(name.clone());
-                }
-            },
-            // A loop variable's type comes from the iterable, which needs the same
-            // oracle, so it is never read as an enum.
-            Statement::ForEach { name, body, .. } => {
-                shadowed.insert(name.clone());
-                collect_enum_lets(body, enums, held, shadowed);
-            }
-            Statement::For { name, body, .. } => {
-                shadowed.insert(name.clone());
-                collect_enum_lets(body, enums, held, shadowed);
-            }
-            // An assignment can replace an enum binding's value, but the language
-            // types an assignment by the binding, so the declared type still holds.
-            Statement::If {
-                then_body,
-                else_body,
-                ..
-            } => {
-                collect_enum_lets(then_body, enums, held, shadowed);
-                collect_enum_lets(else_body, enums, held, shadowed);
-            }
-            Statement::Match { cases, .. } => {
-                for case in cases {
-                    collect_enum_lets(&case.body, enums, held, shadowed);
-                }
-            }
-            Statement::While { body, .. } | Statement::DoUntil { body, .. } => {
-                collect_enum_lets(body, enums, held, shadowed)
-            }
-            _ => {}
-        }
-    }
+    Bindings { names, enums: held }
 }
 
 /// Whether `expression` provably evaluates to an enum value (bug-679).
@@ -632,10 +338,10 @@ fn collect_enum_lets(
 fn expression_is_enum_valued(
     expression: &Expression,
     enums: &HashSet<String>,
-    enum_locals: &HashSet<String>,
+    bindings: &Bindings,
 ) -> bool {
     match expression {
-        Expression::Identifier(name) => enum_locals.contains(name),
+        Expression::Identifier(name) => bindings.enums.contains(name),
         Expression::MemberAccess { target, .. } => match target.as_ref() {
             Expression::Identifier(type_name) => enums.contains(type_name),
             _ => false,
@@ -661,28 +367,51 @@ fn fallible_functions(ast: &ast::AstProject) -> Fallibility {
     // raises a trappable native error, so a user function whose only error source
     // is such a call is fallible. The fixpoint below then propagates that to its
     // callers (bug-211).
-    let mut names: HashSet<String> = link_fallible_calls(ast);
+    let mut callees = Callees {
+        fallible: link_fallible_calls(ast),
+        ..Callees::default()
+    };
+    callees.declared = link_functions(ast);
+    for (_, function) in &functions {
+        callees.declared.insert(function.name.clone());
+        callees
+            .signatures
+            .entry(function.name.clone())
+            .or_default()
+            .push(function.params.iter().map(|p| p.name.clone()).collect());
+    }
     // bug-679: the enum tables. Computed once per declaration rather than per
     // fixpoint pass — the declarations do not change as the verdicts converge.
     let enums = declared_enums(ast);
-    let enum_locals: Vec<HashSet<String>> = functions
+    let bindings: Vec<Bindings> = functions
         .iter()
-        .map(|(_, function)| enum_valued_bindings(function, &enums))
+        .map(|(_, function)| function_bindings(function, &enums))
         .collect();
+    let no_locals = Bindings::default();
     loop {
         let mut changed = false;
         for (index, (_, function)) in functions.iter().enumerate() {
-            if names.contains(&function.name) {
-                continue;
-            }
-            if block_escapes(
-                relevant_block(function),
-                &names,
-                &enums,
-                &enum_locals[index],
-            ) {
-                names.insert(function.name.clone());
+            if !callees.fallible.contains(&function.name)
+                && block_escapes(relevant_block(function), &callees, &enums, &bindings[index])
+            {
+                callees.fallible.insert(function.name.clone());
                 changed = true;
+            }
+            // A parameter's default can call a fallible function too (bug-1512).
+            for param in &function.params {
+                let key = (function.name.clone(), param.name.clone());
+                if param.default.is_none() || callees.failing_defaults.contains(&key) {
+                    continue;
+                }
+                let mut fails = false;
+                walk_param_default(param, &mut |callee, _, in_trap, arguments| {
+                    fails |= !in_trap
+                        && is_fallible_call(callee, &callees, arguments, &enums, &no_locals);
+                });
+                if fails {
+                    callees.failing_defaults.insert(key);
+                    changed = true;
+                }
             }
         }
         if !changed {
@@ -690,7 +419,7 @@ fn fallible_functions(ast: &ast::AstProject) -> Fallibility {
         }
     }
 
-    // `names` has converged, so a final pass decides each declaration on its own
+    // The sets have converged, so a final pass decides each declaration on its own
     // body — including the overloads the loop above skipped once their name was
     // already marked by a sibling.
     let declarations = functions
@@ -699,32 +428,32 @@ fn fallible_functions(ast: &ast::AstProject) -> Fallibility {
         .filter(|(index, (_, function))| {
             block_escapes(
                 relevant_block(function),
-                &names,
+                &callees,
                 &enums,
-                &enum_locals[*index],
+                &bindings[*index],
             )
         })
         .map(|(_, (path, function))| ((*path).to_string(), function.line))
         .collect();
 
     Fallibility {
-        names,
+        callees,
         declarations,
     }
 }
 
 /// Returns true if the block can let an error escape: a `FAIL`, a `PROPAGATE`,
-/// or a call to a fallible builtin or fallible user function. `fallible` is the
+/// or a call to a fallible builtin or fallible user function. `callees` carries the
 /// name-union set, so a call resolves conservatively across overloads.
 ///
-/// `enums` names the project's declared `ENUM`s, and `enum_locals` the bindings
-/// in *this* function that provably hold one, so `toInteger(<enum>)` — the one
+/// `enums` names the project's declared `ENUM`s, and `bindings` the names bound
+/// in *this* function, those that provably hold an enum among them, so `toInteger(<enum>)` — the one
 /// conversion overload that cannot fail (bug-679) — is not counted.
 fn block_escapes(
     body: &[Statement],
-    fallible: &HashSet<String>,
+    callees: &Callees,
     enums: &HashSet<String>,
-    enum_locals: &HashSet<String>,
+    bindings: &Bindings,
 ) -> bool {
     let mut escapes = false;
     // A call whose error an inline `TRAP … RECOVER` fully handles does not escape
@@ -732,105 +461,19 @@ fn block_escapes(
     // Previously every fallible call counted regardless, so a fully-recovered
     // call marked its function — and transitively every caller — fallible.
     let mut check = |callee: &str, _line: usize, in_trap: bool, arguments: &[CallArg]| {
-        if !in_trap && is_fallible_call(callee, fallible, arguments, enums, enum_locals) {
+        if !in_trap && is_fallible_call(callee, callees, arguments, enums, bindings) {
             escapes = true;
         }
     };
-    if statements_fail_or_propagate(body) {
+    if Exits::of(body).fails_or_propagates() {
         return true;
     }
     walk_statements(body, false, &mut check);
     escapes
 }
 
-fn statements_fail_or_propagate(body: &[Statement]) -> bool {
-    body.iter().any(|statement| match statement {
-        Statement::Fail { .. } | Statement::Propagate { .. } => true,
-        Statement::If {
-            then_body,
-            else_body,
-            ..
-        } => statements_fail_or_propagate(then_body) || statements_fail_or_propagate(else_body),
-        Statement::Match { cases, .. } => cases
-            .iter()
-            .any(|case| statements_fail_or_propagate(&case.body)),
-        Statement::For { body, .. }
-        | Statement::ForEach { body, .. }
-        | Statement::While { body, .. }
-        | Statement::DoUntil { body, .. } => statements_fail_or_propagate(body),
-        _ => false,
-    })
-}
-
 fn classify_trap(body: &[Statement]) -> String {
-    if statements_contain_propagate(body) {
-        "propagates".to_string()
-    } else if statements_contain_fail(body) {
-        "fails".to_string()
-    } else if statements_contain_return_value(body) {
-        "returns value".to_string()
-    } else {
-        "recovers".to_string()
-    }
-}
-
-fn statements_contain_propagate(body: &[Statement]) -> bool {
-    body.iter().any(|statement| match statement {
-        Statement::Propagate { .. } => true,
-        Statement::If {
-            then_body,
-            else_body,
-            ..
-        } => statements_contain_propagate(then_body) || statements_contain_propagate(else_body),
-        Statement::Match { cases, .. } => cases
-            .iter()
-            .any(|case| statements_contain_propagate(&case.body)),
-        Statement::For { body, .. }
-        | Statement::ForEach { body, .. }
-        | Statement::While { body, .. }
-        | Statement::DoUntil { body, .. } => statements_contain_propagate(body),
-        _ => false,
-    })
-}
-
-fn statements_contain_fail(body: &[Statement]) -> bool {
-    body.iter().any(|statement| match statement {
-        Statement::Fail { .. } => true,
-        Statement::If {
-            then_body,
-            else_body,
-            ..
-        } => statements_contain_fail(then_body) || statements_contain_fail(else_body),
-        Statement::Match { cases, .. } => {
-            cases.iter().any(|case| statements_contain_fail(&case.body))
-        }
-        Statement::For { body, .. }
-        | Statement::ForEach { body, .. }
-        | Statement::While { body, .. }
-        | Statement::DoUntil { body, .. } => statements_contain_fail(body),
-        _ => false,
-    })
-}
-
-fn statements_contain_return_value(body: &[Statement]) -> bool {
-    body.iter().any(|statement| match statement {
-        Statement::Return { value, .. } => value.is_some(),
-        Statement::If {
-            then_body,
-            else_body,
-            ..
-        } => {
-            statements_contain_return_value(then_body) || statements_contain_return_value(else_body)
-        }
-        Statement::Match { cases, .. } => cases
-            .iter()
-            .any(|case| statements_contain_return_value(&case.body)),
-        Statement::For { body, .. }
-        | Statement::ForEach { body, .. }
-        | Statement::While { body, .. }
-        | Statement::DoUntil { body, .. } => statements_contain_return_value(body),
-        _ => false,
-    })
+    Exits::of(body).classification().to_string()
 }
 
 fn package_of(callee: &str) -> &str {
@@ -973,13 +616,34 @@ fn link_fallible_calls(ast: &ast::AstProject) -> HashSet<String> {
     names
 }
 
+/// `<alias>.<func>` for every `LINK` function: a call to one is a call to a
+/// function the project declares (gated or not).
+fn link_functions(ast: &ast::AstProject) -> HashSet<String> {
+    let mut names = HashSet::new();
+    for file in &ast.files {
+        for item in &file.items {
+            if let Item::Link(link) = item {
+                for function in &link.functions {
+                    names.insert(format!("{}.{}", link.alias, function.name));
+                }
+            }
+        }
+    }
+    names
+}
+
 fn is_fallible_call(
     callee: &str,
-    fallible: &HashSet<String>,
+    callees: &Callees,
     arguments: &[CallArg],
     enums: &HashSet<String>,
-    enum_locals: &HashSet<String>,
+    bindings: &Bindings,
 ) -> bool {
+    // bug-1742: a call named by a binding of this function is a call through a
+    // function value, whatever a built-in or project function of that name is.
+    if bindings.names.contains(callee) {
+        return true;
+    }
     // bug-679: `toInteger(<enum>)` is the ordinal the enum value already holds — a
     // register move that declares no error (plan-140-B) — so it is total, exactly
     // as `toString(<enum>)` is. It is the ONE `toInteger` overload that cannot fail;
@@ -990,7 +654,7 @@ fn is_fallible_call(
     // doc on why the two are deliberately separate).
     if callee == crate::codegen::builtins::general::TO_INTEGER && arguments.len() == 1 {
         let (CallArg::Positional(value) | CallArg::Named { value, .. }) = &arguments[0];
-        if expression_is_enum_valued(value, enums, enum_locals) {
+        if expression_is_enum_valued(value, enums, bindings) {
             return false;
         }
     }
@@ -1004,7 +668,14 @@ fn is_fallible_call(
     if let Some(declares) = builtin_declares_error(callee) {
         return declares;
     }
-    fallible.contains(callee)
+    // bug-1742: a callee that is neither a built-in nor a function whose
+    // declaration the project holds is a function the audit has no body for: a
+    // function value, or an imported package's function (the audit does not
+    // reconstruct imported bodies and the interface carries no error information).
+    // It can raise, and the analysis never under-reports, so it is fallible.
+    callees.fallible.contains(callee)
+        || callees.omits_failing_default(callee, arguments)
+        || !callees.declared.contains(callee)
 }
 
 /// Whether `callee` is a built-in the inline-`TRAP` fallibility census

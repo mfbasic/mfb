@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (audit under-reports error propagation, against the spec's never-under-reports promise)
 
-Status: Open
-Regression Test: (proposed) src/audit/tests: a function that calls a `FUNC(String) AS Integer` parameter is `fallible: true`, with the call listed `-> return`, and so is its caller
+Status: Fixed (bug-staging-63)
+Regression Test: `src/audit/collect/source/tests/walks.rs` `a_call_through_a_function_value_is_fallible`, `a_binding_named_like_a_total_function_is_still_a_function_value`, `a_call_to_an_imported_package_function_is_fallible`. Proposed shape: a function that calls a `FUNC(String) AS Integer` parameter is `fallible: true`, with the call listed `-> return`, and so is its caller
 
 Found by: bug hunt 2026-11-11 (M)
 
@@ -168,3 +168,32 @@ walk can collect function-typed parameter and local names.
 - Calls to a lambda passed to a built-in HOF (`collections::transform(xs, LAMBDA …)`)
   are already reported, because the HOF built-in itself declares errors.
   Unaffected.
+
+## Fix (bug-staging-63)
+
+`is_fallible_call` (`src/audit/collect/source.rs`) now answers by what the audit knows of the callee, not by a
+fallible-set membership test alone: a name bound in the calling function (`Bindings::names`: parameters, `LET`/`MUT`,
+loop variables, lambda parameters, collected by the same `Visitor` that serves the enum census) is a function value
+and fallible, checked before built-ins and project functions (so a parameter named like a total function is still a
+function value); a built-in answers from the registry as before; a function or `LINK` function the project declares
+(`Callees::declared`) answers from the fixpoint set; every other callee has no body for the audit (a function value
+held in a record or list, or an imported package's function: the audit does not reconstruct imported bodies, and the
+package interface carries no error information, checked in `ir::ExternalFunctionParam`/`external_package_function_types_from_files`,
+which hold types and defaults only) and is fallible. One rule, no case list. Shares `source.rs` with bug-1512 (fixed in the
+preceding commit); the two causes differ (traversal positions vs the callee test), so two commits.
+Measured with the pre-fix reference compiler (`/tmp/main-dbg-target/release/mfb audit`) and this tree's `target/debug/mfb audit`
+on the doc's repro: before, `callsParam`/`caller` absent from Control flow and `main` lists no `caller`; after, `callsParam
+(fallible)` with `fallible call f ... -> return`, `caller (fallible)` with `callsParam`, and `main` lists `fallible call caller
+at src/main.mfb:16 -> trap`. A project importing a built `.mfp` (`audpkg::add`) lists `fallible call audpkg.add -> return`.
+The ungated `LINK` function and direct total calls stay total (`an_ungated_link_call_is_total_...` unchanged, and
+`a_call_through_a_function_value_is_fallible` asserts `callsTotal` total).
+
+Observable change beyond the repro, within the doc's own rule: every call to an imported package's function and to any
+function value now lists as a fallible call site (previously absent), so reports of programs that use packages gain rows.
+
+Existing goldens expected to move: none from this bug. Measured with `bash scripts/test-accept.sh target/debug/mfb
+/tmp/b63b/acc 'audit-*' package-name-mismatch-invalid bug96_audit_tls_http_crypto native-link-free-rt native-resource-link-valid`
+(the 14 fixtures carrying a `.audit` golden) on this tree: only the two bug-1512 trap-label mismatches
+(`audit-trap-recovery`, `audit-resources`, recorded in that doc); no fixture calls an imported package function or a function
+value, and every callee in them is a built-in or a declared function.
+Spec: `tooling audit-format` Fallible-call table.

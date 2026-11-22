@@ -16,6 +16,13 @@ signatures, types and globals) — so it accepts and rejects the same programs a
 resolves it against an interface derived from its sources now, never one an earlier
 build left behind; a dependency that does not build exits `3`. Those nested builds
 print nothing on stdout, which carries only the report.[[src/audit/mod.rs:run]] [[src/cli/build/mod.rs:build_source_dependency_interfaces]]
+Before the front end, audit runs the per-package verification a build runs
+(`verify_and_report_packages` without its `project.json` closure check, quiet; unsigned
+dependencies are allowed because audit has no `--unsigned` flag and reports them as `AUDIT-PKG-UNSIGNED`): a dependency the build refuses — a `pin: true` version
+that differs from the installed package (`PACKAGE_PIN_MISMATCH`) or a failed signature chain — is refused by that diagnostic and exits `3`, never as `Unknown`-typed
+calls in the user's code. An unpinned version mismatch is not a refusal: it is the `needs-update`
+dependency and the `AUDIT-DEP-OUTDATED` finding, and a declared package that is not installed is
+the `AUDIT-DEP-MISSING` finding, not a manifest-closure refusal.[[src/audit/mod.rs:run]] [[src/cli/build/mod.rs:verify_installed_packages]] [[src/cli/build/packages.rs:verify_declared_packages]]
 It then collects a report from the AST as parsed plus each dependency's compiled
 interface — the installed `packages/<name>.mfp`, or a source dependency's cached
 one; the lowered IR is discarded. All collection is offline.[[src/audit/collect/mod.rs:collect]]
@@ -60,7 +67,7 @@ so no surrogate pair encoding arises. [[src/audit/json.rs:write_string]]
 | `0` | Report produced, no error-severity findings |
 | `1` | Report produced, at least one error-severity finding |
 | `2` | Usage error (bad option / `--format` value) |
-| `3` | Unreadable or malformed input: any error diagnostic from the front end (manifest, parse, resolve, monomorphize, entry, shape pass, `ir::verify` type rules) |
+| `3` | Unreadable or malformed input: any error diagnostic from the front end (manifest, parse, resolve, monomorphize, entry, shape pass, `ir::verify` type rules) and the per-package verification's refusals (pin mismatch, signature chain) |
 
 Exit `2` is raised by the caller when option parsing fails; exit `3` is returned
 when any front-end stage fails; `0`/`1` are decided by whether any finding has
@@ -267,7 +274,22 @@ body when a trap exists (body errors route there first), otherwise the function
 body.[[src/audit/collect/source.rs:fallible_functions]]
 
 A block "escapes" if it contains a `FAIL` or `PROPAGATE` (recursively, through
-`IF`/`MATCH`/loop bodies), or if it contains a fallible call.[[src/audit/collect/source.rs:block_escapes]]
+`IF`/`MATCH`/loop bodies and inline `TRAP` handlers), or if it contains a fallible
+call.[[src/audit/collect/source.rs:block_escapes]] Every census of the source (call
+sites, exits, resource acquisitions, enum bindings) is a `Visitor` over the AST's
+one traversal, so each sees every expression position a call can sit in: a `MATCH`
+case's pattern values and `WHEN` guard, a lambda's body, an inline `TRAP`
+handler.[[src/audit/collect/source/walk.rs:CallWalker]] [[src/ast/visit.rs:Visitor]]
+
+A parameter's default expression runs at each call that omits the argument, so it
+is the *omitting call* that is fallible when the default can fail (it calls a
+fallible built-in or a fallible user function): the declaring function is judged on
+its own body alone, a call that supplies the argument (positionally or by name) is
+unaffected, and the call that omits it is listed as a call site of its caller and
+makes that caller fallible, on any overload of the name. A default's own calls are
+not call sites of the declaring function, but its capability and
+relaxed-certificate-trust calls are still disclosed under
+it.[[src/audit/collect/source.rs:Callees]] [[src/audit/collect/source.rs:collect_source]]
 
 Overloads share a name, so the verdict reported for each `FlowFunction` is
 computed from that *declaration's* own body. A call site, however, carries no
@@ -279,11 +301,11 @@ fallible — an over-approximation that never under-reports.[[src/audit/collect/
 ### Trap classification
 
 A function's `TRAP` handler is classified by inspecting its body, in priority
-order:[[src/audit/collect/source.rs:classify_trap]]
+order:[[src/audit/collect/source/walk.rs:Exits]]
 
 | Classification | Condition |
 |---|---|
-| `propagates` | handler contains a `PROPAGATE` |
+| `propagates` | handler contains a `PROPAGATE` (nested blocks and inline handlers included) |
 | `fails` | else contains a `FAIL` |
 | `returns value` | else contains a `RETURN` with a value |
 | `recovers` | otherwise |
@@ -310,14 +332,26 @@ fallible, the call's `capability` field).
 
 ### Fallible-call table
 
-A call is fallible if its callee is a built-in that declares an error, or if it
-names a user function already in the fallible set:[[src/audit/collect/source.rs:is_fallible_call]]
+A call is fallible if its callee is a built-in that declares an error, if it names
+a user function already in the fallible set, or if it names nothing the audit has a
+body for:[[src/audit/collect/source.rs:is_fallible_call]]
 
 ```text
-toInteger(<enum>):  total (checked first)
+a name bound in the calling function:  fallible (a call through a function value; checked first)
+toInteger(<enum>):  total
 any built-in:   fallible iff some overload declares an error
-otherwise:      callee ∈ fallible-user-function set
+a function or LINK function the project declares:  callee ∈ fallible-user-function set
+  (or it omits a parameter whose default can fail)
+otherwise:      fallible
 ```
+
+The last row is the "never under-reports" rule applied to a callee with no body to
+inspect: a call through a function value (a `FUNC` parameter, a local bound to a
+lambda, a lambda's own parameter, a record field) can run any function of that type,
+and a call to an imported package's function has no body in the audit (it does not
+reconstruct imported bodies, and the package interface carries no error
+information). A binding of the calling function that is named like a project
+function or built-in is still a function value: the binding wins.[[src/audit/collect/source.rs:Callees]] [[src/audit/collect/source.rs:Bindings]]
 
 The declared-error rule is the one the inline-`TRAP` census applies (`./mfb spec
 language error-model`, rule 11), read off the same registry descriptors, so for
@@ -339,7 +373,10 @@ tracks declared enum types, enum parameters and enum-valued local bindings for
 this exception.[[src/audit/collect/source.rs:is_fallible_call]]
 
 A call whose error is fully handled by an enclosing inline `TRAP … RECOVER` does
-not make its function fallible, and its `propagation` is reported as `trap`. A
+not make its function fallible, and its `propagation` is reported as `trap`; so is
+a call in a function body whose function has a function-level `TRAP`. A handler
+does not cover its own body, so a call inside the function-level `TRAP` handler is
+`return` (its error goes to the caller). A
 handler that itself `FAIL`s or `PROPAGATE`s handles nothing, so in that case the
 guarded call keeps the enclosing context.[[src/audit/collect/source.rs:block_escapes]]
 
@@ -347,7 +384,7 @@ guarded call keeps the enclosing context.[[src/audit/collect/source.rs:block_esc
 
 Both `LET name = <call>` and a later reassignment `name = <call>` are recognized,
 as is a call wrapped in an inline `TRAP`, including acquisitions made *inside*
-that trap's handler body.[[src/audit/collect/source.rs:collect_resources]]
+that trap's handler body.[[src/audit/collect/source/walk.rs:collect_resources]]
 
 `LET name = <call>` is recognized as a resource binding when the callee matches
 this table (scanned recursively through `IF`/`MATCH`/loop bodies). Recognized

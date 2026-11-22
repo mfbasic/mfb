@@ -66,6 +66,31 @@ pub(crate) fn verify_and_report_packages(
     allow_unsigned: bool,
     announce: bool,
 ) -> Result<(), ()> {
+    verify_packages(project_dir, manifest, allow_unsigned, announce, true)
+}
+
+/// [`verify_and_report_packages`] without the manifest closure check
+/// ([`refuse_inconsistent_closure`]): each declared dependency's `pin` version,
+/// trust classification and local/remote unsigned policy only. The closure check
+/// judges `project.json` as a whole rather than an installed package; `mfb audit`
+/// runs this form (bug-1870) because it reports a declared-but-uninstalled or
+/// unlocked dependency as a finding instead of refusing the manifest.
+pub(crate) fn verify_declared_packages(
+    project_dir: &Path,
+    manifest: &HashMap<String, JsonValue>,
+    allow_unsigned: bool,
+    announce: bool,
+) -> Result<(), ()> {
+    verify_packages(project_dir, manifest, allow_unsigned, announce, false)
+}
+
+fn verify_packages(
+    project_dir: &Path,
+    manifest: &HashMap<String, JsonValue>,
+    allow_unsigned: bool,
+    announce: bool,
+    check_closure: bool,
+) -> Result<(), ()> {
     let Some(packages) = manifest
         .get("packages")
         .and_then(|value| value.get::<Vec<JsonValue>>())
@@ -176,7 +201,8 @@ pub(crate) fn verify_and_report_packages(
 
     // A package that failed verification is refused already; its import table is
     // untrusted input and says nothing the user can act on yet.
-    let closure_refused = refusals.is_empty() && refuse_inconsistent_closure(project_dir, manifest);
+    let closure_refused =
+        check_closure && refusals.is_empty() && refuse_inconsistent_closure(project_dir, manifest);
 
     for (rule, detail) in &refusals {
         rules::show_general_diagnostic(rule, detail);

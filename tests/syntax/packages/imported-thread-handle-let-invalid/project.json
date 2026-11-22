@@ -1,0 +1,19 @@
+{
+  "name": "imported_thread_handle_let_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1701: a thread handle started from an imported package's worker is a resource, so binding it with LET is refused by the source path with the located TYPE_RESOURCE_REQUIRES_RES, as for a worker declared in the project.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "packages": [
+    {
+      "name": "consts",
+      "version": "=0.1.0",
+      "source": "file:packages/consts",
+      "direct": true,
+      "requiredBy": []
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

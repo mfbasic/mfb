@@ -28,10 +28,12 @@ fn imported() -> Vec<ImportedTypeDef> {
                 ImportedTypeField {
                     name: "x".to_string(),
                     type_: ParameterType::Integer,
+                    visibility: crate::ir::ImportedFieldVisibility::Export,
                 },
                 ImportedTypeField {
                     name: "y".to_string(),
                     type_: ParameterType::Integer,
+                    visibility: crate::ir::ImportedFieldVisibility::Export,
                 },
             ],
             variants: Vec::new(),
@@ -47,6 +49,7 @@ fn imported() -> Vec<ImportedTypeDef> {
                     fields: vec![ImportedTypeField {
                         name: "radius".to_string(),
                         type_: ParameterType::Integer,
+                        visibility: crate::ir::ImportedFieldVisibility::Export,
                     }],
                 },
                 ImportedTypeVariant {
@@ -54,6 +57,7 @@ fn imported() -> Vec<ImportedTypeDef> {
                     fields: vec![ImportedTypeField {
                         name: "side".to_string(),
                         type_: ParameterType::Integer,
+                        visibility: crate::ir::ImportedFieldVisibility::Export,
                     }],
                 },
             ],

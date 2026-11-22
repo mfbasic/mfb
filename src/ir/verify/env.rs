@@ -386,6 +386,58 @@ impl TypeEnv {
     /// transitively. Returns `None` when the type is not a known record or when
     /// an include cannot be resolved (so the field set is incomplete and the
     /// member-existence check must be skipped).
+    /// Register an imported record (or union variant) the way `TypeEnv::build`
+    /// registers a local one (bug-1701): its field names and positional order,
+    /// each field's visibility and the home package that decides who may see a
+    /// non-`EXPORT` one. `qualified` is the `<package>.<Name>` spelling every
+    /// imported type carries, whose prefix is the declaring package. Nothing is
+    /// overridden: a type the importer's own table already holds wins, the
+    /// precedence every imported seed states.
+    pub(super) fn seed_imported_record(
+        &mut self,
+        type_: &ParameterType,
+        qualified: &str,
+        fields: &[crate::ir::ImportedTypeField],
+    ) {
+        self.records
+            .entry(type_.clone())
+            .or_insert_with(|| RecordInfo {
+                fields: fields.iter().map(|field| field.name.clone()).collect(),
+                includes: Vec::new(),
+            });
+        self.record_field_lists
+            .entry(type_.clone())
+            .or_insert_with(|| {
+                fields
+                    .iter()
+                    .map(|field| (field.name.clone(), field.type_.clone()))
+                    .collect()
+            });
+        let hidden: HashMap<String, Visibility> = fields
+            .iter()
+            .filter_map(|field| match field.visibility {
+                crate::ir::ImportedFieldVisibility::Export => None,
+                crate::ir::ImportedFieldVisibility::Public => {
+                    Some((field.name.clone(), Visibility::Public))
+                }
+                crate::ir::ImportedFieldVisibility::Private => {
+                    Some((field.name.clone(), Visibility::Private))
+                }
+            })
+            .collect();
+        if !hidden.is_empty() {
+            self.field_visibility.entry(type_.clone()).or_insert(hidden);
+        }
+        let package = qualified.split_once('.').map_or("", |(package, _)| package);
+        self.type_homes
+            .entry(type_.clone())
+            .or_insert_with(|| TypeHome {
+                package: package.to_string(),
+                file: String::new(),
+                visibility: Visibility::Export,
+            });
+    }
+
     pub(super) fn record_fields(&self, type_: &ParameterType) -> Option<HashSet<String>> {
         // The read-only compiler/runtime records `Error`/`ErrorLoc` carry their
         // fields in a local table rather than the project type table.

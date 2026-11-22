@@ -1,0 +1,9 @@
+{
+  "name": "consts",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "package",
+  "description": "bug-1701: the dependency consumed by `../../`: an exported ISOLATED thread worker.",
+  "sources": [{ "root": "src", "role": "lib", "include": ["**/*.mfb"] }],
+  "targets": ["native"]
+}

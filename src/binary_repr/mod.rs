@@ -275,12 +275,9 @@ pub struct BinaryReprTypeExport {
 pub struct BinaryReprTypeField {
     pub name: String,
     pub type_: String,
-    /// The field's declared visibility, as the table records it. Not read by the
-    /// compiler since plan-107-D: field visibility is enforced on the merged IR
-    /// by `ir::verify` (`hidden_from_here`), and an imported record's fields are
-    /// presented through `ir::ImportedTypeField` without it. Kept so the decoded
-    /// row is not a lossy copy of the table.
-    #[allow(dead_code)]
+    /// The field's declared visibility, as the table records it. An importer's
+    /// source-path `ir::verify` reads it through `ir::ImportedTypeField`
+    /// (bug-1701), as the merged gate reads it off the merged IR.
     pub visibility: BinaryReprTypeVisibility,
 }
 
