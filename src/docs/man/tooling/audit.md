@@ -50,7 +50,7 @@ The exit status says whether the report found a problem:
 | `0` | Report produced; no `error` findings. |
 | `1` | Report produced; at least one `error` finding. |
 | `2` | Bad command line: an unknown option, a missing or unknown `--format` value, or a second `path`. |
-| `3` | The project could not be read: its manifest or source did not load, parse, or check. |
+| `3` | The project could not be read: its manifest or source did not load, parse, or check, or an installed package the project declares was refused (for example a `pin: true` dependency installed at a different version, as `mfb build` refuses it). |
 
 ## Options
 

@@ -16,6 +16,13 @@ signatures, types and globals) — so it accepts and rejects the same programs a
 resolves it against an interface derived from its sources now, never one an earlier
 build left behind; a dependency that does not build exits `3`. Those nested builds
 print nothing on stdout, which carries only the report.[[src/audit/mod.rs:run]] [[src/cli/build/mod.rs:build_source_dependency_interfaces]]
+Before the front end, audit runs the per-package verification a build runs
+(`verify_and_report_packages` without its `project.json` closure check, quiet; unsigned
+dependencies are allowed because audit has no `--unsigned` flag and reports them as `AUDIT-PKG-UNSIGNED`): a dependency the build refuses — a `pin: true` version
+that differs from the installed package (`PACKAGE_PIN_MISMATCH`) or a failed signature chain — is refused by that diagnostic and exits `3`, never as `Unknown`-typed
+calls in the user's code. An unpinned version mismatch is not a refusal: it is the `needs-update`
+dependency and the `AUDIT-DEP-OUTDATED` finding, and a declared package that is not installed is
+the `AUDIT-DEP-MISSING` finding, not a manifest-closure refusal.[[src/audit/mod.rs:run]] [[src/cli/build/mod.rs:verify_installed_packages]] [[src/cli/build/packages.rs:verify_declared_packages]]
 It then collects a report from the AST as parsed plus each dependency's compiled
 interface — the installed `packages/<name>.mfp`, or a source dependency's cached
 one; the lowered IR is discarded. All collection is offline.[[src/audit/collect/mod.rs:collect]]
@@ -60,7 +67,7 @@ so no surrogate pair encoding arises. [[src/audit/json.rs:write_string]]
 | `0` | Report produced, no error-severity findings |
 | `1` | Report produced, at least one error-severity finding |
 | `2` | Usage error (bad option / `--format` value) |
-| `3` | Unreadable or malformed input: any error diagnostic from the front end (manifest, parse, resolve, monomorphize, entry, shape pass, `ir::verify` type rules) |
+| `3` | Unreadable or malformed input: any error diagnostic from the front end (manifest, parse, resolve, monomorphize, entry, shape pass, `ir::verify` type rules) and the per-package verification's refusals (pin mismatch, signature chain) |
 
 Exit `2` is raised by the caller when option parsing fails; exit `3` is returned
 when any front-end stage fails; `0`/`1` are decided by whether any finding has

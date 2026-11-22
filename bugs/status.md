@@ -653,7 +653,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 918    | SECURITY | `mfb audit` misses `AUDIT-TLS-RELAXED-TRUST` when `allowSelfSigned` is passed positionally |
 | [ ]  | 1512   | MED      | `mfb audit` calls a function total when its only failure is in a CASE value or a parameter default, and labels calls inside a function TRAP body `-> trap` (`audit/collect/source.rs` walkers) |
 | [ ]  | 1742   | MED      | `mfb audit` reports a call through a function value or to an imported package function as total, so functions an error escapes from show `fallible: false` (the spec promises it "never under-reports") |
-| [ ]  | 1870   | MED      | `mfb audit` on a `pin: true` version mismatch emits `TYPE_CALL_ARGUMENT_MISMATCH … (Unknown)` and exits 3 instead of `PACKAGE_PIN_MISMATCH`/`AUDIT-DEP-OUTDATED` (the unpinned twin reports correctly) |
 
 ## Formatter
 

@@ -1057,6 +1057,23 @@ pub(crate) fn build_source_dependency_interfaces(
     )
 }
 
+/// The per-package verification `mfb build` runs before anything resolves an
+/// installed package (`verify_and_report_packages`, less its manifest closure
+/// check), for a front-end caller that is not a build: a dependency that fails
+/// it (a `pin: true` version mismatch, a failed signature chain) is refused with
+/// the build's own diagnostic instead of being silently absent from the resolver and
+/// surfacing as `Unknown`-typed calls in the user's code (bug-1870).
+///
+/// Quiet (the caller's stdout is its own report) and unsigned allowed (the
+/// caller has no `--unsigned` flag; an unsigned package is a finding of the
+/// caller's report, not a refusal).
+pub(crate) fn verify_installed_packages(
+    location: &Path,
+    manifest: &HashMap<String, JsonValue>,
+) -> Result<(), ()> {
+    verify_declared_packages(location, manifest, true, false)
+}
+
 mod front_end;
 mod native_libs;
 mod options;

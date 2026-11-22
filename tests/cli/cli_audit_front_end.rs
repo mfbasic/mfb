@@ -271,3 +271,75 @@ fn audit_reports_a_source_directory_dependency() {
     );
     let _ = fs::remove_dir_all(&project);
 }
+
+/// bug-1870: the importer of `audpkg` installed at 0.1.0 but declared as version
+/// `requested` (with `pin` as given).
+fn importer_with_requested_version(tag: &str, requested: &str, pin: bool) -> PathBuf {
+    let project = importer_of_installed_package();
+    let manifest = project.join("project.json");
+    let text = fs::read_to_string(&manifest).expect("read project.json");
+    let declared = format!("\"version\":\"{requested}\",\"pin\":{pin}");
+    let text = text.replacen("\"version\":\"=0.1.0\"", &declared, 1);
+    assert!(
+        text.contains(&declared),
+        "{tag}: dependency entry rewritten"
+    );
+    fs::write(&manifest, text).expect("write project.json");
+    project
+}
+
+/// bug-1870: a `pin: true` dependency installed at another version is refused
+/// by the package verification step `mfb build` runs, so audit prints that
+/// build's `PACKAGE_PIN_MISMATCH` and exits 3 with no report and no `TYPE_*`
+/// cascade located in the user's code.
+#[test]
+fn audit_refuses_a_pinned_dependency_installed_at_another_version() {
+    let project = importer_with_requested_version("pinned", "9.9.9", true);
+    let built = Command::new(mfb_exe())
+        .arg("build")
+        .arg(&project)
+        .output()
+        .expect("run mfb build");
+    assert!(!built.status.success(), "{}", describe(&built));
+    assert!(
+        String::from_utf8_lossy(&built.stderr).contains("PACKAGE_PIN_MISMATCH"),
+        "{}",
+        describe(&built)
+    );
+
+    let output = audit(&project);
+    assert_eq!(output.status.code(), Some(3), "{}", describe(&output));
+    assert!(
+        output.stdout.is_empty(),
+        "no report on exit 3:\n{}",
+        describe(&output)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("PACKAGE_PIN_MISMATCH") && stderr.contains("pinned to version 9.9.9"),
+        "expected the build's pin diagnostic:\n{}",
+        describe(&output)
+    );
+    assert!(
+        !stderr.contains("TYPE_"),
+        "no type cascade on the user's code:\n{}",
+        describe(&output)
+    );
+    let _ = fs::remove_dir_all(&project);
+}
+
+/// bug-1870 non-goal: the unpinned twin keeps its `needs-update` dependency and
+/// the `AUDIT-DEP-OUTDATED` warning, exit 0.
+#[test]
+fn audit_reports_an_unpinned_dependency_at_another_version_as_outdated() {
+    let project = importer_with_requested_version("unpinned", "9.9.9", false);
+    let output = audit(&project);
+    assert_eq!(output.status.code(), Some(0), "{}", describe(&output));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("needs-update") && stdout.contains("AUDIT-DEP-OUTDATED"),
+        "{}",
+        describe(&output)
+    );
+    let _ = fs::remove_dir_all(&project);
+}
