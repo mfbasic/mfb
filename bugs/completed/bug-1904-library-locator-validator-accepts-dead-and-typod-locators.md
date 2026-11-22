@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (manifest validation gap; wrong native library baked into a build)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/native/library-locator-dead-or-unknown-key-invalid — one locator per case below, each a PROJECT_JSON_LIBRARY_INVALID at the `libraries` line
+Status: Fixed (bug-staging-63)
+Regression Test: `src/manifest/tests/locator_schema.rs` (unit, by message) and fixtures `tests/syntax/native/library-locator-unknown-key-invalid`, `tests/syntax/native/library-locator-dead-pair-invalid`
 
 Found by: bug hunt 2026-11-11 (U)
 
@@ -118,3 +118,14 @@ nothing reports an unexpected one.
   (`error[2-203-0118 NATIVE_LIBRARY_NO_MATCH]` followed by
   `error: cannot resolve native library `demo` for windows/x86_64`); not filed
   separately.
+
+## Resolution (bug-staging-63)
+
+`check_locator` (`src/manifest/locator_check.rs`) now (1) rejects every key outside `LOCATOR_KEYS` (`os`, `arch`, `libc`,
+`type`, `source`) with `PROJECT_JSON_LIBRARY_INVALID` naming the key, reported alone (the locator is not walked further, so a
+misspelled required key such as `Os` does not also cascade into "missing `os`"), and (2) rejects an `os`/`arch` pair absent
+from `target::registered_targets()` (the backend registry; macOS/aarch64, linux/{aarch64,x86_64,riscv64}, windows/x86_64
+today), listing the registered targets. An omitted `arch` stays a wildcard. The bug-923 `libc`-on-Windows case is not
+touched. Spec: `mfb spec tooling project-manifest` "Library Locator Entries".
+Existing goldens expected to move: none (grep of every `project.json` under tests/examples/packages/repository for `"arch"` finds
+only linux locators, and no locator carries a key outside the five).

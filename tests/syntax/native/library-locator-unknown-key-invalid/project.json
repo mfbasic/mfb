@@ -1,0 +1,22 @@
+{
+  "name": "library_locator_unknown_key_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "libraries": {
+    "demo": [
+      { "os": "linux", "type": "system", "archh": "aarch64", "source": "libdemo-arm.so" },
+      { "os": "windows", "type": "system", "source": "demo.dll" },
+      { "os": "macos", "type": "system", "source": "demo.dylib" }
+    ]
+  },
+  "sources": [
+    {
+      "root": "src",
+      "role": "main",
+      "include": ["**/*.mfb"]
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

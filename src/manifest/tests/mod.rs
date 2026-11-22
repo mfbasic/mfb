@@ -49,6 +49,7 @@ fn resource_paths_may_not_escape_the_project() {
 use super::*;
 
 mod edges;
+mod locator_schema;
 use std::io::Write;
 use tempfile::TempDir;
 

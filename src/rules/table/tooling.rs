@@ -23,7 +23,7 @@ pub(super) const RULES: &[Rule] = &[
         code: "2-200-0014",
         name: "PROJECT_JSON_LIBRARY_INVALID",
         severity: Severity::Error,
-        message: "a project.json `libraries` locator is malformed, carries an unknown os/arch/libc/type token, or names a `source` that is not a bare filename",
+        message: "a project.json `libraries` locator is malformed, carries a key outside the locator schema, an unknown os/arch/libc/type token or an os/arch pair no registered target has, or names a `source` that is not a bare filename",
     },
     Rule {
         code: "2-200-0015",

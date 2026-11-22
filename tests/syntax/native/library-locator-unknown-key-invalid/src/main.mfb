@@ -1,0 +1,7 @@
+IMPORT io
+
+' bug-1904: a misspelled locator key is a closed-schema error (it used to be dropped, turning the locator into a wildcard that baked another arch's soname into every build).
+FUNC main AS Integer
+  io::print("hi")
+  RETURN 0
+END FUNC

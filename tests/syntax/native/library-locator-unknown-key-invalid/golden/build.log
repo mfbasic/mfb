@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/native/library-locator-unknown-key-invalid
+   4 |   "mfb": "1.0",
+   5 |   "kind": "executable",
+   6 |   "libraries": {
+     |   ^^^^^^^^^^^
+tests/syntax/native/library-locator-unknown-key-invalid/project.json:6 error[2-200-0014 PROJECT_JSON_LIBRARY_INVALID]: a project.json `libraries` locator is malformed, carries a key outside the locator schema, an unknown os/arch/libc/type token or an os/arch pair no registered target has, or names a `source` that is not a bare filename
+               Library `demo` locator #0 has unknown key `archh`. Expected only: `os`, `arch`, `libc`, `type`, `source`.
+[exit 1]

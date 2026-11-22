@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/native/library-locator-dead-pair-invalid
+   4 |   "mfb": "1.0",
+   5 |   "kind": "executable",
+   6 |   "libraries": {
+     |   ^^^^^^^^^^^
+tests/syntax/native/library-locator-dead-pair-invalid/project.json:6 error[2-200-0014 PROJECT_JSON_LIBRARY_INVALID]: a project.json `libraries` locator is malformed, carries a key outside the locator schema, an unknown os/arch/libc/type token or an os/arch pair no registered target has, or names a `source` that is not a bare filename
+               Library `demo` locator #0 is a dead locator: no registered target has `os: "macos"` with `arch: "riscv64"`. Registered targets: `macos-aarch64`, `linux-aarch64`, `linux-x86_64`, `linux-riscv64`, `windows-x86_64`. Fix `arch`, or omit it to match any architecture.
+[exit 1]

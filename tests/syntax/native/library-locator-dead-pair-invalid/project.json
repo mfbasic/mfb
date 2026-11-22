@@ -1,0 +1,22 @@
+{
+  "name": "library_locator_dead_pair_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "libraries": {
+    "demo": [
+      { "os": "macos", "arch": "riscv64", "type": "system", "source": "x.dylib" },
+      { "os": "windows", "type": "system", "source": "demo.dll" },
+      { "os": "macos", "type": "system", "source": "demo.dylib" }
+    ]
+  },
+  "sources": [
+    {
+      "root": "src",
+      "role": "main",
+      "include": ["**/*.mfb"]
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

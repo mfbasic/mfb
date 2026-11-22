@@ -1,0 +1,7 @@
+IMPORT io
+
+' bug-1904: an os/arch pair no registered target has is a dead locator, rejected at manifest validation.
+FUNC main AS Integer
+  io::print("hi")
+  RETURN 0
+END FUNC

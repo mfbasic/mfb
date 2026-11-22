@@ -94,8 +94,11 @@ pub(crate) fn check_libraries(manifest: &HashMap<String, JsonValue>) -> Vec<Libr
 
     // The canonical target axes, from the backend registry — plan-46-B's coverage
     // check and plan-46-C's resolver must match against this same vocabulary.
-    let known_oses = crate::target::registered_target_oses();
-    let known_arches = crate::target::registered_target_arches();
+    let axes = TargetAxes {
+        oses: crate::target::registered_target_oses(),
+        arches: crate::target::registered_target_arches(),
+        targets: crate::target::registered_targets(),
+    };
 
     // Vendor `source` filenames are unique project-wide (§4.3): `vendor/` is flat,
     // so one filename means one file. Scoped to vendor locators only — system
@@ -137,8 +140,7 @@ pub(crate) fn check_libraries(manifest: &HashMap<String, JsonValue>) -> Vec<Libr
                 logical,
                 index,
                 entry,
-                &known_oses,
-                &known_arches,
+                &axes,
                 &mut vendor_sources,
                 &mut findings,
             );
@@ -148,17 +150,50 @@ pub(crate) fn check_libraries(manifest: &HashMap<String, JsonValue>) -> Vec<Libr
     findings
 }
 
+/// The registry vocabulary a locator's `os`/`arch` tokens are checked against.
+struct TargetAxes {
+    oses: Vec<String>,
+    arches: Vec<String>,
+    /// The `(os, arch)` pairs that have a backend: a token on each axis list can
+    /// still name a pair no target has.
+    targets: Vec<crate::target::BuildTarget>,
+}
+
+/// The keys of a locator object: the schema is closed (bug-1904). `parse_locator`
+/// reads exactly these, so any other key is a typo for one of them (or an
+/// unreadable field) and is an error rather than a silently dropped axis.
+const LOCATOR_KEYS: [&str; 5] = ["os", "arch", "libc", "type", "source"];
+
 /// Validate one locator object, appending a finding per violation.
 fn check_locator(
     logical: &str,
     index: usize,
     entry: &HashMap<String, JsonValue>,
-    known_oses: &[String],
-    known_arches: &[String],
+    axes: &TargetAxes,
     vendor_sources: &mut HashMap<String, String>,
     findings: &mut Vec<LibraryFinding>,
 ) {
     let at = format!("Library `{logical}` locator #{index}");
+
+    // A key outside the schema (`archh`, `Arch`, `lib c`) would be dropped by
+    // `parse_locator`, so the locator would lose that axis and become a wildcard —
+    // for a `system` locator, another platform's soname baked into every build.
+    // Reported alone: a misspelled required key (`Os`) also makes the field
+    // "missing", which is the same cause, so the locator is not walked further.
+    let mut unknown: Vec<&String> = entry
+        .keys()
+        .filter(|key| !LOCATOR_KEYS.contains(&key.as_str()))
+        .collect();
+    if !unknown.is_empty() {
+        unknown.sort();
+        for key in unknown {
+            findings.push(LibraryFinding::invalid(format!(
+                "{at} has unknown key `{key}`. Expected only: {}.",
+                LOCATOR_KEYS.map(|key| format!("`{key}`")).join(", ")
+            )));
+        }
+        return;
+    }
 
     // `os`: required, non-blank, and a canonical target token. An unknown token is
     // a hard error rather than a warning like `kind`/`mode`, because it yields a
@@ -167,7 +202,7 @@ fn check_locator(
         None => {
             findings.push(LibraryFinding::invalid(format!(
                 "{at} is missing the required `os` field. Expected one of: {}.",
-                token_list(known_oses)
+                token_list(&axes.oses)
             )));
             return;
         }
@@ -188,10 +223,10 @@ fn check_locator(
         },
     };
 
-    if !known_oses.iter().any(|known| known == &os) {
+    if !axes.oses.iter().any(|known| known == &os) {
         findings.push(LibraryFinding::invalid(format!(
             "{at} has unknown `os` \"{os}\". Expected one of: {}.",
-            token_list(known_oses)
+            token_list(&axes.oses)
         )));
         return;
     }
@@ -210,16 +245,37 @@ fn check_locator(
             }
             Some(arch) => {
                 let arch = arch.trim().to_string();
-                if known_arches.iter().any(|known| known == &arch) {
-                    Some(arch)
-                } else {
+                if !axes.arches.iter().any(|known| known == &arch) {
                     findings.push(LibraryFinding::invalid(format!(
                         "{at} has unknown `arch` \"{arch}\". Expected one of: {}. Omit `arch` to \
                          match any architecture.",
-                        token_list(known_arches)
+                        token_list(&axes.arches)
                     )));
                     axes_valid = false;
                     None
+                } else if !axes
+                    .targets
+                    .iter()
+                    .any(|target| target.os == os && target.arch == arch)
+                {
+                    // Each token is on its own axis list, but the pair names no
+                    // backend, so no target can ever select this locator.
+                    findings.push(LibraryFinding::invalid(format!(
+                        "{at} is a dead locator: no registered target has `os: \"{os}\"` with \
+                         `arch: \"{arch}\"`. Registered targets: {}. Fix `arch`, or omit it to \
+                         match any architecture.",
+                        token_list(
+                            &axes
+                                .targets
+                                .iter()
+                                .map(crate::target::BuildTarget::name)
+                                .collect::<Vec<_>>()
+                        )
+                    )));
+                    axes_valid = false;
+                    None
+                } else {
+                    Some(arch)
                 }
             }
         },

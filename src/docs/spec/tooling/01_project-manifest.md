@@ -468,6 +468,22 @@ registering a backend widens the accepted vocabulary automatically.
 [[src/target.rs:registered_target_oses]] [[src/target.rs:registered_target_arches]]
 [[src/manifest/libraries.rs:project_libraries]]
 
+A locator is a **closed schema**: a key other than `os`, `arch`, `libc`, `type` and
+`source` is `PROJECT_JSON_LIBRARY_INVALID` naming the key (a typo such as `archh`
+would otherwise be dropped and the locator would silently lose that axis and become
+a wildcard, baking another platform's soname into every build). An unknown key is
+reported on its own: the rest of that locator is not walked, because a misspelled
+required key (`Os`) would otherwise also report the field as missing.
+[[src/manifest/locator_check.rs:check_locator]]
+
+An `os` and an `arch` that are each valid tokens must also be a **pair some
+registered target has** (today `macos`/`aarch64`, `linux`/`aarch64`, `x86_64` and
+`riscv64`, and `windows`/`x86_64`); `macos`+`riscv64` or `windows`+`aarch64` is a dead
+locator no target can select, and is `PROJECT_JSON_LIBRARY_INVALID` listing the
+registered targets. The pair set is derived from the backend registry, not
+listed here by hand. An omitted `arch` stays a wildcard.
+[[src/target.rs:registered_targets]] [[src/manifest/locator_check.rs:check_locator]]
+
 ### `type` defaults to `vendor`, deliberately
 
 An absent `type` means `vendor` because that **fails closed**. A missing or

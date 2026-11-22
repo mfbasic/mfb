@@ -380,7 +380,7 @@ itself; it is not a dataflow analysis, and the ambiguous cases warn.
 | `2-200-0011` | `PROJECT_ENTRY_INVALID` | error | project entry point is invalid |
 | `2-200-0012` | `PROJECT_JSON_UNKNOWN_MODE` | warn | project.json mode is not recognized |
 | `2-200-0013` | `PROJECT_JSON_ICON_MISSING` | error | project.json icon path does not resolve to a readable file |
-| `2-200-0014` | `PROJECT_JSON_LIBRARY_INVALID` | error | a project.json `libraries` locator is malformed, carries an unknown os/arch/libc/type token, or names a `source` that is not a bare filename |
+| `2-200-0014` | `PROJECT_JSON_LIBRARY_INVALID` | error | a project.json `libraries` locator is malformed, carries a key outside the locator schema, an unknown os/arch/libc/type token or an os/arch pair no registered target has, or names a `source` that is not a bare filename |
 | `2-200-0015` | `PROJECT_JSON_LIBRARY_SOURCE_CONFLICT` | error | two project.json `libraries` vendor locators declare the same `source` filename |
 | `2-200-0016` | `PROJECT_JSON_DESCRIPTION_MISSING` | error | a project.json with `kind: "package"` must declare a `description` |
 | `2-200-0017` | `PROJECT_JSON_NAME_INVALID` | error | project.json `name` is not a single safe path component |
