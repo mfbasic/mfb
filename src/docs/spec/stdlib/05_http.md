@@ -491,7 +491,16 @@ name matches case-insensitively and whole (`BOUNDARY=` is the boundary,
 parameter wins, and an absent one is `""` (no boundary: no parts; no `name`: the
 part is dropped).
 
+A part's head (the bytes before its `CRLF CRLF`) is decoded exactly as a response
+head is (§ Response Parsing, the head-section decode): each `CRLF`-separated line is UTF-8 when valid and
+ISO-8859-1 per byte otherwise, so a non-UTF-8 byte (RFC 9110 §5.5 `obs-text`, a
+Latin-1 `filename="caf\xE9.txt"`) changes only its own line, the part is kept, and
+its `name` and `filename` read `café` (U+00E9). A part is dropped only for a missing
+`name`, never for the bytes of its head; the request head itself is still refused
+`400` when it is not UTF-8.
+
 [[src/codegen/builtins/http/helper_mime_param.rs:__http_mimeParam]] [[src/codegen/builtins/http/helper_add_part.rs:__http_addPart]]
+[[src/codegen/builtins/http/helper_head_text.rs:__http_headText]]
 The client-side response parser stays lenient (last-wins, no caps): a sloppy
 upstream is not a trust boundary there, and the client always reads to EOF.
 
