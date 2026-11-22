@@ -158,3 +158,29 @@ fn only_the_inline_trap_desugar_shape_is_judged_for_a_dead_handler() {
     // The identical shape under any other `$`-temp is not a trap at all.
     expect_no_rule(&handler_test("$other1"), "TYPE_INLINE_TRAP_DEAD_HANDLER");
 }
+
+/// bug-1062 / bug-1701: the merged-project gate (`check`) renders its first error as
+/// one line that keeps the location the diagnostic carries. Since bug-1701 the source
+/// path judges the programs this rendering used to be pinned by (a golden build log),
+/// so the three shapes are pinned here: file and line, file with no line, no file.
+#[test]
+fn the_merged_gate_renders_one_located_line() {
+    let diagnostic = |file: &str, line: u32| crate::ir::verify::Diagnostic {
+        rule: "TYPE_STATE_MISMATCH".to_string(),
+        detail: "detail".to_string(),
+        file: file.to_string(),
+        line,
+    };
+    assert_eq!(
+        diagnostic("src/main.mfb", 7).located_message(),
+        "src/main.mfb:7: TYPE_STATE_MISMATCH: detail"
+    );
+    assert_eq!(
+        diagnostic("src/main.mfb", 0).located_message(),
+        "src/main.mfb: TYPE_STATE_MISMATCH: detail"
+    );
+    assert_eq!(
+        diagnostic("", 7).located_message(),
+        "TYPE_STATE_MISMATCH: detail"
+    );
+}
