@@ -1,0 +1,3 @@
+EXPORT ISOLATED FUNC work(t AS ThreadWorker OF String TO Integer, n AS Integer) AS Integer
+  RETURN n + 1
+END FUNC

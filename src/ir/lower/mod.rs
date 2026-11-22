@@ -182,6 +182,21 @@ pub struct ImportedTypeField {
     /// table by `src/manifest/package.rs` (boundary #5), which is where the
     /// spelling stops being one.
     pub type_: crate::types::ParameterType,
+    /// The field's declared visibility, as the package's type table records it
+    /// (bug-1701): `ir::verify` seeds its field-visibility table from it, so the
+    /// source path asks the same hidden-field question of an imported record as
+    /// of a local one.
+    pub visibility: ImportedFieldVisibility,
+}
+
+/// An imported record field's visibility. `Export` fields are readable by every
+/// importer; `Public` ones only inside the declaring package, `Private` ones only
+/// inside the declaring file.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ImportedFieldVisibility {
+    Private,
+    Public,
+    Export,
 }
 
 #[derive(Clone)]

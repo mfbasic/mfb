@@ -718,6 +718,11 @@ fn imported_type_field(
         // text on disk, and this is where it stops being one. bug-632: and
         // where the package's own names gain their package qualifier.
         type_: qualify_package_type(&crate::types::ParameterType::parse(&field.type_), owners),
+        visibility: match field.visibility {
+            binary_repr::BinaryReprTypeVisibility::Private => ir::ImportedFieldVisibility::Private,
+            binary_repr::BinaryReprTypeVisibility::Public => ir::ImportedFieldVisibility::Public,
+            binary_repr::BinaryReprTypeVisibility::Export => ir::ImportedFieldVisibility::Export,
+        },
     }
 }
 

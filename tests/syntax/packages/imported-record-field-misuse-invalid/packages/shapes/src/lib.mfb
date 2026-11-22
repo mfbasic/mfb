@@ -1,0 +1,21 @@
+EXPORT ENUM Color
+  Red, Green, Blue
+END ENUM
+
+EXPORT TYPE Point
+END TYPE
+
+EXPORT UNION Shape
+  Point
+END UNION
+
+EXPORT TYPE Tagged
+  name AS String
+  color AS Color
+  shape AS Shape
+  PRIVATE secret AS Integer
+END TYPE
+
+EXPORT FUNC mkTagged(name AS String, c AS Color, s AS Shape) AS Tagged
+  RETURN Tagged[name := name, color := c, shape := s, secret := 7]
+END FUNC

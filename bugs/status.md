@@ -534,7 +534,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1701   | MED      | misuse of an imported record (hidden-field read/`WITH`/constructor, `LET` of an imported thread handle) is judged only by the merged-project gate (bare one-line error, first only); `t.nope` on an imported record gets no `TYPE_UNKNOWN_FIELD` |
 | [ ]  | 1889   | MED      | an effect-free expression statement (bare identifier `ENDIF`/`NXET`, a literal, `5 = i`, `i + 1`) compiles silently, so a dropped `RETURN`/`WHILE` or a misspelled `END IF`/`NEXT` is never reported (42 harness mutants accepted) |
 | [ ]  | 1892   | MED      | every resolver, shape/verify, DOC and entry diagnostic puts its caret in column 1 (145 rules), often inside the indentation: `Resolver::report`, `render_pending`, `Parser::report_at` and `manifest/entry.rs` hard-code `(1, 1)` though the HIR has the columns |
 | [ ]  | 1980   | MED      | a builtin written in MFBASIC (`compress`, `json`, `encoding`, `datetime`, `color`, `net`, `csv`, `regex`, `crypto::hkdf`/`argon2id`…) stamps `Error.source` (and the `Location:` banner) inside `builtins/<pkg>.mfb:<line>` instead of the user's call, contrary to `mfb man errors` |

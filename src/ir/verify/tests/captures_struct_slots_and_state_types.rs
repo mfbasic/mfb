@@ -843,6 +843,7 @@ fn imported_types_are_judged_by_their_kind() {
             fields: vec![ImportedTypeField {
                 name: "pos".to_string(),
                 type_: crate::types::ParameterType::Integer,
+                visibility: crate::ir::ImportedFieldVisibility::Export,
             }],
             variants: vec![],
             members: vec![],

@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Diagnostics (located rule missing on the source path; a second error in the same file is never shown)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/packages/imported-record-field-misuse-invalid — a `file:` package exporting `TYPE Tagged` with `PRIVATE secret` and `FUNC mkTagged()`; the consumer reads `t.secret`, `WITH t { secret := 9 }`, constructs `pkg::Tagged[…]`, and reads `t.nope`, expecting one located, snippet-rendered diagnostic per line (both `.mfp` and source-directory dependency forms)
+Status: Fixed (bug-staging-63; the `MATCH`-exhaustiveness symptom was not separately reproduced)
+Regression Test: `tests/syntax/packages/imported-record-field-misuse-invalid` (source-directory dependency) and `tests/syntax/packages/imported-thread-handle-let-invalid`; both fail with the pre-fix reference compiler (`/tmp/main-dbg-target/release/mfb`, `bash scripts/test-accept.sh <mfb> <dir> <name>`: mismatch) and pass with this tree. Proposed shape: a `file:` package exporting `TYPE Tagged` with `PRIVATE secret` and `FUNC mkTagged()`; the consumer reads `t.secret`, `WITH t { secret := 9 }`, constructs `pkg::Tagged[…]`, and reads `t.nope`, expecting one located, snippet-rendered diagnostic per line (both `.mfp` and source-directory dependency forms)
 
 Found by: bug hunt 2026-11-11 (K)
 
@@ -190,3 +190,41 @@ Commit: —
 ## Summary
 
 Risk sits in widening what the source path knows about imported packages; the rules themselves exist and are correct.
+
+## Fix (bug-staging-63)
+
+Both halves of the Cause note were confirmed by measurement and fixed where the rule lives, with no imported-record special case in any rule.
+
+1. The `.mfp` type table DOES carry per-field visibility (`BinaryReprTypeField.visibility`, `spec package type-table`), so no
+   format change: the field was decoded and thrown away (`#[allow(dead_code)]`, "not read since plan-107-D"). It now rides
+   `ir::ImportedTypeField.visibility` (`manifest::package::imported_type_field`). `ir::verify::collect_diagnostics_with` seeds an
+   imported record through the new `TypeEnv::seed_imported_record` (`src/ir/verify/env.rs`), the same tables `TypeEnv::build` fills for a
+   local one: `records` (the complete field set `record_fields` needs; a record absent from it is "unresolved" and every access
+   is left unchecked, which is why `t.nope` printed no `TYPE_UNKNOWN_FIELD` even for an annotated binding), `record_field_lists`,
+   `field_visibility` and `type_homes` (declaring package). Union variants go through the same helper.
+2. `front_end` handed lowering only the imported signatures returning an imported RESOURCE, "because verify lacked the definitions".
+   It holds them now (bug-554/1013 seeds, and item 1), so the restriction is its own stated rule applied as written: a signature
+   goes to the source path when its return type names only types verify is handed the definition of (imported records, unions,
+   enums, resources, or no user type at all). That types `LET t = shapes::mkTagged(...)` and `thread::start(consts::work, 5)`.
+   `rt-behavior/threads/thread-return-union`, the test the comment named, passes (`test-accept.sh ... thread-return-union`).
+
+Measured (this tree's `target/debug/mfb build -q`, doc repro): the four hidden-field/`nope`/constructor lines and the thread
+`LET` are each `error[2-203-...]` with a snippet, all together in one run (before: one bare `error: src/main.mfb:5: ...` line, first
+error only, `/tmp/main-dbg-target/release/mfb`). `t.nope` also keeps the `TYPE_CALL_ARGUMENT_MISMATCH (Unknown)` cascade on its
+`toString`, as the in-project twin does per this doc. The merged gate is unchanged and still the backstop for source-less diagnostics.
+Regression sweep: `bash scripts/test-accept.sh target/debug/mfb <dir> <the 110 fixture names whose project.json declares packages>`
+passed except the one below; `mfb audit` (the same front end) of examples/yaml-json, examples/browser/{app,fetch,display},
+examples/audio and packages/{jwt,zip,yaml}/oracle/probe exits 0 with this tree as with the reference.
+
+Existing goldens expected to move: ONE. `tests/syntax/resources/imported-func-value-state-located-invalid/golden/build.log`
+(bug-1062; both commands). Its program (`LET j = stpkg::bump` then `j(f)`, a bare file passed to an imported `STATE Cur` parameter)
+was chosen because "only the merged-project gate can judge it (the source path does not hold that imported signature)": that
+premise is exactly what this bug removes. The source path now judges it: `mfb build -ast -ir` exits 1 with the located
+`error[2-203-0129 TYPE_STATE_MISMATCH]` and snippet instead of exit 0 with the AST/IR written, and `mfb build` prints the located
+snippet form instead of the bare `error: src/main.mfb:10: TYPE_STATE_MISMATCH: ...` line. The behavior that fixture protects
+(the merged gate's `file:line:` rendering, bug-1062, spec "located_message") still needs a program only the merged gate can
+judge; picking one is the coordinator's call, so the fixture was left untouched and this is reported. The same golden is what the one failing unit test in `scripts/test-fast.sh` reports
+(`codegen::engine::tests::builtins_codegen::build_replay::replay_shard_22`: "imported-func-value-state-located-invalid: got
+[\"TYPE_STATE_MISMATCH\"] exit 1, golden [] exit Some(0)"); every other test of that run passed (6914 passed, 1 failed). Not run: the full
+`test-accept`/`artifact-gate` tiers (rules).
+Spec: `architecture flows` (step 9), `package type-table`.

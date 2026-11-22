@@ -1,0 +1,17 @@
+' bug-1701: every line marked below is misuse of an imported record, and each is
+' reported by the source path with its rule, location and snippet, together.
+IMPORT io
+IMPORT shapes
+
+FUNC main() AS Integer
+  LET t = shapes::mkTagged("t", shapes::Color.Red, shapes::Point[])
+  io::print(toString(t.secret))
+  LET u = WITH t { secret := 9 }
+  LET v = shapes::Tagged[name := "x", color := shapes::Color.Red, shape := shapes::Point[], secret := 1]
+  io::print(toString(t.nope))
+  LET w AS shapes::Tagged = t
+  io::print(toString(w.nope))
+  io::print(toString(w.secret))
+  io::print(w.name)
+  RETURN 0
+END FUNC

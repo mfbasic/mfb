@@ -1,0 +1,9 @@
+{
+  "name": "shapes",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "package",
+  "description": "bug-1701: the dependency consumed by `../../`: an exported record with a PRIVATE field and a function returning it.",
+  "sources": [{ "root": "src", "role": "lib", "include": ["**/*.mfb"] }],
+  "targets": ["native"]
+}

@@ -24,8 +24,15 @@ select their output paths. [[src/cli/build/mod.rs:build_project]]
    validation. Validate the executable entry, or select the synthesized test entry.
 8. Read imported signatures, types, globals, and resource-close metadata. Run
    the HIR shape pass with the complete external signature map.
-9. Lower diagnostic IR with external signatures restricted to imported resource
-   producers, plus imported types/globals, and run source IR verification. Collect
+9. Lower diagnostic IR with the external signatures whose return types name only
+   types the verifier is also handed the definition of (imported records, unions,
+   enums and resources, or no user type), plus imported types/globals, and run
+   source IR verification. An imported record is seeded into the verifier as a
+   local one is: its complete field set and order, each field's visibility (read
+   from the package type table) and its declaring package, so an unknown or hidden
+   field, a constructor or `WITH` that sets one, and a resource-typed result bound
+   with `LET` are reported on the importer's own source, located, with the file's
+   other errors, not only by the merged-project gate. Collect
    export-surface and private-scope diagnostics, render them, and stop on errors.
 
 Both diagnostic passes complete even if shape checking finds errors; lowering
@@ -33,6 +40,8 @@ is total. Shape diagnostics precede verifier diagnostics in the combined stream.
 The diagnostic IR is not reused as the final emission IR: each output path lowers
 concrete HIR with the complete imported signature/type/global metadata it needs.
 [[src/cli/build/mod.rs:build_project]]
+[[src/cli/build/front_end.rs:front_end]]
+[[src/ir/verify/env.rs:seed_imported_record]]
 [[src/cli/build/source_packages.rs:build_source_dependencies]]
 [[src/cli/build/packages.rs:verify_and_report_packages]]
 

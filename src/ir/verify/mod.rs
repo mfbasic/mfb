@@ -204,6 +204,14 @@ fn collect_diagnostics_with(
                 {
                     env.record_decls.insert(imported_type.clone());
                 }
+                // bug-1701: the rest of what a LOCAL record's declaration gives the
+                // checker — its complete field set (`record_fields`, which the
+                // unknown-member rule needs: a record absent from `records` is
+                // "unresolved" and every access to it is left unchecked), its
+                // positional field order, and each field's visibility with the
+                // type's home package (the hidden-field rules). Without them an
+                // imported record's misuse was seen only by the merged-project gate.
+                env.seed_imported_record(&imported_type, &imported.name, &imported.fields);
                 env.field_types
                     .entry(imported_type)
                     .or_insert_with(|| imported_field_pairs(&imported.fields).collect());
@@ -238,21 +246,9 @@ fn collect_diagnostics_with(
                 // answers the comparability rule by its own fields.
                 for variant in &imported.variants {
                     let variant_type = ParameterType::declared(&variant.name);
-                    env.records
-                        .entry(variant_type.clone())
-                        .or_insert_with(|| RecordInfo {
-                            fields: variant
-                                .fields
-                                .iter()
-                                .map(|field| field.name.clone())
-                                .collect(),
-                            includes: Vec::new(),
-                        });
+                    env.seed_imported_record(&variant_type, &variant.name, &variant.fields);
                     env.field_types
                         .entry(variant_type.clone())
-                        .or_insert_with(|| imported_field_pairs(&variant.fields).collect());
-                    env.record_field_lists
-                        .entry(variant_type)
                         .or_insert_with(|| imported_field_pairs(&variant.fields).collect());
                 }
             }

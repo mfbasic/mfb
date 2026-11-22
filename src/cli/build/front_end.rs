@@ -247,25 +247,28 @@ pub(crate) fn front_end(request: &FrontEndRequest) -> Result<FrontEnd, ()> {
     // Lowering is total (plan-20-D), so it is safe to run even when the shape
     // pass found errors.
     //
-    // Empty external maps for everything EXCEPT imported resource producers
-    // (bug-377). An inferred binding takes its type from the initializer, so
-    // `LET music = libsnd::openSound(...)` lowers to a bind of unknown type when
-    // the imported signature is missing, and the `RES` ownership axis — which
-    // keys on the bound type — can never fire.
+    // External signatures only where verify also holds every type the signature
+    // returns (bug-377, bug-1701). An inferred binding takes its type from the
+    // initializer, so `LET music = libsnd::openSound(...)` lowers to a bind of
+    // unknown type when the imported signature is missing, and the `RES` ownership
+    // axis — which keys on the bound type — can never fire; `LET t =
+    // shapes::mkTagged(...)` likewise leaves every field read off `t` unchecked.
     //
-    // Handing over *every* imported signature is the wrong cure: it tells verify
-    // an imported name's type without also giving it that type's definition, and
-    // a half-informed checker is worse than an uninformed one. `LET result =
-    // thread::waitFor(t)` then resolves to the imported union `ReturnChoice`
-    // whose variants are still absent, so `check_match_exhaustive` reads it as an
-    // *open* type and demands a `CASE ELSE` from an exhaustive match
-    // (`rt-behavior/threads/thread-return-union`). Same trap bug-258 documents a
-    // few hundred lines into `verify`: only a POSITIVELY known type may reject.
+    // Handing over *every* imported signature was the wrong cure while verify
+    // lacked the definitions: it told verify an imported name's type without also
+    // giving it that type's definition, and a half-informed checker is worse than
+    // an uninformed one. `LET result = thread::waitFor(t)` then resolved to the
+    // imported union `ReturnChoice` whose variants were still absent, so
+    // `check_match_exhaustive` read it as an *open* type and demanded a `CASE ELSE`
+    // from an exhaustive match (`rt-behavior/threads/thread-return-union`). Same
+    // trap bug-258 documents a few hundred lines into `verify`: only a POSITIVELY
+    // known type may reject.
     //
-    // So restrict the map to functions returning an imported RESOURCE type —
-    // exactly the names `imported_resource_closers` also gives verify the
-    // registry rows to interpret. Signature and definition arrive together, and
-    // no other inference shifts.
+    // So the map holds the functions whose return type names only types verify is
+    // handed the definition of: the imported records, unions and enums
+    // (`imported_types`, seeded into verify's tables) and the imported resources
+    // (`imported_resources`, the `RESOURCE_TABLE` rows below), or no user type at
+    // all. Signature and definition arrive together, and no other inference shifts.
     //
     // Both passes collect (rather than print) so their diagnostics can be
     // merged and rendered in a single line-ordered pass, in the stream order
@@ -282,16 +285,29 @@ pub(crate) fn front_end(request: &FrontEndRequest) -> Result<FrontEnd, ()> {
     // not the tail after the last ` AS ` of a string the driver formatted itself.
     // A stateful resource return (`SoundFile STATE FileInfo`) carries its STATE
     // clause inside the nominal leaf; plan-111-G strips it structurally, so the
-    // driver no longer reaches into codegen's `&str` name helpers at all.
-    // `imported_resource_types` is a NAME set, so the base renders for that
-    // lookup only.
-    let returns_imported_resource = |signature: &ir::ExternalSignature| {
-        imported_resource_types.contains(signature.returns.without_state().name().as_ref())
+    // driver no longer reaches into codegen's `&str` name helpers at all. Both
+    // sets are NAME sets, so the base renders for that lookup only.
+    let imported_type_names: std::collections::HashSet<&str> = imported_types
+        .iter()
+        .map(|imported| imported.name.as_str())
+        .collect();
+    let return_is_defined_for_verify = |signature: &ir::ExternalSignature| {
+        let undefined = std::cell::Cell::new(false);
+        signature
+            .returns
+            .without_state()
+            .map_nominals(&|name: &str| {
+                if !imported_type_names.contains(name) && !imported_resource_types.contains(name) {
+                    undefined.set(true);
+                }
+                None
+            });
+        !undefined.get()
     };
     let source_external_signatures: HashMap<String, ir::ExternalSignature> =
         all_external_signatures
             .iter()
-            .filter(|(_, signature)| returns_imported_resource(signature))
+            .filter(|(_, signature)| return_is_defined_for_verify(signature))
             .map(|(name, signature)| (name.clone(), signature.clone()))
             .collect();
     // bug-551: the imported packages' exported `EXPORT LET`/`EXPORT MUT`, typed.
