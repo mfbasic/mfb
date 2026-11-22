@@ -1,5 +1,7 @@
 # bug-1905: a source root or resource `src` inside `build/` is accepted, then deleted by the build that reads it
 
+> **Cause (coordinator, phase 43).** Neither source-root resolution (`collect_selected_source_files`) nor the manifest resource/icon validation excludes `crate::os::BUILD_DIR`, and `clear_build_dir` empties it after the front end read the inputs. Fix: one manifest-validation check, located at the field and raised before anything is cleared, that rejects a source root, resource `src` or `icon` resolving inside the project's `build/`.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

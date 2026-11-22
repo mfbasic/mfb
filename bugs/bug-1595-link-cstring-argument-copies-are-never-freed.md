@@ -1,5 +1,7 @@
 # bug-1595: every `LINK` call leaks the NUL-terminated copy it makes of each `CString` argument and each `CString` `BIND IN` struct field — 200,000 calls with a 4,000-byte string grow the process to 810 MB
 
+> **Cause (coordinator, phase 43).** The LINK thunk (`src/codegen/link/thunk/link_thunk/value_marshal.rs:emit_copy_string_to_cstring`, called from `lower_thunk.rs` and the `BIND IN` marshaller in `struct_marshal.rs`) allocates a NUL-terminated copy of each `CString` and never frees it; no `arena_free` exists under `link_thunk/`. Fix: free every copy after the native call on the success path, the failed-gate path and every marshalling error path after the copy.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

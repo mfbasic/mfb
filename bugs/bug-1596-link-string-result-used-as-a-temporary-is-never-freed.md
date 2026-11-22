@@ -1,5 +1,7 @@
 # bug-1596: a `String` returned by a `LINK` wrapper and used as a temporary (an argument, an operand, a discarded call) is never freed — 20,000 `len(n::bigstr())` calls on a 4,000-byte result grow RSS to 82 MB, while the same result bound with `LET` stays at 1.2 MB
 
+> **Cause (coordinator, phase 43).** `call_returns_fresh_string` (`src/codegen/engine/value/builder_values/ownership.rs`) answers from `self.functions` only, so a LINK symbol is never promised fresh and `pending_temp_is_freeable` refuses to free its `String` temp, although `emit_copy_cstring_to_string` always returns a fresh arena block. Fix: promise LINK `AS String` wrappers fresh (or mark the call-site block as built-in producers do), not a per-shape exemption.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

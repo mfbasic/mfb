@@ -1,5 +1,7 @@
 # bug-1643: `mfb fmt <project>` stops at the first file past the nesting cap — the remaining files are neither formatted nor reported by `--check`, and which ones depends on filename order
 
+> **Cause (coordinator, phase 43).** `format_path` (`src/cli/fmt.rs`) `return Err`s out of its per-file loop on the first `FormatError::NestingTooDeep` or unreadable file, so later files are neither rewritten nor reported by `--check`. The spec makes the nesting case per file. Fix: process every selected file, diagnose and leave the bad one unchanged, exit 1 at the end.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

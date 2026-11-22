@@ -1,5 +1,7 @@
 # bug-1588: an error in a module-level initializer reports the first global binding's file, not its own (`src/main.mfb` for `src/other.mfb`; `builtins/json.mfb` under `mfb test`)
 
+> **Cause (coordinator, phase 43).** `lower_global_initializer` (`src/target/shared/nir/lower.rs`) builds one synthetic `#mfb_init_globals_*` function and gives it the first binding's file; the error stamp takes `ErrorLoc.filename` from the function while line/column come from the raise site. Fix: carry each binding's own file into the stamp (one function per file, or a per-binding file on the raise location), not a special case for `main.mfb` or `builtins/json.mfb`.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,7 @@
 # bug-1965: the codegen module-analysis walkers never visit a MATCH `WHEN` guard — a Float `^`/`MOD`, `math::sqrt`, `collections::get`, or `io::readLine`/`io::input` that appears only in a guard fails the build unlocated ("string literal … has no data object", "data relocation target '_mfb_rt_stdin_log' …")
 
+> **Cause (coordinator, phase 43).** The module-analysis walkers in `src/codegen/engine/analysis/module_analysis/` (`ops_may_emit_float_arithmetic_error`, `ops_use_call`, `ops_use_type_name`) have `NirOp::Match` arms that visit the scrutinee, value patterns and bodies but never `case.guard` (nor `OneOf` lists). Fix: visit guards and `OneOf` lists in every one of those match arms, ideally through one shared match-children iterator so a fourth walker cannot forget again.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,7 @@
 # bug-1768: a HOF result whose lambda captures anything is untyped by the module-analysis census, so `RETURN collections::sum(collections::transform(xs, LAMBDA(x AS Float) -> y))`, `1.0F + get(transform(…), 0)`, `2.0m * get(…)` and `-get(…)` fail the `-O0` build unlocated ("string literal '…' has no data object while lowering return")
 
+> **Cause (coordinator, phase 43).** `static_nir_value_type` (`src/codegen/engine/types/type_utils.rs`) answers `None` for `NirValue::Closure`, so a HOF whose lambda captures is untyped and the Float-error census (`value_may_emit_float_arithmetic_error`) never sees `sum`/Fixed-Float/Money promotions over it. Fix: type a `Closure` as the function it is (or type the HOF result from the closure's declared result), so the census matches what lowering emits; no per-builtin special case.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

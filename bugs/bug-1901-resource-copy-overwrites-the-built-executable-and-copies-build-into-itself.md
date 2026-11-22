@@ -1,5 +1,7 @@
 # bug-1901: a `resources` entry silently overwrites the executable just built, and a root glob copies `build/` into itself
 
+> **Cause (coordinator, phase 43).** `copy_resources` (`src/cli/build/resources.rs`) is the last writer into `build/` and checks neither the destination against the artifacts this build wrote (executable names, `vendor/…` libraries) nor excludes `build/` from an empty-fixed-prefix walk. Fix: a destination colliding with an artifact of this build is a build error naming both paths, and the resource walk skips `crate::os::BUILD_DIR`.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

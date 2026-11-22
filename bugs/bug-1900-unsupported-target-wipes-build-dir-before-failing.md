@@ -1,5 +1,7 @@
 # bug-1900: `mfb build --target <unsupported os-arch>` empties `build/` and only then fails
 
+> **Cause (coordinator, phase 43).** `BuildTarget::parse` checks only the `os-arch` shape; whether a backend exists is first asked in `target::backend_for`, reached from `write_executable` after `clear_build_dir`. Fix: reject an unsupported target before any lowering and before `build/` is touched (same place as the app-mode target check), for `build` and `test`, using the registered backend set rather than a name list.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

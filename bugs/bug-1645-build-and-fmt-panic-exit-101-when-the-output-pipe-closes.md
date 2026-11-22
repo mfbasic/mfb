@@ -1,5 +1,7 @@
 # bug-1645: `mfb build` and `mfb fmt` panic (exit 101, "failed printing to stdout: Broken pipe") when their output reader closes early — `mfb fmt <project> | head -n1` leaves most files unformatted
 
+> **Cause (coordinator, phase 43).** `println!`/`eprintln!` in `mfb fmt` (`format_path`), `mfb build` (`Wrote …`, phase/codegen reporter) and `rules::report_suppressed_diagnostics`/`show_general_diagnostic` panic on EPIPE; bug-787 fixed only `spec` (and `man` has its own helper). Fix: one shared fallible-write helper used by `spec`, `man`, `fmt`, `build` and `rules`, so a closed output never aborts work or changes the exit code (other write errors stay errors).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

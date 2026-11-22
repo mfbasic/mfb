@@ -332,6 +332,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   stdout (relayed unchanged, but no longer a terminal). Gate: artifact-gate all 0 diffs; test-accept full: only the
   environmental `openFileNoFollow` mismatch; test-fast ok; man 1146 checked, 0 failed; check-generated ok; clippy
   nothing on touched lines.
+* **Phase 43 (bug-staging-62, list fixed when its first agent starts):** MED, codegen census/LINK memory and CLI build/fmt. A (codegen): 1588, 1965, 1768, 1595, 1596 (agent numbers 2360-2369). B (CLI): 1643, 1645, 1900, 1901, 1905 (agent numbers 2370-2379).
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
