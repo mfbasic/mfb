@@ -12,8 +12,53 @@ fn version_comparison_orders_releases_and_prereleases() {
         compare_versions("1.0.0-rc2", "1.0.0-rc1"),
         Ordering::Greater
     );
-    // Missing trailing components are implicit zeroes.
-    assert_eq!(compare_versions("1.2", "1.2.0"), Ordering::Equal);
+    // Missing trailing components are zero for precedence, but `1.2` and `1.2.0`
+    // are two registry releases: the version string breaks the tie, so neither is
+    // unselectable (bug-1808).
+    assert_eq!(compare_versions("1.2", "1.2.0"), Ordering::Less);
+    assert_eq!(compare_versions("1.2.0", "1.2"), Ordering::Greater);
+    assert_eq!(compare_versions("1.2.1", "1.2"), Ordering::Greater);
+}
+
+#[test]
+fn compare_versions_follows_semver_precedence() {
+    let less = |a: &str, b: &str| {
+        assert_eq!(compare_versions(a, b), Ordering::Less, "{a} < {b}");
+        assert_eq!(compare_versions(b, a), Ordering::Greater, "{b} > {a}");
+    };
+    // SemVer 2.0.0 §11.4: numeric identifiers numerically.
+    less("1.0.0-beta.2", "1.0.0-beta.10");
+    less("1.0.0-2", "1.0.0-10");
+    less("2.0.0-beta.2", "2.0.0-beta.10");
+    // Numeric below alphanumeric; a shorter tag below its extension.
+    less("1.0.0-1", "1.0.0-alpha");
+    less("1.0.0-alpha", "1.0.0-alpha.1");
+    less("1.0.0-alpha.1", "1.0.0-alpha.beta");
+    less("1.0.0-alpha.beta", "1.0.0-beta");
+    less("1.0.0-beta", "1.0.0-beta.2");
+    less("1.0.0-rc.1", "1.0.0");
+    // A pre-release of a higher release outranks a lower stable release.
+    less("1.0.0", "2.0.0-beta.1");
+    // Build metadata does not take part in precedence ...
+    less("1.0.0-beta.2+zzz", "1.0.0-beta.10+aaa");
+    less("1.0.0+zzz", "1.0.1+aaa");
+    // ... and never makes a release look malformed.
+    less("0.9.0", "1.0.0+b");
+    // Distinct versions never compare equal; the order is total.
+    less("1.0.0+a", "1.0.0+b");
+    less("3.1", "3.1.0");
+    assert_eq!(compare_versions("3.1.0", "3.1.0"), Ordering::Equal);
+    // An arbitrarily long numeric identifier needs no integer type.
+    less("1.0.0-9", "1.0.0-18446744073709551616");
+}
+
+#[test]
+fn is_prerelease_reads_the_tag_not_build_metadata() {
+    assert!(is_prerelease("2.0.0-beta.2"));
+    assert!(is_prerelease("1.0.0-1"));
+    assert!(is_prerelease("1.0.0-rc.1+build"));
+    assert!(!is_prerelease("1.0.0"));
+    assert!(!is_prerelease("1.0.0+build"));
 }
 
 #[test]
@@ -435,6 +480,27 @@ fn select_node_picks_highest_superset_version() {
     let selection = select_node(&node).expect("selection");
     // Highest floating-eligible version with no ABI needs is 2.0.0.
     assert_eq!(selection.version, "2.0.0");
+}
+
+#[test]
+fn floating_resolution_skips_prereleases_unless_the_floor_is_one() {
+    let versions = || {
+        vec![
+            index_version("1.0.0", "available"),
+            index_version("2.0.0-beta.10", "available"),
+            index_version("2.0.0-beta.2", "available"),
+        ]
+    };
+    // A stable floor stays on the stable line.
+    let node = node_with(versions(), vec![requirer("project", &[], None)]);
+    assert_eq!(select_node(&node).expect("selection").version, "1.0.0");
+    // A pre-release floor takes pre-releases, ranked by SemVer (beta.10 > beta.2).
+    let mut node = node_with(versions(), vec![requirer("project", &[], None)]);
+    node.requested = "2.0.0-beta.2".to_string();
+    assert_eq!(
+        select_node(&node).expect("selection").version,
+        "2.0.0-beta.10"
+    );
 }
 
 #[test]

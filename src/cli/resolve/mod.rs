@@ -530,12 +530,16 @@ fn select_node(node: &Node) -> Result<Selection, String> {
         });
     }
 
-    // Floating: the highest install-eligible superset version.
+    // Floating: the highest install-eligible superset version. A floating
+    // dependency does not move onto a pre-release unless its declared floor is
+    // one (the floor is `node.requested`).
+    let floor_is_prerelease = is_prerelease(&node.requested);
     let mut candidates: Vec<_> = node
         .index
         .versions
         .iter()
         .filter(|version| super::pkg::state_is_floating_eligible(&version.state))
+        .filter(|version| floor_is_prerelease || !is_prerelease(&version.version))
         .filter(|version| is_superset(&version.abi_map(), &required))
         .collect();
     candidates.sort_by(|a, b| compare_versions(&b.version, &a.version));
@@ -623,23 +627,71 @@ fn compare_version_components(a: &str, b: &str) -> std::cmp::Ordering {
     }
 }
 
-/// Compare two dotted version strings: numeric components compared as numbers,
-/// a `-prerelease` suffix sorting below the same release.
+/// Split a registry version into its dotted release components and its optional
+/// pre-release tag. `+build` metadata is dropped first: it never takes part in
+/// precedence (SemVer 2.0.0 §10), and the first `-` after it starts the tag.
+fn split_version(version: &str) -> (Vec<&str>, Option<&str>) {
+    let core = version.split_once('+').map_or(version, |(core, _)| core);
+    let (release, pre) = match core.split_once('-') {
+        Some((release, pre)) => (release, Some(pre)),
+        None => (core, None),
+    };
+    (release.split('.').collect(), pre)
+}
+
+/// Whether `version` carries a semantic-version pre-release tag (`1.0.0-beta.2`).
+pub(crate) fn is_prerelease(version: &str) -> bool {
+    split_version(version).1.is_some()
+}
+
+/// Compare two dot-separated pre-release tags by SemVer 2.0.0 §11.4: identifiers
+/// pairwise, all-digit identifiers numerically (by length then digits, so an
+/// arbitrarily long number needs no integer type), a numeric identifier below an
+/// alphanumeric one, alphanumerics in byte order, and the shorter tag lower when
+/// every shared identifier is equal.
+fn compare_prerelease_tags(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let numeric = |id: &str| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit());
+    let mut left = a.split('.');
+    let mut right = b.split('.');
+    loop {
+        match (left.next(), right.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(l), Some(r)) => {
+                let ordering = match (numeric(l), numeric(r)) {
+                    (true, true) => {
+                        let (l, r) = (l.trim_start_matches('0'), r.trim_start_matches('0'));
+                        l.len().cmp(&r.len()).then_with(|| l.cmp(r))
+                    }
+                    (true, false) => Ordering::Less,
+                    (false, true) => Ordering::Greater,
+                    (false, false) => l.cmp(r),
+                };
+                if ordering != Ordering::Equal {
+                    return ordering;
+                }
+            }
+        }
+    }
+}
+
+/// The one total order over registry version strings, used by every selection
+/// (`select_node`, `pkg update`, `pkg add`).
+///
+/// Precedence is SemVer 2.0.0: dotted release components numerically (a missing
+/// trailing component is zero), a pre-release below its release, pre-release
+/// tags by `compare_prerelease_tags`, `+build` metadata ignored. Distinct
+/// registry releases can tie on precedence (`3.1` and `3.1.0`, `1.0.0+a` and
+/// `1.0.0+b`) yet are different content, so the version string breaks the tie:
+/// no two distinct versions compare equal and none is unselectable.
 pub(crate) fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
     use std::cmp::Ordering;
-    fn split(version: &str) -> (Vec<&str>, Option<&str>) {
-        let (release, pre) = match version.split_once('-') {
-            Some((release, pre)) => (release, Some(pre)),
-            None => (version, None),
-        };
-        (release.split('.').collect(), pre)
-    }
-    let (a_nums, a_pre) = split(a);
-    let (b_nums, b_pre) = split(b);
+    let (a_nums, a_pre) = split_version(a);
+    let (b_nums, b_pre) = split_version(b);
     let width = a_nums.len().max(b_nums.len());
     for index in 0..width {
-        // A version shorter than the other is padded with implicit zeroes, so
-        // `1.2` and `1.2.0` are the same version.
         let left = a_nums.get(index).copied().unwrap_or("0");
         let right = b_nums.get(index).copied().unwrap_or("0");
         match compare_version_components(left, right) {
@@ -648,12 +700,13 @@ pub(crate) fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
         }
     }
     // Equal release: a version WITHOUT a pre-release outranks one with.
-    match (a_pre, b_pre) {
+    let precedence = match (a_pre, b_pre) {
         (None, None) => Ordering::Equal,
         (None, Some(_)) => Ordering::Greater,
         (Some(_), None) => Ordering::Less,
-        (Some(left), Some(right)) => left.cmp(right),
-    }
+        (Some(left), Some(right)) => compare_prerelease_tags(left, right),
+    };
+    precedence.then_with(|| a.cmp(b))
 }
 
 fn read_manifest(

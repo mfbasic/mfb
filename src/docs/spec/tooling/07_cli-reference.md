@@ -472,7 +472,9 @@ With no `@version`, candidates are filtered in three stages:
 1. **Eligibility** — only `available` and `deprecated` releases.
    `yanked` is selectable *only* by exact pin, so a bare update never moves a
    dependency **onto** a yanked release.[[src/cli/pkg/add.rs:state_is_floating_eligible]]
-2. **Newer** — strictly greater than the currently declared version.
+2. **Newer** — strictly greater than the currently declared version, in the
+   version order of `mfb spec tooling lockfile` ("Version ordering"); a
+   pre-release counts only when the declared version is itself one.
 3. **ABI** — the candidate's exported symbols must be a superset of the
    currently declared version's, read from the index's per-version `abiIndex`.
 

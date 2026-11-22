@@ -228,7 +228,8 @@ pub(super) enum UpdateChoice {
 /// 1. **Eligibility.** `state_is_floating_eligible` excludes `yanked`, which the
 ///    spec makes reachable only by exact pin. A bare update must never move a
 ///    dependency *onto* a yanked release.
-/// 2. **Newer.** Only versions strictly greater than the declared one.
+/// 2. **Newer.** Only versions strictly greater than the declared one; a
+///    pre-release is a candidate only when the declared version is itself one.
 /// 3. **ABI.** Keep candidates whose exports are a superset of the currently
 ///    declared version's. This is a *pre-flight advisory*, not a proof: it shows
 ///    the candidate still exports what the declared version did, but not that it
@@ -250,9 +251,13 @@ pub(super) fn select_update_version(
         .map(|version| version.abi_map())
         .unwrap_or_default();
 
+    let declared_is_prerelease = super::resolve::is_prerelease(declared_version);
     let mut newer: Vec<_> = versions
         .iter()
         .filter(|version| state_is_floating_eligible(&version.state))
+        .filter(|version| {
+            declared_is_prerelease || !super::resolve::is_prerelease(&version.version)
+        })
         .filter(|version| {
             super::resolve::compare_versions(&version.version, declared_version)
                 == std::cmp::Ordering::Greater

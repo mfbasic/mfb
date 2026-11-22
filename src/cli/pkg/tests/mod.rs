@@ -523,6 +523,27 @@ fn removal_closure_yields_each_ident_once_in_a_diamond() {
     assert!(idents.contains(&"a#top"));
 }
 
+/// bug-1808: a pre-release is not a candidate for a declared stable version.
+#[test]
+fn select_update_version_skips_prereleases_unless_declared_is_one() {
+    let versions = [
+        index_version("1.0.0", "available", 1),
+        index_version("2.0.0-beta.2", "available", 2),
+        index_version("2.0.0-beta.10", "available", 3),
+    ];
+    assert_eq!(
+        select_update_version("1.0.0", &versions),
+        UpdateChoice::AlreadyLatest("1.0.0".to_string())
+    );
+    assert_eq!(
+        select_update_version("2.0.0-beta.2", &versions),
+        UpdateChoice::Select {
+            version: "2.0.0-beta.10".to_string(),
+            skipped: None
+        }
+    );
+}
+
 /// plan-60-E §4.2/§4.3: the selection matrix for a bare targeted update.
 #[test]
 fn select_update_version_covers_the_selection_matrix() {

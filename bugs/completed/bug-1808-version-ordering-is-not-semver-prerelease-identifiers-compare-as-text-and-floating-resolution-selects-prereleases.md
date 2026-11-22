@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness
 
-Status: Open
-Regression Test: (proposed) `src/cli/resolve/tests/` — `compare_versions_follows_semver_precedence` (`1.0.0-beta.2 < 1.0.0-beta.10`, `1.0.0-2 < 1.0.0-10`, `1.0.0-alpha < 1.0.0-alpha.1 < 1.0.0-beta`, build metadata ignored or rejected) and `floating_resolution_skips_prereleases_unless_the_floor_is_one`
+Status: Fixed (bug-staging-61, agent A)
+Regression Test: `src/cli/resolve/tests/mod.rs` — `compare_versions_follows_semver_precedence`, `is_prerelease_reads_the_tag_not_build_metadata`, `floating_resolution_skips_prereleases_unless_the_floor_is_one`; `src/cli/pkg/tests/mod.rs` — `select_update_version_skips_prereleases_unless_declared_is_one`
 
 Found by: bug hunt 2026-11-11 (h6)
 
@@ -135,3 +135,38 @@ pre-releases. `src/cli/pkg/update.rs:select_update_version` uses the same compar
 The comparator is small; the risk is in choosing the pre-release selection rule and in
 writing it into `cli-reference` and the lockfile spec, which today never say how versions
 are ordered.
+
+## Fix (bug-staging-61, agent A)
+
+`compare_versions` (`src/cli/resolve/mod.rs`) now implements SemVer 2.0.0 precedence once:
+`+build` is dropped before anything else, release components compare numerically
+(bug-30's malformed-component order unchanged), a pre-release ranks below its release,
+and pre-release tags compare identifier by identifier through `compare_prerelease_tags`
+(all-digit identifiers numerically by length-then-digits so no integer width applies,
+numeric below alphanumeric, shorter tag lower). Precedence ties (`3.1`/`3.1.0`,
+`1.0.0+a`/`1.0.0+b`) are broken by the version string: the order is total, no distinct
+release is unselectable (the Open Decision's "tie-break by the version string"
+alternative; refusing at publish would be a registry contract change and would not fix
+versions already published).
+
+`is_prerelease` is the one predicate. `select_node` filters pre-release candidates out
+unless the project's declared floor (`Node.requested`) is itself a pre-release;
+`select_update_version` does the same against the declared version. Exact pins are
+untouched.
+
+Existing test line edited, with the four answers: `version_comparison_orders_releases_and_prereleases`
+asserted `compare_versions("1.2", "1.2.0") == Equal` ("Missing trailing components are
+implicit zeroes"). (1) written with the original comparator (carried through the plan-176
+code motion); (2) it protects zero-padding of missing components; (3) nothing else
+depends on `Equal` for distinct strings (grep of `compare_versions` in src/ and tests/:
+`select_node`, `select_update_version`, `select_index_version`); (4) the bug's repro:
+`3.1` published second is never selectable because the stable sort ties it with `3.1.0`,
+and the lockfile spec says the resolver picks the highest version of distinct content.
+Only that one assertion moved (to `Less` / `Greater`, the precedence tie broken by the
+string); padding itself is still how precedence is computed (`1.2.1 > 1.2`).
+
+Goldens expected to move: none (no fixture resolves against a registry with pre-releases;
+unit tests only).
+
+Spec: `mfb spec tooling lockfile` gains "Version ordering"; `mfb spec tooling cli-reference`
+stage 2 of the update advisory.
