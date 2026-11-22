@@ -85,7 +85,7 @@ failed assertion aborts its case, and sibling cases and groups continue.
 
 `mfb test [path] [--coverage] [-v]` compiles the project with its `TESTING` blocks
 retained, replaces the normal entry point with a synthesized driver, builds a
-host executable, runs it, and adopts its exit status. The driver streams a tree
+host executable, and runs it. The driver streams a tree
 that indents two columns per nesting level, so a nested `TGROUP` sits under its
 parent and its cases sit under it:
 
@@ -119,7 +119,17 @@ Tests: <total>  Pass: <passed>  Fail: <failed>
   stamped origin (`Error.source`).
 - A genuine runtime error inside a case is reported as a failure — not a crash —
   and the remaining cases still run.
-- The process exits `0` iff `Fail: 0`, so `mfb test` is usable in CI.
+- The driver exits `0` iff `Fail: 0`, and `mfb test` exits `0` only if the driver also
+  *finished*: a run is complete only if the `Tests:` summary line came out (the CLI
+  relays the program's stdout unchanged while watching for it). A program that ends
+  without it — a case that calls `os::exit` (with any status, `0` included), or death by
+  a signal — is an error on stderr and `mfb test` exits `1`. The error names how the
+  program ended and the case that was running (the first case whose `[P]`/`[F]` line
+  had not appeared), e.g. `error: the test program exited (status 0) during case
+  "exit" before the run finished` or `error: the test program was killed by signal 11
+  (SIGSEGV) during case "dies by SIGSEGV" before the run finished`. Later cases do not
+  run. Otherwise `mfb test` exits `1` iff any case failed, so it is usable in CI.
+  [[src/cli/build/test_mode.rs:run_test_binary]] [[src/cli/build/test_mode.rs:RunProgress]]
 - `-v`/`--verbose` adds the ordinary verbose *build* reporting (the `Building …`
   summary, `phase <name> <N>ms`, live `codegen: <stage>`, optimizer fire counts)
   while the tests are compiled; those lines go to stderr, so the tree above and

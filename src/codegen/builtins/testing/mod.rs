@@ -85,9 +85,11 @@ END TESTING
 
 `mfb test [path]` builds the project with its `TESTING` blocks and runs them,
 printing each case as `[P]` or `[F]` under its group, then a
-`Tests: <n>  Pass: <n>  Fail: <n>` line. It exits `0` only when no case failed,
-so it works as a CI gate. A runtime error inside a case counts as that case's
-failure and the other cases still run. `mfb test --coverage` also writes
+`Tests: <n>  Pass: <n>  Fail: <n>` line. It exits `0` only when no case failed
+and the run finished, so it works as a CI gate: a case that ends the program
+(`os::exit`) or crashes it makes `mfb test` report an error naming that case. A
+runtime error inside a case counts as that case's failure and the other cases
+still run. `mfb test --coverage` also writes
 `coverage.html`, showing which lines the tests ran. `TGROUP` and `TCASE` are
 keywords only inside a `TESTING` block.
 

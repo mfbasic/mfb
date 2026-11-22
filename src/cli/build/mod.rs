@@ -426,6 +426,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
         concrete_hir,
         entry,
         project_abs,
+        test_cases,
     } = front_end(&FrontEndRequest {
         location: &options.location,
         manifest: &manifest,
@@ -693,7 +694,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                     let status = match host_test_executable(&executable_paths) {
                         Some(path) => {
                             let runner = std::env::var("MFB_TEST_RUNNER").ok();
-                            run_test_binary(path, runner.as_deref())
+                            run_test_binary(path, runner.as_deref(), &test_cases)
                         }
                         None => {
                             eprintln!("error: mfb test produced no executable to run");

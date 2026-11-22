@@ -30,6 +30,10 @@ pub(crate) struct TestLowering {
     pub(crate) entry: Option<String>,
     /// The `slot -> (file, line)` coverage map, empty unless `--coverage`.
     pub(crate) cov_slots: Vec<CovSlot>,
+    /// The description of every `TCASE`, in the order the driver runs them (test
+    /// mode only). `mfb test` matches the driver's streamed report against it to name
+    /// the case that was running when a program ended without finishing.
+    pub(crate) case_descriptions: Vec<String>,
 }
 
 /// The `coverage.*` sidecar file names written into the project directory during
@@ -84,13 +88,15 @@ pub(crate) fn lower_testing_blocks(
             TestLowering {
                 entry: None,
                 cov_slots: Vec::new(),
+                case_descriptions: Vec::new(),
             }
         }
         CompileMode::Test { coverage } => {
-            let cov_slots = desugar_project(ast, coverage, project_dir);
+            let (cov_slots, case_descriptions) = desugar_project(ast, coverage, project_dir);
             TestLowering {
                 entry: Some(DRIVER_NAME.to_string()),
                 cov_slots,
+                case_descriptions,
             }
         }
     }
@@ -103,8 +109,13 @@ pub(crate) fn lower_testing_blocks(
 /// `IMPORT bits`, and any file-local `PRIVATE` references (already rewritten by
 /// `scope_privates`) still resolve against that file's declarations.
 /// With `coverage`, additionally instrument the user statements and emit the
-/// coverage runtime helpers; returns the coverage slot map (empty otherwise).
-fn desugar_project(ast: &mut AstProject, coverage: bool, project_dir: &Path) -> Vec<CovSlot> {
+/// coverage runtime helpers. Returns the coverage slot map (empty otherwise) and the
+/// case descriptions in driver order.
+fn desugar_project(
+    ast: &mut AstProject,
+    coverage: bool,
+    project_dir: &Path,
+) -> (Vec<CovSlot>, Vec<String>) {
     // Enumerate the report steps (group headers and cases) in declaration order
     // across all files; each case's index (globally unique across the project)
     // names its generated function. The step order the driver iterates is exactly this
@@ -139,6 +150,13 @@ fn desugar_project(ast: &mut AstProject, coverage: bool, project_dir: &Path) -> 
     // calls (bug-445 follow-up: chunking bounds each generated function's stack
     // frame so a large suite does not exhaust the stack). They all go into the
     // first file, which always exists.
+    let case_descriptions: Vec<String> = steps
+        .iter()
+        .filter_map(|step| match step {
+            desugar::DriverStep::Case { description, .. } => Some(description.clone()),
+            desugar::DriverStep::Group { .. } => None,
+        })
+        .collect();
     let driver_functions = desugar::build_driver(&steps, coverage);
     let sink = ast
         .files
@@ -157,11 +175,12 @@ fn desugar_project(ast: &mut AstProject, coverage: bool, project_dir: &Path) -> 
     // Coverage instrumentation runs last: it walks the now-complete item list
     // (skipping the generated driver/helpers by name), injects hit counters, and
     // appends the coverage runtime helpers + global counter array.
-    if coverage {
+    let cov_slots = if coverage {
         desugar::instrument_coverage(ast, project_dir)
     } else {
         Vec::new()
-    }
+    };
+    (cov_slots, case_descriptions)
 }
 
 /// Guarantee that `file` can name `module` by its plain (unaliased) name, which

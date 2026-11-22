@@ -363,17 +363,26 @@ fn emitted_link_targets_track_what_each_build_mode_actually_emits() {
 
 // ---- test_mode.rs: run_test_binary + generate_coverage_report (plan-68-B B1) ----
 
-/// `run_test_binary` maps the child's exit status onto `mfb test`'s result:
-/// success passes, a non-zero exit fails, and a failure to even spawn fails.
+/// `run_test_binary` maps the run onto `mfb test`'s result: success needs the driver's
+/// `Tests:` summary AND a zero exit; a non-zero exit fails; a failure to even spawn
+/// fails; a program that exits 0 without printing the summary (bug-1745) fails.
 #[test]
 #[cfg(unix)]
 fn run_test_binary_maps_every_exit_status() {
-    // Exit 0 -> Ok (the success arm).
-    assert!(run_test_binary(Path::new("/usr/bin/true"), None).is_ok());
-    // Non-zero exit -> Err (the `Ok(_) => Err(())` arm).
-    assert!(run_test_binary(Path::new("/usr/bin/false"), None).is_err());
+    // A finished run (summary printed, exit 0) -> Ok. `printf` stands in for the
+    // runner: it prints its argument, here the summary line, as the program would.
+    assert!(run_test_binary(
+        Path::new("Tests: 0  Pass: 0  Fail: 0\\n"),
+        Some("printf"),
+        &[]
+    )
+    .is_ok());
+    // Exit 0 without the summary -> Err: the driver never finished (bug-1745).
+    assert!(run_test_binary(Path::new("/usr/bin/true"), None, &[]).is_err());
+    // Non-zero exit -> Err.
+    assert!(run_test_binary(Path::new("/usr/bin/false"), None, &[]).is_err());
     // Spawn failure on a nonexistent path -> Err (the `Err(err)` arm).
-    assert!(run_test_binary(Path::new("/no/such/binary-xyzzy-42"), None).is_err());
+    assert!(run_test_binary(Path::new("/no/such/binary-xyzzy-42"), None, &[]).is_err());
 }
 
 /// An empty project directory has no `coverage.covmap.json`, so `read_covmap`

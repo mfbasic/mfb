@@ -235,7 +235,8 @@ pub(crate) const TEST_HELP: &str = "\
 Usage: mfb test [options] [path]
 
 Build and run the project's TESTING blocks, streaming a pass/fail tree and a
-summary line. Exits non-zero iff any case failed.
+summary line. Exits non-zero if any case failed or the test program ended
+before printing its summary (os::exit, a signal).
 
 Arguments:
   [path]              Path to the project (default: current directory)
