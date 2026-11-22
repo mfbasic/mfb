@@ -37,6 +37,15 @@ focused error. [[src/cli/spec.rs:show_spec]]
 Every command dispatches from `main`.[[src/main.rs:main]] Exit codes follow one
 convention: **2** for argument/usage errors, **1** for runtime failures, **0** for success. `audit` adds **3**.
 
+**A closed output pipe is never a failure of any command.** Every command writes its
+stdout and stderr through one shared helper: when the reader has gone away
+(`mfb fmt proj | head -n1`, `mfb build 2>&1 | head`), the output ends quietly, the
+command's work runs to completion (every `fmt` file is still rewritten, the build
+still finishes), and the exit code is the one the work dictates, never the panic exit `101`.
+Any other write error stays an error: it is reported as `error: failed writing output: …`
+(on stderr; a failing stderr has nowhere to report) and the process exits `1`.
+[[src/out.rs:tolerate_closed_pipe]] [[src/out.rs:print_stdout]] [[src/out.rs:print_stderr]]
+
 | Command | Synopsis | Exit codes |
 | --- | --- | --- |
 | `help` | `mfb help`, `mfb --help`, `mfb -h` (or no args) | 0 |
@@ -152,7 +161,14 @@ Console outputs are `build/<name>.out` on macOS,
 | `-q` / `--quiet` | — | print only the `Wrote … to` artifact line and diagnostics |
 | `-v` / `--verbose` | — | additionally print a `phase <name> <N>ms` line per front-end stage |
 
-`--target` requires a value (`mfb build -target requires os-arch`). `--sign`
+`--target` requires a value (`mfb build -target requires os-arch`). A well-formed
+`os-arch` that no registered native backend serves (for example the typo `linux-x86`) is refused first thing in `build_project`, before the manifest
+is read, anything is lowered, or `build/` is cleared, with
+`error: native output does not support <os-arch> yet` and exit `1`; `build/` is left
+byte-for-byte unchanged. The check asks the backend registry
+(`target::require_registered`), not a name list, and applies to package projects, the
+dump flags and `mfb test --target` alike.[[src/cli/build/mod.rs:build_project]] [[src/target.rs:require_registered]]
+`--sign`
 requires a value, accepts at most one (`mfb build accepts at most one --sign
 option`), and is only honored when no output flag is given (package/executable
 builds); combined with any output flag it errors with `mfb build --sign is

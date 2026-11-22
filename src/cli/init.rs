@@ -19,7 +19,7 @@ pub(crate) fn init_project(location: &Path) -> Result<(), String> {
     write_new_file(&main_path, hello_world_source())?;
     write_gitignore(location)?;
 
-    println!("Created MFBASIC project at {}", location.display());
+    out_println!("Created MFBASIC project at {}", location.display());
     Ok(())
 }
 
@@ -39,7 +39,7 @@ pub(crate) fn init_package_project(location: &Path) -> Result<(), String> {
     write_new_file(&lib_path, package_source())?;
     write_gitignore(location)?;
 
-    println!("Created MFBASIC package project at {}", location.display());
+    out_println!("Created MFBASIC package project at {}", location.display());
     Ok(())
 }
 

@@ -93,9 +93,9 @@ pub(crate) fn update(project_dir: &Path) -> Result<(), String> {
 
     let (manifest, _contents) = read_manifest(project_dir)?;
     if registry_dependency_count(&manifest) == 0 {
-        println!("No registry dependencies to resolve; mfb.lock is not needed.");
+        out_println!("No registry dependencies to resolve; mfb.lock is not needed.");
     } else if let Some(lock) = read_lock(project_dir)? {
-        println!(
+        out_println!(
             "Wrote {} resolved package(s) to mfb.lock",
             lock.packages.len()
         );
@@ -115,7 +115,7 @@ pub(crate) fn install(project_dir: &Path) -> Result<(), String> {
         // or in a fresh `mfb init` — and reporting it as an error told the user
         // to run a command that would do nothing.
         if registry_dependency_count(&manifest) == 0 {
-            println!("nothing to install: project.json declares no registry dependencies");
+            out_println!("nothing to install: project.json declares no registry dependencies");
             return Ok(());
         }
         return Err("no mfb.lock; run `mfb pkg update` to resolve dependencies first".to_string());
@@ -206,7 +206,7 @@ pub(crate) fn install(project_dir: &Path) -> Result<(), String> {
         super::pkg::install_vendor_blobs(&repo_url, project_dir, &package.name)?;
         // bug-489: all three are registry-authored data fields, sanitized at
         // the print site for the same reason as `Release State` above.
-        println!(
+        out_println!(
             "Installed {} {} ({})",
             crate::terminal_safe::safe(&package.name),
             crate::terminal_safe::safe(&package.selected),

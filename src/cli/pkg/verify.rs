@@ -29,14 +29,14 @@ pub(super) fn validate_package_file(project_dir: &Path, target: &str) -> Result<
 
     let bytes = fs::read(&package_path)
         .map_err(|err| format!("failed to read '{}': {err}", package_path.display()))?;
-    println!("Package validation report for {}:", package_path.display());
+    out_println!("Package validation report for {}:", package_path.display());
 
     let mut failures = 0usize;
     let mut check = |name: &str, result: Result<String, String>| match result {
-        Ok(note) if note.is_empty() => println!("  {name}: OK"),
-        Ok(note) => println!("  {name}: OK ({note})"),
+        Ok(note) if note.is_empty() => out_println!("  {name}: OK"),
+        Ok(note) => out_println!("  {name}: OK ({note})"),
         Err(err) => {
-            println!("  {name}: FAILED ({err})");
+            out_println!("  {name}: FAILED ({err})");
             failures += 1;
         }
     };
@@ -53,12 +53,12 @@ pub(super) fn validate_package_file(project_dir: &Path, target: &str) -> Result<
     };
     // bug-489: these come from the decoded `.mfp`, the same untrusted source
     // bug-210 covers at the `pkg info` print sites — this pair was missed.
-    println!("  ident: {}", crate::terminal_safe::safe(&package.ident));
-    println!(
+    out_println!("  ident: {}", crate::terminal_safe::safe(&package.ident));
+    out_println!(
         "  version: {}",
         crate::terminal_safe::safe(&package.version)
     );
-    println!(
+    out_println!(
         "  signature type: {}",
         signature_type_name(package.signature_type)
     );
@@ -69,7 +69,7 @@ pub(super) fn validate_package_file(project_dir: &Path, target: &str) -> Result<
     );
 
     if package.signature_type == 0 {
-        println!("  trust chain: <none> (unsigned package)");
+        out_println!("  trust chain: <none> (unsigned package)");
     } else {
         check(
             "package signature",
@@ -125,15 +125,15 @@ pub(super) fn validate_package_file(project_dir: &Path, target: &str) -> Result<
                     });
                 check("ident pin", result);
             }
-            None => println!("  ident pin: <not declared in project.json>"),
+            None => out_println!("  ident pin: <not declared in project.json>"),
         }
     }
 
     if failures == 0 {
-        println!("  result: valid");
+        out_println!("  result: valid");
         Ok(())
     } else {
-        println!("  result: INVALID ({failures} failed check(s))");
+        out_println!("  result: INVALID ({failures} failed check(s))");
         Err("package validation failed".to_string())
     }
 }
@@ -176,7 +176,7 @@ pub(super) fn verify_packages(project_dir: &Path, demand_proof: bool) -> Result<
     let mut rotation_errors = Vec::new();
     for package in packages {
         let Some(dependency) = project_package_dependency(package) else {
-            println!("<invalid> @ <invalid> : Invalid Package");
+            out_println!("<invalid> @ <invalid> : Invalid Package");
             continue;
         };
         let result = verify_package_dependency(project_dir, &dependency);
@@ -260,7 +260,7 @@ pub(super) fn verify_packages(project_dir: &Path, demand_proof: bool) -> Result<
         } else {
             String::new()
         };
-        println!("{}{state}", package_verify_line(&dependency, &result));
+        out_println!("{}{state}", package_verify_line(&dependency, &result));
     }
 
     for (rule, detail) in &rotation_errors {
@@ -298,7 +298,7 @@ fn report_dependency_closure(
     for conflict in &conflicts {
         crate::rules::show_general_diagnostic("PACKAGE_VERSION_CONFLICT", &conflict.message());
         for detail in conflict.details() {
-            eprintln!("                 {detail}");
+            err_println!("                 {detail}");
         }
     }
     Ok(issues.is_empty() && conflicts.is_empty())
@@ -338,7 +338,7 @@ fn follow_identity_pin(
         if followed.crossed_transfer {
             print_transfer_notice(&dependency.ident, &followed.publisher);
         } else {
-            println!(
+            out_println!(
                 "notice: owner `{}` rotated their ident; updated the pinned identKey for `{}` to fingerprint {}",
                 crate::terminal_safe::safe(&followed.publisher),
                 dependency.name,
@@ -365,7 +365,7 @@ fn follow_identity_pin(
             let new_pin = metadata_key(&newest);
             rewrite_pinned_ident_key(project_dir, &dependency.name, &new_pin)
                 .map_err(untrusted)?;
-            println!(
+            out_println!(
                 "notice: owner `{owner}` rotated their ident; updated the pinned identKey for `{}` to fingerprint {}",
                 dependency.name,
                 mfb_repository::crypto::fingerprint(&newest),

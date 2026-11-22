@@ -343,6 +343,19 @@ array containing a non-string element, is a `PROJECT_JSON_FIELD_TYPE` error.
 A `sources[]` element that is not a JSON object is a `PROJECT_JSON_FIELD_TYPE`
 error reported as `Source entry #N must be an object.`. [[src/manifest/fields.rs:validate_sources]] [[src/manifest/fields.rs:validate_source_pattern_field]]
 
+**No input lives in `build/`.** `build/` is the output directory every real build
+empties, so a path the manifest names as an *input* may not lie inside it: a source
+`root`, a resource `src` (its glob-free leading directories) and the `icon`. Each
+is a `PROJECT_JSON_FIELD_TYPE` error located at the field, naming the field, the
+path and `build/`, raised during manifest validation, before any build clears
+anything, so the file is never deleted. The test is textual (`build/gen`,
+`./build/x`, `a/../build/x`) and on disk (the longest existing ancestor is
+canonicalized, so a symlink or a re-cased spelling on a case-insensitive file system
+that resolves into `build/` is inside it too). Because the manifest is shared, `mfb
+fmt` and `mfb doc` refuse such a manifest like `mfb build` does. A path
+that only shares a prefix (`buildings/`, `gen/build/x`) is not inside `build/`.
+[[src/manifest/build_inputs.rs:validate_input_outside_build]]
+
 The glob algorithm that turns these patterns into the `.mfb` input set is
 `./mfb spec tooling source-selection`. The selector does not read `role` — every source root is treated the
 same regardless of its `role` tag.
@@ -523,6 +536,18 @@ project root and `dst` must not escape the output tree. `copy_resources`
 additionally canonicalizes source paths at copy time, rejecting a symlink
 inside the project that points outside it.
 [[src/manifest/fields.rs:validate_resources]] [[src/cli/build/resources.rs:copy_resources]]
+
+The resource copy is the last writer into the output tree, after the executable,
+the vendored libraries and any app-bundle files, and the build empties `build/`
+before it writes anything. So a destination that already holds a file was written
+by this build, and a resource may not replace it: the build fails with `resource
+'<src file>' would overwrite '<destination>', which this build already wrote`
+(for example a resource mapped onto `build/<name>.out`, `<name>.exe`,
+`<name>-glibc.out`, a `vendor/` library, or `AppIcon.icns`). Only a file copied
+earlier by the same resource copy may be overwritten, so two entries that match one
+file keep working. The project's own `build/` directory is never a resource source:
+a glob with no fixed prefix (`**/*`) skips it instead of copying the output tree into
+itself. [[src/cli/build/resources.rs:copy_resources]]
 
 At runtime a program locates a copied resource with `os::appResourcePath` — see
 `./mfb spec stdlib os`.

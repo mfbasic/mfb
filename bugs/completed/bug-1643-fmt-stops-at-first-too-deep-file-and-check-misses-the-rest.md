@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (`--check` reports "nothing unformatted" for files it never looked at; partial, order-dependent rewrite)
 
-Status: Open
-Regression Test: (proposed) `tests/cli/cli_fmt_nesting_depth.rs` — a project with `adeep.mfb` (1030-deep tower) plus unformatted `main.mfb`/`util.mfb`: `mfb fmt` exits 1 **and** formats the two good files; `mfb fmt --check` exits 1 **and** prints `Not formatted:` for both good files
+Status: Fixed (bug-staging-62)
+Regression Test: `tests/cli/cli_fmt_nesting_depth.rs` (`fmt_project_formats_the_good_files_whatever_the_deep_file_sorts`, `fmt_check_project_reports_every_unformatted_file_around_the_deep_one`, `fmt_project_continues_past_an_unreadable_file`) — a project with `adeep.mfb` (1030-deep tower) plus unformatted `main.mfb`/`util.mfb`: `mfb fmt` exits 1 **and** formats the two good files; `mfb fmt --check` exits 1 **and** prints `Not formatted:` for both good files
 
 Found by: bug hunt 2026-11-11 (H)
 
@@ -136,3 +136,12 @@ formatting any — it doubles the I/O and still leaves the read-failure path to 
 
 A `return` inside a per-file loop turns one hostile file into a silently partial format and a
 false-clean `--check`; the fix is to aggregate instead of return.
+
+## Resolution (bug-staging-62)
+
+`format_path` now remembers per-file failures (read, nesting cap, write) and continues; the failures
+come back together as the `Err` after the last file (one `error:` line each), `--check` still emits
+`FMT_CHECK_FAILED` when other files differ, and the exit is 1. The write-failure arm shares the rule
+(it also used `?`). Spec: `mfb spec tooling fmt` "One file's failure never ends the run".
+Existing goldens expected to move: none (no golden covers `mfb fmt`; the single-file unit tests in
+`src/cli/fmt/tests` still hold because a single failing file still returns that `Err`).

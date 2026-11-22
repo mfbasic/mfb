@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Footgun (build silently deletes user files named as its inputs)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/project/source-root-under-build-invalid and tests/syntax/project/resource-src-under-build-invalid — each a located PROJECT_JSON_* / MFB_SOURCE_* error, and the file under `build/` still exists afterwards
+Status: Fixed (bug-staging-62)
+Regression Test: `tests/cli/cli_build_inputs_under_build.rs` (file-survives checks, `fmt`/`doc` too, symlink case) and fixtures tests/syntax/project/source-root-under-build-invalid, resource-src-under-build-invalid, icon-under-build-invalid — each a located PROJECT_JSON_* / MFB_SOURCE_* error, and the file under `build/` still exists afterwards
 
 Found by: bug hunt 2026-11-11 (U)
 
@@ -114,3 +114,17 @@ resource validator in `src/manifest` excludes `crate::os::BUILD_DIR`.
 - `src/cli/build/resources.rs:copy_resources` — a `src` glob with an empty prefix
   walks into `build/` (bug-1901 Case B); the same "`build/` is never an input" rule
   covers both.
+
+## Resolution (bug-staging-62)
+
+New `src/manifest/build_inputs.rs:validate_input_outside_build`, called from `validate_sources` (each `root`),
+`validate_resources` (each `src`) and `validate_project_manifest` (`icon`): `PROJECT_JSON_FIELD_TYPE`, located at the
+field's own line (the entry's value, not the first `root` in the file), before anything is cleared. The test is
+textual (leading glob-free components after `.`/`..` normalization start with `build`) plus on-disk
+(canonicalize the longest existing ancestor; catches symlinks and re-cased spellings on case-insensitive file
+systems). Because it lives in manifest validation, `fmt`/`doc`/`audit` refuse the manifest too. The `icon` check is
+independent of app mode (the field is an input wherever it is declared). The rule reuses
+`PROJECT_JSON_FIELD_TYPE` (the family bug-298's path-escape rules use), so no rule code or registry row is added.
+Spec: `mfb spec tooling project-manifest` "Source Entries" ("No input lives in `build/`").
+Existing goldens expected to move: none (`grep -rlE '"(root|src|icon)": *"\.?/?build[/"]' --include=project.json .`
+finds no project in the tree that names an input under `build/`).

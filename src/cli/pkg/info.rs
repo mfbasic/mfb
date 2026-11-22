@@ -69,7 +69,7 @@ pub(super) fn write_package_doc(target: &str, out_path: &Path) -> Result<(), Str
     };
     fs::write(out_path, html)
         .map_err(|err| format!("failed to write '{}': {err}", out_path.display()))?;
-    println!("Wrote documentation to {}", out_path.display());
+    out_println!("Wrote documentation to {}", out_path.display());
     Ok(())
 }
 
@@ -80,12 +80,12 @@ pub(super) fn print_package_info(path: &Path) -> Result<(), String> {
     let header = read_mfp_header(path)?;
     let info = binary_repr::read_package_info(path)?;
 
-    println!("Package: {}", crate::terminal_safe::safe(&header.name));
-    println!("Ident: {}", empty_marker(&header.ident));
-    println!("Version: {}", crate::terminal_safe::safe(&header.version));
-    println!("Ident Key: {}", empty_marker(&header.ident_key));
-    println!("Signing Key: {}", empty_marker(&header.signing_key));
-    println!(
+    out_println!("Package: {}", crate::terminal_safe::safe(&header.name));
+    out_println!("Ident: {}", empty_marker(&header.ident));
+    out_println!("Version: {}", crate::terminal_safe::safe(&header.version));
+    out_println!("Ident Key: {}", empty_marker(&header.ident_key));
+    out_println!("Signing Key: {}", empty_marker(&header.signing_key));
+    out_println!(
         "Proof: {}",
         if header.proof.is_empty() {
             std::borrow::Cow::Borrowed("<none>")
@@ -93,7 +93,7 @@ pub(super) fn print_package_info(path: &Path) -> Result<(), String> {
             crate::terminal_safe::safe(&header.proof)
         }
     );
-    println!(
+    out_println!(
         "Attestation: {}",
         if header.attestation.is_empty() {
             std::borrow::Cow::Borrowed("<none>")
@@ -101,8 +101,8 @@ pub(super) fn print_package_info(path: &Path) -> Result<(), String> {
             crate::terminal_safe::safe(&header.attestation)
         }
     );
-    println!("Author: {}", empty_marker(&header.author));
-    println!("URL: {}", empty_marker(&header.url));
+    out_println!("Author: {}", empty_marker(&header.author));
+    out_println!("URL: {}", empty_marker(&header.url));
     // Best-effort registry release state (plan-10-C1): only shown when the
     // package has a registry ident and the configured registry answers. Silent
     // otherwise, so offline `pkg info` is unchanged.
@@ -121,7 +121,7 @@ pub(super) fn print_package_info(path: &Path) -> Result<(), String> {
                     // source, because `state` is a data field a caller may
                     // compare — escaping it upstream would change logic, not
                     // just display.
-                    println!(
+                    out_println!(
                         "Release State: {}",
                         crate::terminal_safe::safe(&version.state)
                     );
@@ -129,122 +129,124 @@ pub(super) fn print_package_info(path: &Path) -> Result<(), String> {
             }
         }
     }
-    println!("Path: {}", path.display());
-    println!();
-    println!("Container:");
-    println!("  format: MFP");
-    println!(
+    out_println!("Path: {}", path.display());
+    out_println!();
+    out_println!("Container:");
+    out_println!("  format: MFP");
+    out_println!(
         "  version: {}.{}",
-        header.container_major, header.container_minor
+        header.container_major,
+        header.container_minor
     );
-    println!(
+    out_println!(
         "  binary representation version: {}.{}",
-        header.binary_repr_major, header.binary_repr_minor
+        header.binary_repr_major,
+        header.binary_repr_minor
     );
-    println!("  flags: 0x{:08x}", header.flags);
-    println!(
+    out_println!("  flags: 0x{:08x}", header.flags);
+    out_println!(
         "  signature type: {}",
         signature_type_name(header.signature_type)
     );
-    println!("  signature length: {}", header.signature_length);
-    println!(
+    out_println!("  signature length: {}", header.signature_length);
+    out_println!(
         "  package binary hash: {}",
         hex_bytes(&header.package_binary_hash)
     );
-    println!("  content hash: {}", hex_bytes(&content_hash));
-    println!(
+    out_println!("  content hash: {}", hex_bytes(&content_hash));
+    out_println!(
         "  binary representation length: {}",
         header.binary_repr_length
     );
-    println!();
-    println!("Manifest:");
-    println!("  name: {}", info.manifest_name);
-    println!("  ident: {}", empty_marker(&info.manifest_ident));
-    println!("  version: {}", info.manifest_version);
-    println!("  ident key: {}", empty_marker(&info.manifest_ident_key));
-    println!(
+    out_println!();
+    out_println!("Manifest:");
+    out_println!("  name: {}", info.manifest_name);
+    out_println!("  ident: {}", empty_marker(&info.manifest_ident));
+    out_println!("  version: {}", info.manifest_version);
+    out_println!("  ident key: {}", empty_marker(&info.manifest_ident_key));
+    out_println!(
         "  ident fingerprint: {}",
         empty_marker(&info.manifest_ident_fingerprint)
     );
-    println!(
+    out_println!(
         "  signing fingerprint: {}",
         empty_marker(&info.manifest_signing_fingerprint)
     );
-    println!("  author: {}", empty_marker(&info.author));
-    println!("  url: {}", empty_marker(&info.url));
-    println!();
-    println!("Binary Representation:");
-    println!("  ABI format version: {}", info.abi_format_version);
-    println!("  types: {}", info.type_count);
-    println!("  constants: {}", info.const_count);
-    println!("  resources: {}", info.resource_count);
-    println!("  functions: {}", info.function_count);
-    println!("  globals: {}", info.global_count);
-    println!("  imports: {}", info.import_count);
-    println!("  exports: {}", info.export_count);
-    println!();
-    println!("Exports:");
+    out_println!("  author: {}", empty_marker(&info.author));
+    out_println!("  url: {}", empty_marker(&info.url));
+    out_println!();
+    out_println!("Binary Representation:");
+    out_println!("  ABI format version: {}", info.abi_format_version);
+    out_println!("  types: {}", info.type_count);
+    out_println!("  constants: {}", info.const_count);
+    out_println!("  resources: {}", info.resource_count);
+    out_println!("  functions: {}", info.function_count);
+    out_println!("  globals: {}", info.global_count);
+    out_println!("  imports: {}", info.import_count);
+    out_println!("  exports: {}", info.export_count);
+    out_println!();
+    out_println!("Exports:");
     if info.exports.is_empty() {
-        println!("  <none>");
+        out_println!("  <none>");
     } else {
         for export in &info.exports {
-            println!(
+            out_println!(
                 "  {} {}",
                 package_export_kind_name(export.kind),
                 export.name
             );
-            println!("    sigHash: {}", export.sig_hash);
+            out_println!("    sigHash: {}", export.sig_hash);
         }
     }
-    println!();
-    println!("Package State:");
+    out_println!();
+    out_println!("Package State:");
     if info.globals.is_empty() {
-        println!("  <none>");
+        out_println!("  <none>");
     } else {
         for global in &info.globals {
-            println!(
+            out_println!(
                 "  {} {} AS {}",
                 if global.mutable { "MUT" } else { "LET" },
                 global.name,
                 global.type_
             );
-            println!("    visibility: {}", global.visibility);
+            out_println!("    visibility: {}", global.visibility);
             if global.mutable && global.visibility == "export" {
-                println!("    audit: exported mutable package state");
+                out_println!("    audit: exported mutable package state");
             }
         }
     }
-    println!();
+    out_println!();
     // bug-856: derived from the IR and RESOURCE_TABLE; the package format has
     // no cleanup table.
-    println!("Resource Close Audit:");
+    out_println!("Resource Close Audit:");
     let secondary_close_functions = binary_repr::read_package_secondary_close_functions(path)?;
     if secondary_close_functions.is_empty() {
-        println!("  <none>");
+        out_println!("  <none>");
     } else {
         for function in &secondary_close_functions {
-            println!("  {function}");
-            println!("    audit: records secondary close failure");
+            out_println!("  {function}");
+            out_println!("    audit: records secondary close failure");
         }
     }
-    println!();
-    println!("Imports:");
+    out_println!();
+    out_println!("Imports:");
     if info.imports.is_empty() {
-        println!("  <none>");
+        out_println!("  <none>");
     } else {
         for import in &info.imports {
-            println!("  {}", import.package_name);
-            println!("    ident: {}", empty_marker(&import.package_ident));
-            println!("    version: {}", empty_marker(&import.version));
-            println!("    pin: {}", import.pin);
-            println!("    flags: 0x{:08x}", import.flags);
+            out_println!("  {}", import.package_name);
+            out_println!("    ident: {}", empty_marker(&import.package_ident));
+            out_println!("    version: {}", empty_marker(&import.version));
+            out_println!("    pin: {}", import.pin);
+            out_println!("    flags: 0x{:08x}", import.flags);
             if import.used_symbols.is_empty() {
-                println!("    used symbols: <none>");
+                out_println!("    used symbols: <none>");
             } else {
-                println!("    used symbols:");
+                out_println!("    used symbols:");
                 for symbol in &import.used_symbols {
-                    println!("      {}", symbol.name);
-                    println!("        sigHash: {}", symbol.sig_hash);
+                    out_println!("      {}", symbol.name);
+                    out_println!("        sigHash: {}", symbol.sig_hash);
                 }
             }
         }

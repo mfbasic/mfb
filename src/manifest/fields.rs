@@ -262,6 +262,16 @@ pub(super) fn validate_sources(
 
         if !validate_required_string(source, project_path, contents, "root") {
             valid = false;
+        } else if let Some(root) = source.get("root").and_then(|value| value.get::<String>()) {
+            if !build_inputs::validate_input_outside_build(
+                project_path,
+                contents,
+                &format!("Source entry #{index}"),
+                "root",
+                root,
+            ) {
+                valid = false;
+            }
         }
         if !validate_source_pattern_field(source, project_path, contents, index, "include") {
             valid = false;
@@ -493,6 +503,15 @@ pub(super) fn validate_resources(
             // bug-298: `src` was checked only for non-emptiness, so the READ side
             // of the copy was unbounded while the write side was contained.
             Some(src) => {
+                if !build_inputs::validate_input_outside_build(
+                    project_path,
+                    contents,
+                    &format!("Resource entry #{index}"),
+                    "src",
+                    src,
+                ) {
+                    valid = false;
+                }
                 if let Err(reason) = path_stays_in_project(src) {
                     rules::show_diagnostic(
                         "PROJECT_JSON_FIELD_TYPE",

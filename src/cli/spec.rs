@@ -15,7 +15,7 @@ pub(crate) fn show_spec(args: &[String]) -> Result<(), String> {
     let (request, style) = parse_spec_request(args)?;
     let stdout = std::io::stdout();
     if let Err(message) = output_spec(&mut stdout.lock(), &request, &style) {
-        eprintln!("error: {message}");
+        err_println!("error: {message}");
         std::process::exit(1);
     }
     Ok(())
@@ -28,12 +28,8 @@ fn output_spec(
     request: &SpecRequest,
     style: &render::Style,
 ) -> Result<(), String> {
-    match write_spec(out, request, style) {
-        Err(err) if err.kind() != std::io::ErrorKind::BrokenPipe => {
-            Err(format!("failed writing spec output: {err}"))
-        }
-        _ => Ok(()),
-    }
+    crate::out::tolerate_closed_pipe(write_spec(out, request, style))
+        .map_err(|err| format!("failed writing spec output: {err}"))
 }
 
 /// What one `mfb spec` invocation prints, resolved before any output is written.

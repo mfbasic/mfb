@@ -46,7 +46,7 @@ fn format_version(
 }
 
 pub(crate) fn print_version() {
-    println!("{}", version_text());
+    out_println!("{}", version_text());
 }
 
 #[cfg(test)]

@@ -189,24 +189,24 @@ pub(super) fn print_lock_diff(previous: Option<&Lock>, next: &Lock) {
                 .collect()
         })
         .unwrap_or_default();
-    println!("Resolution:");
+    out_println!("Resolution:");
     for package in &next.packages {
         match old.get(package.ident.as_str()) {
             // bug-489: name/version/state are all registry-authored.
-            None => println!(
+            None => out_println!(
                 "  + {} {} ({})",
                 crate::terminal_safe::safe(&package.name),
                 crate::terminal_safe::safe(&package.selected),
                 crate::terminal_safe::safe(&package.state)
             ),
-            Some(before) if before.selected != package.selected => println!(
+            Some(before) if before.selected != package.selected => out_println!(
                 "  ~ {} {} -> {} ({})",
                 crate::terminal_safe::safe(&package.name),
                 crate::terminal_safe::safe(&before.selected),
                 crate::terminal_safe::safe(&package.selected),
                 crate::terminal_safe::safe(&package.state)
             ),
-            Some(_) => println!(
+            Some(_) => out_println!(
                 "    {} {} ({})",
                 crate::terminal_safe::safe(&package.name),
                 crate::terminal_safe::safe(&package.selected),
@@ -217,7 +217,7 @@ pub(super) fn print_lock_diff(previous: Option<&Lock>, next: &Lock) {
     if let Some(previous) = previous {
         for package in &previous.packages {
             if !next.packages.iter().any(|p| p.ident == package.ident) {
-                println!(
+                out_println!(
                     "  - {} {}",
                     crate::terminal_safe::safe(&package.name),
                     crate::terminal_safe::safe(&package.selected)

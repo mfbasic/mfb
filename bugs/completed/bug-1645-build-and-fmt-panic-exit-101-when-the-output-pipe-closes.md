@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (internal error reaches the user; a formatting run is cut short by its progress chatter)
 
-Status: Open
-Regression Test: (proposed) `tests/cli/cli_build_closed_stdout.rs` and a project case in `tests/cli/cli_fmt_*.rs` modelled on `tests/cli/cli_spec_closed_stdout.rs` (bug-787): closed-reader stdout and stderr for `build` (diagnostics and `Wrote …`) and `fmt` (`Formatted …`); every source file is still rewritten; exit is the command's normal code
+Status: Fixed (bug-staging-62)
+Regression Test: `tests/cli/cli_closed_output.rs` (fmt and build, closed stdout and stderr), modelled on `tests/cli/cli_spec_closed_stdout.rs` (bug-787): closed-reader stdout and stderr for `build` (diagnostics and `Wrote …`) and `fmt` (`Formatted …`); every source file is still rewritten; exit is the command's normal code
 
 Found by: bug hunt 2026-11-11 (H)
 
@@ -154,3 +154,17 @@ very outcome to avoid, and does nothing for a closed stderr.
 
 The same `println!`-on-`EPIPE` panic bug-787 fixed for `spec` remains in `build` and `fmt`; for
 `fmt` it is not cosmetic because the panic lands inside the rewrite loop.
+
+## Resolution (bug-staging-62)
+
+New `src/out.rs` (`#[macro_use]`, declared first in `main.rs`): `tolerate_closed_pipe` (BrokenPipe is
+success, any other error passes through) plus `out_println!`/`out_print!`/`err_println!`/`err_print!`
+macros that replace every `println!`/`eprintln!`/`print!`/`eprint!` under `src/cli/**` and in
+`src/rules/mod.rs` (non-test files), so the rule holds for every command, not only build/fmt.
+`cli::spec::output_spec` and `cli::man::print_markdown` now call the same `tolerate_closed_pipe`.
+A non-EPIPE stdout failure prints `error: failed writing output: ...` to stderr and exits 1 (the `mfb man`
+behavior); a non-EPIPE stderr failure exits 1 silently. Spec: `mfb spec tooling cli-reference`
+"A closed output pipe is never a failure of any command".
+Existing goldens expected to move: none (output text and order are unchanged; the macros write the same bytes).
+Unit tests that call printing functions under the harness now write to the real stdout instead of the harness capture
+(noise only; the harness capture hooks `print!`, not `io::stdout()`).

@@ -378,6 +378,15 @@ input set (see `./mfb spec tooling source-selection`). [[src/cli/fmt.rs:format_p
 | I/O / project error | — | `1` (with an `error:` message) |
 | Nesting past the cap | Emit `MFB_PARSE_BLOCK_TOO_DEEP` at the crossing line; the file is not written (in either mode). | `1` (with an `error:` message) |
 
+**One file's failure never ends the run.** A project run processes every selected
+file: a file that is nested past the cap, cannot be read, or cannot be written is
+diagnosed, left exactly as it was, and remembered, and the remaining files are
+formatted (or, under `--check`, reported with `Not formatted:`) exactly as if it
+were absent, so the result does not depend on the failing file's sort position.
+The failures are printed as `error:` lines after the last file and the process
+exits `1`; under `--check`, `FMT_CHECK_FAILED` is still emitted when other files
+differ. [[src/cli/fmt.rs:format_path]]
+
 **Atomic rewrite.** A changed file is never written in place. `replace_contents`
 writes the formatted text in full to a sibling temporary
 (`.<name>.mfb-fmt-<pid>.tmp`), syncs it, copies the original's permission bits,

@@ -148,7 +148,7 @@ pub(crate) fn verify_and_report_packages(
 
         let classification = classify_installed_package(&package_file, trust_anchor);
         if announce {
-            println!("uses {name} - [{}]", classification.state.label());
+            out_println!("uses {name} - [{}]", classification.state.label());
         }
         match classification.state {
             PackageVerification::Verified => {}

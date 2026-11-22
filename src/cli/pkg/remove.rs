@@ -99,18 +99,18 @@ pub(super) fn run_remove(project_dir: &Path, target: &str, assume_yes: bool) -> 
     // §4.3: no prompt when only the named package goes — the user named it and
     // nothing else is affected.
     if closure.len() > 1 {
-        println!("Removing {target} will also remove packages that import it:");
-        println!();
+        out_println!("Removing {target} will also remove packages that import it:");
+        out_println!();
         for (ident, because) in &closure {
             match because {
-                None => println!("  {ident:<24}(named)"),
-                Some(importer) => println!("  {ident:<24}imports {importer}"),
+                None => out_println!("  {ident:<24}(named)"),
+                Some(importer) => out_println!("  {ident:<24}imports {importer}"),
             }
         }
-        println!();
+        out_println!();
         let question = format!("Remove all {} packages?", closure.len());
         if !super::confirm(&question, assume_yes)? {
-            println!("Nothing removed.");
+            out_println!("Nothing removed.");
             return Ok(());
         }
     }
@@ -131,7 +131,7 @@ pub(super) fn run_remove(project_dir: &Path, target: &str, assume_yes: bool) -> 
         remove_installed_package_files(project_dir, name);
     }
 
-    println!(
+    out_println!(
         "Removed {} package(s): {}",
         removed_names.len(),
         removed_idents.join(", ")
@@ -150,14 +150,14 @@ pub(crate) fn remove_installed_package_files(project_dir: &Path, name: &str) {
     let mfp = project_dir.join("packages").join(format!("{name}.mfp"));
     if mfp.exists() {
         if let Err(err) = fs::remove_file(&mfp) {
-            eprintln!("warning: failed to delete '{}': {err}", mfp.display());
+            err_println!("warning: failed to delete '{}': {err}", mfp.display());
         }
     }
     // Reuse the helper rather than re-deriving the path, so the two stay in step.
     let vendor = crate::manifest::libraries::imported_vendor_dir(project_dir, name);
     if vendor.exists() {
         if let Err(err) = fs::remove_dir_all(&vendor) {
-            eprintln!("warning: failed to delete '{}': {err}", vendor.display());
+            err_println!("warning: failed to delete '{}': {err}", vendor.display());
         }
     }
 }

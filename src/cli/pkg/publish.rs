@@ -99,16 +99,19 @@ pub(crate) fn publish_package_project(owner: &str, project_dir: &Path) -> Result
 
     let response =
         mfb_repository::client::publish_package(&repo_url, &paths, owner, &artifact_request)?;
-    println!(
+    out_println!(
         "Published {}@{} as {}",
-        response.ident, response.version, response.hash
+        response.ident,
+        response.version,
+        response.hash
     );
     for warning in &response.warnings {
-        println!("warning: {warning}");
+        out_println!("warning: {warning}");
     }
-    println!(
+    out_println!(
         "Publish logged at index {} (leaf {})",
-        response.log_entry.index, response.log_entry.leaf_hash
+        response.log_entry.index,
+        response.log_entry.leaf_hash
     );
     // Verify our own publish landed in the log under a signed,
     // rollback-checked checkpoint (plan-23-B3).
@@ -119,9 +122,10 @@ pub(crate) fn publish_package_project(owner: &str, project_dir: &Path) -> Result
         &response.version,
         &response.hash,
     )?;
-    println!(
+    out_println!(
         "Inclusion verified against checkpoint (size {}, root {})",
-        checkpoint.size, checkpoint.root_hash
+        checkpoint.size,
+        checkpoint.root_hash
     );
     Ok(())
 }
@@ -178,7 +182,7 @@ fn upload_vendor_blobs(
                     token
                 }
             };
-            println!(
+            out_println!(
                 "Uploading vendor blob for \"{}\" ({}, {} bytes)",
                 entry.logical,
                 locator.source,
@@ -189,7 +193,7 @@ fn upload_vendor_blobs(
         }
     }
     if uploaded + skipped > 0 {
-        println!("Vendor blobs: {uploaded} uploaded, {skipped} already present");
+        out_println!("Vendor blobs: {uploaded} uploaded, {skipped} already present");
     }
     Ok(())
 }
@@ -206,9 +210,11 @@ pub(crate) fn transfer_offer(ident: &str, to_owner: &str) -> Result<(), String> 
     let repo_url = mfb_repository::client::repo_url_from_env();
     let paths = super::local_paths_for_repo(&repo_url)?;
     let response = mfb_repository::client::transfer_offer(&repo_url, &paths, ident, to_owner)?;
-    println!(
+    out_println!(
         "Offered {} to {}; they must run `mfb repo transfer-accept {}` to accept.",
-        response.ident, response.to_owner, response.ident
+        response.ident,
+        response.to_owner,
+        response.ident
     );
     Ok(())
 }
@@ -227,9 +233,10 @@ pub(crate) fn transfer_accept(ident: &str) -> Result<(), String> {
     let repo_url = mfb_repository::client::repo_url_from_env();
     let paths = super::local_paths_for_repo(&repo_url)?;
     let response = mfb_repository::client::transfer_accept(&repo_url, &paths, ident, to_owner)?;
-    println!(
+    out_println!(
         "Accepted transfer of {} to {}.",
-        response.ident, response.to_owner
+        response.ident,
+        response.to_owner
     );
     Ok(())
 }
@@ -282,9 +289,12 @@ pub(crate) fn set_release_state(
     let response = mfb_repository::client::set_release_state(
         &repo_url, &paths, owner, &ident, &version, state,
     )?;
-    println!(
+    out_println!(
         "Set {}@{} to {} (logged at index {})",
-        response.ident, response.version, response.state, response.log_entry.index
+        response.ident,
+        response.version,
+        response.state,
+        response.log_entry.index
     );
     Ok(())
 }
@@ -351,7 +361,7 @@ pub(crate) fn check_abi(project_dir: &Path) -> Result<(), String> {
     let paths = super::local_paths_for_repo(&repo_url)?;
     let index = mfb_repository::client::fetch_index(&repo_url, &paths, owner, package)?;
     let Some(latest) = index.versions.iter().max_by_key(|entry| entry.published_at) else {
-        println!("No published versions of {ident}; nothing to compare against.");
+        out_println!("No published versions of {ident}; nothing to compare against.");
         return Ok(());
     };
     let published: std::collections::BTreeMap<String, String> = latest
@@ -367,7 +377,7 @@ pub(crate) fn check_abi(project_dir: &Path) -> Result<(), String> {
         })
         .unwrap_or_default();
 
-    println!(
+    out_println!(
         "ABI comparison for {ident} against published version {}:",
         latest.version
     );
@@ -385,19 +395,19 @@ pub(crate) fn check_abi(project_dir: &Path) -> Result<(), String> {
         .filter(|name| !published.contains_key(*name))
         .collect();
     for name in &changed {
-        println!("  changed: {name}");
+        out_println!("  changed: {name}");
     }
     for name in &dropped {
-        println!("  dropped: {name}");
+        out_println!("  dropped: {name}");
     }
     for name in &added {
-        println!("  added:   {name}");
+        out_println!("  added:   {name}");
     }
     if changed.is_empty() && dropped.is_empty() {
         if added.is_empty() {
-            println!("  ABI is identical to the published version.");
+            out_println!("  ABI is identical to the published version.");
         } else {
-            println!("  ABI is a superset of the published version (backward-compatible).");
+            out_println!("  ABI is a superset of the published version (backward-compatible).");
         }
         Ok(())
     } else {
@@ -413,15 +423,15 @@ pub(crate) fn check_abi(project_dir: &Path) -> Result<(), String> {
 pub(super) fn print_publish_verify_report(
     report: &mfb_repository::server::ValidatePackageResponse,
 ) {
-    println!("Package validation report:");
-    println!("  valid: {}", report.valid);
-    println!("  content hash: {}", empty_marker(&report.content_hash));
-    println!("  diagnostics:");
+    out_println!("Package validation report:");
+    out_println!("  valid: {}", report.valid);
+    out_println!("  content hash: {}", empty_marker(&report.content_hash));
+    out_println!("  diagnostics:");
     if report.diagnostics.is_empty() {
-        println!("    <none>");
+        out_println!("    <none>");
     } else {
         for diagnostic in &report.diagnostics {
-            println!("    {diagnostic}");
+            out_println!("    {diagnostic}");
         }
     }
 }

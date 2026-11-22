@@ -18,18 +18,18 @@ pub(crate) fn run_doc_command(args: &[String]) -> i32 {
             "--out" => {
                 index += 1;
                 let Some(file) = args.get(index) else {
-                    eprintln!("error: mfb doc --out requires a file\n\n{USAGE}");
+                    err_println!("error: mfb doc --out requires a file\n\n{USAGE}");
                     return 2;
                 };
                 out = Some(file);
             }
             flag if flag.starts_with("--") => {
-                eprintln!("error: unknown flag `{flag}`\n\n{USAGE}");
+                err_println!("error: unknown flag `{flag}`\n\n{USAGE}");
                 return 2;
             }
             _ => {
                 if path.is_some() {
-                    eprintln!("error: mfb doc accepts exactly one <path>\n\n{USAGE}");
+                    err_println!("error: mfb doc accepts exactly one <path>\n\n{USAGE}");
                     return 2;
                 }
                 path = Some(&args[index]);
@@ -49,10 +49,10 @@ pub(crate) fn run_doc_command(args: &[String]) -> i32 {
         Ok((page, valid)) => {
             let html = doc::render_html(&page);
             if let Err(err) = fs::write(&out_path, html) {
-                eprintln!("error: failed to write '{}': {err}", out_path.display());
+                err_println!("error: failed to write '{}': {err}", out_path.display());
                 return 1;
             }
-            println!("Wrote documentation to {}", out_path.display());
+            out_println!("Wrote documentation to {}", out_path.display());
             // Diagnostics for invalid blocks were already printed to stderr.
             if valid {
                 0
@@ -61,7 +61,7 @@ pub(crate) fn run_doc_command(args: &[String]) -> i32 {
             }
         }
         Err(err) => {
-            eprintln!("error: {err}");
+            err_println!("error: {err}");
             1
         }
     }

@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/project/resource-src-under-build-invalid
+  12 |   ],
+  13 |   "resources": [
+  14 |     { "src": "build/assets/*", "dst": "res/" }
+     |       ^^^^^
+tests/syntax/project/resource-src-under-build-invalid/project.json:14 error[2-200-0006 PROJECT_JSON_FIELD_TYPE]: project.json field has the wrong type
+               Resource entry #0 field `src` (`build/assets/*`) is inside the build output directory `build/`, which every build empties, so the build would delete it. Move it out of `build/`.
+[exit 1]

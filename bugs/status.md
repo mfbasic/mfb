@@ -657,7 +657,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1643   | MED      | `mfb fmt <project>` returns on the first file past the nesting cap, so the remaining files are neither formatted nor reported by `--check`; which files survive depends on filename order |
 | [ ]  | 921    | LOW      | `mfb fmt` deletes a comma-only line inside a bracket, shifting every later source line (changes `e.source.line` and test output) |
 | [ ]  | 922    | LOW      | `mfb fmt` deletes a trailing comment on an `END LINK` line |
 | [ ]  | 926    | LOW      | `mfb fmt` turns each leading tab in a DOC `EXAMPLE` into one space, changing the rendered example |
@@ -683,14 +682,11 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1707   | SECURITY | `mfb info` on a crafted 1 MB ELF or PE uses 0.85–3.2 GB RSS and prints 400 MB (one PE past 7 GB): DT_NEEDED and PE import names are uncapped copies of the same NUL-less string |
-| [ ]  | 1645   | MED      | `mfb build` and `mfb fmt` panic (exit 101, "failed printing to stdout: Broken pipe") when the output reader closes; `mfb fmt proj \| head -n1` leaves 7 of 9 files unformatted (bug-787 fixed only `spec`) |
 | [ ]  | 1711   | MED      | two packages that `LINK` the same logical library name with different locators build silently; one locator wins and the executable dies at startup with 7-703-0007 |
 | [ ]  | 1728   | MED      | an unused `IMPORT crypto` adds 134,338 instructions / +1.65 s (all 30 `always_natively_called` helpers are DCE roots); an unused `IMPORT color`/`astrings` adds 17,508 (`nameTable`/`srgbTable` initialisers) |
-| [ ]  | 1900   | MED      | `mfb build`/`mfb test --target <well-formed but unsupported os-arch>` (e.g. `linux-arm64`) empties `build/` (other targets' outputs, user files) and only then fails; the `--app` check runs early and leaves `build/` alone |
-| [ ]  | 1901   | MED      | a `resources` entry can silently overwrite the executable just built (`build/<name>.out`/`.exe`) and the build still reports `Wrote executable`; a `**/*` resource copies `build/` into `build/build/` |
 | [ ]  | 1904   | MED      | the `libraries` locator validator ignores unknown keys, so a typo like `"archh"` makes the locator a wildcard and bakes another arch's soname into the binary; it accepts `os`/`arch` pairs no target has (`macos`+`riscv64`) |
-| [ ]  | 1905   | MED      | a `sources` root or resource `src` inside `build/` passes validation and the build then deletes it (next build: `MFB_SOURCE_ROOT_MISSING`; a resource: nothing copied, file deleted, exit 0) |
 | [ ]  | 1906   | MED      | windows-x86_64: `os::prog()` in a program whose `main` takes no `args` fails to link (`external relocation target 'GetCommandLineW' is not imported`): the import table covers only `os.args`/`accepts_args`; fixture `func_os_prog_valid` shows it |
+| [ ]  | 2370   | MED      | a `sources` root that contains `build/` (e.g. `"root": "."`) selects the `.mfb` files under `build/`, compiles them, and the build then deletes them (`mfb fmt` rewrites them); bug-1905 rejected only roots INSIDE `build/` |
 | [ ]  | 853    | LOW      | importing a source dependency whose manifest is `kind: "executable"` first compiles and links it into its own `build/`, then refuses it |
 | [ ]  | 923    | LOW      | A `libraries` locator with `libc` on `os: "windows"` passes validation but can never match |
 | [ ]  | 959    | LOW      | `LINK … AS win` with a function named `pathbuf`/`vendorsep` fails the Windows vendoring build with an internal duplicate-symbol error |

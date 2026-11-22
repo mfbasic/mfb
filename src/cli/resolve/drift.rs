@@ -160,7 +160,7 @@ pub(super) fn report_drift(
         return Err(fatal.join("\n"));
     }
     for warning in warnings {
-        eprintln!("{warning}");
+        err_println!("{warning}");
     }
     Ok(())
 }

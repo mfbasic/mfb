@@ -57,7 +57,7 @@ pub(crate) fn run_repo_command(args: &[String]) -> Result<(), RepoCommandError> 
             };
             let response = mfb_repository::client::register(&repo_url, &paths()?, owner)
                 .map_err(RepoCommandError::Failed)?;
-            println!(
+            out_println!(
                 "Registered owner {} with auth fingerprint {} and ident fingerprint {}",
                 response.owner, response.auth_fingerprint, response.ident_fingerprint
             );
@@ -71,7 +71,7 @@ pub(crate) fn run_repo_command(args: &[String]) -> Result<(), RepoCommandError> 
             };
             let response = mfb_repository::client::auth(&repo_url, &paths()?, owner)
                 .map_err(RepoCommandError::Failed)?;
-            println!(
+            out_println!(
                 "Authenticated owner {} until {}",
                 response.owner, response.expires_at
             );
@@ -91,7 +91,7 @@ pub(crate) fn run_repo_command(args: &[String]) -> Result<(), RepoCommandError> 
                 root_fingerprint,
             )
             .map_err(RepoCommandError::Failed)?;
-            println!(
+            out_println!(
                 "Pinned registry `{registry_id}` root {root_fingerprint}; metadata chain verified at snapshot version {version}."
             );
             Ok(())
@@ -104,15 +104,15 @@ pub(crate) fn run_repo_command(args: &[String]) -> Result<(), RepoCommandError> 
                 let (code, expires_at) =
                     mfb_repository::client::link_start(&repo_url, &paths()?, owner)
                         .map_err(RepoCommandError::Failed)?;
-                println!("Pairing code (valid until {expires_at}, single use):");
-                println!();
-                println!("    {code}");
-                println!();
-                println!("On the new machine, run `mfb repo link {owner}` and enter the code.");
+                out_println!("Pairing code (valid until {expires_at}, single use):");
+                out_println!();
+                out_println!("    {code}");
+                out_println!();
+                out_println!("On the new machine, run `mfb repo link {owner}` and enter the code.");
                 Ok(())
             }
             [_, owner] => {
-                println!("Enter the pairing code shown on the linked machine:");
+                out_println!("Enter the pairing code shown on the linked machine:");
                 let mut code = String::new();
                 std::io::stdin()
                     .lock()
@@ -129,20 +129,20 @@ pub(crate) fn run_repo_command(args: &[String]) -> Result<(), RepoCommandError> 
                     mfb_repository::client::link_fetch(&repo_url, &paths, owner, code.trim())
                         .map_err(RepoCommandError::Failed)?;
                 // bug-489: every field here is server-authored.
-                println!(
+                out_println!(
                     "Linked machine for owner {} with auth fingerprint {} and ident fingerprint {}",
                     crate::terminal_safe::safe(&response.owner),
                     crate::terminal_safe::safe(&response.auth_fingerprint),
                     crate::terminal_safe::safe(&response.ident_fingerprint)
                 );
                 if let Some(previous) = previous_auth {
-                    println!(
+                    out_println!(
                         "This machine's previous auth key {previous} for owner {owner} was \
                          replaced; while it stays registered, revoke it with \
                          `mfb machine revoke {owner} {previous}`."
                     );
                 }
-                println!(
+                out_println!(
                     "Run `mfb repo auth {}` to open this machine's session.",
                     crate::terminal_safe::safe(&response.owner)
                 );
@@ -233,11 +233,12 @@ pub(crate) fn run_key_command(args: &[String]) -> Result<(), RepoCommandError> {
             let paths = super::local_paths_for_repo(&repo_url).map_err(RepoCommandError::Failed)?;
             let response = mfb_repository::client::rotate_ident(&repo_url, &paths, owner)
                 .map_err(RepoCommandError::Failed)?;
-            println!(
+            out_println!(
                 "Rotated ident for owner {}; new ident fingerprint {}",
-                response.owner, response.ident_fingerprint
+                response.owner,
+                response.ident_fingerprint
             );
-            println!(
+            out_println!(
                 "Other linked machines still hold the OLD ident key; run `mfb repo link` from this machine to re-link them."
             );
             Ok(())
@@ -282,7 +283,7 @@ pub(crate) fn run_org_command(args: &[String]) -> Result<(), RepoCommandError> {
                 mfb_repository::client::set_org_member(&repo_url, &paths, org, &grantor, member, role, false)
                     .map_err(RepoCommandError::Failed)?;
             // bug-489: server-authored.
-            println!(
+            out_println!(
                 "Granted {} the {} role in org {}",
                 crate::terminal_safe::safe(&response.member),
                 crate::terminal_safe::safe(&response.role),
@@ -296,7 +297,7 @@ pub(crate) fn run_org_command(args: &[String]) -> Result<(), RepoCommandError> {
                 mfb_repository::client::set_org_member(&repo_url, &paths, org, &grantor, member, "", true)
                     .map_err(RepoCommandError::Failed)?;
             // bug-489: server-authored.
-            println!(
+            out_println!(
                 "Removed {} from org {}",
                 crate::terminal_safe::safe(&response.member),
                 crate::terminal_safe::safe(&response.org)
@@ -321,18 +322,18 @@ pub(crate) fn run_token_command(args: &[String]) -> Result<(), RepoCommandError>
             let (response, token_private) =
                 mfb_repository::client::issue_publish_token(&repo_url, &paths, owner, scope, ttl_seconds)
                     .map_err(RepoCommandError::Failed)?;
-            println!(
+            out_println!(
                 "Issued publish token {} for {} (scope {}, expires {})",
                 response.token_fingerprint, response.owner, response.scope, response.expires_at
             );
-            println!("Token PRIVATE key (deploy to CI as the auth key): {token_private}");
+            out_println!("Token PRIVATE key (deploy to CI as the auth key): {token_private}");
             Ok(())
         }
         [command, owner, fingerprint] if command == "revoke" => {
             let response =
                 mfb_repository::client::revoke_publish_token(&repo_url, &paths, owner, fingerprint)
                     .map_err(RepoCommandError::Failed)?;
-            println!(
+            out_println!(
                 "Revoked publish token {} for {}",
                 response.token_fingerprint, response.owner
             );
@@ -354,9 +355,10 @@ pub(crate) fn run_machine_command(args: &[String]) -> Result<(), RepoCommandErro
             let response =
                 mfb_repository::client::revoke_machine(&repo_url, &paths, owner, fingerprint)
                     .map_err(RepoCommandError::Failed)?;
-            println!(
+            out_println!(
                 "Revoked auth key {} for owner {}; its sessions are closed.",
-                response.auth_fingerprint, response.owner
+                response.auth_fingerprint,
+                response.owner
             );
             Ok(())
         }

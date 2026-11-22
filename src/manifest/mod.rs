@@ -14,6 +14,7 @@ use tinyjson::JsonValue;
 use crate::rules;
 
 mod arena_memory;
+mod build_inputs;
 mod fields;
 mod locator_check;
 pub(crate) use arena_memory::{
@@ -339,6 +340,9 @@ pub(crate) fn validate_project_manifest_text(
     }
 
     if !validate_optional_string(manifest, project_path, &contents, "icon") {
+        valid = false;
+    }
+    if !build_inputs::validate_icon_outside_build(manifest, project_path, &contents) {
         valid = false;
     }
 

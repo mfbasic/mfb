@@ -6,7 +6,7 @@ use super::*;
 pub(super) fn generate_coverage_report(project_dir: &Path) {
     let covmap = project_dir.join(crate::testing::COVMAP_FILE);
     let Some(slots) = crate::testing::coverage::read_covmap(&covmap) else {
-        eprintln!("warning: coverage map missing; skipping coverage report");
+        err_println!("warning: coverage map missing; skipping coverage report");
         return;
     };
     // `remove_coverage_sidecars` cleared the run-written files before the run, so a
@@ -14,12 +14,12 @@ pub(super) fn generate_coverage_report(project_dir: &Path) {
     // before its dump, and there is nothing to report (bug-1744).
     let covdata = project_dir.join(crate::testing::COVDATA_FILE);
     if !covdata.exists() {
-        eprintln!("warning: the test run wrote no coverage data; skipping coverage report");
+        err_println!("warning: the test run wrote no coverage data; skipping coverage report");
         return;
     }
     let counts = crate::testing::coverage::read_counts(&covdata);
     if counts.len() != slots.len() {
-        eprintln!(
+        err_println!(
             "warning: the coverage data has {} counts for {} instrumented lines; skipping coverage report",
             counts.len(),
             slots.len()
@@ -31,8 +31,8 @@ pub(super) fn generate_coverage_report(project_dir: &Path) {
     let html = crate::testing::coverage::generate_html(project_dir, &slots, &counts, &failed);
     let out = project_dir.join(crate::testing::COVERAGE_HTML);
     match std::fs::write(&out, html) {
-        Ok(()) => println!("Wrote coverage report to {}", out.display()),
-        Err(err) => eprintln!("warning: failed to write coverage report: {err}"),
+        Ok(()) => out_println!("Wrote coverage report to {}", out.display()),
+        Err(err) => err_println!("warning: failed to write coverage report: {err}"),
     }
 }
 
@@ -72,7 +72,7 @@ pub(super) fn run_test_session(session: &TestSession) -> Result<(), ()> {
         cases,
     } = *session;
     let status = if !target.is_host() {
-        eprintln!(
+        err_println!(
             "error: the test program was built for {} but cannot run on this host; no case ran",
             target.name()
         );
@@ -89,7 +89,7 @@ pub(super) fn run_test_session(session: &TestSession) -> Result<(), ()> {
                 run_test_binary(path, runner.as_deref(), cases)
             }
             None => {
-                eprintln!("error: mfb test produced no executable to run");
+                err_println!("error: mfb test produced no executable to run");
                 Err(())
             }
         };
@@ -123,12 +123,12 @@ pub(super) fn make_temp_output_dir() -> Result<PathBuf, ()> {
             Ok(()) => return Ok(dir),
             Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(err) => {
-                eprintln!("error: failed to create temporary test directory: {err}");
+                err_println!("error: failed to create temporary test directory: {err}");
                 return Err(());
             }
         }
     }
-    eprintln!("error: failed to create a unique temporary test directory");
+    err_println!("error: failed to create a unique temporary test directory");
     Err(())
 }
 
@@ -331,7 +331,7 @@ pub(super) fn run_test_binary(
         Some(runner) => {
             let mut parts = runner.split_ascii_whitespace();
             let Some(program) = parts.next() else {
-                eprintln!("error: MFB_TEST_RUNNER is empty");
+                err_println!("error: MFB_TEST_RUNNER is empty");
                 return Err(());
             };
             let mut command = std::process::Command::new(program);
@@ -344,7 +344,7 @@ pub(super) fn run_test_binary(
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(err) => {
-            eprintln!("error: failed to run test executable: {err}");
+            err_println!("error: failed to run test executable: {err}");
             return Err(());
         }
     };
@@ -367,13 +367,13 @@ pub(super) fn run_test_binary(
     let status = match status {
         Ok(status) => status,
         Err(err) => {
-            eprintln!("error: failed to run test executable: {err}");
+            err_println!("error: failed to run test executable: {err}");
             return Err(());
         }
     };
     let progress = progress.lock().unwrap_or_else(|e| e.into_inner());
     if !progress.summarised() {
-        eprintln!(
+        err_println!(
             "error: the test program {} {} before the run finished",
             ending(&status),
             progress.running()
