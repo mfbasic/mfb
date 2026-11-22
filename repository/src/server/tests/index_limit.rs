@@ -45,10 +45,11 @@ async fn publish_refuses_a_release_that_would_make_the_index_unreadable() {
 
     let (_artifact, request) =
         signed_request(&h.state, &keys, &token, "1.0.0", payload.clone()).await;
-    publish_package(State(h.state.clone()), Json(request))
+    let published = publish_package(State(h.state.clone()), Json(request))
         .await
         .expect("the first release fits")
         .0;
+    assert_eq!(published.version, "1.0.0");
     let before = served_index_len(&h).await;
     assert!(
         before as u64 <= MAX_JSON_RESPONSE_BYTES && before > 500_000,
@@ -91,10 +92,11 @@ async fn the_size_the_guard_measures_is_the_size_the_index_serves() {
         let predicted =
             index_wire_len(&assemble_index(&h.store, "alice#toolbox", Some(&pending)).unwrap())
                 .unwrap();
-        publish_package(State(h.state.clone()), Json(request))
+        let published = publish_package(State(h.state.clone()), Json(request))
             .await
             .expect("publish succeeds")
             .0;
+        assert_eq!(published.version, version);
         assert_eq!(served_index_len(&h).await, predicted, "{version}");
     }
 }
