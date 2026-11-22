@@ -163,6 +163,13 @@ unsupplied (positional count, or a named argument) on any overload of the name. 
 own body only. The label rule: the function-level handler covers the function BODY (`-> trap`) and never its own body
 (`-> return`), exactly `error-model` rule 3.
 
-Existing goldens expected to move: none. No file under `tests/` pins audit's Control-flow output (the audit is exercised by
-`tests/cli/cli_audit_*.rs`, which assert findings, not flow rows) and no golden carries an audit report.
+Existing goldens expected to move (corrected after the first commit, which said none): two, both the trap-body label and
+nothing else. Measured with `bash scripts/test-accept.sh target/debug/mfb /tmp/b63b/acc 'audit-*' package-name-mismatch-invalid
+bug96_audit_tls_http_crypto native-link-free-rt native-resource-link-valid` (the 14 fixtures carrying a `.audit` golden):
+`tests/syntax/packages/audit-trap-recovery/golden/audit_trap_recovery.audit` (`reraises`: `fallible call error at
+src/main.mfb:15`, the `FAIL error(2, "wrapped")` inside the function-level `TRAP` handler, `-> trap` becomes `-> return`, text
+and JSON) and `tests/syntax/packages/audit-resources/golden/audit_resources.audit` (`io.print` at `src/main.mfb:14`, a call in a
+function-level handler, `-> trap` becomes `-> return`, text and JSON). Why: a handler does not cover its own body, so an error
+raised there goes to the caller (`error-model` rule 3); the old label chose `trap` from "this function has a trap". The other
+12 are unchanged. The coordinator proves and regenerates them.
 Spec: `tooling audit-format` Analysis Model.
