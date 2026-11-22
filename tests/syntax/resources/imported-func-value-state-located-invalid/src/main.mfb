@@ -1,6 +1,6 @@
 ' bug-1062: `j(f)` passes a bare file to the imported `bump`'s `STATE Cur` parameter
-' through a FUNC value. Only the merged-project gate can judge it (the source path does
-' not hold that imported signature), and its report keeps the file and line.
+' through a FUNC value. Since bug-1701 the source path holds that imported signature, so
+' the report is the located, snippet-rendered one; it began as the merged gate's one-liner.
 IMPORT io
 IMPORT fs
 IMPORT stpkg
