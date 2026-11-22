@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (Win32 return value ignored in a hand-written platform emitter)
 
-Status: Open
-Regression Test: (proposed) a codegen-inspection unit test beside `win_x86_64::code` tests asserting the pipe arm of `emit_poll_input` branches on `c_return(0) == 0` after `PeekNamedPipe`; plus an on-box run of `tests/rt-behavior/io/<new>-readkey-timeout-eof-rt` fed by `type empty.txt | prog.exe`
+Status: Fixed (bug-staging-66, agent A) — awaiting the coordinator's golden proof; NOT run on a Windows box (192.168.1.206 timed out on ssh connect)
+Regression Test: tests/cli/cli_windows_poll_input_peek_result.rs `windows_pipe_poll_treats_a_failed_peek_as_ready` (codegen inspection of the `-ncode` plan: RED at HEAD, the first instructions after `bl PeekNamedPipe` were `ldr rcx,[rsp+48]; cmp rcx,0; b.ne poll_ready`); the on-box run of a `type empty.txt | prog.exe` fixture was not possible
 Found by: bug hunt 2026-11-11 (d7)
 
 `mfb man io readKey`: "a positive value waits up to that many milliseconds. When the time runs
@@ -109,3 +109,21 @@ the failure is indistinguishable from an empty live pipe. The same hole makes th
 - App mode: the window's input pipe never closes while the window is up, so app programs are not
   affected in practice.
 - Linux/macOS use libc `poll`; unaffected.
+
+## Fix (agent A, bug-staging-66)
+
+`emit_poll_input` (`src/target/win_x86_64/code.rs`), pipe arm: directly after `call_external(.., "PeekNamedPipe", ..)`
+the result is widened (`sign_extend_word`, the same BOOL handling `func_wait_for.rs` uses after its own
+`PeekNamedPipe`) and tested (`cmp rax,0; b.eq poll_ready`) BEFORE the `avail` slot is read and before the
+infinite/remaining checks, so a failed peek reports ready on the finite and the infinite arm alike; the shared
+reader's `ReadFile` then sees `ERROR_BROKEN_PIPE` as 0 bytes and raises `ErrEndOfFile`. The console arm and the
+countdown are untouched. No spec/man text changes: `mfb man io readKey` already documents `ErrEndOfFile`.
+
+Measured: `cargo test --release --test cli_windows_poll_input_peek_result` RED before, green after. Not run on
+Windows (the box did not answer ssh).
+
+Goldens expected to move: `bash scripts/test-fast.sh --artifact io` reports exactly one existing golden differing,
+`tests/byte-identity/io/golden/io_codegen_cover_rt.windows-x86_64.ncodesum` (artifact-gate name `byte-identity/io/io_codegen_cover_rt.windows-x86_64.ncode`) (sha256; the emitted
+`_mfb_rt_io_*` read helpers gain three instructions after `PeekNamedPipe`), 6 of 7 goldens unchanged. Other
+windows-x86_64 goldens of programs that wait on stdin with a timeout (any `io::readKey`/`readLine`/`readRaw`
+timed-read helper) are expected to move for the same reason and were not measured (only the `io` artifact was run).

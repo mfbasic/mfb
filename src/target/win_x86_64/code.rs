@@ -1888,8 +1888,10 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
         //    PeekNamedPipe reports the actual queued byte count; poll it in a Sleep(10)
         //    countdown until data arrives or the timeout elapses.
         //
-        // Result: WAIT_OBJECT_0 / bytes-available → 1 (ready), timeout → 0, error → -1
-        // (the caller routes <0 to its retry/error tail). plan-66-C / plan-66-J-4.
+        // Result: WAIT_OBJECT_0 / bytes-available / a failed PeekNamedPipe (a closed
+        // pipe: the caller's read reports end of input) → 1 (ready), timeout → 0, a
+        // WaitForSingleObject error → -1 (the caller routes <0 to its retry/error
+        // tail). plan-66-C / plan-66-J-4 / bug-1865.
         let n = instructions.len();
         let ready = format!("{from}_poll_ready_{n}");
         let timeout = format!("{from}_poll_timeout_{n}");
@@ -1940,6 +1942,18 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
         ]);
         call_external(from, "PeekNamedPipe", KERNEL32, instructions, relocations);
         instructions.extend([
+            // bug-1865: PeekNamedPipe returns FALSE once the writer closed and the
+            // pipe drained (ERROR_BROKEN_PIPE), leaving `avail` at its pre-stored 0.
+            // Read only the count and a dead pipe looks like an empty live one: the
+            // wait sleeps out the timeout and raises ErrTimeout forever. A failed
+            // peek reports READY, so the caller's ReadFile sees the broken pipe as
+            // 0 bytes and raises ErrEndOfFile, as `poll` does on the POSIX targets.
+            // Tested before the count and before the infinite/remaining checks, so it
+            // covers the infinite arm too.
+            // A BOOL is the low 32 bits of `rax`: widen before the 64-bit compare.
+            abi::sign_extend_word(abi::c_return(0), abi::c_return(0)),
+            abi::compare_immediate(abi::c_return(0), "0"), // PeekNamedPipe BOOL (C result)
+            abi::branch_eq(&ready),
             abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), 0x30), // avail
             abi::compare_immediate(abi::mfb_arg(0), "0"),
             abi::branch_ne(&ready), // bytes queued → ready

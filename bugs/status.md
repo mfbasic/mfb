@@ -383,7 +383,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1865   | MED      | windows-x86_64: a timed stdin read (`io::readKey(t)`) on a pipe whose writer closed raises ErrTimeout on every call instead of ErrEndOfFile: `emit_poll_input` never checks whether `PeekNamedPipe` failed (read from generated code, not run) |
 | [ ]  | 1785   | LOW      | the `AttributedString` overload of `term::drawText` draws runs with the span's bold/underline only, while fg/bg fall back to the pen: with `setBold(TRUE)` in effect an attribute-free AttributedString is not bold but the same String is |
 | [ ]  | 1786   | LOW      | only SIGINT/SIGTERM run the term teardown: SIGHUP, SIGQUIT (Ctrl+\) and SIGTSTP (Ctrl+Z) leave the tty in single-key no-echo mode on the alternate screen (no restore on CONT), against `mfb man term off`'s exception list |
 | [ ]  | 1787   | LOW      | the 25 ms `INPUT_DELAY_MS` escape timer also finalises a half-arrived UTF-8 key: `\xe6` then `\x97\xa5` 20–60 ms later is skipped as ill-formed by `readKey`/`readGrapheme`/`readScalar`; the same bytes from a pipe decode `日` |

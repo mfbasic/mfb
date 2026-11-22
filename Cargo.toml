@@ -362,6 +362,10 @@ name = "cli_windows_console_utf8"
 path = "tests/cli/cli_windows_console_utf8.rs"
 
 [[test]]
+name = "cli_windows_poll_input_peek_result"
+path = "tests/cli/cli_windows_poll_input_peek_result.rs"
+
+[[test]]
 name = "cli_windows_winsock_startup"
 path = "tests/cli/cli_windows_winsock_startup.rs"
 
