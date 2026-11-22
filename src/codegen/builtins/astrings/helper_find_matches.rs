@@ -9,22 +9,29 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 #[rustfmt::skip]
 const BODY: &str =
 r#"REM Non-overlapping left-to-right scalar start indices of `needle` in `text`.
+REM bug-1505: the separators are found by the native `strings::split` (one linear pass,
+REM leftmost and non-overlapping, the same matches `strings::replace` makes on the text
+REM two lines before this is called), and each match's scalar start is the running scalar
+REM length of the pieces and needles before it. The old scan tested
+REM `strings::mid(text, pos, nlen) = needle` at EVERY position, and `mid` maps a scalar
+REM index to a byte offset by scanning from byte 0, so it was O(n^2).
 FUNC __astrings_findMatches(text AS String, needle AS String) AS List OF Integer
   MUT matches AS List OF Integer = []
   LET nlen AS Integer = __astrings_scalarCountStr(needle)
   IF nlen = 0 THEN
     RETURN matches
   END IF
-  LET tlen AS Integer = __astrings_scalarCountStr(text)
   MUT pos AS Integer = 0
-  WHILE pos <= tlen - nlen
-    IF strings::mid(text, pos, nlen) = needle THEN
+  MUT first AS Boolean = TRUE
+  FOR EACH piece IN strings::split(text, needle)
+    IF first THEN
+      first = FALSE
+    ELSE
       matches = collections::append(matches, pos)
       pos = pos + nlen
-    ELSE
-      pos = pos + 1
     END IF
-  END WHILE
+    pos = pos + len(piece)
+  NEXT
   RETURN matches
 END FUNC"#;
 

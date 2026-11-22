@@ -1,0 +1,187 @@
+' bug-1505: the exact output of astrings::toMarkdown and of strings::replace on an
+' AttributedString on inputs that reach every branch of the run splitting and of the
+' match/span remapping: adjacent spans that resolve to the same style (one run),
+' overlapping and nested flags, font and size slots with ties broken by insertion
+' order, spans at both ends, empty text, non-ASCII/astral/combining text, a needle
+' that overlaps itself, matches at the start/end/adjacent, an empty needle, and long
+' texts with many spans. The linear rewrite (spans read once, run boundaries swept,
+' matches taken from the native split) is proved identical to the per-scalar one.
+IMPORT astrings
+IMPORT color
+IMPORT io
+IMPORT strings
+
+' One letter per scalar: which of the five flags it carries (B I U S O, '.' for none),
+' then its font, size, foreground and background, so a dropped, clipped or shifted
+' span of ANY kind shows.
+FUNC attrMap(a AS AttributedString) AS String
+  MUT out AS String = ""
+  MUT i AS Integer = 0
+  LET n AS Integer = len(strings::toScalars(toString(a)))
+  WHILE i < n
+    MUT cell AS String = ""
+    FOR EACH at IN astrings::getAttributes(a, i)
+      MATCH at
+        CASE astrings::AttrFlag(f)
+          MATCH f.kind
+            CASE astrings::AttrTypeFlag.Bold
+              cell = cell & "B"
+            CASE astrings::AttrTypeFlag.Italic
+              cell = cell & "I"
+            CASE astrings::AttrTypeFlag.Underline
+              cell = cell & "U"
+            CASE astrings::AttrTypeFlag.Strike
+              cell = cell & "S"
+            CASE astrings::AttrTypeFlag.Overline
+              cell = cell & "O"
+          END MATCH
+        CASE astrings::AttrText(t)
+          cell = cell & "f" & t.value
+        CASE astrings::AttrNumber(nm)
+          MATCH nm.kind
+            CASE astrings::AttrTypeNumber.FontSize
+              cell = cell & "z" & toString(nm.value)
+            CASE astrings::AttrTypeNumber.Foreground
+              cell = cell & "c" & toString(nm.value)
+            CASE astrings::AttrTypeNumber.Background
+              cell = cell & "g" & toString(nm.value)
+          END MATCH
+      END MATCH
+    NEXT
+    IF cell = "" THEN
+      cell = "."
+    END IF
+    IF out <> "" THEN
+      out = out & " "
+    END IF
+    out = out & cell
+    i = i + 1
+  END WHILE
+  RETURN out
+END FUNC
+
+FUNC md(label AS String, a AS AttributedString) AS Nothing
+  io::print(label & " md=[" & astrings::toMarkdown(a) & "]")
+END FUNC
+
+FUNC repText(a AS AttributedString, old AS String, new AS String) AS String
+  LET r AS AttributedString = strings::replace(a, old, new)
+  RETURN "text=[" & toString(r) & "] md=[" & astrings::toMarkdown(r) & "]\n  attrs=" & attrMap(r)
+  TRAP(err)
+    RETURN "ERR " & toString(err.code)
+  END TRAP
+END FUNC
+
+FUNC rep(label AS String, a AS AttributedString, old AS String, new AS String) AS Nothing
+  io::print(label & " " & repText(a, old, new))
+END FUNC
+
+FUNC main AS Integer
+  ' --- toMarkdown -------------------------------------------------------------
+  md("empty", astrings::fromString(""))
+  md("plain", astrings::fromString("plain text"))
+  md("escape", astrings::fromString("a*b_c~d^e:f\\g"))
+  md("single", astrings::addAttribute(astrings::fromString("hello"), 0, 4, astrings::bold()))
+  md("prefix", astrings::addAttribute(astrings::fromString("hello"), 0, 1, astrings::bold()))
+  md("suffix", astrings::addAttribute(astrings::fromString("hello"), 3, 4, astrings::italic()))
+  md("middle", astrings::addAttribute(astrings::fromString("hello"), 1, 3, astrings::underline()))
+  md("one scalar", astrings::addAttribute(astrings::fromString("x"), 0, 0, astrings::strike()))
+
+  ' Two adjacent bold spans resolve to the same style: ONE run, one pair of markers.
+  MUT adj AS AttributedString = astrings::fromString("abcdef")
+  adj = astrings::addAttribute(adj, 0, 2, astrings::bold())
+  adj = astrings::addAttribute(adj, 3, 5, astrings::bold())
+  md("adjacent same", adj)
+
+  ' Overlap, nesting, all five flags.
+  MUT ov AS AttributedString = astrings::fromString("hello world")
+  ov = astrings::addAttribute(ov, 0, 7, astrings::bold())
+  ov = astrings::addAttribute(ov, 4, 10, astrings::italic())
+  ov = astrings::addAttribute(ov, 2, 9, astrings::underline())
+  ov = astrings::addAttribute(ov, 5, 6, astrings::strike())
+  ov = astrings::addAttribute(ov, 5, 5, astrings::overline())
+  md("overlap", ov)
+
+  ' Font and size: later insertion wins on equal origin, a higher origin wins over it.
+  MUT fs AS AttributedString = astrings::fromString("abcdefghij")
+  fs = astrings::addAttribute(fs, 0, 9, astrings::font("Serif"))
+  fs = astrings::addAttribute(fs, 0, 9, astrings::font("Mono"))
+  fs = astrings::addAttribute(fs, 3, 6, astrings::font("Sans"))
+  fs = astrings::addAttribute(fs, 2, 8, astrings::fontSize(12))
+  fs = astrings::addAttribute(fs, 2, 8, astrings::fontSize(14))
+  fs = astrings::addAttribute(fs, 5, 5, astrings::fontSize(9))
+  md("font size", fs)
+
+  ' Foreground and background are not rendered: the runs they split still merge.
+  MUT col AS AttributedString = astrings::fromString("abcdef")
+  col = astrings::addAttribute(col, 0, 2, astrings::foreground(color::rgb(255, 0, 0)))
+  col = astrings::addAttribute(col, 3, 5, astrings::background(color::rgb(0, 0, 255)))
+  col = astrings::addAttribute(col, 1, 4, astrings::bold())
+  md("colors ignored", col)
+
+  ' Non-ASCII, astral and combining text keep their scalar-indexed runs.
+  MUT uni AS AttributedString = astrings::fromString("caf\u{E9} \u{1F600}x e\u{301}*z")
+  uni = astrings::addAttribute(uni, 3, 6, astrings::bold())
+  uni = astrings::addAttribute(uni, 8, 10, astrings::italic())
+  uni = astrings::addAttribute(uni, 10, 11, astrings::underline())
+  md("unicode", uni)
+
+  ' A style applied to alternate scalars: as many runs as scalars.
+  MUT alt AS AttributedString = astrings::fromString(strings::repeat("ab", 40))
+  MUT k AS Integer = 0
+  WHILE k < 80
+    alt = astrings::addAttribute(alt, k, k, astrings::bold())
+    k = k + 2
+  END WHILE
+  md("alternate", alt)
+
+  ' --- replace ---------------------------------------------------------------
+  MUT base AS AttributedString = astrings::fromString("aXbXXcX")
+  base = astrings::addAttribute(base, 0, 6, astrings::bold())
+  base = astrings::addAttribute(base, 1, 4, astrings::italic())
+  base = astrings::addAttribute(base, 5, 6, astrings::font("Serif"))
+  rep("middle matches", base, "X", "YY")
+  rep("delete", base, "X", "")
+  rep("longer needle", base, "XX", "-")
+  rep("no match", base, "Q", "zz")
+  rep("empty needle", base, "", "zz")
+  rep("whole", astrings::addAttribute(astrings::fromString("abc"), 0, 2, astrings::bold()), "abc", "d")
+  rep("needle longer than text", astrings::fromString("ab"), "abc", "d")
+  rep("empty text", astrings::fromString(""), "a", "b")
+
+  ' A needle that overlaps itself matches left to right without overlap.
+  MUT aaa AS AttributedString = astrings::fromString("aaaaa")
+  aaa = astrings::addAttribute(aaa, 0, 4, astrings::bold())
+  rep("overlapping needle", aaa, "aa", "b")
+  rep("overlapping needle 3", aaa, "aaa", "b")
+  rep("start and end", astrings::addAttribute(astrings::fromString("XabX"), 0, 3, astrings::italic()), "X", "--")
+  rep("adjacent", astrings::addAttribute(astrings::fromString("XXXX"), 1, 2, astrings::bold()), "X", "yz")
+
+  ' Non-ASCII, astral and combining needles and subjects.
+  MUT uni2 AS AttributedString = astrings::fromString("\u{E9}a\u{E9}\u{1F600}\u{E9}e\u{301}e")
+  uni2 = astrings::addAttribute(uni2, 0, 7, astrings::bold())
+  uni2 = astrings::addAttribute(uni2, 2, 4, astrings::underline())
+  rep("unicode needle", uni2, "\u{E9}", "E\u{301}")
+  rep("astral needle", uni2, "\u{1F600}", "")
+  rep("combining needle", uni2, "e", "E")
+  rep("combining pair", uni2, "e\u{301}", "!")
+
+  ' --- long text, many spans and many matches ---------------------------------
+  MUT big AS AttributedString = astrings::fromString(strings::repeat("ab,cd;", 120))
+  MUT p AS Integer = 0
+  WHILE p < 700
+    big = astrings::addAttribute(big, p, p + 2, astrings::bold())
+    big = astrings::addAttribute(big, p + 1, p + 4, astrings::italic())
+    p = p + 7
+  END WHILE
+  big = astrings::addAttribute(big, 10, 200, astrings::font("Mono"))
+  big = astrings::addAttribute(big, 100, 400, astrings::fontSize(11))
+  LET bigMd AS String = astrings::toMarkdown(big)
+  io::print("big md len=" & toString(len(bigMd)) & " head=[" & strings::left(bigMd, 60) & "] tail=[" & strings::right(bigMd, 40) & "]")
+  LET bigRep AS AttributedString = strings::replace(big, ",", "<>")
+  LET bigRepMd AS String = astrings::toMarkdown(bigRep)
+  io::print("big replace len=" & toString(len(toString(bigRep))) & " md len=" & toString(len(bigRepMd)) & " head=[" & strings::left(bigRepMd, 60) & "] tail=[" & strings::right(bigRepMd, 40) & "]")
+  LET bigAttrs AS String = attrMap(bigRep)
+  io::print("big replace attrs len=" & toString(len(bigAttrs)) & " head=[" & strings::left(bigAttrs, 80) & "] tail=[" & strings::right(bigAttrs, 60) & "]")
+  RETURN 0
+END FUNC

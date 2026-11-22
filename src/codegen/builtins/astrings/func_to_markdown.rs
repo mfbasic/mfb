@@ -55,21 +55,53 @@ END FUNC
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __astrings_toMarkdown(a AS AttributedString) AS String
-  LET text AS String = toString(a)
+r#"REM bug-1505: the span list is read ONCE and the text is cut into runs at the span
+REM boundaries, not resolved scalar by scalar. A span covers `start ..= endIndex`, so the
+REM covering set (and with it the resolved style) can change only at a span's `start`
+REM and at `endIndex + 1`; the style is constant between two consecutive cuts. The next
+REM cut after `j` is the smallest such boundary above it, one pass over the spans, so a
+REM run costs the spans, not the scalars before it. Adjacent cuts that resolve to the
+REM same style are one run, exactly as the scalar-by-scalar equality scan made them. Run
+REM text is sliced from the scalar list, so a run costs its own length, not its start
+REM (`strings::mid` rescans from byte 0).
+FUNC __astrings_toMarkdown(a AS AttributedString) AS String
   LET n AS Integer = astrings::scalarLen(a)
   MUT out AS String = ""
+  IF n = 0 THEN
+    RETURN out
+  END IF
+  LET scalars AS List OF Scalar = strings::toScalars(toString(a))
+  LET spans AS List OF AttrSpan = astrings::readSpans(a)
   REM Running font/size state (the last emitted); starts at default (unset).
   MUT runHasFont AS Boolean = FALSE
   MUT runFont AS String = ""
   MUT runHasSize AS Boolean = FALSE
   MUT runSize AS Integer = 0
+  MUT st AS MdState = __astrings_mdStateAt(spans, 0)
   MUT i AS Integer = 0
   WHILE i < n
-    LET st AS MdState = __astrings_mdStateAt(a, i)
-    MUT j AS Integer = i + 1
-    WHILE j < n AND __astrings_mdStateAt(a, j) = st
-      j = j + 1
+    MUT j AS Integer = i
+    MUT nextSt AS MdState = st
+    MUT more AS Boolean = TRUE
+    WHILE more
+      MUT cut AS Integer = n
+      FOR EACH s IN spans
+        IF s.start > j AND s.start < cut THEN
+          cut = s.start
+        END IF
+        IF s.endIndex + 1 > j AND s.endIndex + 1 < cut THEN
+          cut = s.endIndex + 1
+        END IF
+      NEXT
+      j = cut
+      IF j >= n THEN
+        more = FALSE
+      ELSE
+        nextSt = __astrings_mdStateAt(spans, j)
+        IF NOT (nextSt = st) THEN
+          more = FALSE
+        END IF
+      END IF
     END WHILE
 
     REM font/size forward state switch (minimal delta).
@@ -115,7 +147,7 @@ r#"FUNC __astrings_toMarkdown(a AS AttributedString) AS String
     IF st.overline THEN
       out = out & "^^"
     END IF
-    out = out & __astrings_mdEscape(strings::mid(text, i, j - i))
+    out = out & __astrings_mdEscape(strings::fromScalars(collections::mid(scalars, i, j - i)))
     IF st.overline THEN
       out = out & "^^"
     END IF
@@ -132,6 +164,7 @@ r#"FUNC __astrings_toMarkdown(a AS AttributedString) AS String
       out = out & "**"
     END IF
 
+    st = nextSt
     i = j
   END WHILE
   RETURN out

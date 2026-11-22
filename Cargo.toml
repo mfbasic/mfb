@@ -2029,3 +2029,7 @@ path = "tests/runtime/rt_strings_line_breaks_scaling.rs"
 [[test]]
 name = "rt_regex_projection_scaling"
 path = "tests/runtime/rt_regex_projection_scaling.rs"
+
+[[test]]
+name = "rt_astrings_markdown_replace_scaling"
+path = "tests/runtime/rt_astrings_markdown_replace_scaling.rs"

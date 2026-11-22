@@ -1,0 +1,345 @@
+{
+  "project": "astrings-linear-edges-rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "astrings", "line": 9 },
+    { "module": "color", "line": 10 },
+    { "module": "io", "line": 11 },
+    { "module": "strings", "line": 12 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "attrMap",
+      "line": 17,
+      "params": [
+      { "name": "a", "type": "AttributedString", "default": null, "line": 17 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "string", "value": "" }, "line": 18 },
+      { "kind": "binding", "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 19 },
+      { "kind": "binding", "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "strings.toScalars", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "a" }] }] }] }, "line": 20 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "identifier", "value": "n" } },
+        "line": 21,
+        "body": [
+        { "kind": "binding", "mutable": true, "name": "cell", "type": "String", "value": { "kind": "string", "value": "" }, "line": 22 },
+        {
+          "kind": "forEach",
+          "name": "at",
+          "iterable": { "kind": "call", "callee": "astrings.getAttributes", "arguments": [{ "kind": "identifier", "value": "a" }, { "kind": "identifier", "value": "i" }] },
+          "line": 23,
+          "body": [
+          {
+            "kind": "match",
+            "expression": { "kind": "identifier", "value": "at" },
+            "line": 24,
+            "cases": [
+            {
+              "pattern": { "kind": "union", "type": "astrings.AttrFlag", "binding": "f" },
+              "guard": null,
+              "line": 25,
+              "body": [
+              {
+                "kind": "match",
+                "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "f" }, "member": "kind" },
+                "line": 26,
+                "cases": [
+                {
+                  "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "astrings.AttrTypeFlag" }, "member": "Bold" } },
+                  "guard": null,
+                  "line": 27,
+                  "body": [
+                  { "kind": "assignment", "name": "cell", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "cell" }, "right": { "kind": "string", "value": "B" } }, "line": 28 }
+                  ]
+                },
+                {
+                  "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "astrings.AttrTypeFlag" }, "member": "Italic" } },
+                  "guard": null,
+                  "line": 29,
+                  "body": [
+                  { "kind": "assignment", "name": "cell", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "cell" }, "right": { "kind": "string", "value": "I" } }, "line": 30 }
+                  ]
+                },
+                {
+                  "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "astrings.AttrTypeFlag" }, "member": "Underline" } },
+                  "guard": null,
+                  "line": 31,
+                  "body": [
+                  { "kind": "assignment", "name": "cell", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "cell" }, "right": { "kind": "string", "value": "U" } }, "line": 32 }
+                  ]
+                },
+                {
+                  "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "astrings.AttrTypeFlag" }, "member": "Strike" } },
+                  "guard": null,
+                  "line": 33,
+                  "body": [
+                  { "kind": "assignment", "name": "cell", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "cell" }, "right": { "kind": "string", "value": "S" } }, "line": 34 }
+                  ]
+                },
+                {
+                  "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "astrings.AttrTypeFlag" }, "member": "Overline" } },
+                  "guard": null,
+                  "line": 35,
+                  "body": [
+                  { "kind": "assignment", "name": "cell", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "cell" }, "right": { "kind": "string", "value": "O" } }, "line": 36 }
+                  ]
+                }
+                ]
+              }
+              ]
+            },
+            {
+              "pattern": { "kind": "union", "type": "astrings.AttrText", "binding": "t" },
+              "guard": null,
+              "line": 38,
+              "body": [
+              { "kind": "assignment", "name": "cell", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "cell" }, "right": { "kind": "string", "value": "f" } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "t" }, "member": "value" } }, "line": 39 }
+              ]
+            },
+            {
+              "pattern": { "kind": "union", "type": "astrings.AttrNumber", "binding": "nm" },
+              "guard": null,
+              "line": 40,
+              "body": [
+              {
+                "kind": "match",
+                "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "nm" }, "member": "kind" },
+                "line": 41,
+                "cases": [
+                {
+                  "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "astrings.AttrTypeNumber" }, "member": "FontSize" } },
+                  "guard": null,
+                  "line": 42,
+                  "body": [
+                  { "kind": "assignment", "name": "cell", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "cell" }, "right": { "kind": "string", "value": "z" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "nm" }, "member": "value" }] } }, "line": 43 }
+                  ]
+                },
+                {
+                  "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "astrings.AttrTypeNumber" }, "member": "Foreground" } },
+                  "guard": null,
+                  "line": 44,
+                  "body": [
+                  { "kind": "assignment", "name": "cell", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "cell" }, "right": { "kind": "string", "value": "c" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "nm" }, "member": "value" }] } }, "line": 45 }
+                  ]
+                },
+                {
+                  "pattern": { "kind": "literal", "expression": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "astrings.AttrTypeNumber" }, "member": "Background" } },
+                  "guard": null,
+                  "line": 46,
+                  "body": [
+                  { "kind": "assignment", "name": "cell", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "cell" }, "right": { "kind": "string", "value": "g" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "nm" }, "member": "value" }] } }, "line": 47 }
+                  ]
+                }
+                ]
+              }
+              ]
+            }
+            ]
+          }
+          ]
+        },
+        {
+          "kind": "if",
+          "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "cell" }, "right": { "kind": "string", "value": "" } },
+          "line": 51,
+          "then": [
+          { "kind": "assignment", "name": "cell", "value": { "kind": "string", "value": "." }, "line": 52 }
+          ],
+          "else": [
+          ]
+        },
+        {
+          "kind": "if",
+          "condition": { "kind": "binary", "operator": "<>", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": "" } },
+          "line": 54,
+          "then": [
+          { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "line": 55 }
+          ],
+          "else": [
+          ]
+        },
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "identifier", "value": "cell" } }, "line": 57 },
+        { "kind": "assignment", "name": "i", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "1" } }, "line": 58 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "out" }, "line": 60 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "md",
+      "line": 63,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 63 },
+      { "name": "a", "type": "AttributedString", "default": null, "line": 63 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " md=[" } }, "right": { "kind": "call", "callee": "astrings.toMarkdown", "arguments": [{ "kind": "identifier", "value": "a" }] } }, "right": { "kind": "string", "value": "]" } }] }, "line": 64 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "repText",
+      "line": 67,
+      "params": [
+      { "name": "a", "type": "AttributedString", "default": null, "line": 67 },
+      { "name": "old", "type": "String", "default": null, "line": 67 },
+      { "name": "new", "type": "String", "default": null, "line": 67 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "r", "type": "AttributedString", "value": { "kind": "call", "callee": "strings.replace", "arguments": [{ "kind": "identifier", "value": "a" }, { "kind": "identifier", "value": "old" }, { "kind": "identifier", "value": "new" }] }, "line": 68 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "text=[" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "r" }] } }, "right": { "kind": "string", "value": "] md=[" } }, "right": { "kind": "call", "callee": "astrings.toMarkdown", "arguments": [{ "kind": "identifier", "value": "r" }] } }, "right": { "kind": "string", "value": "]\n  attrs=" } }, "right": { "kind": "call", "callee": "attrMap", "arguments": [{ "kind": "identifier", "value": "r" }] } }, "line": 69 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 70,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ERR " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "line": 71 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "rep",
+      "line": 75,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 75 },
+      { "name": "a", "type": "AttributedString", "default": null, "line": 75 },
+      { "name": "old", "type": "String", "default": null, "line": 75 },
+      { "name": "new", "type": "String", "default": null, "line": 75 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "repText", "arguments": [{ "kind": "identifier", "value": "a" }, { "kind": "identifier", "value": "old" }, { "kind": "identifier", "value": "new" }] } }] }, "line": 76 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 79,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "empty" }, { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "" }] }] }, "line": 81 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "plain" }, { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "plain text" }] }] }, "line": 82 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "escape" }, { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "a*b_c~d^e:f\\g" }] }] }, "line": 83 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "single" }, { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "hello" }] }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "4" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }] }, "line": 84 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "prefix" }, { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "hello" }] }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "1" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }] }, "line": 85 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "suffix" }, { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "hello" }] }, { "kind": "number", "value": "3" }, { "kind": "number", "value": "4" }, { "kind": "call", "callee": "astrings.italic", "arguments": [] }] }] }, "line": 86 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "middle" }, { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "hello" }] }, { "kind": "number", "value": "1" }, { "kind": "number", "value": "3" }, { "kind": "call", "callee": "astrings.underline", "arguments": [] }] }] }, "line": 87 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "one scalar" }, { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "x" }] }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }, { "kind": "call", "callee": "astrings.strike", "arguments": [] }] }] }, "line": 88 },
+      { "kind": "binding", "mutable": true, "name": "adj", "type": "AttributedString", "value": { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "abcdef" }] }, "line": 91 },
+      { "kind": "assignment", "name": "adj", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "adj" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "2" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, "line": 92 },
+      { "kind": "assignment", "name": "adj", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "adj" }, { "kind": "number", "value": "3" }, { "kind": "number", "value": "5" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, "line": 93 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "adjacent same" }, { "kind": "identifier", "value": "adj" }] }, "line": 94 },
+      { "kind": "binding", "mutable": true, "name": "ov", "type": "AttributedString", "value": { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "hello world" }] }, "line": 97 },
+      { "kind": "assignment", "name": "ov", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "ov" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "7" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, "line": 98 },
+      { "kind": "assignment", "name": "ov", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "ov" }, { "kind": "number", "value": "4" }, { "kind": "number", "value": "10" }, { "kind": "call", "callee": "astrings.italic", "arguments": [] }] }, "line": 99 },
+      { "kind": "assignment", "name": "ov", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "ov" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "9" }, { "kind": "call", "callee": "astrings.underline", "arguments": [] }] }, "line": 100 },
+      { "kind": "assignment", "name": "ov", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "ov" }, { "kind": "number", "value": "5" }, { "kind": "number", "value": "6" }, { "kind": "call", "callee": "astrings.strike", "arguments": [] }] }, "line": 101 },
+      { "kind": "assignment", "name": "ov", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "ov" }, { "kind": "number", "value": "5" }, { "kind": "number", "value": "5" }, { "kind": "call", "callee": "astrings.overline", "arguments": [] }] }, "line": 102 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "overlap" }, { "kind": "identifier", "value": "ov" }] }, "line": 103 },
+      { "kind": "binding", "mutable": true, "name": "fs", "type": "AttributedString", "value": { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "abcdefghij" }] }, "line": 106 },
+      { "kind": "assignment", "name": "fs", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "fs" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "9" }, { "kind": "call", "callee": "astrings.font", "arguments": [{ "kind": "string", "value": "Serif" }] }] }, "line": 107 },
+      { "kind": "assignment", "name": "fs", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "fs" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "9" }, { "kind": "call", "callee": "astrings.font", "arguments": [{ "kind": "string", "value": "Mono" }] }] }, "line": 108 },
+      { "kind": "assignment", "name": "fs", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "fs" }, { "kind": "number", "value": "3" }, { "kind": "number", "value": "6" }, { "kind": "call", "callee": "astrings.font", "arguments": [{ "kind": "string", "value": "Sans" }] }] }, "line": 109 },
+      { "kind": "assignment", "name": "fs", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "fs" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "8" }, { "kind": "call", "callee": "astrings.fontSize", "arguments": [{ "kind": "number", "value": "12" }] }] }, "line": 110 },
+      { "kind": "assignment", "name": "fs", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "fs" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "8" }, { "kind": "call", "callee": "astrings.fontSize", "arguments": [{ "kind": "number", "value": "14" }] }] }, "line": 111 },
+      { "kind": "assignment", "name": "fs", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "fs" }, { "kind": "number", "value": "5" }, { "kind": "number", "value": "5" }, { "kind": "call", "callee": "astrings.fontSize", "arguments": [{ "kind": "number", "value": "9" }] }] }, "line": 112 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "font size" }, { "kind": "identifier", "value": "fs" }] }, "line": 113 },
+      { "kind": "binding", "mutable": true, "name": "col", "type": "AttributedString", "value": { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "abcdef" }] }, "line": 116 },
+      { "kind": "assignment", "name": "col", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "col" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "2" }, { "kind": "call", "callee": "astrings.foreground", "arguments": [{ "kind": "call", "callee": "color.rgb", "arguments": [{ "kind": "number", "value": "255" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }] }] }] }, "line": 117 },
+      { "kind": "assignment", "name": "col", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "col" }, { "kind": "number", "value": "3" }, { "kind": "number", "value": "5" }, { "kind": "call", "callee": "astrings.background", "arguments": [{ "kind": "call", "callee": "color.rgb", "arguments": [{ "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "255" }] }] }] }, "line": 118 },
+      { "kind": "assignment", "name": "col", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "col" }, { "kind": "number", "value": "1" }, { "kind": "number", "value": "4" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, "line": 119 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "colors ignored" }, { "kind": "identifier", "value": "col" }] }, "line": 120 },
+      { "kind": "binding", "mutable": true, "name": "uni", "type": "AttributedString", "value": { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "café 😀x é*z" }] }, "line": 123 },
+      { "kind": "assignment", "name": "uni", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "uni" }, { "kind": "number", "value": "3" }, { "kind": "number", "value": "6" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, "line": 124 },
+      { "kind": "assignment", "name": "uni", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "uni" }, { "kind": "number", "value": "8" }, { "kind": "number", "value": "10" }, { "kind": "call", "callee": "astrings.italic", "arguments": [] }] }, "line": 125 },
+      { "kind": "assignment", "name": "uni", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "uni" }, { "kind": "number", "value": "10" }, { "kind": "number", "value": "11" }, { "kind": "call", "callee": "astrings.underline", "arguments": [] }] }, "line": 126 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "unicode" }, { "kind": "identifier", "value": "uni" }] }, "line": 127 },
+      { "kind": "binding", "mutable": true, "name": "alt", "type": "AttributedString", "value": { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "ab" }, { "kind": "number", "value": "40" }] }] }, "line": 130 },
+      { "kind": "binding", "mutable": true, "name": "k", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 131 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "number", "value": "80" } },
+        "line": 132,
+        "body": [
+        { "kind": "assignment", "name": "alt", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "alt" }, { "kind": "identifier", "value": "k" }, { "kind": "identifier", "value": "k" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, "line": 133 },
+        { "kind": "assignment", "name": "k", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "k" }, "right": { "kind": "number", "value": "2" } }, "line": 134 }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "md", "arguments": [{ "kind": "string", "value": "alternate" }, { "kind": "identifier", "value": "alt" }] }, "line": 136 },
+      { "kind": "binding", "mutable": true, "name": "base", "type": "AttributedString", "value": { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "aXbXXcX" }] }, "line": 139 },
+      { "kind": "assignment", "name": "base", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "base" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "6" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, "line": 140 },
+      { "kind": "assignment", "name": "base", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "base" }, { "kind": "number", "value": "1" }, { "kind": "number", "value": "4" }, { "kind": "call", "callee": "astrings.italic", "arguments": [] }] }, "line": 141 },
+      { "kind": "assignment", "name": "base", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "base" }, { "kind": "number", "value": "5" }, { "kind": "number", "value": "6" }, { "kind": "call", "callee": "astrings.font", "arguments": [{ "kind": "string", "value": "Serif" }] }] }, "line": 142 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "middle matches" }, { "kind": "identifier", "value": "base" }, { "kind": "string", "value": "X" }, { "kind": "string", "value": "YY" }] }, "line": 143 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "delete" }, { "kind": "identifier", "value": "base" }, { "kind": "string", "value": "X" }, { "kind": "string", "value": "" }] }, "line": 144 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "longer needle" }, { "kind": "identifier", "value": "base" }, { "kind": "string", "value": "XX" }, { "kind": "string", "value": "-" }] }, "line": 145 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "no match" }, { "kind": "identifier", "value": "base" }, { "kind": "string", "value": "Q" }, { "kind": "string", "value": "zz" }] }, "line": 146 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "empty needle" }, { "kind": "identifier", "value": "base" }, { "kind": "string", "value": "" }, { "kind": "string", "value": "zz" }] }, "line": 147 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "whole" }, { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "abc" }] }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "2" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, { "kind": "string", "value": "abc" }, { "kind": "string", "value": "d" }] }, "line": 148 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "needle longer than text" }, { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "ab" }] }, { "kind": "string", "value": "abc" }, { "kind": "string", "value": "d" }] }, "line": 149 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "empty text" }, { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "" }] }, { "kind": "string", "value": "a" }, { "kind": "string", "value": "b" }] }, "line": 150 },
+      { "kind": "binding", "mutable": true, "name": "aaa", "type": "AttributedString", "value": { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "aaaaa" }] }, "line": 153 },
+      { "kind": "assignment", "name": "aaa", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "aaa" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "4" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, "line": 154 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "overlapping needle" }, { "kind": "identifier", "value": "aaa" }, { "kind": "string", "value": "aa" }, { "kind": "string", "value": "b" }] }, "line": 155 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "overlapping needle 3" }, { "kind": "identifier", "value": "aaa" }, { "kind": "string", "value": "aaa" }, { "kind": "string", "value": "b" }] }, "line": 156 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "start and end" }, { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "XabX" }] }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "3" }, { "kind": "call", "callee": "astrings.italic", "arguments": [] }] }, { "kind": "string", "value": "X" }, { "kind": "string", "value": "--" }] }, "line": 157 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "adjacent" }, { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "XXXX" }] }, { "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, { "kind": "string", "value": "X" }, { "kind": "string", "value": "yz" }] }, "line": 158 },
+      { "kind": "binding", "mutable": true, "name": "uni2", "type": "AttributedString", "value": { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "string", "value": "éaé😀éée" }] }, "line": 161 },
+      { "kind": "assignment", "name": "uni2", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "uni2" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "7" }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, "line": 162 },
+      { "kind": "assignment", "name": "uni2", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "uni2" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "4" }, { "kind": "call", "callee": "astrings.underline", "arguments": [] }] }, "line": 163 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "unicode needle" }, { "kind": "identifier", "value": "uni2" }, { "kind": "string", "value": "é" }, { "kind": "string", "value": "É" }] }, "line": 164 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "astral needle" }, { "kind": "identifier", "value": "uni2" }, { "kind": "string", "value": "😀" }, { "kind": "string", "value": "" }] }, "line": 165 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "combining needle" }, { "kind": "identifier", "value": "uni2" }, { "kind": "string", "value": "e" }, { "kind": "string", "value": "E" }] }, "line": 166 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "combining pair" }, { "kind": "identifier", "value": "uni2" }, { "kind": "string", "value": "é" }, { "kind": "string", "value": "!" }] }, "line": 167 },
+      { "kind": "binding", "mutable": true, "name": "big", "type": "AttributedString", "value": { "kind": "call", "callee": "astrings.fromString", "arguments": [{ "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "ab,cd;" }, { "kind": "number", "value": "120" }] }] }, "line": 170 },
+      { "kind": "binding", "mutable": true, "name": "p", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 171 },
+      {
+        "kind": "while",
+        "loop": "while",
+        "condition": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "p" }, "right": { "kind": "number", "value": "700" } },
+        "line": 172,
+        "body": [
+        { "kind": "assignment", "name": "big", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "big" }, { "kind": "identifier", "value": "p" }, { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "p" }, "right": { "kind": "number", "value": "2" } }, { "kind": "call", "callee": "astrings.bold", "arguments": [] }] }, "line": 173 },
+        { "kind": "assignment", "name": "big", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "big" }, { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "p" }, "right": { "kind": "number", "value": "1" } }, { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "p" }, "right": { "kind": "number", "value": "4" } }, { "kind": "call", "callee": "astrings.italic", "arguments": [] }] }, "line": 174 },
+        { "kind": "assignment", "name": "p", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "p" }, "right": { "kind": "number", "value": "7" } }, "line": 175 }
+        ]
+      },
+      { "kind": "assignment", "name": "big", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "big" }, { "kind": "number", "value": "10" }, { "kind": "number", "value": "200" }, { "kind": "call", "callee": "astrings.font", "arguments": [{ "kind": "string", "value": "Mono" }] }] }, "line": 177 },
+      { "kind": "assignment", "name": "big", "value": { "kind": "call", "callee": "astrings.addAttribute", "arguments": [{ "kind": "identifier", "value": "big" }, { "kind": "number", "value": "100" }, { "kind": "number", "value": "400" }, { "kind": "call", "callee": "astrings.fontSize", "arguments": [{ "kind": "number", "value": "11" }] }] }, "line": 178 },
+      { "kind": "binding", "mutable": false, "name": "bigMd", "type": "String", "value": { "kind": "call", "callee": "astrings.toMarkdown", "arguments": [{ "kind": "identifier", "value": "big" }] }, "line": 179 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "big md len=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "bigMd" }] }] } }, "right": { "kind": "string", "value": " head=[" } }, "right": { "kind": "call", "callee": "strings.left", "arguments": [{ "kind": "identifier", "value": "bigMd" }, { "kind": "number", "value": "60" }] } }, "right": { "kind": "string", "value": "] tail=[" } }, "right": { "kind": "call", "callee": "strings.right", "arguments": [{ "kind": "identifier", "value": "bigMd" }, { "kind": "number", "value": "40" }] } }, "right": { "kind": "string", "value": "]" } }] }, "line": 180 },
+      { "kind": "binding", "mutable": false, "name": "bigRep", "type": "AttributedString", "value": { "kind": "call", "callee": "strings.replace", "arguments": [{ "kind": "identifier", "value": "big" }, { "kind": "string", "value": "," }, { "kind": "string", "value": "<>" }] }, "line": 181 },
+      { "kind": "binding", "mutable": false, "name": "bigRepMd", "type": "String", "value": { "kind": "call", "callee": "astrings.toMarkdown", "arguments": [{ "kind": "identifier", "value": "bigRep" }] }, "line": 182 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "big replace len=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "bigRep" }] }] }] } }, "right": { "kind": "string", "value": " md len=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "bigRepMd" }] }] } }, "right": { "kind": "string", "value": " head=[" } }, "right": { "kind": "call", "callee": "strings.left", "arguments": [{ "kind": "identifier", "value": "bigRepMd" }, { "kind": "number", "value": "60" }] } }, "right": { "kind": "string", "value": "] tail=[" } }, "right": { "kind": "call", "callee": "strings.right", "arguments": [{ "kind": "identifier", "value": "bigRepMd" }, { "kind": "number", "value": "40" }] } }, "right": { "kind": "string", "value": "]" } }] }, "line": 183 },
+      { "kind": "binding", "mutable": false, "name": "bigAttrs", "type": "String", "value": { "kind": "call", "callee": "attrMap", "arguments": [{ "kind": "identifier", "value": "bigRep" }] }, "line": 184 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "big replace attrs len=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "bigAttrs" }] }] } }, "right": { "kind": "string", "value": " head=[" } }, "right": { "kind": "call", "callee": "strings.left", "arguments": [{ "kind": "identifier", "value": "bigAttrs" }, { "kind": "number", "value": "80" }] } }, "right": { "kind": "string", "value": "] tail=[" } }, "right": { "kind": "call", "callee": "strings.right", "arguments": [{ "kind": "identifier", "value": "bigAttrs" }, { "kind": "number", "value": "60" }] } }, "right": { "kind": "string", "value": "]" } }] }, "line": 185 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 186 }
+      ]
+    }
+    ]
+  }
+  ]
+}

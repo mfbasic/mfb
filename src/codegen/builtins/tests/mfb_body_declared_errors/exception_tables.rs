@@ -13,13 +13,13 @@
 /// a code a member cannot actually raise, and instead of leaving a
 /// permanently-red baseline entry for a false positive.
 ///
-/// `astrings::toMarkdown` calls `astrings::getAttributes`/`strings::mid`
-/// (via `__astrings_mdStateAt`) with an index `i` bounded by its own `WHILE i
-/// < n` loop, where `n = astrings::scalarLen(a)` is the exact same bound
-/// both callees range-check against (`getAttributes`'s `index < 0 OR index
-/// >= n` and `mid`'s scalar-unit bound, confirmed matching units: both
-/// `scalarLen` and `strings::mid` count Unicode scalars, not bytes or UTF-16
-/// units) — so the index can never be out of range for either call.
+/// `astrings::toMarkdown` calls `collections::mid(scalars, i, j - i)` on the
+/// scalar list of its own text, with `i` and `j` taken from its own run walk:
+/// `i` starts at 0 and becomes the previous `j`, and `j` is the smallest span
+/// boundary above the previous one, capped at `n = astrings::scalarLen(a)`
+/// (bug-1505), which is `len(scalars)` — so `0 <= i < j <= n` and the slice can
+/// never be out of range. (Before bug-1505 the same proof covered
+/// `astrings::getAttributes`/`strings::mid` with an index bounded by `WHILE i < n`.)
 ///
 /// **Keyed by `(package, member, code)`, never bare `member`** — this sweep
 /// is whole-registry, and a bare member name collides across packages that

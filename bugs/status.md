@@ -403,7 +403,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1505   | MED      | `astrings::toMarkdown` (attribute lookup per scalar) and `strings::replace` on an AttributedString (`mid` at every position) are quadratic: 160,000 scalars take 81 s and 54 s |
 | [ ]  | 2250   | MED      | `os::userHomePath`/`userDocumentsPath`/`appDataPath`/`appCachePath`/`appResourcePath` copy a non-UTF-8 host base (`HOME`, XDG, exe dir) into a String unchecked (`HOME=$'/tmp/h\xff'` → byteLen 7); the in-place arm has no ErrEncoding path (bug-1623's audit) |
 | [ ]  | 1500   | LOW      | `strings::upper`/`lower` use Unicode 17 case mappings (Rust `char`) while `caseFold`, the classifiers and regex use 16.0: for 28 scalars (U+A7CE/D2/D4, Beria Erfe U+16EA0..) `lower(a)=b` but `caseFold(a)<>caseFold(b)`, and regex `(?i)` misses the pair |
 | [ ]  | 1501   | LOW      | regex `(?i)` character classes test only the subject's lower/upper form and never fold the class members: `[ς]` misses `Σ` but `[Σ]` matches `ς`; `(?i)[K]`/`(?i)[ſ]` disagree with the same letter outside brackets |

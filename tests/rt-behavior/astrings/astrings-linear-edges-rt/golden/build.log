@@ -1,0 +1,57 @@
+$ mfb build -ast -ir tests/rt-behavior/astrings/astrings-linear-edges-rt
+Wrote AST to tests/rt-behavior/astrings/astrings-linear-edges-rt/astrings-linear-edges-rt.ast
+Wrote IR to tests/rt-behavior/astrings/astrings-linear-edges-rt/astrings-linear-edges-rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/astrings/astrings-linear-edges-rt
+Wrote executable to tests/rt-behavior/astrings/astrings-linear-edges-rt/build/astrings-linear-edges-rt.out
+[exit 0]
+$ tests/rt-behavior/astrings/astrings-linear-edges-rt/build/astrings-linear-edges-rt.out
+empty md=[]
+plain md=[plain text]
+escape md=[a\*b\_c\~d\^e\:f\\g]
+single md=[**hello**]
+prefix md=[**he**llo]
+suffix md=[hel*lo*]
+middle md=[h__ell__o]
+one scalar md=[~~x~~]
+adjacent same md=[**abcdef**]
+overlap md=[**he****__ll__*****__o__******__~~^^ ^^~~__******__~~w~~__******__o__****__rl__**d*]
+font size md=[::Mono::ab::;14::c::Sans::de::;9::f::;14::g::Mono::hi::;-::j]
+colors ignored md=[a**bcde**f]
+unicode md=[caf**é 😀x** *é**__\*__*__z__]
+alternate md=[**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b**a**b]
+middle matches text=[aYYbYYYYcYY] md=[**a**YY***b***YYYY::Serif::**c**::-::YY]
+  attrs=B . . BI . . . . BfSerif . .
+delete text=[abc] md=[**a*****b***::Serif::**c**]
+  attrs=B BI BfSerif
+longer needle text=[aXb-cX] md=[**a*****Xb***-::Serif::**cX**]
+  attrs=B BI BI . BfSerif BfSerif
+no match text=[aXbXXcX] md=[**a*****XbXX***::Serif::**cX**]
+  attrs=B BI BI BI BI BfSerif BfSerif
+empty needle ERR 77050002
+whole text=[d] md=[d]
+  attrs=.
+needle longer than text text=[ab] md=[ab]
+  attrs=. .
+empty text text=[] md=[]
+  attrs=
+overlapping needle text=[bba] md=[bb**a**]
+  attrs=. . B
+overlapping needle 3 text=[baa] md=[b**aa**]
+  attrs=. B B
+start and end text=[--ab--] md=[--*ab*--]
+  attrs=. . I I . .
+adjacent text=[yzyzyzyz] md=[yzyzyzyz]
+  attrs=. . . . . . . .
+unicode needle text=[ÉaÉ😀Éée] md=[É**a**É**__😀__**É**ée**]
+  attrs=. . B . . BU . . B B B
+astral needle text=[éaééée] md=[**éa****__éé__****ée**]
+  attrs=B B BU BU B B B
+combining needle text=[éaé😀éÉE] md=[**éa****__é😀é__**E**́**E]
+  attrs=B B BU BU BU . B .
+combining pair text=[éaé😀é!e] md=[**éa****__é😀é__**!**e**]
+  attrs=B B BU BU BU . B
+big md len=1958 head=[**a*****b,****cd*;a**b*****,c***::Mono::*d;*ab**,*****cd****] tail=[,**c*****d;****ab*,cd;ab,cd;ab,cd;ab,cd;]
+big replace len=840 md len=2931 head=[**a*****b***<>*cd*;a**b**<>***c***::Mono::*d;*ab::-::<>::Mon] tail=[*****d;****ab*<>cd;ab<>cd;ab<>cd;ab<>cd;]
+big replace attrs len=3300 head=[B BI . . I I . . B . . BI IfMono IfMono fMono fMono . . BIfMono BIfMono IfMono I] tail=[I BI I I . . . . . . . . . . . . . . . . . . . . . . . . . .]
+[exit 0]

@@ -110,7 +110,10 @@ trimmed on write, removing a covering winner can reveal a lower-start loser.
   same edit: slice/trim clip-and-shift to the kept window, `padLeft` shifts,
   `repeat` replicates per copy, `replace` remaps piecewise (spans inside a match are
   dropped, straddlers clip/split, the inserted replacement is plain, and everything
-  after each match shifts by the cumulative length delta). `upper`, `lower`,
+  after each match shifts by the cumulative length delta). The matches are the
+  text's own non-overlapping left-to-right occurrences of the needle, found by the
+  native `strings::split` in one pass, so locating them is linear in the text.
+  [[src/codegen/builtins/astrings/helper_find_matches.rs:BODY]] `upper`, `lower`,
   `caseFold`, and `normalizeNfc` transform the text but **drop** attributes — full
   case mapping and NFC change scalar counts within a span, so a 1:1 remap is
   impossible.
@@ -147,6 +150,14 @@ format is read by the `astrings` toolchain.
   stored name and renders as `""` (`::""::`, `::"";12::`), a spelling no other name
   escapes to, so it is never read as an omitted slot; a font literally named `""`
   renders `\"\"` (bug-888). [[src/codegen/builtins/astrings/helper_md_escape_font.rs:BODY]]
+
+The span list is read once and the text is cut into runs at span boundaries: the
+resolved state can change only where a span starts (`start`) or stops covering
+(`endIndex + 1`), so it is resolved once per candidate boundary and neighbouring
+segments that resolve to the same state are one run. Run text is sliced from the text's
+scalar list. The cost is linear in the text length plus the span list per run, not a
+span-list read and a rescan of the text per scalar.
+[[src/codegen/builtins/astrings/func_to_markdown.rs:BODY]]
 
 ## See Also
 

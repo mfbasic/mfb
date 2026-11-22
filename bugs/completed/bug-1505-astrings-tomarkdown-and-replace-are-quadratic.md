@@ -8,8 +8,8 @@ Severity: MED
 Class: Correctness (performance cliff)
 Found by: bug hunt 2026-11-11 (A)
 
-Status: Open
-Regression Test: tests/rt-behavior/astrings/large-text-tomarkdown-replace-rt (proposed; 160,000-scalar AttributedString, must finish within the harness timeout)
+Status: Fixed (bug-staging-65)
+Regression Test: `tests/runtime/rt_astrings_markdown_replace_scaling.rs` `markdown_and_attributed_replace_are_linear_in_the_text` (`toMarkdown` with one bold span, `replace` with no spans and with the span, over `"\u{E9},"` repeated 5,000 and 20,000 times; before the fix 318 ms then 4.22 s, x13.3 for x4 the input; after 5.5 ms then 12.5 ms, x2.3) and `tests/rt-behavior/astrings/astrings-linear-edges-rt` (toMarkdown run splitting and replace span remapping on 30 edge inputs and a long many-span text, output identical before and after)
 
 Two AttributedString operations scan the whole text once per scalar:
 
@@ -103,3 +103,38 @@ positions from scalar arithmetic in one pass.
 ## Summary
 
 Two helper bodies; the risk is preserving the exact run splitting/marker order of toMarkdown.
+
+## Fix (bug-staging-65)
+
+The Cause note's rule, in the three helpers it names.
+
+- `__astrings_toMarkdown` (`func_to_markdown.rs`) reads `astrings::scalarLen(a)` and `astrings::readSpans(a)` once and cuts the text into
+  runs at span boundaries: a span covers `start ..= endIndex`, so the covering set can change only at a `start` and at `endIndex + 1`.
+  The next cut after `j` is the smallest such boundary above `j` (one pass over the spans), the style is resolved once at each cut, and
+  neighbouring segments that resolve to the same style stay one run (as the old scalar-by-scalar equality scan made them). Run text is
+  `strings::fromScalars(collections::mid(scalars, i, j - i))` over one `strings::toScalars` list instead of `strings::mid(text, i, j - i)`
+  (which rescans from byte 0 per run, so many runs would still have been quadratic). `__astrings_mdStateAt` takes the span list
+  instead of the AttributedString and keeps `getAttributes`'s own rule: the covering spans, then `__astrings_isWinner` and
+  `__astrings_decodeAttr`, so higher origin and later insertion still win.
+- `__astrings_findMatches` (`helper_find_matches.rs`) takes the matches from the native `strings::split(text, needle)` (the same
+  left-to-right non-overlapping matches `strings::replace` makes on the text on the line before): a match's scalar start is the running
+  scalar length of the pieces and needles before it. The empty needle still returns no matches before it is reached.
+- Measured identical: `tests/rt-behavior/astrings/astrings-linear-edges-rt` (built with the pre-fix compiler for its golden `.run`), and
+  1,000 random AttributedStrings (random text over ASCII, `\u{E9}`, astral, combining and `*`; up to 11 random flag/font/size spans; random
+  needle and replacement) whose `toMarkdown`, replaced text, replaced `toMarkdown` and per-scalar attribute map were compared byte for
+  byte between the reference compiler (`/tmp/main-dbg-target/release/mfb`, pre-fix) and this one (`cmp` of the two outputs).
+- The doc's "latent" `__astrings_remapSegment` copy is not observable: with 8,000 spans and 8,000 matches `replace` costs about what
+  building the value costs (0.87 s against 0.75 s; `K=<n> W=replace ./pr.out`). Both `toMarkdown` and `replace` are linear in the
+  text; the span list costs O(runs x spans) in `toMarkdown` (0.4 s for 16,000 runs over 8,000 spans), which is the "plus the span
+  count" the Goal allows. Building the value with `k` `astrings::addAttribute` calls is itself quadratic in `k` (0.06 s, 0.19 s, 0.75 s
+  at 2,000 / 4,000 / 8,000 spans); that is a different cause and is filed as bug-2421, not fixed here.
+- The `mfb_body_declared_errors` exception table (`src/codegen/builtins/tests/mfb_body_declared_errors/exception_tables.rs`) proved
+  `toMarkdown`'s unreachable `ErrIndexOutOfRange` for the old callees (`getAttributes`, `strings::mid`); the comment now states the
+  proof for the new one (`collections::mid` over the run bounds `0 <= i < j <= n`). The entry itself is unchanged.
+- Spec: `stdlib astrings` (the `strings::replace` paragraph and `toMarkdown`) states the cost.
+
+Existing goldens expected to move: every `.ir` golden whose build includes the `astrings` helpers, because `#astrings_toMarkdown`,
+`#astrings_mdStateAt` (new signature) and `#astrings_findMatches` changed: `git grep -l '#astrings_mdStateAt' -- 'tests/**/*.ir'`
+(the `tests/rt-behavior/astrings/*` fixtures and any program that imports `astrings`, `strings::replace` on an AttributedString, or
+`term`, whose bridge pulls astrings), plus the native goldens of byte-identity fixtures that call them (see `--artifact` runs in the
+commit report). Prebuilt `.mfp` fixtures embed the old IR and are not rebuilt by the gates.
