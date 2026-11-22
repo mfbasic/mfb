@@ -1,0 +1,19 @@
+{
+  "name": "package_name_mismatch_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1868: an installed packages/<name>.mfp whose embedded name is another package must be refused at the IMPORT line with IMPORT_PACKAGE_NAME_MISMATCH, not accepted and reported as a type error in the user's code.",
+  "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }],
+  "packages": [
+    {
+      "name": "wrong_name",
+      "version": "=0.1.0",
+      "source": "file:packages/wrong_name.mfp",
+      "direct": true,
+      "requiredBy": []
+    }
+  ],
+  "entry": "main",
+  "targets": ["native"]
+}

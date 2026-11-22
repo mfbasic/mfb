@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (a wrong-package install is reported as a type error in the user's code)
 
-Status: Open
-Regression Test: (proposed) `tests/cli/` — a project declaring `tinypkg` with `packages/tinypkg.mfp` that is really a compiled `pkgamb`; `mfb build` must report `IMPORT_PACKAGE_NAME_MISMATCH` at the `IMPORT tinypkg` line and no `TYPE_*`/`SYMBOL_*` diagnostics; `mfb audit` exits 3 with the same rule
+Status: Fixed (bug-staging-61, agent A)
+Regression Test: `tests/syntax/packages/package-name-mismatch-invalid` (build.log: one `IMPORT_PACKAGE_NAME_MISMATCH` at the `IMPORT wrong_name` line, exit 1, no `TYPE_*`/`SYMBOL_*`; `package_name_mismatch_invalid.audit`: same rule, exit 3, text and json)
 
 Found by: bug hunt 2026-11-11 (c8)
 
@@ -120,3 +120,39 @@ the comparison happens, and only `pkg verify` calls it.
   comparison.
 - bug-909 (malformed `.mfp` reported as unrelated type/symbol errors) — sibling pattern:
   installed-file defects surfacing as user-code type errors.
+
+## Fix (bug-staging-61, agent A)
+
+`Resolver::resolve_imported_package` (`src/resolver/packages.rs`) is where an import of an
+installed `packages/<name>.mfp` is resolved, and where the source-directory path already
+emits this rule. Its installed-file branch now calls `installed_package_name_matches`
+first: it reads the `.mfp` header (`manifest::package::read_mfp_header`, the same name
+`pkg verify`'s `package_dependency_status` compares) and, when the embedded `name` is not
+the declared/imported one, reports `IMPORT_PACKAGE_NAME_MISMATCH` once at the import line
+and installs no surface for the package, exactly as the source-directory refusal does.
+`mfb build` (exit 1) and `mfb audit` (exit 3) were run on the fixture and report it;
+`mfb test` was not run (guess: it shares the resolver). An unreadable header is left to `install_package_type_names`'s
+`IMPORT_PACKAGE_INVALID`, so one broken file is never double-reported.
+
+Chosen over the bug doc's `verify_and_report_packages` alternative because the Cause note
+asks for the IMPORT line and the resolver already has the line; `verify_and_report_packages`
+reports without a location. A declared package nothing imports is not consumed by the
+front end and keeps being reported by `pkg verify` (`Invalid Package`).
+
+Probe of every checked-in `.mfp` under a `packages/` directory (142 files, `mfb pkg info`
+name vs file stem): only the new fixture mismatches; the six whose header cannot be read
+(`security/pkg-*`, `package-retired-sub-export-invalid`) still build with no
+`IMPORT_PACKAGE_NAME_MISMATCH`. Existing test edited, with the four answers: `resolver::packages::tests::present_valid_mfp_installs_type_names`
+copied `package_import_as.mfp` to `packages/shape.mfp` and declared `shape`. (1) Written by
+the `test(coverage)` commit 2f1d89170b to cover the success loop that installs exported type
+names; (2) it protects "a valid `.mfp`'s exports install without an import error"; (3) no
+other test depends on it (grep); (4) the file/declared-name pair is exactly this bug's
+reproduction (embedded name `package_import_as`, declared `shape`), a fixture accident
+rather than a contract, and the rule's spec text (`2-201-0006`, modules-and-packages step
+4) refuses it. Only the names changed (copy to `package_import_as.mfp`, declare
+`package_import_as`); the assertion is unchanged, and a sibling test
+`present_mfp_named_for_another_package_is_a_name_mismatch` pins the refusal.
+
+Goldens expected to move: none.
+
+Spec: `mfb spec language modules-and-packages` (resolution order, step 4).

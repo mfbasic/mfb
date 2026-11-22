@@ -187,10 +187,28 @@ fn present_valid_mfp_installs_type_names() {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(
         "tests/rt-behavior/project/project-with-package-import-as/packages/package_import_as.mfp",
     );
+    // The package is installed and declared under its own embedded name; a
+    // package declared under another name is `IMPORT_PACKAGE_NAME_MISMATCH`
+    // (bug-1868), which this test used to trip by copying it to `shape.mfp`.
+    fs::copy(&fixture, packages.join("package_import_as.mfp")).unwrap();
+    let manifest = manifest_with_package("package_import_as", None);
+    // Reading valid exports must not report an error.
+    assert!(!resolve_import(dir.path(), &manifest, "package_import_as"));
+}
+
+/// bug-1868: an installed `.mfp` whose embedded name is not the declared one is
+/// refused at the import, once.
+#[test]
+fn present_mfp_named_for_another_package_is_a_name_mismatch() {
+    let dir = tempdir().unwrap();
+    let packages = dir.path().join("packages");
+    fs::create_dir_all(&packages).unwrap();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(
+        "tests/rt-behavior/project/project-with-package-import-as/packages/package_import_as.mfp",
+    );
     fs::copy(&fixture, packages.join("shape.mfp")).unwrap();
     let manifest = manifest_with_package("shape", None);
-    // Reading valid exports must not report an error.
-    assert!(!resolve_import(dir.path(), &manifest, "shape"));
+    assert!(resolve_import(dir.path(), &manifest, "shape"));
 }
 
 #[test]

@@ -1,0 +1,12 @@
+IMPORT io
+IMPORT wrong_name
+
+' bug-1868. `packages/wrong_name.mfp` is really the compiled package
+' `package_import_as`. The build used to accept it as `wrong_name`, then report the
+' first call into it as `TYPE_CALL_ARGUMENT_MISMATCH ... (Unknown)` in this file.
+' The mismatch is refused once, at the `IMPORT wrong_name` line, and nothing below
+' it cascades.
+FUNC main AS Integer
+  io::print(toString(wrong_name::byteLenAlias("ok")))
+  RETURN 0
+END FUNC

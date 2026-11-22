@@ -26,7 +26,9 @@ impl Resolver<'_> {
             .join("packages")
             .join(format!("{name}.mfp"));
         if installed.is_file() {
-            self.install_package_type_names(file, name, &installed, line);
+            if self.installed_package_name_matches(file, name, &installed, line) {
+                self.install_package_type_names(file, name, &installed, line);
+            }
             return;
         }
 
@@ -89,6 +91,41 @@ impl Resolver<'_> {
         if let Some(package_file) = resolved_package_file(self.project_dir, name) {
             self.install_package_type_names(file, name, &package_file, line);
         }
+    }
+
+    /// Whether the installed `.mfp` is the package the dependency declares: its
+    /// embedded `name` must equal `name` (bug-1868). The source-directory path
+    /// already refuses a manifest naming another package
+    /// (`validate_source_package_manifest`); an installed file is read under the
+    /// DECLARED name but merged under its EMBEDDED one, so a mismatch would give
+    /// the importer an empty surface and blame its first call into the package.
+    /// A mismatch is reported here, once, at the import, and the package installs
+    /// no surface (as for the source-directory refusal). An unreadable header is
+    /// `install_package_type_names`'s `IMPORT_PACKAGE_INVALID` to report.
+    fn installed_package_name_matches(
+        &mut self,
+        file: &HirFile,
+        name: &str,
+        installed: &Path,
+        line: usize,
+    ) -> bool {
+        let Ok(header) = crate::manifest::package::read_mfp_header(installed) else {
+            return true;
+        };
+        if header.name == name {
+            return true;
+        }
+        self.report(
+            "IMPORT_PACKAGE_NAME_MISMATCH",
+            &format!(
+                "Imported package `{name}` must have matching `name`, but `{}` is the package `{}`.",
+                installed.display(),
+                header.name
+            ),
+            file,
+            line,
+        );
+        false
     }
 
     fn install_package_type_names(

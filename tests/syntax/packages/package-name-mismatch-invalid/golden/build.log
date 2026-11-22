@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/packages/package-name-mismatch-invalid
+uses wrong_name - [Unsigned]
+   1 | IMPORT io
+   2 | IMPORT wrong_name
+     | ^
+tests/syntax/packages/package-name-mismatch-invalid/src/main.mfb:2 error[2-201-0006 IMPORT_PACKAGE_NAME_MISMATCH]: imported package manifest name does not match import
+               Imported package `wrong_name` must have matching `name`, but `tests/syntax/packages/package-name-mismatch-invalid/packages/wrong_name.mfp` is the package `package_import_as`.
+[exit 1]

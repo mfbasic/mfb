@@ -203,7 +203,12 @@ compiler resolves the first identifier in the import using this order: [[src/res
    `local://relative`) is an `IMPORT_LOCAL_PATH_INVALID` error. A package that
    uses `local://` cannot be released without replacing that dependency source.
 4. Otherwise (declared dependency, no `local://` source), the compiler checks
-   `<project_root>/packages/packageName.mfp`.
+   `<project_root>/packages/packageName.mfp`. The `name` embedded in that file
+   must equal the import's `packageName`; a file that is a different package is
+   refused once, at the `IMPORT` line, with `IMPORT_PACKAGE_NAME_MISMATCH` (the
+   same rule a source directory's manifest `name` has), and the package then
+   exposes no surface, so nothing in the importing file cascades from it.
+   [[src/resolver/packages.rs:installed_package_name_matches]]
 5. If no `.mfp` exists, the compiler checks
    `<project_root>/packages/packageName/project.json`; the manifest `name` must
    match the import and `kind` must be `package`.
