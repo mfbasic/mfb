@@ -32,7 +32,7 @@ pub(super) const BLOB_TIMEOUT: Duration = Duration::from_secs(600);
 /// Ceilings on how much of a response body is buffered (bug-276 R3). Control-plane
 /// JSON is small by construction; a blob is a vendored native library, and 96 MiB
 /// leaves generous slack over the ~64 MiB such a file realistically reaches.
-pub(super) const MAX_JSON_BYTES: u64 = 1024 * 1024;
+pub(super) const MAX_JSON_BYTES: u64 = crate::server::MAX_JSON_RESPONSE_BYTES;
 
 pub(super) const MAX_BLOB_BYTES: u64 = 96 * 1024 * 1024;
 

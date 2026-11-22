@@ -768,6 +768,19 @@ binding**, so a first `add` pins the ident against a registry-authenticated
 anchor rather than a bare field. An unknown owner or malformed ident yields
 `400`.[[repository/src/server/browse.rs:package_index]]
 
+The index lists **every** release with its `abiIndex` and releases are never
+removed, so its size only grows, and a client reads it through the 1 MiB JSON
+cap above. `/publish` therefore refuses a release that would make the package's
+index larger than that cap, with `400` and a message naming the ident, version,
+the resulting size and the byte limit (`... would make the package index N
+bytes, over the 1048576-byte limit clients read`); nothing is committed or
+logged for a refused release. The size it checks is the size of the index
+response itself with the new release appended, serialised as the endpoint
+serialises it, and publishes are serialised so two concurrent publishes cannot
+each fit and together cross the cap. Growth that is not a publish (a release
+state change, which can lengthen a `state` string, or an ownership transfer)
+is not bounded by this check.[[repository/src/server/index.rs:ensure_index_stays_readable]][[repository/src/server/index.rs:assemble_index]][[repository/src/server/wire.rs:MAX_JSON_RESPONSE_BYTES]]
+
 ```json
 {
   "ident": "alice#toolbox",
@@ -1392,7 +1405,9 @@ Returns `PublishPackageResponse`:[[repository/src/server/wire.rs:PublishPackageR
 
 `/publish` re-runs the **full validation** internally first; if `valid` is false
 it returns `400 package validation failed: <diagnostics joined by "; ">`. On
-success it additionally enforces the per-owner version quota and validates
+success it additionally enforces the per-owner version quota, refuses a release
+that would push the package's `/index` past the client's 1 MiB cap (see Package
+Index), and validates
 header author/URL agreement with the payload MANIFEST before storing metadata.
 It captures description and decodable documentation sections best-effort. It
 then writes the artifact blob to `<hash>.mfp` (only if not already
