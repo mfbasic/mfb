@@ -37,6 +37,15 @@ focused error. [[src/cli/spec.rs:show_spec]]
 Every command dispatches from `main`.[[src/main.rs:main]] Exit codes follow one
 convention: **2** for argument/usage errors, **1** for runtime failures, **0** for success. `audit` adds **3**.
 
+**A closed output pipe is never a failure of any command.** Every command writes its
+stdout and stderr through one shared helper: when the reader has gone away
+(`mfb fmt proj | head -n1`, `mfb build 2>&1 | head`), the output ends quietly, the
+command's work runs to completion (every `fmt` file is still rewritten, the build
+still finishes), and the exit code is the one the work dictates, never the panic exit `101`.
+Any other write error stays an error: it is reported as `error: failed writing output: …`
+(on stderr; a failing stderr has nowhere to report) and the process exits `1`.
+[[src/out.rs:tolerate_closed_pipe]] [[src/out.rs:print_stdout]] [[src/out.rs:print_stderr]]
+
 | Command | Synopsis | Exit codes |
 | --- | --- | --- |
 | `help` | `mfb help`, `mfb --help`, `mfb -h` (or no args) | 0 |

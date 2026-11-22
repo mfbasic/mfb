@@ -88,7 +88,7 @@ pub(super) fn build_source_dependencies(
     let cache = crate::manifest::package::source_package_cache_dir(&options.location);
     if let Err(err) = std::fs::remove_dir_all(&cache) {
         if err.kind() != std::io::ErrorKind::NotFound {
-            eprintln!("error: failed to clear '{}': {err}", cache.display());
+            err_println!("error: failed to clear '{}': {err}", cache.display());
             return Err(());
         }
     }
@@ -114,7 +114,7 @@ pub(super) fn build_source_dependencies(
     let _guard = InProgress::enter(here);
 
     if let Err(err) = std::fs::create_dir_all(&cache) {
-        eprintln!("error: failed to create '{}': {err}", cache.display());
+        err_println!("error: failed to create '{}': {err}", cache.display());
         return Err(());
     }
 
@@ -237,7 +237,7 @@ fn build_source_dependency(
     cache: &Path,
 ) -> Result<(), ()> {
     if let Err(err) = stage_source_dependency_vendor(dir, cache, name) {
-        eprintln!(
+        err_println!(
             "error: failed to stage the vendored libraries of '{}': {err}",
             dir.display()
         );

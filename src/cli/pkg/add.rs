@@ -225,7 +225,7 @@ fn add_package_from_file(project_dir: &Path, url: &str) -> Result<(), String> {
     // blob for `install()` to fetch.
     super::resolve::apply_manifest_change(project_dir, &updated)?;
 
-    println!(
+    out_println!(
         "Added package {} {} to {} (pinned)",
         package.name,
         package.version,
@@ -347,7 +347,7 @@ pub(super) fn add_package_from_registry(
     } else {
         "(floating)".to_string()
     };
-    println!(
+    out_println!(
         "Added package {} {} from {} to {} {suffix}",
         header.name,
         header.version,
@@ -412,7 +412,7 @@ pub(crate) fn metadata_key(public_key: &[u8]) -> String {
 /// The notice printed when a pin moves to a release published by another owner
 /// of the package, through a verified signed transfer (plan-168-C).
 pub(crate) fn print_transfer_notice(ident: &str, publisher: &str) {
-    println!(
+    out_println!(
         "notice: ownership of {} moved to {} through a signed transfer",
         crate::terminal_safe::safe(ident),
         crate::terminal_safe::safe(publisher)
@@ -526,7 +526,7 @@ pub(crate) fn install_vendor_blobs(
         }
     }
     if downloaded > 0 {
-        println!(
+        out_println!(
             "Downloaded {downloaded} vendor {} for {package_name}",
             if downloaded == 1 {
                 "library"

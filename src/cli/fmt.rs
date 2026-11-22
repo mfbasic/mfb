@@ -25,28 +25,28 @@ pub(crate) fn run_fmt_command(args: &[String]) -> i32 {
             match parse_indent(value) {
                 Ok(width) => indent = width,
                 Err(err) => {
-                    eprintln!("error: {err}\n\n{USAGE}");
+                    err_println!("error: {err}\n\n{USAGE}");
                     return 2;
                 }
             }
         } else if arg == "--indent" {
             index += 1;
             let Some(value) = args.get(index) else {
-                eprintln!("error: mfb fmt --indent requires a value\n\n{USAGE}");
+                err_println!("error: mfb fmt --indent requires a value\n\n{USAGE}");
                 return 2;
             };
             match parse_indent(value) {
                 Ok(width) => indent = width,
                 Err(err) => {
-                    eprintln!("error: {err}\n\n{USAGE}");
+                    err_println!("error: {err}\n\n{USAGE}");
                     return 2;
                 }
             }
         } else if arg.starts_with("--") {
-            eprintln!("error: unknown flag `{arg}`\n\n{USAGE}");
+            err_println!("error: unknown flag `{arg}`\n\n{USAGE}");
             return 2;
         } else if location.replace(arg).is_some() {
-            eprintln!("error: mfb fmt accepts exactly one [location]\n\n{USAGE}");
+            err_println!("error: mfb fmt accepts exactly one [location]\n\n{USAGE}");
             return 2;
         }
         index += 1;
@@ -61,7 +61,7 @@ pub(crate) fn run_fmt_command(args: &[String]) -> i32 {
         // `--check` found files that are not formatted (22_test-framework.md).
         Ok(false) => 1,
         Err(err) => {
-            eprintln!("error: {err}");
+            err_println!("error: {err}");
             1
         }
     }
@@ -150,10 +150,10 @@ fn format_path(path: &Path, indent: usize, check: bool) -> Result<bool, String> 
         }
         changed += 1;
         if check {
-            println!("Not formatted: {}", file.display());
+            out_println!("Not formatted: {}", file.display());
         } else {
             match replace_contents(file, &formatted) {
-                Ok(()) => println!("Formatted {}", file.display()),
+                Ok(()) => out_println!("Formatted {}", file.display()),
                 Err(err) => {
                     changed -= 1;
                     failures.push(format!("failed to write '{}': {err}", file.display()));
@@ -176,9 +176,9 @@ fn format_path(path: &Path, indent: usize, check: bool) -> Result<bool, String> 
         return Err(failures.join("\nerror: "));
     }
     if check {
-        println!("All {} file(s) already formatted", files.len());
+        out_println!("All {} file(s) already formatted", files.len());
     } else if changed == 0 {
-        println!("Already formatted: {} file(s) unchanged", files.len());
+        out_println!("Already formatted: {} file(s) unchanged", files.len());
     }
     Ok(true)
 }

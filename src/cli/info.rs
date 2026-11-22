@@ -54,8 +54,8 @@ pub(crate) fn run_info_command(args: &[String]) -> Result<(), CommandError> {
     };
     let path = Path::new(path);
     match std::fs::read(path) {
-        Ok(bytes) => print!("{}", render(path, &bytes, &OnlineRegistry)),
-        Err(err) => eprintln!("error: failed to read '{}': {err}", path.display()),
+        Ok(bytes) => out_print!("{}", render(path, &bytes, &OnlineRegistry)),
+        Err(err) => err_println!("error: failed to read '{}': {err}", path.display()),
     }
     Ok(())
 }

@@ -1,3 +1,5 @@
+#[macro_use]
+mod out;
 mod arch;
 mod ast;
 mod audit;

@@ -1115,11 +1115,13 @@ fn print_markdown(markdown: &str) {
     };
     // A closed stdout (`mfb man --all | head`) is a normal way to stop reading,
     // not an error — `println!` would panic on the broken pipe.
-    if let Err(err) = writeln!(std::io::stdout(), "{}", render::render(markdown, &style)) {
-        if err.kind() != std::io::ErrorKind::BrokenPipe {
-            eprintln!("error: failed writing man output: {err}");
-            std::process::exit(1);
-        }
+    if let Err(err) = crate::out::tolerate_closed_pipe(writeln!(
+        std::io::stdout(),
+        "{}",
+        render::render(markdown, &style)
+    )) {
+        err_println!("error: failed writing man output: {err}");
+        std::process::exit(1);
     }
 }
 

@@ -88,7 +88,7 @@ impl Reporter {
     /// at Quiet.
     fn summary(&self, line: &str) {
         if self.level != Verbosity::Quiet {
-            eprintln!("{line}");
+            err_println!("{line}");
         }
     }
 
@@ -97,7 +97,7 @@ impl Reporter {
     /// an identical path into codegen); only the print is level-gated.
     fn phase(&self, name: &str, dt: Duration) {
         if self.level >= Verbosity::Verbose {
-            eprintln!("phase {name} {}ms", dt.as_millis());
+            err_println!("phase {name} {}ms", dt.as_millis());
         }
     }
 
@@ -120,7 +120,7 @@ impl Reporter {
             return;
         }
         self.finish_stage();
-        eprintln!("codegen: {stage}");
+        err_println!("codegen: {stage}");
         if self.level >= Verbosity::Trace {
             *self.stage.borrow_mut() = Some((stage.to_string(), std::time::Instant::now()));
             // Mirror the stage into the span tree, so the deep spans the shared
@@ -138,7 +138,7 @@ impl Reporter {
     fn finish_stage(&self) {
         crate::trace::end_stage();
         if let Some((name, start)) = self.stage.borrow_mut().take() {
-            eprintln!("codegen: {name} {}ms", start.elapsed().as_millis());
+            err_println!("codegen: {name} {}ms", start.elapsed().as_millis());
         }
     }
 
@@ -154,7 +154,7 @@ impl Reporter {
         }
         for row in crate::optimizer::catalog::rows() {
             if crate::optimizer::level_enabled(row.level) {
-                eprintln!("{}: {}", row.name, row.fired());
+                err_println!("{}: {}", row.name, row.fired());
             }
         }
     }
@@ -347,7 +347,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
     // lowering. The `"mode": "app"` manifest field is gated identically.
     if app_mode {
         if project_kind != "executable" {
-            eprintln!("error: app mode requires an executable project");
+            err_println!("error: app mode requires an executable project");
             return Err(());
         }
         if !target::target_supports_app_mode(&target) {
@@ -358,7 +358,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                 .filter(|candidate| target::target_supports_app_mode(candidate))
                 .map(|candidate| candidate.name())
                 .collect();
-            eprintln!(
+            err_println!(
                 "error: app mode is not supported on {} (app-mode targets: {})",
                 target.name(),
                 app_targets.join(", ")
@@ -458,16 +458,16 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                 .cloned()
                 .unwrap_or_default();
             let ident = signing_ident(owner, project_name, &manifest_ident).map_err(|err| {
-                eprintln!("error: {err}");
+                err_println!("error: {err}");
             })?;
             Some(
                 load_build_signing_info(owner, &ident, version).map_err(|err| {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                 })?,
             )
         }
         Some(_) => {
-            eprintln!(
+            err_println!(
                 "error: mfb build --sign is only supported for package and executable builds"
             );
             return Err(());
@@ -481,11 +481,11 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
         if project_kind == "executable" || options.mode.is_test() {
             let packages =
                 installed_package_files(&options.location, &manifest).map_err(|err| {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                 })?;
             let external_signatures = external_package_function_types_from_files(&packages)
                 .map_err(|err| {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                 })?;
             let mut ir = ir::lower_augmented_project(
                 &concrete_hir,
@@ -536,7 +536,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             if test_output_dir.is_none() {
                 let build_dir = output_dir.join(crate::os::BUILD_DIR);
                 if let Err(err) = clear_build_dir(&build_dir) {
-                    eprintln!("error: failed to clear '{}': {err}", build_dir.display());
+                    err_println!("error: failed to clear '{}': {err}", build_dir.display());
                     return Err(());
                 }
             }
@@ -547,7 +547,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             let vendored = match resolved_vendor_libraries(&ir, &packages, &target, build_mode) {
                 Ok(vendored) => vendored,
                 Err(err) => {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                     return Err(());
                 }
             };
@@ -586,7 +586,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                 &progress,
             )
             .map_err(|err| {
-                eprintln!("error: {err}");
+                err_println!("error: {err}");
             })?;
             // plan-46-D §4.5: copy the resolved vendor libraries into the directory
             // the executable's RPATH points at, so `dlopen` of the bare filename
@@ -636,7 +636,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                 if let Err(err) =
                     copy_vendor_libraries(libraries, &options.location, &ir.name, dirs)
                 {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                     return Err(());
                 }
             }
@@ -650,7 +650,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                     &crate::manifest::resource_entries(&manifest),
                     &resource_dir,
                 ) {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                     return Err(());
                 }
             }
@@ -669,7 +669,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                 Ok(sealed) if !sealed.is_empty() => sealed,
                 Ok(_) => executable_paths,
                 Err(err) => {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                     return Err(());
                 }
             };
@@ -696,16 +696,16 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                 });
             }
             for executable_path in executable_paths {
-                println!("Wrote executable to {}", executable_path.display());
+                out_println!("Wrote executable to {}", executable_path.display());
             }
         } else if project_kind == "package" {
             let packages =
                 installed_package_files(&options.location, &manifest).map_err(|err| {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                 })?;
             let external_signatures = external_package_function_types_from_files(&packages)
                 .map_err(|err| {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                 })?;
             let mut ir = ir::lower_augmented_project(
                 &concrete_hir,
@@ -748,13 +748,13 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                     signing.as_ref().map(|signing| &signing.package_signing),
                 )
                 .map_err(|err| {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                 })?
             };
             reporter.phase("codegen+link", codegen_start.elapsed());
             reporter.trace_report();
             if options.announce {
-                println!("Wrote package to {}", package_path.display());
+                out_println!("Wrote package to {}", package_path.display());
             }
         } else {
             // bug-300 E8 reported this arm as unreachable ("validate_project_manifest
@@ -765,7 +765,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             // a project with e.g. `"kind": "program"` reaches here, builds nothing,
             // and exits 0. Verified by building one.
             if options.announce {
-                println!(
+                out_println!(
                     "Validated MFBASIC project at {}",
                     options.location.display()
                 );
@@ -787,9 +787,9 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             BuildOutput::Ast => {
                 let dump_ast = ast_dump.as_ref().unwrap_or(&ast);
                 let ast_path = ast::write_ast(&options.location, dump_ast).map_err(|err| {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                 })?;
-                println!("Wrote AST to {}", ast_path.display());
+                out_println!("Wrote AST to {}", ast_path.display());
                 continue;
             }
             BuildOutput::Ir => {
@@ -803,9 +803,9 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                     &imported_global_defs(&options.location, &manifest),
                 );
                 let ir_path = ir::write_ir(&options.location, &ir).map_err(|err| {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                 })?;
-                println!("Wrote IR to {}", ir_path.display());
+                out_println!("Wrote IR to {}", ir_path.display());
                 continue;
             }
             BuildOutput::BinaryRepr => {}
@@ -828,7 +828,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
         if packages_cache.is_none() {
             packages_cache = Some(
                 installed_package_files(&options.location, &manifest).map_err(|err| {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                 })?,
             );
         }
@@ -836,7 +836,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
         if ir_cache.is_none() {
             let external_signatures = external_package_function_types_from_files(packages)
                 .map_err(|err| {
-                    eprintln!("error: {err}");
+                    err_println!("error: {err}");
                 })?;
             let mut lowered = ir::lower_augmented_project(
                 &concrete_hir,
@@ -879,10 +879,10 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                 let binary_repr_path =
                     binary_repr::write_binary_repr_hex(&options.location, ir, version).map_err(
                         |err| {
-                            eprintln!("error: {err}");
+                            err_println!("error: {err}");
                         },
                     )?;
-                println!(
+                out_println!(
                     "Wrote binary representation hex to {}",
                     binary_repr_path.display()
                 );
@@ -914,11 +914,11 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                 ) {
                     Ok(path) => path,
                     Err(err) => {
-                        eprintln!("error: {err}");
+                        err_println!("error: {err}");
                         return Err(());
                     }
                 };
-                println!("Wrote {} to {}", output.label(), path.display());
+                out_println!("Wrote {} to {}", output.label(), path.display());
             }
             BuildOutput::Ast | BuildOutput::Ir => unreachable!("handled above"),
         }

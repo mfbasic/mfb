@@ -260,7 +260,7 @@ fn safe_source_line(line: &str) -> Cow<'_, str> {
 /// stream is complete (`cli::dispatch`), so the count is exact.
 pub fn report_suppressed_diagnostics() {
     if let Some(notice) = suppressed_notice(SEEN.load(Ordering::Relaxed)) {
-        eprintln!("{notice}");
+        err_println!("{notice}");
     }
 }
 
@@ -374,7 +374,7 @@ pub fn show_diagnostic(
         return;
     }
 
-    eprint!(
+    err_print!(
         "{}",
         render_located(rule, detailed_message, filename, line, start_pos, end_pos)
     );
@@ -448,11 +448,14 @@ pub(crate) fn declaration_kind_article(kind: &str) -> &'static str {
 
 pub fn show_general_diagnostic(rule_name: &str, detailed_message: &str) {
     let rule = rule_for(rule_name);
-    eprintln!(
+    err_println!(
         "{}[{} {}]: {}",
-        rule.severity, rule.code, rule.name, rule.message
+        rule.severity,
+        rule.code,
+        rule.name,
+        rule.message
     );
-    eprintln!("               {}", detailed_message);
+    err_println!("               {}", detailed_message);
 }
 
 /// Whether a diagnostic rule is `Error` severity (as opposed to `Warn`/`Info`).

@@ -133,7 +133,7 @@ fn update_declared_dependency(
             let index = mfb_repository::client::fetch_index(&repo_url, &paths, owner, package)?;
             match select_update_version(&declared.version, &index.versions) {
                 UpdateChoice::AlreadyLatest(version) => {
-                    println!(
+                    out_println!(
                         "{} is already on the latest eligible version ({version})",
                         declared.ident
                     );
@@ -154,11 +154,12 @@ fn update_declared_dependency(
                         } else {
                             dropped.join(", ")
                         };
-                        eprintln!(
+                        err_println!(
                             "{} {newest} is available but drops symbols the currently declared {} \
                              exports ({symbols}); selecting {version} instead. Use `@{newest}` to \
                              take it anyway.",
-                            declared.ident, declared.version
+                            declared.ident,
+                            declared.version
                         );
                     }
                     version
@@ -168,7 +169,7 @@ fn update_declared_dependency(
     };
 
     if new_version == declared.version && options.pin.is_none() {
-        println!(
+        out_println!(
             "{} is already at {new_version}; nothing to do",
             declared.ident
         );
@@ -184,7 +185,7 @@ fn update_declared_dependency(
         );
         if !super::confirm(&question, options.assume_yes)? {
             // The user answered the question that was asked. Not a failure.
-            println!("Left {} at {}.", declared.ident, declared.version);
+            out_println!("Left {} at {}.", declared.ident, declared.version);
             return Ok(());
         }
     }
@@ -196,9 +197,10 @@ fn update_declared_dependency(
 
     let pin = options.pin.unwrap_or(declared.pin);
     let suffix = if pin { "(pinned)" } else { "(floating)" };
-    println!(
+    out_println!(
         "Updated {} {} -> {new_version} {suffix}",
-        declared.ident, declared.version
+        declared.ident,
+        declared.version
     );
     Ok(())
 }

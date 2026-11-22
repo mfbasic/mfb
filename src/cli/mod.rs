@@ -34,11 +34,11 @@ pub(crate) fn dispatch_command_error(err: CommandError) -> i32 {
     crate::rules::report_suppressed_diagnostics();
     match err {
         CommandError::Usage(message) => {
-            eprintln!("error: {message}");
+            err_println!("error: {message}");
             2
         }
         CommandError::Failed(message) => {
-            eprintln!("error: {message}");
+            err_println!("error: {message}");
             1
         }
     }
@@ -214,7 +214,7 @@ fn confirm_inner(question: &str, assume_yes: bool, is_terminal: bool) -> Result<
         );
     }
 
-    print!("{question} [y/N]: ");
+    out_print!("{question} [y/N]: ");
     // The prompt has no trailing newline, so it sits in the line buffer until
     // flushed — without this the user is asked nothing and sees a bare cursor.
     std::io::stdout()

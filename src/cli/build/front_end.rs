@@ -98,7 +98,7 @@ pub(crate) fn front_end(request: &FrontEndRequest) -> Result<FrontEnd, ()> {
                 .find(|name| *name == "app" || *name == "canvas")
         });
         if let Some(package) = app_only {
-            eprintln!(
+            err_println!(
                 "error: the `{package}` package requires app mode (build with -app or set \"mode\": \"app\" in project.json)"
             );
             return Err(());
@@ -141,7 +141,7 @@ pub(crate) fn front_end(request: &FrontEndRequest) -> Result<FrontEnd, ()> {
         let covmap = project_abs.join(crate::testing::COVMAP_FILE);
         if let Err(err) = crate::testing::coverage::write_covmap(&covmap, &test_lowering.cov_slots)
         {
-            eprintln!("warning: failed to write coverage map: {err}");
+            err_println!("warning: failed to write coverage map: {err}");
         }
     }
     drop(parse_span);

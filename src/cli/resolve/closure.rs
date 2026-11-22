@@ -95,12 +95,12 @@ pub(crate) fn apply_manifest_change(
         let closed = close_dependency_set(project_dir, &contents, &mut changes)?;
         if closed == contents {
             for (name, requirer) in &changes.added {
-                println!("Declared package {name} (required by {requirer})");
+                out_println!("Declared package {name} (required by {requirer})");
             }
             for name in &changes.removed {
                 // An orphan that was also installed goes with its entry.
                 super::pkg::remove_installed_package_files(project_dir, name);
-                println!("Removed package {name} (no declared package requires it)");
+                out_println!("Removed package {name} (no declared package requires it)");
             }
             return Ok(changes);
         }
@@ -331,7 +331,7 @@ fn apply_closed_manifest(project_dir: &Path, new_contents: &str) -> Result<Strin
         if change.crossed_transfer {
             super::pkg::print_transfer_notice(&change.ident, &change.publisher);
         } else {
-            println!(
+            out_println!(
                 "notice: owner `{}` rotated their ident; updated the pinned identKey for `{}` to fingerprint {}",
                 crate::terminal_safe::safe(&change.publisher),
                 crate::terminal_safe::safe(&change.name),
