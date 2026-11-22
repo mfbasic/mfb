@@ -7,7 +7,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Maintenance (file-size rule, AGENTS.md "File size")
 
-Status: Open
+Status: Fixed (bug-staging-66)
 Regression Test: `cargo test --release --test file_size_budget -- --nocapture` no longer lists the file (the test itself passes while a banner prints; the rule is the budget)
 Found by: coordinator, phase 29 gate (2026-11-15)
 
@@ -34,3 +34,21 @@ without moving a cohesive group out (bug-1590 already put the pairing table in `
 ## Goal
 
 - The banner no longer lists `src/ir/verify/link.rs`; no new file is over budget.
+
+## Fix (bug-staging-66, agent B)
+
+`src/ir/verify/link.rs` kept the `LINK` checks (`check_link_blocks`, `check_cstruct_*`, `check_link_function`,
+`check_struct_slots`, `check_buffer_faults`, `check_link_state_agreement`) and `is_c_abi_type`; the resource / thread
+containment predicates of `impl TypeEnv` (`contains_resource_or_thread`, `contains_thread_worker`, `any_field_of`,
+`provably_data_type`, `is_resource_or_resource_union`, `is_resource_base`, `close_op_for`, `consumed_contained`,
+`held_resources`, `collect_held`, `transferred_resource`, `consumed_resource`) moved verbatim to the new
+`src/ir/verify/resource_containment.rs`. Pure motion: `python3 -I tools/loc-census/census.py --file
+src/ir/verify/link.rs` 1029 -> 763 code lines, `resource_containment.rs` 269; `cat link.rs resource_containment.rs`
+differs from HEAD's `link.rs` by only the new file's 4-line header and the impl brace pair (63080 vs 62899 bytes).
+Six `[[src/ir/verify/link.rs:SYM]]` citations (spec `14_memory-semantics.md`, `16_threads.md`, `app/06_canvas.md`) repoint
+to the new file; the `check_link_function` citations stay.
+
+Measured: `cargo test --release --test file_size_budget -- --nocapture --exact file_size_budget` prints no banner;
+`bash scripts/test-fast.sh --artifact link-const-pins` (fmt, check, build, skips, tests incl. the verify unit tests,
+artifact-link-const-pins) -> `test-fast: ok`. No source-location macro reaches codegen, so output is unchanged.
+Goldens expected to move: none. bug-2431 (same file, same cause) closed by this commit.

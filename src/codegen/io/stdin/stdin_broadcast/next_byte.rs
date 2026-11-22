@@ -57,6 +57,11 @@ pub(crate) fn lower_stdin_next_byte(
     let v90 = vregs.next();
     let v91 = vregs.next();
     let v92 = vregs.next();
+    let v93 = vregs.next();
+    let v94 = vregs.next();
+    let v95 = vregs.next();
+    let v96 = vregs.next();
+    let v97 = vregs.next();
     let block_bytes = (STDIN_BLOCK_DATA_OFFSET as u64 + STDIN_BLOCK_SIZE).to_string();
     let chunk = STDIN_READ_CHUNK.to_string();
 
@@ -172,7 +177,7 @@ pub(crate) fn lower_stdin_next_byte(
         abi::add_registers(&v77, &v56, &v62),
         // fill >= base + cap (unsigned) => backpressure (`lim <= fill`).
         abi::compare_registers(&v77, &v70),
-        abi::branch_ls(&l("wait")),
+        abi::branch_ls(&l("capped")),
         // Become the reader.
         abi::move_immediate(&v1, "Integer", "1"),
         abi::store_u64(&v1, &v78, STDIN_LOG_READER_BUSY_OFFSET),
@@ -439,6 +444,55 @@ pub(crate) fn lower_stdin_next_byte(
         abi::return_(),
     ]);
 
+    // bug-1624: the log is at its cap. An IDLE subscriber (the compiler's implicit
+    // main-thread subscription, until the thread's first read) must not hold it
+    // back: advance each one that is behind the frontier to `fill` (v70, loaded
+    // above and unchanged since) and recompute `base`. If one moved, `base` may
+    // have advanced, so re-evaluate the cap; otherwise a real subscriber is the
+    // slow one and the reader waits for it. Only a cursor strictly behind `fill`
+    // counts as moved, so a second pass over an already-advanced entry waits
+    // instead of looping.
+    instructions.extend([
+        abi::label(&l("capped")),
+        abi::add_immediate(&v93, &v78, STDIN_LOG_REGISTRY_OFFSET),
+        abi::move_immediate(&v94, "Integer", "0"),
+        abi::move_immediate(&v97, "Integer", "0"),
+        abi::label(&l("idle_loop")),
+        abi::compare_immediate(&v94, &STDIN_LOG_MAX_SUBSCRIBERS.to_string()),
+        abi::branch_ge(&l("idle_done")),
+        abi::load_u64(&v95, &v93, STDIN_SUBSCRIBER_ACTIVE_OFFSET),
+        abi::compare_immediate(&v95, &STDIN_SUBSCRIBER_IDLE.to_string()),
+        abi::branch_ne(&l("idle_next")),
+        abi::load_u64(&v96, &v93, STDIN_SUBSCRIBER_CURSOR_OFFSET),
+        // fill <= cursor (unsigned) => already at the frontier (`branch_ls`).
+        abi::compare_registers(&v70, &v96),
+        abi::branch_ls(&l("idle_next")),
+        abi::store_u64(&v70, &v93, STDIN_SUBSCRIBER_CURSOR_OFFSET),
+        abi::move_immediate(&v97, "Integer", "1"),
+        abi::label(&l("idle_next")),
+        abi::add_immediate(&v93, &v93, STDIN_SUBSCRIBER_ENTRY_SIZE),
+        abi::add_immediate(&v94, &v94, 1),
+        abi::branch(&l("idle_loop")),
+        abi::label(&l("idle_done")),
+        abi::compare_immediate(&v97, "0"),
+        abi::branch_eq(&l("wait")),
+        abi::branch_link(STDIN_RECOMPUTE_BASE_SYMBOL),
+    ]);
+    relocations.push(internal_branch(symbol, STDIN_RECOMPUTE_BASE_SYMBOL));
+    push_log_address(symbol, &v78, &mut instructions, &mut relocations);
+    instructions.push(abi::add_immediate(abi::c_arg(0), &v78, STDIN_LOG_CV_OFFSET));
+    emit_libc(
+        &mut EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: &mut instructions,
+            relocations: &mut relocations,
+        },
+        "pthread_cond_broadcast",
+    )?;
+    instructions.push(abi::branch(&l("loop")));
+
     // Another reader is busy, or backpressure is in effect: wait on the condvar.
     instructions.push(abi::label(&l("wait")));
     instructions.extend([
@@ -558,6 +612,10 @@ pub(crate) fn lower_stdin_next_byte(
         abi::label(&l("bcopy_done")),
         // cursor += take (abs now == cursor + take); LOCAL_FILLED = take, POS = 0.
         abi::store_u64(&v50, &v89, STDIN_SUBSCRIBER_CURSOR_OFFSET),
+        // bug-1624: a read ends an idle subscription; from here the cursor holds
+        // the log back like any reader's.
+        abi::move_immediate(&v1, "Integer", &STDIN_SUBSCRIBER_READING.to_string()),
+        abi::store_u64(&v1, &v89, STDIN_SUBSCRIBER_ACTIVE_OFFSET),
     ]);
     field_addr(
         &v52,

@@ -6,6 +6,11 @@
 //! `xboundary`). One parser serves both the `Content-Type` boundary and the
 //! part's `Content-Disposition` `name`/`filename`.
 //!
+//! bug-2190: a part head is decoded the way the client decodes a response head
+//! (`__http_headText`): UTF-8 when a line is valid, else ISO-8859-1 per byte
+//! (RFC 9110 §5.5 `obs-text`). One Latin-1 byte in a part's `filename` used to
+//! empty the whole head, so the part was dropped without an error.
+//!
 //! The server binds port 0 and publishes the host-assigned port through an
 //! atomically-written file, so it cannot collide with a concurrently running
 //! sibling test.
@@ -202,6 +207,59 @@ fn multipart_parameters_follow_mime_parameter_syntax() {
         .zip(got.iter())
         .filter(|((_, _, _, want), got)| got != want)
         .map(|((what, _, _, want), got)| format!("{what}: got {got:?}, want {want:?}"))
+        .collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// bug-2190: a non-UTF-8 byte in a part head keeps the part. The head is decoded
+/// per line, so the byte changes only the line that holds it.
+#[test]
+fn a_part_head_with_a_non_utf8_byte_is_kept() {
+    let latin1_filename =
+        b"--XX\r\nContent-Disposition: form-data; name=\"a\"; filename=\"caf\xe9.txt\"\r\n\r\nv1\r\n--XX--\r\n"
+            .to_vec();
+    let latin1_name =
+        b"--XX\r\nContent-Disposition: form-data; name=\"caf\xe9\"\r\n\r\nv1\r\n--XX--\r\n"
+            .to_vec();
+    // The byte sits in a different line from `Content-Disposition`: that line, and
+    // the part's name, must decode as they would without it.
+    let latin1_other_line = b"--XX\r\nContent-Disposition: form-data; name=\"a\"\r\nX-Note: caf\xe9\r\nContent-Type: text/plain\r\n\r\nv1\r\n--XX--\r\n".to_vec();
+    let cases: Vec<(&str, Vec<u8>, &str)> = vec![
+        (
+            "latin-1 filename",
+            latin1_filename,
+            "parts=a(fn=caf\u{e9}.txt,ct=,len=2);",
+        ),
+        (
+            "latin-1 name",
+            latin1_name,
+            "parts=caf\u{e9}(fn=,ct=,len=2);",
+        ),
+        (
+            "latin-1 byte on another line",
+            latin1_other_line,
+            "parts=a(fn=,ct=text/plain,len=2);",
+        ),
+        (
+            "utf-8 filename (contrast)",
+            one_part("form-data; name=\"a\"; filename=\"caf\u{e9}.txt\""),
+            "parts=a(fn=caf\u{e9}.txt,ct=,len=2);",
+        ),
+    ];
+    let (mut server, port, project, marker) = start("latin1");
+    let got: Vec<String> = cases
+        .iter()
+        .map(|(_, body, _)| post(port, "multipart/form-data; boundary=XX", body))
+        .collect();
+    stop(port);
+    let _ = server.wait();
+    let _ = std::fs::remove_dir_all(&project);
+    let _ = std::fs::remove_file(&marker);
+    let wrong: Vec<String> = cases
+        .iter()
+        .zip(got.iter())
+        .filter(|((_, _, want), got)| got != want)
+        .map(|((what, _, want), got)| format!("{what}: got {got:?}, want {want:?}"))
         .collect();
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

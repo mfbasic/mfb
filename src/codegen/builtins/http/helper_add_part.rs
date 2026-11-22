@@ -13,7 +13,7 @@ r#"FUNC __http_addPart(parts AS Map OF String TO RequestPart, partRaw AS List OF
   IF he < 0 THEN
     FAIL error(errorCode::ErrInvalidFormat, "malformed multipart part")
   END IF
-  LET headStr AS String = __http_bytesToText(__http_byteSlice(partRaw, 0, he))
+  LET headStr AS String = __http_headText(__http_byteSlice(partRaw, 0, he))
   LET partBody AS List OF Byte = __http_byteSlice(partRaw, he + 4, len(partRaw))
   LET disposition AS String = __http_partHeader(headStr, "content-disposition")
   LET name AS String = __http_mimeParam(disposition, "name")

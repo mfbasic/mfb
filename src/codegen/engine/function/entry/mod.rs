@@ -632,8 +632,18 @@ pub(crate) fn lower_program_entry(
     // initializer `bl` below does; argc/argv survive in the callee-saved
     // SCRATCH[17]/SCRATCH[18] the args materialization reads. Workers subscribe
     // explicitly via `thread::openStdIn(worker)`.
+    //
+    // bug-1624: this subscription is IDLE until the main thread's first read: it
+    // keeps the whole stream for a main that reads late, but it must not stall a
+    // worker that reads while main never does, so the capped reader advances it
+    // to the frontier (`lower_stdin_next_byte`).
     if subscribe_stdin {
         instructions.push(abi::move_register(abi::c_arg(0), ARENA_STATE_REGISTER));
+        instructions.push(abi::move_immediate(
+            abi::c_arg(1),
+            "Integer",
+            &STDIN_SUBSCRIBER_IDLE.to_string(),
+        ));
         instructions.push(abi::branch_link(STDIN_SUBSCRIBE_SYMBOL));
         relocations.push(internal_branch(entry_symbol, STDIN_SUBSCRIBE_SYMBOL));
     }

@@ -1127,7 +1127,15 @@ pub(crate) const STDIN_LOG_SELFPIPE_WRITE_OFFSET: usize = 200;
 /// word points at its entry here.
 pub(crate) const STDIN_LOG_REGISTRY_OFFSET: usize = 208;
 pub(crate) const STDIN_SUBSCRIBER_ENTRY_SIZE: usize = 16;
+/// The entry's `active` word: `0` is a free slot. `STDIN_SUBSCRIBER_READING` is a
+/// subscriber whose cursor holds the log back (`base` is the minimum over these);
+/// `STDIN_SUBSCRIBER_IDLE` is the compiler's implicit main-thread subscription
+/// until the thread's first read (bug-1624): its cursor holds the log back only
+/// until the log reaches the backpressure cap, where the capped reader advances
+/// it to the frontier instead of waiting for a thread that has never read.
 pub(crate) const STDIN_SUBSCRIBER_ACTIVE_OFFSET: usize = 0;
+pub(crate) const STDIN_SUBSCRIBER_READING: u64 = 1;
+pub(crate) const STDIN_SUBSCRIBER_IDLE: u64 = 2;
 pub(crate) const STDIN_SUBSCRIBER_CURSOR_OFFSET: usize = 8;
 pub(crate) const STDIN_LOG_MAX_SUBSCRIBERS: usize = 128;
 /// Total size of the process-global log structure.

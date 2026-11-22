@@ -26,6 +26,12 @@ The main thread is subscribed for you: an ordinary program that reads standard
 input needs none of this. It is only worker threads that must ask, and a worker
 that reads without subscribing raises `ErrInvalidContext`.
 
+The main thread never holds the stream up before its first read. If other
+threads read so far ahead that the stream cannot be kept any longer for a main
+thread that has not read yet, the main thread's first read starts from the point
+the stream has reached, with nothing replayed — so a worker may read all of
+standard input while `main` only waits for it.
+
 Subscribing twice is harmless. A worker that ends is unsubscribed for you, so
 you only need `thread::closeStdIn` to stop reading earlier than that.
 
