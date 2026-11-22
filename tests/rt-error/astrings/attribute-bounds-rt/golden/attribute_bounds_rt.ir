@@ -1094,207 +1094,191 @@
   },
   {
     "name": "#astrings_findMatches",
-    "line": 407,
+    "line": 413,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "text", "line": 407, "type": "String", "default": null },
-    { "name": "needle", "line": 407, "type": "String", "default": null }
+    { "name": "text", "line": 413, "type": "String", "default": null },
+    { "name": "needle", "line": 413, "type": "String", "default": null }
     ],
     "returns": "List OF Integer",
     "body": [
-    { "op": "bind", "line": 408, "mutable": true, "name": "matches", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [] } },
-    { "op": "bind", "line": 409, "mutable": false, "name": "nlen", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "needle" }] } },
+    { "op": "bind", "line": 414, "mutable": true, "name": "matches", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [] } },
+    { "op": "bind", "line": 415, "mutable": false, "name": "nlen", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "needle" }] } },
     {
       "op": "if",
-      "line": 410,
+      "line": 416,
       "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "nlen" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "return", "line": 411, "value": { "kind": "local", "name": "matches" } }
+      { "op": "return", "line": 417, "value": { "kind": "local", "name": "matches" } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 413, "mutable": false, "name": "tlen", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "text" }] } },
-    { "op": "bind", "line": 414, "mutable": true, "name": "pos", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 419, "mutable": true, "name": "pos", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 420, "mutable": true, "name": "first", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
     {
-      "op": "while",
-      "line": 415,
-      "loop": "while",
-      "condition": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "tlen" }, "right": { "kind": "local", "name": "nlen" } } },
+      "op": "forEach",
+      "line": 421,
+      "name": "piece",
+      "type": "String",
+      "iterable": { "kind": "call", "type": "List OF String", "target": "strings.split", "args": [{ "kind": "local", "name": "text" }, { "kind": "local", "name": "needle" }] },
       "body": [
       {
         "op": "if",
-        "line": 416,
-        "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "text" }, { "kind": "local", "name": "pos" }, { "kind": "local", "name": "nlen" }] }, "right": { "kind": "local", "name": "needle" } },
+        "line": 422,
+        "condition": { "kind": "local", "name": "first" },
         "then": [
-        { "op": "assign", "line": 417, "name": "matches", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "matches" }, { "kind": "local", "name": "pos" }] } },
-        { "op": "assign", "line": 418, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "local", "name": "nlen" } } }
+        { "op": "assign", "line": 423, "name": "first", "value": { "kind": "const", "type": "Boolean", "value": "false" } }
         ],
         "else": [
-        { "op": "assign", "line": 420, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+        { "op": "assign", "line": 425, "name": "matches", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "matches" }, { "kind": "local", "name": "pos" }] } },
+        { "op": "assign", "line": 426, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "local", "name": "nlen" } } }
         ]
-      }
+      },
+      { "op": "assign", "line": 428, "name": "pos", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "pos" }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "piece" }] } } }
       ]
     },
-    { "op": "return", "line": 423, "value": { "kind": "local", "name": "matches" } }
+    { "op": "return", "line": 430, "value": { "kind": "local", "name": "matches" } }
     ]
   },
   {
     "name": "#astrings_remapSegment",
-    "line": 430,
+    "line": 437,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "acc", "line": 430, "type": "List OF astrings.AttrSpan", "default": null },
-    { "name": "spans", "line": 430, "type": "List OF astrings.AttrSpan", "default": null },
-    { "name": "o0", "line": 430, "type": "Integer", "default": null },
-    { "name": "o1", "line": 430, "type": "Integer", "default": null },
-    { "name": "n0", "line": 430, "type": "Integer", "default": null }
+    { "name": "acc", "line": 437, "type": "List OF astrings.AttrSpan", "default": null },
+    { "name": "spans", "line": 437, "type": "List OF astrings.AttrSpan", "default": null },
+    { "name": "o0", "line": 437, "type": "Integer", "default": null },
+    { "name": "o1", "line": 437, "type": "Integer", "default": null },
+    { "name": "n0", "line": 437, "type": "Integer", "default": null }
     ],
     "returns": "List OF astrings.AttrSpan",
     "body": [
-    { "op": "bind", "line": 431, "mutable": true, "name": "out", "type": "List OF astrings.AttrSpan", "value": { "kind": "local", "name": "acc" } },
+    { "op": "bind", "line": 438, "mutable": true, "name": "out", "type": "List OF astrings.AttrSpan", "value": { "kind": "local", "name": "acc" } },
     {
       "op": "if",
-      "line": 432,
+      "line": 439,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "o1" }, "right": { "kind": "local", "name": "o0" } },
       "then": [
-      { "op": "return", "line": 433, "value": { "kind": "local", "name": "out" } }
+      { "op": "return", "line": 440, "value": { "kind": "local", "name": "out" } }
       ],
       "else": [
       ]
     },
     {
       "op": "forEach",
-      "line": 435,
+      "line": 442,
       "name": "s",
       "type": "astrings.AttrSpan",
       "iterable": { "kind": "local", "name": "spans" },
       "body": [
-      { "op": "bind", "line": 436, "mutable": true, "name": "lo", "type": "Integer", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "start" } },
-      { "op": "bind", "line": 437, "mutable": true, "name": "hi", "type": "Integer", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "endIndex" } },
+      { "op": "bind", "line": 443, "mutable": true, "name": "lo", "type": "Integer", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "start" } },
+      { "op": "bind", "line": 444, "mutable": true, "name": "hi", "type": "Integer", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "endIndex" } },
       {
         "op": "if",
-        "line": 438,
+        "line": 445,
         "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "lo" }, "right": { "kind": "local", "name": "o0" } },
         "then": [
-        { "op": "assign", "line": 439, "name": "lo", "value": { "kind": "local", "name": "o0" } }
+        { "op": "assign", "line": 446, "name": "lo", "value": { "kind": "local", "name": "o0" } }
         ],
         "else": [
         ]
       },
       {
         "op": "if",
-        "line": 441,
+        "line": 448,
         "condition": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "hi" }, "right": { "kind": "local", "name": "o1" } },
         "then": [
-        { "op": "assign", "line": 442, "name": "hi", "value": { "kind": "local", "name": "o1" } }
+        { "op": "assign", "line": 449, "name": "hi", "value": { "kind": "local", "name": "o1" } }
         ],
         "else": [
         ]
       },
       {
         "op": "if",
-        "line": 444,
+        "line": 451,
         "condition": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "lo" }, "right": { "kind": "local", "name": "hi" } },
         "then": [
-        { "op": "assign", "line": 445, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "collections.append", "args": [{ "kind": "local", "name": "out" }, { "kind": "constructor", "type": "astrings.AttrSpan", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n0" }, "right": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "lo" }, "right": { "kind": "local", "name": "o0" } } }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n0" }, "right": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "hi" }, "right": { "kind": "local", "name": "o0" } } }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "seq" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "class" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "member" }, { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "s" }, "member": "text" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "number" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n0" }, "right": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "origin" }, "right": { "kind": "local", "name": "o0" } } }] }] } }
+        { "op": "assign", "line": 452, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "collections.append", "args": [{ "kind": "local", "name": "out" }, { "kind": "constructor", "type": "astrings.AttrSpan", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n0" }, "right": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "lo" }, "right": { "kind": "local", "name": "o0" } } }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n0" }, "right": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "hi" }, "right": { "kind": "local", "name": "o0" } } }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "seq" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "class" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "member" }, { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "s" }, "member": "text" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "number" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "n0" }, "right": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "origin" }, "right": { "kind": "local", "name": "o0" } } }] }] } }
         ],
         "else": [
         ]
       }
       ]
     },
-    { "op": "return", "line": 448, "value": { "kind": "local", "name": "out" } }
+    { "op": "return", "line": 455, "value": { "kind": "local", "name": "out" } }
     ]
   },
   {
     "name": "#astrings_replace",
-    "line": 451,
+    "line": 458,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "a", "line": 451, "type": "AttributedString", "default": null },
-    { "name": "old", "line": 451, "type": "String", "default": null },
-    { "name": "new", "line": 451, "type": "String", "default": null }
+    { "name": "a", "line": 458, "type": "AttributedString", "default": null },
+    { "name": "old", "line": 458, "type": "String", "default": null },
+    { "name": "new", "line": 458, "type": "String", "default": null }
     ],
     "returns": "AttributedString",
     "body": [
-    { "op": "bind", "line": 452, "mutable": false, "name": "text", "type": "String", "value": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "a" }] } },
-    { "op": "bind", "line": 453, "mutable": false, "name": "newText", "type": "String", "value": { "kind": "call", "type": "String", "target": "strings.replace", "args": [{ "kind": "local", "name": "text" }, { "kind": "local", "name": "old" }, { "kind": "local", "name": "new" }] } },
-    { "op": "bind", "line": 454, "mutable": false, "name": "matches", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#astrings_findMatches", "args": [{ "kind": "local", "name": "text" }, { "kind": "local", "name": "old" }] } },
-    { "op": "bind", "line": 455, "mutable": false, "name": "nlen", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "old" }] } },
-    { "op": "bind", "line": 456, "mutable": false, "name": "rlen", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "new" }] } },
-    { "op": "bind", "line": 457, "mutable": false, "name": "tlen", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "text" }] } },
-    { "op": "bind", "line": 458, "mutable": false, "name": "spans", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
-    { "op": "bind", "line": 459, "mutable": true, "name": "out", "type": "List OF astrings.AttrSpan", "value": { "kind": "list", "type": "List OF astrings.AttrSpan", "values": [] } },
-    { "op": "bind", "line": 460, "mutable": true, "name": "prevEnd", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
-    { "op": "bind", "line": 461, "mutable": true, "name": "newStart", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 459, "mutable": false, "name": "text", "type": "String", "value": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "a" }] } },
+    { "op": "bind", "line": 460, "mutable": false, "name": "newText", "type": "String", "value": { "kind": "call", "type": "String", "target": "strings.replace", "args": [{ "kind": "local", "name": "text" }, { "kind": "local", "name": "old" }, { "kind": "local", "name": "new" }] } },
+    { "op": "bind", "line": 461, "mutable": false, "name": "matches", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#astrings_findMatches", "args": [{ "kind": "local", "name": "text" }, { "kind": "local", "name": "old" }] } },
+    { "op": "bind", "line": 462, "mutable": false, "name": "nlen", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "old" }] } },
+    { "op": "bind", "line": 463, "mutable": false, "name": "rlen", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "new" }] } },
+    { "op": "bind", "line": 464, "mutable": false, "name": "tlen", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "text" }] } },
+    { "op": "bind", "line": 465, "mutable": false, "name": "spans", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
+    { "op": "bind", "line": 466, "mutable": true, "name": "out", "type": "List OF astrings.AttrSpan", "value": { "kind": "list", "type": "List OF astrings.AttrSpan", "values": [] } },
+    { "op": "bind", "line": 467, "mutable": true, "name": "prevEnd", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 468, "mutable": true, "name": "newStart", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
     {
       "op": "forEach",
-      "line": 462,
+      "line": 469,
       "name": "m",
       "type": "Integer",
       "iterable": { "kind": "local", "name": "matches" },
       "body": [
-      { "op": "assign", "line": 463, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "#astrings_remapSegment", "args": [{ "kind": "local", "name": "out" }, { "kind": "local", "name": "spans" }, { "kind": "local", "name": "prevEnd" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "m" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "local", "name": "newStart" }] } },
-      { "op": "bind", "line": 464, "mutable": false, "name": "segLen", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "m" }, "right": { "kind": "local", "name": "prevEnd" } } },
-      { "op": "assign", "line": 465, "name": "newStart", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "newStart" }, "right": { "kind": "local", "name": "segLen" } }, "right": { "kind": "local", "name": "rlen" } } },
-      { "op": "assign", "line": 466, "name": "prevEnd", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "m" }, "right": { "kind": "local", "name": "nlen" } } }
+      { "op": "assign", "line": 470, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "#astrings_remapSegment", "args": [{ "kind": "local", "name": "out" }, { "kind": "local", "name": "spans" }, { "kind": "local", "name": "prevEnd" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "m" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "local", "name": "newStart" }] } },
+      { "op": "bind", "line": 471, "mutable": false, "name": "segLen", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "m" }, "right": { "kind": "local", "name": "prevEnd" } } },
+      { "op": "assign", "line": 472, "name": "newStart", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "newStart" }, "right": { "kind": "local", "name": "segLen" } }, "right": { "kind": "local", "name": "rlen" } } },
+      { "op": "assign", "line": 473, "name": "prevEnd", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "m" }, "right": { "kind": "local", "name": "nlen" } } }
       ]
     },
-    { "op": "assign", "line": 468, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "#astrings_remapSegment", "args": [{ "kind": "local", "name": "out" }, { "kind": "local", "name": "spans" }, { "kind": "local", "name": "prevEnd" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "tlen" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "local", "name": "newStart" }] } },
-    { "op": "return", "line": 469, "value": { "kind": "call", "type": "AttributedString", "target": "#astrings_assemble", "args": [{ "kind": "local", "name": "newText" }, { "kind": "local", "name": "out" }] } }
+    { "op": "assign", "line": 475, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "#astrings_remapSegment", "args": [{ "kind": "local", "name": "out" }, { "kind": "local", "name": "spans" }, { "kind": "local", "name": "prevEnd" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "tlen" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "local", "name": "newStart" }] } },
+    { "op": "return", "line": 476, "value": { "kind": "call", "type": "AttributedString", "target": "#astrings_assemble", "args": [{ "kind": "local", "name": "newText" }, { "kind": "local", "name": "out" }] } }
     ]
   },
   {
     "name": "#astrings_concat",
-    "line": 476,
+    "line": 483,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "a", "line": 476, "type": "AttributedString", "default": null },
-    { "name": "b", "line": 476, "type": "AttributedString", "default": null }
+    { "name": "a", "line": 483, "type": "AttributedString", "default": null },
+    { "name": "b", "line": 483, "type": "AttributedString", "default": null }
     ],
     "returns": "AttributedString",
     "body": [
-    { "op": "bind", "line": 477, "mutable": false, "name": "newText", "type": "String", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "a" }] }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "b" }] } } },
-    { "op": "bind", "line": 478, "mutable": false, "name": "aLen", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "astrings.scalarLen", "args": [{ "kind": "local", "name": "a" }] } },
-    { "op": "bind", "line": 479, "mutable": true, "name": "out", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
+    { "op": "bind", "line": 484, "mutable": false, "name": "newText", "type": "String", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "a" }] }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "b" }] } } },
+    { "op": "bind", "line": 485, "mutable": false, "name": "aLen", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "astrings.scalarLen", "args": [{ "kind": "local", "name": "a" }] } },
+    { "op": "bind", "line": 486, "mutable": true, "name": "out", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
     {
       "op": "forEach",
-      "line": 480,
+      "line": 487,
       "name": "s",
       "type": "astrings.AttrSpan",
       "iterable": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "b" }] },
       "body": [
-      { "op": "assign", "line": 481, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "collections.append", "args": [{ "kind": "local", "name": "out" }, { "kind": "constructor", "type": "astrings.AttrSpan", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "start" }, "right": { "kind": "local", "name": "aLen" } }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "endIndex" }, "right": { "kind": "local", "name": "aLen" } }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "seq" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "class" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "member" }, { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "s" }, "member": "text" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "number" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "origin" }, "right": { "kind": "local", "name": "aLen" } }] }] } }
+      { "op": "assign", "line": 488, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "collections.append", "args": [{ "kind": "local", "name": "out" }, { "kind": "constructor", "type": "astrings.AttrSpan", "args": [{ "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "start" }, "right": { "kind": "local", "name": "aLen" } }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "endIndex" }, "right": { "kind": "local", "name": "aLen" } }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "seq" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "class" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "member" }, { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "s" }, "member": "text" }, { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "number" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "origin" }, "right": { "kind": "local", "name": "aLen" } }] }] } }
       ]
     },
-    { "op": "return", "line": 483, "value": { "kind": "call", "type": "AttributedString", "target": "#astrings_assemble", "args": [{ "kind": "local", "name": "newText" }, { "kind": "local", "name": "out" }] } }
+    { "op": "return", "line": 490, "value": { "kind": "call", "type": "AttributedString", "target": "#astrings_assemble", "args": [{ "kind": "local", "name": "newText" }, { "kind": "local", "name": "out" }] } }
     ]
   },
   {
     "name": "#astrings_padLeftToWidth",
-    "line": 486,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "a", "line": 486, "type": "AttributedString", "default": null },
-    { "name": "columns", "line": 486, "type": "Integer", "default": null },
-    { "name": "padChar", "line": 486, "type": "String", "default": { "kind": "const", "type": "String", "value": " " } }
-    ],
-    "returns": "AttributedString",
-    "body": [
-    { "op": "bind", "line": 487, "mutable": false, "name": "text", "type": "String", "value": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "a" }] } },
-    { "op": "bind", "line": 488, "mutable": false, "name": "newText", "type": "String", "value": { "kind": "call", "type": "String", "target": "#strings_padLeftToWidth", "args": [{ "kind": "local", "name": "text" }, { "kind": "local", "name": "columns" }, { "kind": "local", "name": "padChar" }] } },
-    { "op": "bind", "line": 489, "mutable": false, "name": "added", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "newText" }] }, "right": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "text" }] } } },
-    { "op": "return", "line": 490, "value": { "kind": "call", "type": "AttributedString", "target": "#astrings_assemble", "args": [{ "kind": "local", "name": "newText" }, { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "#astrings_shiftSpans", "args": [{ "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] }, { "kind": "local", "name": "added" }] }] } }
-    ]
-  },
-  {
-    "name": "#astrings_padRightToWidth",
     "line": 493,
     "visibility": "public",
     "kind": "func",
@@ -1305,212 +1289,645 @@
     ],
     "returns": "AttributedString",
     "body": [
-    { "op": "bind", "line": 494, "mutable": false, "name": "newText", "type": "String", "value": { "kind": "call", "type": "String", "target": "#strings_padRightToWidth", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "a" }] }, { "kind": "local", "name": "columns" }, { "kind": "local", "name": "padChar" }] } },
-    { "op": "return", "line": 495, "value": { "kind": "call", "type": "AttributedString", "target": "#astrings_assemble", "args": [{ "kind": "local", "name": "newText" }, { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] }] } }
+    { "op": "bind", "line": 494, "mutable": false, "name": "text", "type": "String", "value": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "a" }] } },
+    { "op": "bind", "line": 495, "mutable": false, "name": "newText", "type": "String", "value": { "kind": "call", "type": "String", "target": "#strings_padLeftToWidth", "args": [{ "kind": "local", "name": "text" }, { "kind": "local", "name": "columns" }, { "kind": "local", "name": "padChar" }] } },
+    { "op": "bind", "line": 496, "mutable": false, "name": "added", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "newText" }] }, "right": { "kind": "call", "type": "Integer", "target": "#astrings_scalarCountStr", "args": [{ "kind": "local", "name": "text" }] } } },
+    { "op": "return", "line": 497, "value": { "kind": "call", "type": "AttributedString", "target": "#astrings_assemble", "args": [{ "kind": "local", "name": "newText" }, { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "#astrings_shiftSpans", "args": [{ "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] }, { "kind": "local", "name": "added" }] }] } }
+    ]
+  },
+  {
+    "name": "#astrings_padRightToWidth",
+    "line": 500,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 500, "type": "AttributedString", "default": null },
+    { "name": "columns", "line": 500, "type": "Integer", "default": null },
+    { "name": "padChar", "line": 500, "type": "String", "default": { "kind": "const", "type": "String", "value": " " } }
+    ],
+    "returns": "AttributedString",
+    "body": [
+    { "op": "bind", "line": 501, "mutable": false, "name": "newText", "type": "String", "value": { "kind": "call", "type": "String", "target": "#strings_padRightToWidth", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "a" }] }, { "kind": "local", "name": "columns" }, { "kind": "local", "name": "padChar" }] } },
+    { "op": "return", "line": 502, "value": { "kind": "call", "type": "AttributedString", "target": "#astrings_assemble", "args": [{ "kind": "local", "name": "newText" }, { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] }] } }
     ]
   },
   {
     "name": "#astrings_mdEscape",
-    "line": 499,
+    "line": 506,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "s", "line": 499, "type": "String", "default": null }
+    { "name": "s", "line": 506, "type": "String", "default": null }
     ],
     "returns": "String",
     "body": [
-    { "op": "bind", "line": 500, "mutable": true, "name": "out", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    { "op": "bind", "line": 507, "mutable": true, "name": "out", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
     {
       "op": "forEach",
-      "line": 501,
+      "line": 508,
       "name": "sc",
       "type": "Scalar",
       "iterable": { "kind": "call", "type": "List OF Scalar", "target": "strings.toScalars", "args": [{ "kind": "local", "name": "s" }] },
       "body": [
-      { "op": "bind", "line": 502, "mutable": false, "name": "ch", "type": "String", "value": { "kind": "call", "type": "String", "target": "strings.fromScalars", "args": [{ "kind": "list", "type": "List OF Scalar", "values": [{ "kind": "local", "name": "sc" }] }] } },
+      { "op": "bind", "line": 509, "mutable": false, "name": "ch", "type": "String", "value": { "kind": "call", "type": "String", "target": "strings.fromScalars", "args": [{ "kind": "list", "type": "List OF Scalar", "values": [{ "kind": "local", "name": "sc" }] }] } },
       {
         "op": "if",
-        "line": 503,
+        "line": 510,
         "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "\\" } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "*" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "_" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "~" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "^" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": ":" } } },
         "then": [
-        { "op": "assign", "line": 504, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "\\" } }, "right": { "kind": "local", "name": "ch" } } }
+        { "op": "assign", "line": 511, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "\\" } }, "right": { "kind": "local", "name": "ch" } } }
         ],
         "else": [
-        { "op": "assign", "line": 506, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "local", "name": "ch" } } }
+        { "op": "assign", "line": 513, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "local", "name": "ch" } } }
         ]
       }
       ]
     },
-    { "op": "return", "line": 509, "value": { "kind": "local", "name": "out" } }
+    { "op": "return", "line": 516, "value": { "kind": "local", "name": "out" } }
     ]
   },
   {
     "name": "#astrings_mdEscapeFont",
-    "line": 516,
+    "line": 523,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "s", "line": 516, "type": "String", "default": null }
+    { "name": "s", "line": 523, "type": "String", "default": null }
     ],
     "returns": "String",
     "body": [
     {
       "op": "if",
-      "line": 517,
+      "line": 524,
       "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "" } },
       "then": [
-      { "op": "return", "line": 518, "value": { "kind": "const", "type": "String", "value": "\"\"" } }
+      { "op": "return", "line": 525, "value": { "kind": "const", "type": "String", "value": "\"\"" } }
       ],
       "else": [
       ]
     },
     {
       "op": "if",
-      "line": 520,
+      "line": 527,
       "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "s" }, "right": { "kind": "const", "type": "String", "value": "-" } },
       "then": [
-      { "op": "return", "line": 521, "value": { "kind": "const", "type": "String", "value": "\\-" } }
+      { "op": "return", "line": 528, "value": { "kind": "const", "type": "String", "value": "\\-" } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 523, "mutable": true, "name": "out", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    { "op": "bind", "line": 530, "mutable": true, "name": "out", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
     {
       "op": "forEach",
-      "line": 524,
+      "line": 531,
       "name": "sc",
       "type": "Scalar",
       "iterable": { "kind": "call", "type": "List OF Scalar", "target": "strings.toScalars", "args": [{ "kind": "local", "name": "s" }] },
       "body": [
-      { "op": "bind", "line": 525, "mutable": false, "name": "ch", "type": "String", "value": { "kind": "call", "type": "String", "target": "strings.fromScalars", "args": [{ "kind": "list", "type": "List OF Scalar", "values": [{ "kind": "local", "name": "sc" }] }] } },
+      { "op": "bind", "line": 532, "mutable": false, "name": "ch", "type": "String", "value": { "kind": "call", "type": "String", "target": "strings.fromScalars", "args": [{ "kind": "list", "type": "List OF Scalar", "values": [{ "kind": "local", "name": "sc" }] }] } },
       {
         "op": "if",
-        "line": 526,
+        "line": 533,
         "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "\\" } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "*" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "_" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "~" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "^" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": ":" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": ";" } } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "ch" }, "right": { "kind": "const", "type": "String", "value": "\"" } } },
         "then": [
-        { "op": "assign", "line": 527, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "\\" } }, "right": { "kind": "local", "name": "ch" } } }
+        { "op": "assign", "line": 534, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "\\" } }, "right": { "kind": "local", "name": "ch" } } }
         ],
         "else": [
-        { "op": "assign", "line": 529, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "local", "name": "ch" } } }
+        { "op": "assign", "line": 536, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "local", "name": "ch" } } }
         ]
       }
       ]
     },
-    { "op": "return", "line": 532, "value": { "kind": "local", "name": "out" } }
+    { "op": "return", "line": 539, "value": { "kind": "local", "name": "out" } }
     ]
   },
   {
     "name": "#astrings_mdStateAt",
-    "line": 536,
+    "line": 545,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "a", "line": 536, "type": "AttributedString", "default": null },
-    { "name": "i", "line": 536, "type": "Integer", "default": null }
+    { "name": "spans", "line": 545, "type": "List OF astrings.AttrSpan", "default": null },
+    { "name": "i", "line": 545, "type": "Integer", "default": null }
     ],
     "returns": "astrings.MdState",
     "body": [
-    { "op": "bind", "line": 537, "mutable": true, "name": "bold", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 538, "mutable": true, "name": "italic", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 539, "mutable": true, "name": "underline", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 540, "mutable": true, "name": "strike", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 541, "mutable": true, "name": "overline", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 542, "mutable": true, "name": "hasFont", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 543, "mutable": true, "name": "font", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
-    { "op": "bind", "line": 544, "mutable": true, "name": "hasSize", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 545, "mutable": true, "name": "size", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 546, "mutable": true, "name": "bold", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 547, "mutable": true, "name": "italic", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 548, "mutable": true, "name": "underline", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 549, "mutable": true, "name": "strike", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 550, "mutable": true, "name": "overline", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 551, "mutable": true, "name": "hasFont", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 552, "mutable": true, "name": "font", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    { "op": "bind", "line": 553, "mutable": true, "name": "hasSize", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 554, "mutable": true, "name": "size", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 555, "mutable": true, "name": "covering", "type": "List OF astrings.AttrSpan", "value": { "kind": "list", "type": "List OF astrings.AttrSpan", "values": [] } },
     {
       "op": "forEach",
-      "line": 546,
-      "name": "at",
-      "type": "astrings.Attribute",
-      "iterable": { "kind": "call", "type": "List OF astrings.Attribute", "target": "#astrings_getAttributes", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "i" }] },
+      "line": 556,
+      "name": "s",
+      "type": "astrings.AttrSpan",
+      "iterable": { "kind": "local", "name": "spans" },
       "body": [
-      { "op": "bind", "line": 547, "mutable": false, "name": "$match3", "type": "astrings.Attribute", "value": { "kind": "local", "name": "at" } },
       {
-        "op": "match",
-        "line": 547,
-        "value": { "kind": "local", "name": "$match3" },
-        "cases": [
+        "op": "if",
+        "line": 557,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "start" }, "right": { "kind": "local", "name": "i" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "i" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "endIndex" } } },
+        "then": [
+        { "op": "assign", "line": 558, "name": "covering", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "collections.append", "args": [{ "kind": "local", "name": "covering" }, { "kind": "local", "name": "s" }] } }
+        ],
+        "else": [
+        ]
+      }
+      ]
+    },
+    {
+      "op": "forEach",
+      "line": 561,
+      "name": "cs",
+      "type": "astrings.AttrSpan",
+      "iterable": { "kind": "local", "name": "covering" },
+      "body": [
+      {
+        "op": "if",
+        "line": 562,
+        "condition": { "kind": "call", "type": "Boolean", "target": "#astrings_isWinner", "args": [{ "kind": "local", "name": "cs" }, { "kind": "local", "name": "covering" }] },
+        "then": [
+        { "op": "bind", "line": 563, "mutable": false, "name": "at", "type": "astrings.Attribute", "value": { "kind": "call", "type": "astrings.Attribute", "target": "#astrings_decodeAttr", "args": [{ "kind": "local", "name": "cs" }] } },
+        { "op": "bind", "line": 564, "mutable": false, "name": "$match3", "type": "astrings.Attribute", "value": { "kind": "local", "name": "at" } },
         {
-          "line": 548,
-          "pattern": { "kind": "value", "value": { "kind": "local", "name": "astrings.AttrFlag" } },
-          "guard": null,
-          "body": [
-          { "op": "bind", "line": 548, "mutable": false, "name": "f", "type": "astrings.AttrFlag", "value": { "kind": "unionExtract", "type": "astrings.AttrFlag", "value": { "kind": "local", "name": "$match3" } } },
-          { "op": "bind", "line": 549, "mutable": false, "name": "$match4", "type": "astrings.AttrTypeFlag", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "f" }, "member": "kind" } },
+          "op": "match",
+          "line": 564,
+          "value": { "kind": "local", "name": "$match3" },
+          "cases": [
           {
-            "op": "match",
-            "line": 549,
-            "value": { "kind": "local", "name": "$match4" },
-            "cases": [
+            "line": 565,
+            "pattern": { "kind": "value", "value": { "kind": "local", "name": "astrings.AttrFlag" } },
+            "guard": null,
+            "body": [
+            { "op": "bind", "line": 565, "mutable": false, "name": "f", "type": "astrings.AttrFlag", "value": { "kind": "unionExtract", "type": "astrings.AttrFlag", "value": { "kind": "local", "name": "$match3" } } },
+            { "op": "bind", "line": 566, "mutable": false, "name": "$match4", "type": "astrings.AttrTypeFlag", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "f" }, "member": "kind" } },
             {
-              "line": 550,
-              "pattern": { "kind": "value", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Bold" } },
-              "guard": null,
-              "body": [
-              { "op": "assign", "line": 551, "name": "bold", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+              "op": "match",
+              "line": 566,
+              "value": { "kind": "local", "name": "$match4" },
+              "cases": [
+              {
+                "line": 567,
+                "pattern": { "kind": "value", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Bold" } },
+                "guard": null,
+                "body": [
+                { "op": "assign", "line": 568, "name": "bold", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+                ]
+              },
+              {
+                "line": 569,
+                "pattern": { "kind": "value", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Italic" } },
+                "guard": null,
+                "body": [
+                { "op": "assign", "line": 570, "name": "italic", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+                ]
+              },
+              {
+                "line": 571,
+                "pattern": { "kind": "value", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Underline" } },
+                "guard": null,
+                "body": [
+                { "op": "assign", "line": 572, "name": "underline", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+                ]
+              },
+              {
+                "line": 573,
+                "pattern": { "kind": "value", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Strike" } },
+                "guard": null,
+                "body": [
+                { "op": "assign", "line": 574, "name": "strike", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+                ]
+              },
+              {
+                "line": 575,
+                "pattern": { "kind": "value", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Overline" } },
+                "guard": null,
+                "body": [
+                { "op": "assign", "line": 576, "name": "overline", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+                ]
+              }
               ]
-            },
+            }
+            ]
+          },
+          {
+            "line": 578,
+            "pattern": { "kind": "value", "value": { "kind": "local", "name": "astrings.AttrText" } },
+            "guard": null,
+            "body": [
+            { "op": "bind", "line": 578, "mutable": false, "name": "t", "type": "astrings.AttrText", "value": { "kind": "unionExtract", "type": "astrings.AttrText", "value": { "kind": "local", "name": "$match3" } } },
+            { "op": "assign", "line": 579, "name": "hasFont", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
+            { "op": "assign", "line": 580, "name": "font", "value": { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "t" }, "member": "value" } }
+            ]
+          },
+          {
+            "line": 581,
+            "pattern": { "kind": "value", "value": { "kind": "local", "name": "astrings.AttrNumber" } },
+            "guard": null,
+            "body": [
+            { "op": "bind", "line": 581, "mutable": false, "name": "nm", "type": "astrings.AttrNumber", "value": { "kind": "unionExtract", "type": "astrings.AttrNumber", "value": { "kind": "local", "name": "$match3" } } },
             {
-              "line": 552,
-              "pattern": { "kind": "value", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Italic" } },
-              "guard": null,
-              "body": [
-              { "op": "assign", "line": 553, "name": "italic", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
-              ]
-            },
-            {
-              "line": 554,
-              "pattern": { "kind": "value", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Underline" } },
-              "guard": null,
-              "body": [
-              { "op": "assign", "line": 555, "name": "underline", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
-              ]
-            },
-            {
-              "line": 556,
-              "pattern": { "kind": "value", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Strike" } },
-              "guard": null,
-              "body": [
-              { "op": "assign", "line": 557, "name": "strike", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
-              ]
-            },
-            {
-              "line": 558,
-              "pattern": { "kind": "value", "value": { "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Overline" } },
-              "guard": null,
-              "body": [
-              { "op": "assign", "line": 559, "name": "overline", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+              "op": "if",
+              "line": 584,
+              "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "memberAccess", "type": "astrings.AttrTypeNumber", "target": { "kind": "local", "name": "nm" }, "member": "kind" }, "right": { "kind": "memberAccess", "type": "astrings.AttrTypeNumber", "target": { "kind": "local", "name": "astrings.AttrTypeNumber" }, "member": "FontSize" } },
+              "then": [
+              { "op": "assign", "line": 585, "name": "hasSize", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
+              { "op": "assign", "line": 586, "name": "size", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "nm" }, "member": "value" } }
+              ],
+              "else": [
               ]
             }
             ]
           }
           ]
-        },
+        }
+        ],
+        "else": [
+        ]
+      }
+      ]
+    },
+    { "op": "return", "line": 591, "value": { "kind": "constructor", "type": "astrings.MdState", "args": [{ "kind": "local", "name": "bold" }, { "kind": "local", "name": "italic" }, { "kind": "local", "name": "underline" }, { "kind": "local", "name": "strike" }, { "kind": "local", "name": "overline" }, { "kind": "local", "name": "hasFont" }, { "kind": "local", "name": "font" }, { "kind": "local", "name": "hasSize" }, { "kind": "local", "name": "size" }] } }
+    ]
+  },
+  {
+    "name": "#astrings_bold",
+    "line": 594,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "astrings.Attribute",
+    "body": [
+    { "op": "return", "line": 595, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrFlag", "value": { "kind": "constructor", "type": "astrings.AttrFlag", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Bold" }] } } }
+    ]
+  },
+  {
+    "name": "#astrings_italic",
+    "line": 598,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "astrings.Attribute",
+    "body": [
+    { "op": "return", "line": 599, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrFlag", "value": { "kind": "constructor", "type": "astrings.AttrFlag", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Italic" }] } } }
+    ]
+  },
+  {
+    "name": "#astrings_underline",
+    "line": 602,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "astrings.Attribute",
+    "body": [
+    { "op": "return", "line": 603, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrFlag", "value": { "kind": "constructor", "type": "astrings.AttrFlag", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Underline" }] } } }
+    ]
+  },
+  {
+    "name": "#astrings_strike",
+    "line": 606,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "astrings.Attribute",
+    "body": [
+    { "op": "return", "line": 607, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrFlag", "value": { "kind": "constructor", "type": "astrings.AttrFlag", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Strike" }] } } }
+    ]
+  },
+  {
+    "name": "#astrings_overline",
+    "line": 610,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "astrings.Attribute",
+    "body": [
+    { "op": "return", "line": 611, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrFlag", "value": { "kind": "constructor", "type": "astrings.AttrFlag", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Overline" }] } } }
+    ]
+  },
+  {
+    "name": "#astrings_font",
+    "line": 614,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "name", "line": 614, "type": "String", "default": null }
+    ],
+    "returns": "astrings.Attribute",
+    "body": [
+    { "op": "return", "line": 615, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrText", "value": { "kind": "constructor", "type": "astrings.AttrText", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeText", "target": { "kind": "local", "name": "astrings.AttrTypeText" }, "member": "Font" }, { "kind": "local", "name": "name" }] } } }
+    ]
+  },
+  {
+    "name": "#astrings_fontSize",
+    "line": 618,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "size", "line": 618, "type": "Integer", "default": null }
+    ],
+    "returns": "astrings.Attribute",
+    "body": [
+    { "op": "return", "line": 619, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrNumber", "value": { "kind": "constructor", "type": "astrings.AttrNumber", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeNumber", "target": { "kind": "local", "name": "astrings.AttrTypeNumber" }, "member": "FontSize" }, { "kind": "local", "name": "size" }] } } }
+    ]
+  },
+  {
+    "name": "#astrings_foreground",
+    "line": 622,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "base", "line": 622, "type": "color.Color", "default": null }
+    ],
+    "returns": "astrings.Attribute",
+    "body": [
+    { "op": "return", "line": 623, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrNumber", "value": { "kind": "constructor", "type": "astrings.AttrNumber", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeNumber", "target": { "kind": "local", "name": "astrings.AttrTypeNumber" }, "member": "Foreground" }, { "kind": "call", "type": "Integer", "target": "#color_toPacked", "args": [{ "kind": "local", "name": "base" }] }] } } }
+    ]
+  },
+  {
+    "name": "#astrings_background",
+    "line": 626,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "base", "line": 626, "type": "color.Color", "default": null }
+    ],
+    "returns": "astrings.Attribute",
+    "body": [
+    { "op": "return", "line": 627, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrNumber", "value": { "kind": "constructor", "type": "astrings.AttrNumber", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeNumber", "target": { "kind": "local", "name": "astrings.AttrTypeNumber" }, "member": "Background" }, { "kind": "call", "type": "Integer", "target": "#color_toPacked", "args": [{ "kind": "local", "name": "base" }] }] } } }
+    ]
+  },
+  {
+    "name": "#astrings_addAttribute",
+    "line": 630,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 630, "type": "AttributedString", "default": null },
+    { "name": "start", "line": 630, "type": "Integer", "default": null },
+    { "name": "endIndex", "line": 630, "type": "Integer", "default": null },
+    { "name": "attr", "line": 630, "type": "astrings.Attribute", "default": null }
+    ],
+    "returns": "AttributedString",
+    "body": [
+    { "op": "bind", "line": 631, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_validateRange", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }] } },
+    { "op": "bind", "line": 632, "mutable": true, "name": "spans", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
+    { "op": "bind", "line": 633, "mutable": false, "name": "seq", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_nextSeq", "args": [{ "kind": "local", "name": "spans" }] } },
+    { "op": "bind", "line": 634, "mutable": false, "name": "span", "type": "astrings.AttrSpan", "value": { "kind": "call", "type": "astrings.AttrSpan", "target": "#astrings_encodeAttr", "args": [{ "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }, { "kind": "local", "name": "seq" }, { "kind": "local", "name": "attr" }] } },
+    { "op": "assign", "line": 635, "name": "spans", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "collections.append", "args": [{ "kind": "local", "name": "spans" }, { "kind": "local", "name": "span" }] } },
+    { "op": "return", "line": 636, "value": { "kind": "call", "type": "AttributedString", "target": "astrings.writeSpans", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "spans" }] } }
+    ]
+  },
+  {
+    "name": "#astrings_removeAttribute",
+    "line": 639,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 639, "type": "AttributedString", "default": null },
+    { "name": "start", "line": 639, "type": "Integer", "default": null },
+    { "name": "endIndex", "line": 639, "type": "Integer", "default": null },
+    { "name": "attr", "line": 639, "type": "astrings.Attribute", "default": null }
+    ],
+    "returns": "AttributedString",
+    "body": [
+    { "op": "bind", "line": 640, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_validateRange", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }] } },
+    { "op": "bind", "line": 641, "mutable": false, "name": "spans", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
+    { "op": "bind", "line": 642, "mutable": false, "name": "target", "type": "astrings.AttrSpan", "value": { "kind": "call", "type": "astrings.AttrSpan", "target": "#astrings_encodeAttr", "args": [{ "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "local", "name": "attr" }] } },
+    { "op": "bind", "line": 643, "mutable": true, "name": "out", "type": "List OF astrings.AttrSpan", "value": { "kind": "list", "type": "List OF astrings.AttrSpan", "values": [] } },
+    {
+      "op": "forEach",
+      "line": 644,
+      "name": "s",
+      "type": "astrings.AttrSpan",
+      "iterable": { "kind": "local", "name": "spans" },
+      "body": [
+      {
+        "op": "if",
+        "line": 645,
+        "condition": { "kind": "call", "type": "Boolean", "target": "#astrings_attrEquals", "args": [{ "kind": "local", "name": "s" }, { "kind": "local", "name": "target" }] },
+        "then": [
+        { "op": "assign", "line": 646, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "#astrings_splitSpan", "args": [{ "kind": "local", "name": "out" }, { "kind": "local", "name": "s" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }] } }
+        ],
+        "else": [
+        { "op": "assign", "line": 648, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "collections.append", "args": [{ "kind": "local", "name": "out" }, { "kind": "local", "name": "s" }] } }
+        ]
+      }
+      ]
+    },
+    { "op": "return", "line": 651, "value": { "kind": "call", "type": "AttributedString", "target": "astrings.writeSpans", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "out" }] } }
+    ]
+  },
+  {
+    "name": "#astrings_clearAttributes",
+    "line": 654,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 654, "type": "AttributedString", "default": null }
+    ],
+    "returns": "AttributedString",
+    "body": [
+    { "op": "bind", "line": 655, "mutable": true, "name": "empty", "type": "List OF astrings.AttrSpan", "value": { "kind": "list", "type": "List OF astrings.AttrSpan", "values": [] } },
+    { "op": "return", "line": 656, "value": { "kind": "call", "type": "AttributedString", "target": "astrings.writeSpans", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "empty" }] } }
+    ]
+  },
+  {
+    "name": "#astrings_clearAttributesRange",
+    "line": 659,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 659, "type": "AttributedString", "default": null },
+    { "name": "start", "line": 659, "type": "Integer", "default": null },
+    { "name": "endIndex", "line": 659, "type": "Integer", "default": null }
+    ],
+    "returns": "AttributedString",
+    "body": [
+    { "op": "bind", "line": 660, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_validateRange", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }] } },
+    { "op": "bind", "line": 661, "mutable": false, "name": "spans", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
+    { "op": "bind", "line": 662, "mutable": true, "name": "out", "type": "List OF astrings.AttrSpan", "value": { "kind": "list", "type": "List OF astrings.AttrSpan", "values": [] } },
+    {
+      "op": "forEach",
+      "line": 663,
+      "name": "s",
+      "type": "astrings.AttrSpan",
+      "iterable": { "kind": "local", "name": "spans" },
+      "body": [
+      { "op": "assign", "line": 664, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "#astrings_splitSpan", "args": [{ "kind": "local", "name": "out" }, { "kind": "local", "name": "s" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }] } }
+      ]
+    },
+    { "op": "return", "line": 666, "value": { "kind": "call", "type": "AttributedString", "target": "astrings.writeSpans", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "out" }] } }
+    ]
+  },
+  {
+    "name": "#astrings_getAttributes",
+    "line": 669,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 669, "type": "AttributedString", "default": null },
+    { "name": "index", "line": 669, "type": "Integer", "default": null }
+    ],
+    "returns": "List OF astrings.Attribute",
+    "body": [
+    { "op": "bind", "line": 670, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "astrings.scalarLen", "args": [{ "kind": "local", "name": "a" }] } },
+    {
+      "op": "if",
+      "line": 671,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "index" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "index" }, "right": { "kind": "local", "name": "n" } } },
+      "then": [
+      { "op": "fail", "line": 672, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050001" }, { "kind": "const", "type": "String", "value": "attribute index out of bounds" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/astrings.mfb" }, { "kind": "const", "type": "Integer", "value": "672" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 674, "mutable": false, "name": "spans", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
+    { "op": "bind", "line": 675, "mutable": true, "name": "covering", "type": "List OF astrings.AttrSpan", "value": { "kind": "list", "type": "List OF astrings.AttrSpan", "values": [] } },
+    {
+      "op": "forEach",
+      "line": 676,
+      "name": "s",
+      "type": "astrings.AttrSpan",
+      "iterable": { "kind": "local", "name": "spans" },
+      "body": [
+      {
+        "op": "if",
+        "line": 677,
+        "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "start" }, "right": { "kind": "local", "name": "index" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "index" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "endIndex" } } },
+        "then": [
+        { "op": "assign", "line": 678, "name": "covering", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "collections.append", "args": [{ "kind": "local", "name": "covering" }, { "kind": "local", "name": "s" }] } }
+        ],
+        "else": [
+        ]
+      }
+      ]
+    },
+    { "op": "bind", "line": 681, "mutable": true, "name": "result", "type": "List OF astrings.Attribute", "value": { "kind": "list", "type": "List OF astrings.Attribute", "values": [] } },
+    {
+      "op": "forEach",
+      "line": 682,
+      "name": "s",
+      "type": "astrings.AttrSpan",
+      "iterable": { "kind": "local", "name": "covering" },
+      "body": [
+      {
+        "op": "if",
+        "line": 683,
+        "condition": { "kind": "call", "type": "Boolean", "target": "#astrings_isWinner", "args": [{ "kind": "local", "name": "s" }, { "kind": "local", "name": "covering" }] },
+        "then": [
+        { "op": "assign", "line": 684, "name": "result", "value": { "kind": "call", "type": "List OF astrings.Attribute", "target": "collections.append", "args": [{ "kind": "local", "name": "result" }, { "kind": "call", "type": "astrings.Attribute", "target": "#astrings_decodeAttr", "args": [{ "kind": "local", "name": "s" }] }] } }
+        ],
+        "else": [
+        ]
+      }
+      ]
+    },
+    { "op": "return", "line": 687, "value": { "kind": "local", "name": "result" } }
+    ]
+  },
+  {
+    "name": "#astrings_toMarkdown",
+    "line": 699,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 699, "type": "AttributedString", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "bind", "line": 700, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "astrings.scalarLen", "args": [{ "kind": "local", "name": "a" }] } },
+    { "op": "bind", "line": 701, "mutable": true, "name": "out", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    {
+      "op": "if",
+      "line": 702,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
+      "then": [
+      { "op": "return", "line": 703, "value": { "kind": "local", "name": "out" } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 705, "mutable": false, "name": "scalars", "type": "List OF Scalar", "value": { "kind": "call", "type": "List OF Scalar", "target": "strings.toScalars", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "a" }] }] } },
+    { "op": "bind", "line": 706, "mutable": false, "name": "spans", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
+    { "op": "bind", "line": 708, "mutable": true, "name": "runHasFont", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 709, "mutable": true, "name": "runFont", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    { "op": "bind", "line": 710, "mutable": true, "name": "runHasSize", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 711, "mutable": true, "name": "runSize", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 712, "mutable": true, "name": "st", "type": "astrings.MdState", "value": { "kind": "call", "type": "astrings.MdState", "target": "#astrings_mdStateAt", "args": [{ "kind": "local", "name": "spans" }, { "kind": "const", "type": "Integer", "value": "0" }] } },
+    { "op": "bind", "line": 713, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "while",
+      "line": 714,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "n" } },
+      "body": [
+      { "op": "bind", "line": 715, "mutable": true, "name": "j", "type": "Integer", "value": { "kind": "local", "name": "i" } },
+      { "op": "bind", "line": 716, "mutable": true, "name": "nextSt", "type": "astrings.MdState", "value": { "kind": "local", "name": "st" } },
+      { "op": "bind", "line": 717, "mutable": true, "name": "more", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
+      {
+        "op": "while",
+        "line": 718,
+        "loop": "while",
+        "condition": { "kind": "local", "name": "more" },
+        "body": [
+        { "op": "bind", "line": 719, "mutable": true, "name": "cut", "type": "Integer", "value": { "kind": "local", "name": "n" } },
         {
-          "line": 561,
-          "pattern": { "kind": "value", "value": { "kind": "local", "name": "astrings.AttrText" } },
-          "guard": null,
+          "op": "forEach",
+          "line": 720,
+          "name": "s",
+          "type": "astrings.AttrSpan",
+          "iterable": { "kind": "local", "name": "spans" },
           "body": [
-          { "op": "bind", "line": 561, "mutable": false, "name": "t", "type": "astrings.AttrText", "value": { "kind": "unionExtract", "type": "astrings.AttrText", "value": { "kind": "local", "name": "$match3" } } },
-          { "op": "assign", "line": 562, "name": "hasFont", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
-          { "op": "assign", "line": 563, "name": "font", "value": { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "t" }, "member": "value" } }
-          ]
-        },
-        {
-          "line": 564,
-          "pattern": { "kind": "value", "value": { "kind": "local", "name": "astrings.AttrNumber" } },
-          "guard": null,
-          "body": [
-          { "op": "bind", "line": 564, "mutable": false, "name": "nm", "type": "astrings.AttrNumber", "value": { "kind": "unionExtract", "type": "astrings.AttrNumber", "value": { "kind": "local", "name": "$match3" } } },
           {
             "op": "if",
-            "line": 567,
-            "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "memberAccess", "type": "astrings.AttrTypeNumber", "target": { "kind": "local", "name": "nm" }, "member": "kind" }, "right": { "kind": "memberAccess", "type": "astrings.AttrTypeNumber", "target": { "kind": "local", "name": "astrings.AttrTypeNumber" }, "member": "FontSize" } },
+            "line": 721,
+            "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "start" }, "right": { "kind": "local", "name": "j" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "start" }, "right": { "kind": "local", "name": "cut" } } },
             "then": [
-            { "op": "assign", "line": 568, "name": "hasSize", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
-            { "op": "assign", "line": 569, "name": "size", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "nm" }, "member": "value" } }
+            { "op": "assign", "line": 722, "name": "cut", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "start" } }
+            ],
+            "else": [
+            ]
+          },
+          {
+            "op": "if",
+            "line": 724,
+            "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "endIndex" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, "right": { "kind": "local", "name": "j" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "endIndex" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, "right": { "kind": "local", "name": "cut" } } },
+            "then": [
+            { "op": "assign", "line": 725, "name": "cut", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "endIndex" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+            ],
+            "else": [
+            ]
+          }
+          ]
+        },
+        { "op": "assign", "line": 728, "name": "j", "value": { "kind": "local", "name": "cut" } },
+        {
+          "op": "if",
+          "line": 729,
+          "condition": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "j" }, "right": { "kind": "local", "name": "n" } },
+          "then": [
+          { "op": "assign", "line": 730, "name": "more", "value": { "kind": "const", "type": "Boolean", "value": "false" } }
+          ],
+          "else": [
+          { "op": "assign", "line": 732, "name": "nextSt", "value": { "kind": "call", "type": "astrings.MdState", "target": "#astrings_mdStateAt", "args": [{ "kind": "local", "name": "spans" }, { "kind": "local", "name": "j" }] } },
+          {
+            "op": "if",
+            "line": 733,
+            "condition": { "kind": "unary", "type": "Boolean", "op": "NOT", "operand": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "nextSt" }, "right": { "kind": "local", "name": "st" } } },
+            "then": [
+            { "op": "assign", "line": 734, "name": "more", "value": { "kind": "const", "type": "Boolean", "value": "false" } }
             ],
             "else": [
             ]
@@ -1518,491 +1935,171 @@
           ]
         }
         ]
-      }
-      ]
-    },
-    { "op": "return", "line": 573, "value": { "kind": "constructor", "type": "astrings.MdState", "args": [{ "kind": "local", "name": "bold" }, { "kind": "local", "name": "italic" }, { "kind": "local", "name": "underline" }, { "kind": "local", "name": "strike" }, { "kind": "local", "name": "overline" }, { "kind": "local", "name": "hasFont" }, { "kind": "local", "name": "font" }, { "kind": "local", "name": "hasSize" }, { "kind": "local", "name": "size" }] } }
-    ]
-  },
-  {
-    "name": "#astrings_bold",
-    "line": 576,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    ],
-    "returns": "astrings.Attribute",
-    "body": [
-    { "op": "return", "line": 577, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrFlag", "value": { "kind": "constructor", "type": "astrings.AttrFlag", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Bold" }] } } }
-    ]
-  },
-  {
-    "name": "#astrings_italic",
-    "line": 580,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    ],
-    "returns": "astrings.Attribute",
-    "body": [
-    { "op": "return", "line": 581, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrFlag", "value": { "kind": "constructor", "type": "astrings.AttrFlag", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Italic" }] } } }
-    ]
-  },
-  {
-    "name": "#astrings_underline",
-    "line": 584,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    ],
-    "returns": "astrings.Attribute",
-    "body": [
-    { "op": "return", "line": 585, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrFlag", "value": { "kind": "constructor", "type": "astrings.AttrFlag", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Underline" }] } } }
-    ]
-  },
-  {
-    "name": "#astrings_strike",
-    "line": 588,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    ],
-    "returns": "astrings.Attribute",
-    "body": [
-    { "op": "return", "line": 589, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrFlag", "value": { "kind": "constructor", "type": "astrings.AttrFlag", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Strike" }] } } }
-    ]
-  },
-  {
-    "name": "#astrings_overline",
-    "line": 592,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    ],
-    "returns": "astrings.Attribute",
-    "body": [
-    { "op": "return", "line": 593, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrFlag", "value": { "kind": "constructor", "type": "astrings.AttrFlag", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeFlag", "target": { "kind": "local", "name": "astrings.AttrTypeFlag" }, "member": "Overline" }] } } }
-    ]
-  },
-  {
-    "name": "#astrings_font",
-    "line": 596,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "name", "line": 596, "type": "String", "default": null }
-    ],
-    "returns": "astrings.Attribute",
-    "body": [
-    { "op": "return", "line": 597, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrText", "value": { "kind": "constructor", "type": "astrings.AttrText", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeText", "target": { "kind": "local", "name": "astrings.AttrTypeText" }, "member": "Font" }, { "kind": "local", "name": "name" }] } } }
-    ]
-  },
-  {
-    "name": "#astrings_fontSize",
-    "line": 600,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "size", "line": 600, "type": "Integer", "default": null }
-    ],
-    "returns": "astrings.Attribute",
-    "body": [
-    { "op": "return", "line": 601, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrNumber", "value": { "kind": "constructor", "type": "astrings.AttrNumber", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeNumber", "target": { "kind": "local", "name": "astrings.AttrTypeNumber" }, "member": "FontSize" }, { "kind": "local", "name": "size" }] } } }
-    ]
-  },
-  {
-    "name": "#astrings_foreground",
-    "line": 604,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "base", "line": 604, "type": "color.Color", "default": null }
-    ],
-    "returns": "astrings.Attribute",
-    "body": [
-    { "op": "return", "line": 605, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrNumber", "value": { "kind": "constructor", "type": "astrings.AttrNumber", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeNumber", "target": { "kind": "local", "name": "astrings.AttrTypeNumber" }, "member": "Foreground" }, { "kind": "call", "type": "Integer", "target": "#color_toPacked", "args": [{ "kind": "local", "name": "base" }] }] } } }
-    ]
-  },
-  {
-    "name": "#astrings_background",
-    "line": 608,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "base", "line": 608, "type": "color.Color", "default": null }
-    ],
-    "returns": "astrings.Attribute",
-    "body": [
-    { "op": "return", "line": 609, "value": { "kind": "unionWrap", "union": "astrings.Attribute", "member": "astrings.AttrNumber", "value": { "kind": "constructor", "type": "astrings.AttrNumber", "args": [{ "kind": "memberAccess", "type": "astrings.AttrTypeNumber", "target": { "kind": "local", "name": "astrings.AttrTypeNumber" }, "member": "Background" }, { "kind": "call", "type": "Integer", "target": "#color_toPacked", "args": [{ "kind": "local", "name": "base" }] }] } } }
-    ]
-  },
-  {
-    "name": "#astrings_addAttribute",
-    "line": 612,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "a", "line": 612, "type": "AttributedString", "default": null },
-    { "name": "start", "line": 612, "type": "Integer", "default": null },
-    { "name": "endIndex", "line": 612, "type": "Integer", "default": null },
-    { "name": "attr", "line": 612, "type": "astrings.Attribute", "default": null }
-    ],
-    "returns": "AttributedString",
-    "body": [
-    { "op": "bind", "line": 613, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_validateRange", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }] } },
-    { "op": "bind", "line": 614, "mutable": true, "name": "spans", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
-    { "op": "bind", "line": 615, "mutable": false, "name": "seq", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_nextSeq", "args": [{ "kind": "local", "name": "spans" }] } },
-    { "op": "bind", "line": 616, "mutable": false, "name": "span", "type": "astrings.AttrSpan", "value": { "kind": "call", "type": "astrings.AttrSpan", "target": "#astrings_encodeAttr", "args": [{ "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }, { "kind": "local", "name": "seq" }, { "kind": "local", "name": "attr" }] } },
-    { "op": "assign", "line": 617, "name": "spans", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "collections.append", "args": [{ "kind": "local", "name": "spans" }, { "kind": "local", "name": "span" }] } },
-    { "op": "return", "line": 618, "value": { "kind": "call", "type": "AttributedString", "target": "astrings.writeSpans", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "spans" }] } }
-    ]
-  },
-  {
-    "name": "#astrings_removeAttribute",
-    "line": 621,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "a", "line": 621, "type": "AttributedString", "default": null },
-    { "name": "start", "line": 621, "type": "Integer", "default": null },
-    { "name": "endIndex", "line": 621, "type": "Integer", "default": null },
-    { "name": "attr", "line": 621, "type": "astrings.Attribute", "default": null }
-    ],
-    "returns": "AttributedString",
-    "body": [
-    { "op": "bind", "line": 622, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_validateRange", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }] } },
-    { "op": "bind", "line": 623, "mutable": false, "name": "spans", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
-    { "op": "bind", "line": 624, "mutable": false, "name": "target", "type": "astrings.AttrSpan", "value": { "kind": "call", "type": "astrings.AttrSpan", "target": "#astrings_encodeAttr", "args": [{ "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "local", "name": "attr" }] } },
-    { "op": "bind", "line": 625, "mutable": true, "name": "out", "type": "List OF astrings.AttrSpan", "value": { "kind": "list", "type": "List OF astrings.AttrSpan", "values": [] } },
-    {
-      "op": "forEach",
-      "line": 626,
-      "name": "s",
-      "type": "astrings.AttrSpan",
-      "iterable": { "kind": "local", "name": "spans" },
-      "body": [
-      {
-        "op": "if",
-        "line": 627,
-        "condition": { "kind": "call", "type": "Boolean", "target": "#astrings_attrEquals", "args": [{ "kind": "local", "name": "s" }, { "kind": "local", "name": "target" }] },
-        "then": [
-        { "op": "assign", "line": 628, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "#astrings_splitSpan", "args": [{ "kind": "local", "name": "out" }, { "kind": "local", "name": "s" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }] } }
-        ],
-        "else": [
-        { "op": "assign", "line": 630, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "collections.append", "args": [{ "kind": "local", "name": "out" }, { "kind": "local", "name": "s" }] } }
-        ]
-      }
-      ]
-    },
-    { "op": "return", "line": 633, "value": { "kind": "call", "type": "AttributedString", "target": "astrings.writeSpans", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "out" }] } }
-    ]
-  },
-  {
-    "name": "#astrings_clearAttributes",
-    "line": 636,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "a", "line": 636, "type": "AttributedString", "default": null }
-    ],
-    "returns": "AttributedString",
-    "body": [
-    { "op": "bind", "line": 637, "mutable": true, "name": "empty", "type": "List OF astrings.AttrSpan", "value": { "kind": "list", "type": "List OF astrings.AttrSpan", "values": [] } },
-    { "op": "return", "line": 638, "value": { "kind": "call", "type": "AttributedString", "target": "astrings.writeSpans", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "empty" }] } }
-    ]
-  },
-  {
-    "name": "#astrings_clearAttributesRange",
-    "line": 641,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "a", "line": 641, "type": "AttributedString", "default": null },
-    { "name": "start", "line": 641, "type": "Integer", "default": null },
-    { "name": "endIndex", "line": 641, "type": "Integer", "default": null }
-    ],
-    "returns": "AttributedString",
-    "body": [
-    { "op": "bind", "line": 642, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#astrings_validateRange", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }] } },
-    { "op": "bind", "line": 643, "mutable": false, "name": "spans", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
-    { "op": "bind", "line": 644, "mutable": true, "name": "out", "type": "List OF astrings.AttrSpan", "value": { "kind": "list", "type": "List OF astrings.AttrSpan", "values": [] } },
-    {
-      "op": "forEach",
-      "line": 645,
-      "name": "s",
-      "type": "astrings.AttrSpan",
-      "iterable": { "kind": "local", "name": "spans" },
-      "body": [
-      { "op": "assign", "line": 646, "name": "out", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "#astrings_splitSpan", "args": [{ "kind": "local", "name": "out" }, { "kind": "local", "name": "s" }, { "kind": "local", "name": "start" }, { "kind": "local", "name": "endIndex" }] } }
-      ]
-    },
-    { "op": "return", "line": 648, "value": { "kind": "call", "type": "AttributedString", "target": "astrings.writeSpans", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "out" }] } }
-    ]
-  },
-  {
-    "name": "#astrings_getAttributes",
-    "line": 651,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "a", "line": 651, "type": "AttributedString", "default": null },
-    { "name": "index", "line": 651, "type": "Integer", "default": null }
-    ],
-    "returns": "List OF astrings.Attribute",
-    "body": [
-    { "op": "bind", "line": 652, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "astrings.scalarLen", "args": [{ "kind": "local", "name": "a" }] } },
-    {
-      "op": "if",
-      "line": 653,
-      "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "index" }, "right": { "kind": "const", "type": "Integer", "value": "0" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "index" }, "right": { "kind": "local", "name": "n" } } },
-      "then": [
-      { "op": "fail", "line": 654, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050001" }, { "kind": "const", "type": "String", "value": "attribute index out of bounds" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/astrings.mfb" }, { "kind": "const", "type": "Integer", "value": "654" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
-      ],
-      "else": [
-      ]
-    },
-    { "op": "bind", "line": 656, "mutable": false, "name": "spans", "type": "List OF astrings.AttrSpan", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "astrings.readSpans", "args": [{ "kind": "local", "name": "a" }] } },
-    { "op": "bind", "line": 657, "mutable": true, "name": "covering", "type": "List OF astrings.AttrSpan", "value": { "kind": "list", "type": "List OF astrings.AttrSpan", "values": [] } },
-    {
-      "op": "forEach",
-      "line": 658,
-      "name": "s",
-      "type": "astrings.AttrSpan",
-      "iterable": { "kind": "local", "name": "spans" },
-      "body": [
-      {
-        "op": "if",
-        "line": 659,
-        "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "start" }, "right": { "kind": "local", "name": "index" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<=", "left": { "kind": "local", "name": "index" }, "right": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "s" }, "member": "endIndex" } } },
-        "then": [
-        { "op": "assign", "line": 660, "name": "covering", "value": { "kind": "call", "type": "List OF astrings.AttrSpan", "target": "collections.append", "args": [{ "kind": "local", "name": "covering" }, { "kind": "local", "name": "s" }] } }
-        ],
-        "else": [
-        ]
-      }
-      ]
-    },
-    { "op": "bind", "line": 663, "mutable": true, "name": "result", "type": "List OF astrings.Attribute", "value": { "kind": "list", "type": "List OF astrings.Attribute", "values": [] } },
-    {
-      "op": "forEach",
-      "line": 664,
-      "name": "s",
-      "type": "astrings.AttrSpan",
-      "iterable": { "kind": "local", "name": "covering" },
-      "body": [
-      {
-        "op": "if",
-        "line": 665,
-        "condition": { "kind": "call", "type": "Boolean", "target": "#astrings_isWinner", "args": [{ "kind": "local", "name": "s" }, { "kind": "local", "name": "covering" }] },
-        "then": [
-        { "op": "assign", "line": 666, "name": "result", "value": { "kind": "call", "type": "List OF astrings.Attribute", "target": "collections.append", "args": [{ "kind": "local", "name": "result" }, { "kind": "call", "type": "astrings.Attribute", "target": "#astrings_decodeAttr", "args": [{ "kind": "local", "name": "s" }] }] } }
-        ],
-        "else": [
-        ]
-      }
-      ]
-    },
-    { "op": "return", "line": 669, "value": { "kind": "local", "name": "result" } }
-    ]
-  },
-  {
-    "name": "#astrings_toMarkdown",
-    "line": 672,
-    "visibility": "public",
-    "kind": "func",
-    "params": [
-    { "name": "a", "line": 672, "type": "AttributedString", "default": null }
-    ],
-    "returns": "String",
-    "body": [
-    { "op": "bind", "line": 673, "mutable": false, "name": "text", "type": "String", "value": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "a" }] } },
-    { "op": "bind", "line": 674, "mutable": false, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "astrings.scalarLen", "args": [{ "kind": "local", "name": "a" }] } },
-    { "op": "bind", "line": 675, "mutable": true, "name": "out", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
-    { "op": "bind", "line": 677, "mutable": true, "name": "runHasFont", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 678, "mutable": true, "name": "runFont", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
-    { "op": "bind", "line": 679, "mutable": true, "name": "runHasSize", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 680, "mutable": true, "name": "runSize", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
-    { "op": "bind", "line": 681, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
-    {
-      "op": "while",
-      "line": 682,
-      "loop": "while",
-      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "n" } },
-      "body": [
-      { "op": "bind", "line": 683, "mutable": false, "name": "st", "type": "astrings.MdState", "value": { "kind": "call", "type": "astrings.MdState", "target": "#astrings_mdStateAt", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "i" }] } },
-      { "op": "bind", "line": 684, "mutable": true, "name": "j", "type": "Integer", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } },
-      {
-        "op": "while",
-        "line": 685,
-        "loop": "while",
-        "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "j" }, "right": { "kind": "local", "name": "n" } }, "right": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "astrings.MdState", "target": "#astrings_mdStateAt", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "j" }] }, "right": { "kind": "local", "name": "st" } } },
-        "body": [
-        { "op": "assign", "line": 686, "name": "j", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "j" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
-        ]
       },
-      { "op": "bind", "line": 690, "mutable": false, "name": "fontChanged", "type": "Boolean", "value": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasFont" }, "right": { "kind": "local", "name": "runHasFont" } }, "right": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasFont" }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "st" }, "member": "font" }, "right": { "kind": "local", "name": "runFont" } } } } },
-      { "op": "bind", "line": 691, "mutable": false, "name": "sizeChanged", "type": "Boolean", "value": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasSize" }, "right": { "kind": "local", "name": "runHasSize" } }, "right": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasSize" }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "st" }, "member": "size" }, "right": { "kind": "local", "name": "runSize" } } } } },
+      { "op": "bind", "line": 740, "mutable": false, "name": "fontChanged", "type": "Boolean", "value": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasFont" }, "right": { "kind": "local", "name": "runHasFont" } }, "right": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasFont" }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "st" }, "member": "font" }, "right": { "kind": "local", "name": "runFont" } } } } },
+      { "op": "bind", "line": 741, "mutable": false, "name": "sizeChanged", "type": "Boolean", "value": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasSize" }, "right": { "kind": "local", "name": "runHasSize" } }, "right": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasSize" }, "right": { "kind": "binary", "type": "Boolean", "op": "<>", "left": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "st" }, "member": "size" }, "right": { "kind": "local", "name": "runSize" } } } } },
       {
         "op": "if",
-        "line": 692,
+        "line": 742,
         "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "local", "name": "fontChanged" }, "right": { "kind": "local", "name": "sizeChanged" } },
         "then": [
-        { "op": "bind", "line": 693, "mutable": true, "name": "fpart", "type": "String", "value": { "kind": "const", "type": "String", "value": "-" } },
+        { "op": "bind", "line": 743, "mutable": true, "name": "fpart", "type": "String", "value": { "kind": "const", "type": "String", "value": "-" } },
         {
           "op": "if",
-          "line": 694,
+          "line": 744,
           "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasFont" },
           "then": [
-          { "op": "assign", "line": 695, "name": "fpart", "value": { "kind": "call", "type": "String", "target": "#astrings_mdEscapeFont", "args": [{ "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "st" }, "member": "font" }] } }
+          { "op": "assign", "line": 745, "name": "fpart", "value": { "kind": "call", "type": "String", "target": "#astrings_mdEscapeFont", "args": [{ "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "st" }, "member": "font" }] } }
           ],
           "else": [
           ]
         },
-        { "op": "bind", "line": 697, "mutable": true, "name": "spart", "type": "String", "value": { "kind": "const", "type": "String", "value": "-" } },
+        { "op": "bind", "line": 747, "mutable": true, "name": "spart", "type": "String", "value": { "kind": "const", "type": "String", "value": "-" } },
         {
           "op": "if",
-          "line": 698,
+          "line": 748,
           "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasSize" },
           "then": [
-          { "op": "assign", "line": 699, "name": "spart", "value": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "st" }, "member": "size" }] } }
+          { "op": "assign", "line": 749, "name": "spart", "value": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "st" }, "member": "size" }] } }
           ],
           "else": [
           ]
         },
         {
           "op": "if",
-          "line": 701,
+          "line": 751,
           "condition": { "kind": "binary", "type": "Boolean", "op": "AND", "left": { "kind": "local", "name": "fontChanged" }, "right": { "kind": "local", "name": "sizeChanged" } },
           "then": [
-          { "op": "assign", "line": 702, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "::" } }, "right": { "kind": "local", "name": "fpart" } }, "right": { "kind": "const", "type": "String", "value": ";" } }, "right": { "kind": "local", "name": "spart" } }, "right": { "kind": "const", "type": "String", "value": "::" } } }
+          { "op": "assign", "line": 752, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "::" } }, "right": { "kind": "local", "name": "fpart" } }, "right": { "kind": "const", "type": "String", "value": ";" } }, "right": { "kind": "local", "name": "spart" } }, "right": { "kind": "const", "type": "String", "value": "::" } } }
           ],
           "else": [
           {
             "op": "if",
-            "line": 704,
+            "line": 754,
             "condition": { "kind": "local", "name": "fontChanged" },
             "then": [
-            { "op": "assign", "line": 705, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "::" } }, "right": { "kind": "local", "name": "fpart" } }, "right": { "kind": "const", "type": "String", "value": "::" } } }
+            { "op": "assign", "line": 755, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "::" } }, "right": { "kind": "local", "name": "fpart" } }, "right": { "kind": "const", "type": "String", "value": "::" } } }
             ],
             "else": [
-            { "op": "assign", "line": 707, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "::;" } }, "right": { "kind": "local", "name": "spart" } }, "right": { "kind": "const", "type": "String", "value": "::" } } }
+            { "op": "assign", "line": 757, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "::;" } }, "right": { "kind": "local", "name": "spart" } }, "right": { "kind": "const", "type": "String", "value": "::" } } }
             ]
           }
           ]
         },
-        { "op": "assign", "line": 710, "name": "runHasFont", "value": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasFont" } },
-        { "op": "assign", "line": 711, "name": "runFont", "value": { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "st" }, "member": "font" } },
-        { "op": "assign", "line": 712, "name": "runHasSize", "value": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasSize" } },
-        { "op": "assign", "line": 713, "name": "runSize", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "st" }, "member": "size" } }
+        { "op": "assign", "line": 760, "name": "runHasFont", "value": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasFont" } },
+        { "op": "assign", "line": 761, "name": "runFont", "value": { "kind": "memberAccess", "type": "String", "target": { "kind": "local", "name": "st" }, "member": "font" } },
+        { "op": "assign", "line": 762, "name": "runHasSize", "value": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "hasSize" } },
+        { "op": "assign", "line": 763, "name": "runSize", "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "local", "name": "st" }, "member": "size" } }
         ],
         "else": [
         ]
       },
       {
         "op": "if",
-        "line": 717,
+        "line": 767,
         "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "bold" },
         "then": [
-        { "op": "assign", "line": 718, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "**" } } }
+        { "op": "assign", "line": 768, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "**" } } }
         ],
         "else": [
         ]
       },
       {
         "op": "if",
-        "line": 720,
+        "line": 770,
         "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "italic" },
         "then": [
-        { "op": "assign", "line": 721, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "*" } } }
+        { "op": "assign", "line": 771, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "*" } } }
         ],
         "else": [
         ]
       },
       {
         "op": "if",
-        "line": 723,
+        "line": 773,
         "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "underline" },
         "then": [
-        { "op": "assign", "line": 724, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "__" } } }
+        { "op": "assign", "line": 774, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "__" } } }
         ],
         "else": [
         ]
       },
       {
         "op": "if",
-        "line": 726,
+        "line": 776,
         "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "strike" },
         "then": [
-        { "op": "assign", "line": 727, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "~~" } } }
+        { "op": "assign", "line": 777, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "~~" } } }
         ],
         "else": [
         ]
       },
       {
         "op": "if",
-        "line": 729,
+        "line": 779,
         "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "overline" },
         "then": [
-        { "op": "assign", "line": 730, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "^^" } } }
+        { "op": "assign", "line": 780, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "^^" } } }
         ],
         "else": [
         ]
       },
-      { "op": "assign", "line": 732, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "call", "type": "String", "target": "#astrings_mdEscape", "args": [{ "kind": "call", "type": "String", "target": "strings.mid", "args": [{ "kind": "local", "name": "text" }, { "kind": "local", "name": "i" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "j" }, "right": { "kind": "local", "name": "i" } }] }] } } },
+      { "op": "assign", "line": 782, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "call", "type": "String", "target": "#astrings_mdEscape", "args": [{ "kind": "call", "type": "String", "target": "strings.fromScalars", "args": [{ "kind": "call", "type": "List OF Scalar", "target": "collections.mid", "args": [{ "kind": "local", "name": "scalars" }, { "kind": "local", "name": "i" }, { "kind": "binary", "type": "Integer", "op": "-", "left": { "kind": "local", "name": "j" }, "right": { "kind": "local", "name": "i" } }] }] }] } } },
       {
         "op": "if",
-        "line": 733,
+        "line": 783,
         "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "overline" },
         "then": [
-        { "op": "assign", "line": 734, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "^^" } } }
+        { "op": "assign", "line": 784, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "^^" } } }
         ],
         "else": [
         ]
       },
       {
         "op": "if",
-        "line": 736,
+        "line": 786,
         "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "strike" },
         "then": [
-        { "op": "assign", "line": 737, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "~~" } } }
+        { "op": "assign", "line": 787, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "~~" } } }
         ],
         "else": [
         ]
       },
       {
         "op": "if",
-        "line": 739,
+        "line": 789,
         "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "underline" },
         "then": [
-        { "op": "assign", "line": 740, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "__" } } }
+        { "op": "assign", "line": 790, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "__" } } }
         ],
         "else": [
         ]
       },
       {
         "op": "if",
-        "line": 742,
+        "line": 792,
         "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "italic" },
         "then": [
-        { "op": "assign", "line": 743, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "*" } } }
+        { "op": "assign", "line": 793, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "*" } } }
         ],
         "else": [
         ]
       },
       {
         "op": "if",
-        "line": 745,
+        "line": 795,
         "condition": { "kind": "memberAccess", "type": "Boolean", "target": { "kind": "local", "name": "st" }, "member": "bold" },
         "then": [
-        { "op": "assign", "line": 746, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "**" } } }
+        { "op": "assign", "line": 796, "name": "out", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "out" }, "right": { "kind": "const", "type": "String", "value": "**" } } }
         ],
         "else": [
         ]
       },
-      { "op": "assign", "line": 749, "name": "i", "value": { "kind": "local", "name": "j" } }
+      { "op": "assign", "line": 799, "name": "st", "value": { "kind": "local", "name": "nextSt" } },
+      { "op": "assign", "line": 800, "name": "i", "value": { "kind": "local", "name": "j" } }
       ]
     },
-    { "op": "return", "line": 751, "value": { "kind": "local", "name": "out" } }
+    { "op": "return", "line": 802, "value": { "kind": "local", "name": "out" } }
     ]
   },
   {
