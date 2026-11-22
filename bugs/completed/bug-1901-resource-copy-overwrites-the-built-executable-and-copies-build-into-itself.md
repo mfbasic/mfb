@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (build reports success for an artifact it destroyed)
 
-Status: Open
-Regression Test: (proposed) src/cli/build/tests/outputs.rs — `copy_resources` into a `build/` that already holds `<name>.out` with a resource that maps onto it is an error; a `**/*` resource does not pick up files under `build/`
+Status: Fixed (bug-staging-62)
+Regression Test: `tests/cli/cli_build_resource_collisions.rs` (was proposed as src/cli/build/tests/outputs.rs) — `copy_resources` into a `build/` that already holds `<name>.out` with a resource that maps onto it is an error; a `**/*` resource does not pick up files under `build/`
 
 Found by: bug hunt 2026-11-11 (U)
 
@@ -133,3 +133,15 @@ destination.
 - `build/packages/` (the source-dependency cache, `SOURCE_PACKAGE_CACHE_DIR`) — a
   resource with `dst "packages/"` writes into the cache the executable's merge reads
   from; contrived, not measured.
+
+## Resolution (bug-staging-62)
+
+Both rules live in `copy_resources`, the last writer: (1) `clear_build_dir` empties `build/` before anything
+is written, so any file already at a resource destination was written by this build (executable, vendored
+library, `AppIcon.icns`, ...); replacing one is an error naming the resource and the destination. This is one
+"destination already exists" rule, not a list of artifact names, so vendored libraries and app-bundle files are
+covered by the same check; only a file an earlier entry of the same call copied may be overwritten (two entries
+matching one file keep working). (2) `collect_files_recursive` takes the project's `build/` directory as `skip`
+and never descends into it. Spec: `mfb spec tooling project-manifest` "Resource Entries".
+Existing goldens expected to move: none (no fixture combines a resource with an artifact-named destination;
+the unit tests `copy_resources_*` in `src/cli/build/tests/outputs.rs` write into fresh directories).
