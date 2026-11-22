@@ -1,5 +1,7 @@
 # bug-1744: `mfb test --coverage` builds `coverage.html` from the previous run's `coverage.covdata` when this run wrote none, misaligned with the new slot map
 
+> **Cause (coordinator, phase 42).** `mfb test --coverage` never removes the run-written sidecars `coverage.covdata` / `coverage.covfail` before running, so a run that ends without the dump (os::exit, a crash, a signal) folds the previous run's file into `coverage.html` against the new slot map. Fix: remove both before the run; an absent file after the run is reported as 'no coverage data was written', not read stale. Same run path as 1745/1686.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

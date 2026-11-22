@@ -1,5 +1,7 @@
 # bug-1740: `mfb doc` / `mfb pkg doc` signatures drop `OF T`, parameter defaults, `RES` and `STATE`, and print `fs.File` for `fs::File`
 
+> **Cause (coordinator, phase 42).** `Function::signature_line` / `TypeDecl::signature_line` (src/ast) build the doc signature from a subset of the declaration: they omit template parameters (`OF T`), parameter defaults, `RES`/`STATE` markers, and print the canonical `fs.File` instead of the written `fs::File`. Fix: render every clause the declaration carries from its AST fields in one place (the serialize path the formatter already uses if one exists), covering function and type declarations alike.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

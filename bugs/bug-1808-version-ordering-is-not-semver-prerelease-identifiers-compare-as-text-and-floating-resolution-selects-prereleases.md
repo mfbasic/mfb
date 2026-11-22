@@ -1,5 +1,7 @@
 # bug-1808: registry version ordering is not semantic-version precedence — `2.0.0-beta.2` outranks `2.0.0-beta.10`, a floating dependency on stable `1.0.0` resolves onto a pre-release, and `3.1`/`3.1.0` tie so one of them is never selectable
 
+> **Cause (coordinator, phase 42).** `src/cli/resolve/mod.rs:compare_versions` orders registry versions as dotted text/number segments, not semver precedence: a pre-release tag compares as text (`beta.2 > beta.10`), a floating dependency ranks pre-releases with stables, and `3.1`/`3.1.0` tie. Fix: implement semver precedence once in that comparator (numeric identifiers numerically, pre-release below its release, dot-separated pre-release identifiers pairwise, build metadata ignored) and make floating resolution skip pre-releases unless the floor is one. 1807 uses this comparator: do 1808 first.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

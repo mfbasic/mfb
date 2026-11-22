@@ -1,5 +1,7 @@
 # bug-1685: the assertion builtins ignore argument names — `expectString(expected := "want", actual := "got")` reports `expected got, got want`, and unknown or duplicate names (`zzz :=`, `actual :=` twice) are accepted
 
+> **Cause (coordinator, phase 42).** The assertion builtins are lowered by the compiler (`builtins_testing`), which takes arguments in source order and discards their names, so `expectString(expected := ..., actual := ...)` swaps and unknown/duplicate names are accepted. Fix: bind the assertion's arguments through the same named-argument binder ordinary builtin calls use (unknown name -> `TYPE_UNKNOWN_ARGUMENT_NAME`, duplicate -> `TYPE_DUPLICATE_ARGUMENT_NAME`), not a second hand-written one.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

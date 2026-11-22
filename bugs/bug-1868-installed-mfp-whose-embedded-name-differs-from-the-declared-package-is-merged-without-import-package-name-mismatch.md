@@ -1,5 +1,7 @@
 # bug-1868: an installed `packages/<name>.mfp` whose embedded manifest name is a different package is accepted by `mfb build` ("uses tinypkg - [Unsigned]") with no `IMPORT_PACKAGE_NAME_MISMATCH`; the importer's calls then fail with unrelated `TYPE_CALL_ARGUMENT_MISMATCH (Unknown)` / `SYMBOL_UNKNOWN_IMPORT` errors
 
+> **Cause (coordinator, phase 42).** `IMPORT_PACKAGE_NAME_MISMATCH` is checked only for source-directory dependencies (`validate_source_package_manifest`); for an installed compiled `.mfp` the build reads `packages/<declared>.mfp` and merges its embedded name unchecked. Fix where the installed package's header/manifest name is read: report the same rule at the `IMPORT` line when the embedded name differs from the declared one (build and `mfb audit`), before any type/symbol diagnostics.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

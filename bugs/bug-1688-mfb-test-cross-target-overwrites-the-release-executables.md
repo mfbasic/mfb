@@ -1,5 +1,7 @@
 # bug-1688: `mfb test --target <non-host>` writes the test driver over the release executables (`build/<name>-glibc.out`, `-musl.out`) under the same names, and exits 0 although no case ran
 
+> **Cause (coordinator, phase 42).** A cross-target `mfb test --target <non-host>` clears `build/` and writes the driver under the release executable names, whereas the host path links into a private temp dir. Fix: the cross-target test build uses the same private output location (or a name that cannot be mistaken for the release one) and never touches `build/`; and it must not report success without running (exit status from the actual run, or a clear 'cannot run a <target> test binary here' error).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

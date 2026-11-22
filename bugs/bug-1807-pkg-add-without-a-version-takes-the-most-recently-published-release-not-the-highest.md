@@ -1,5 +1,7 @@
 # bug-1807: `mfb pkg add <owner>#<pkg>` takes the most recently *published* release as "newest" — after a backport, `--pin` pins `0.2.1` over `1.10.0`, and a floating add records the backport as its ABI floor while installing `1.10.0`
 
+> **Cause (coordinator, phase 42).** `select_index_version` (`src/cli/pkg/`) implements 'newest' as the greatest `publishedAt`, so a published backport outranks a higher version. Fix: 'newest' is the highest version by the one comparator 1808 makes correct (`compare_versions`), among available/deprecated entries; publication time is at most the tie-break. Depends on 1808.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

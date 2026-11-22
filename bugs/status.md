@@ -319,6 +319,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
   after regeneration 0 diffs. test-accept full: the ten parse/diagnostic build.logs proven and regenerated plus the
   environmental `openFileNoFollow` mismatch under the symlinked `target/`; test-fast ok; man 1146 checked, 0 failed;
   check-generated ok; clippy nothing on touched lines.
+* **Phase 42 (bug-staging-61, list fixed when its first agent starts):** MED, packages and `mfb test`. A (package
+  versions, installs, doc): 1808, 1807, 1712, 1868, 1740 (agent numbers 2340-2349). B (`mfb test`): 1745 and 1686
+  (one classification), 1744, 1688, 1685 (agent numbers 2350-2359).
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what

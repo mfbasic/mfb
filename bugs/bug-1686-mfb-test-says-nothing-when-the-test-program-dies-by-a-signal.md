@@ -1,5 +1,7 @@
 # bug-1686: `mfb test` says nothing when the test program dies by a signal (SIGSEGV, SIGABRT) — the tree stops after the last passing case, there is no summary or error line, and the run exits 1 with the signal and the case lost
 
+> **Cause (coordinator, phase 42).** Same cause as 1745 (`run_test_binary` judges only the exit status and prints nothing for a signal death). Add the signal-death arm of the shared classification (name the signal and the running case); do not add a second result path.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

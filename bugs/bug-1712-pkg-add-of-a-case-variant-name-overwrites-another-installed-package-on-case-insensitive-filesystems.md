@@ -1,5 +1,7 @@
 # bug-1712: `mfb pkg add` of a package whose name differs only in case from an installed one (`GEO` vs `geo`) silently overwrites `packages/geo.mfp` on a case-insensitive filesystem, leaving both entries in `project.json`
 
+> **Cause (coordinator, phase 42).** `pkg add` checks only the exact package name against `project.json`, but packages install as `packages/<name>.mfp` and the file system (APFS, NTFS) is case-insensitive, so `GEO` overwrites `geo`. Fix at the one place `pkg add` decides a name is new: compare names with the same case folding the installed-file lookup has (refuse a name that collides with an installed one, byte-identical file left alone).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

@@ -1,5 +1,7 @@
 # bug-1745: `mfb test` exits 0 with no summary line when a case ends the process with `os::exit(0)`, silently skipping every later case
 
+> **Cause (coordinator, phase 42).** `run_test_binary` takes the test result from the process exit status alone (`status.success()`), so a case that ends the process (`os::exit(0)`) skips the later cases and reports success without the driver's `Tests: <total> Pass: .. Fail: ..` line. 1745 and 1686 are one classification: a run is complete only if the summary line was printed; a run that exits without it is an error (naming the signal for a signal death, and the case that was running) and exits non-zero. Design it once, in `run_test_binary`.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
