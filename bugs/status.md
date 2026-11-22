@@ -403,7 +403,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1504   | MED      | `regex::replace`/`split`/`findAllMatches` cost match count times text length: each match re-slices the subject with `strings::mid` (240,000 scalars: `replace` 7.3 s, `count` 0.07 s) |
 | [ ]  | 1505   | MED      | `astrings::toMarkdown` (attribute lookup per scalar) and `strings::replace` on an AttributedString (`mid` at every position) are quadratic: 160,000 scalars take 81 s and 54 s |
 | [ ]  | 2250   | MED      | `os::userHomePath`/`userDocumentsPath`/`appDataPath`/`appCachePath`/`appResourcePath` copy a non-UTF-8 host base (`HOME`, XDG, exe dir) into a String unchecked (`HOME=$'/tmp/h\xff'` → byteLen 7); the in-place arm has no ErrEncoding path (bug-1623's audit) |
 | [ ]  | 1500   | LOW      | `strings::upper`/`lower` use Unicode 17 case mappings (Rust `char`) while `caseFold`, the classifiers and regex use 16.0: for 28 scalars (U+A7CE/D2/D4, Beria Erfe U+16EA0..) `lower(a)=b` but `caseFold(a)<>caseFold(b)`, and regex `(?i)` misses the pair |

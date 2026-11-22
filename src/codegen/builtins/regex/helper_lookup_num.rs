@@ -8,7 +8,7 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __regex_lookupNum(num AS Integer, r AS __regex_Result, value AS String, prog AS __regex_Program) AS String
+r#"FUNC __regex_lookupNum(num AS Integer, r AS __regex_Result, ctx AS __regex_Ctx, prog AS __regex_Program) AS String
   IF num < 0 OR num > prog.groups THEN
     RETURN ""
   END IF
@@ -17,7 +17,7 @@ r#"FUNC __regex_lookupNum(num AS Integer, r AS __regex_Result, value AS String, 
   IF s < 0 OR e < 0 THEN
     RETURN ""
   END IF
-  RETURN strings::mid(value, s, e - s)
+  RETURN __regex_slice(ctx, s, e)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

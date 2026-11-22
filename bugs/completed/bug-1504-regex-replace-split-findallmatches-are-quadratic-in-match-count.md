@@ -8,8 +8,8 @@ Severity: MED
 Class: Correctness (performance cliff)
 Found by: bug hunt 2026-11-11 (A)
 
-Status: Open
-Regression Test: tests/rt-behavior/regex/regex-many-matches-large-text-rt (proposed; 240,000-scalar subject, 80,000 matches, must finish within the harness timeout)
+Status: Fixed (bug-staging-65)
+Regression Test: `tests/runtime/rt_regex_projection_scaling.rs` `regex_projection_is_linear_in_the_subject` (`replace`, `split` and `findAllMatches` over `"ab,"` repeated 15,000 and 60,000 times; before the fix 178 ms then 2.52 s, x14.2 for x4 the input; after 33 ms then 130 ms, x4.0) and `tests/rt-behavior/regex/regex-projection-edges-rt` (every projection form on edge inputs, output identical before and after)
 
 The regex members that produce text slice the subject with `strings::mid(value, start, len)`
 once (or more) per match. `mid` maps its scalar start to a byte offset by scanning from the
@@ -97,3 +97,26 @@ slice scans only the bytes it copies.
 ## Summary
 
 Helper-body change in three helpers; goldens embedding them move.
+
+## Fix (bug-staging-65)
+
+The Cause note's first option: slice from the context's code points. A new helper, `__regex_slice(ctx, s, e)`
+(`src/codegen/builtins/regex/helper_slice.rs`), builds the text of scalars `[s, e)` from `ctx.cps`, one `toString(toScalar(cp))` per scalar
+(the bug-773 spelling `__regex_toScalars` uses; every `cp` came from `utf32Encode` of the subject, so it cannot fail), and costs the length
+of the slice. Every per-match `strings::mid(value, ...)` in the four helpers is now a `__regex_slice(ctx, ...)`: the gap text and the tail in
+`__regex_replace`, the pieces and the tail in `__regex_split`, the match text and each group text in `__regex_makeMatch`, and `$k` in
+`__regex_lookupNum`. Because the slice needs the context rather than the String, `__regex_expand`, `__regex_lookupRef`,
+`__regex_lookupName`, `__regex_lookupNum` and `__regex_makeMatch` take `ctx AS __regex_Ctx` where they took `value AS String`
+(`__regex_findMatch` and `__regex_findAllMatches` pass the context they already build). `groups[k].text` and `$k` still call the same helper,
+so they stay identical by construction. No size cut-off; match sequence, zero-width rule, budgets and refusals are untouched.
+
+- Spec: `stdlib regex` "Match Projection" now names `__regex_slice` and the linear cost.
+- Not changed: `regex::count`, `findAll`, `match`, `find` (no slicing).
+- `regex::replace(value, "ab", "x")` with no groups also improves (it was O(m*n) through the gap slices).
+
+Existing goldens expected to move: every `.ir` golden whose build includes the `regex` package helpers, because
+`#regex_makeMatch`, `#regex_lookupNum`, `#regex_lookupName`, `#regex_lookupRef`, `#regex_expand`, the `__regex_replace`/`__regex_split`
+bodies and the new `#regex_slice` changed (`git grep -l '"name": "#regex_slice"'` after regeneration; before it,
+`git grep -l '#regex_makeMatch' -- 'tests/**/*.ir'`); and `tests/byte-identity/regex` natively (its `.ir` and `.ncode` hashes, measured by
+`scripts/test-fast.sh --artifact regex`). Prebuilt `.mfp` fixtures (e.g. `tests/rt-behavior/threads/thread-regex-rt/packages/regex_thread_workers.mfp`)
+embed the old IR and are not rebuilt by the gates.

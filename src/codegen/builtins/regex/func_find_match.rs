@@ -136,7 +136,7 @@ r#"FUNC __regex_findMatch(value AS String, pattern AS String, start AS Integer) 
   IF r.ok = FALSE THEN
     RETURN __regex_noMatch()
   END IF
-  RETURN __regex_makeMatch(r, value, prog)
+  RETURN __regex_makeMatch(r, ctx, prog)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

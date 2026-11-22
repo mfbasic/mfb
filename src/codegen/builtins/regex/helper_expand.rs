@@ -8,7 +8,7 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __regex_expand(repl AS String, r AS __regex_Result, value AS String, prog AS __regex_Program) AS String
+r#"FUNC __regex_expand(repl AS String, r AS __regex_Result, ctx AS __regex_Ctx, prog AS __regex_Program) AS String
   LET rs AS List OF String = __regex_toScalars(repl)
   LET m AS Integer = len(rs)
   MUT out AS String = ""
@@ -45,7 +45,7 @@ r#"FUNC __regex_expand(repl AS String, r AS __regex_Result, value AS String, pro
         j = j + 1
       LOOP
       IF closed THEN
-        out = out & __regex_lookupRef(ref, r, value, prog)
+        out = out & __regex_lookupRef(ref, r, ctx, prog)
         i = j + 1
       ELSE
         out = out & "$"
@@ -60,7 +60,7 @@ r#"FUNC __regex_expand(repl AS String, r AS __regex_Result, value AS String, pro
         num = num & collections::get(rs, j)
         j = j + 1
       LOOP
-      out = out & __regex_lookupNum(__regex_parseIntClamp(num), r, value, prog)
+      out = out & __regex_lookupNum(__regex_parseIntClamp(num), r, ctx, prog)
       i = j
       CONTINUE DO
     END IF
@@ -71,7 +71,7 @@ r#"FUNC __regex_expand(repl AS String, r AS __regex_Result, value AS String, pro
         nm = nm & collections::get(rs, j)
         j = j + 1
       LOOP
-      out = out & __regex_lookupName(nm, r, value, prog)
+      out = out & __regex_lookupName(nm, r, ctx, prog)
       i = j
       CONTINUE DO
     END IF

@@ -8,9 +8,9 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __regex_lookupName(name AS String, r AS __regex_Result, value AS String, prog AS __regex_Program) AS String
+r#"FUNC __regex_lookupName(name AS String, r AS __regex_Result, ctx AS __regex_Ctx, prog AS __regex_Program) AS String
   IF collections::hasKey(prog.names, name) THEN
-    RETURN __regex_lookupNum(collections::get(prog.names, name), r, value, prog)
+    RETURN __regex_lookupNum(collections::get(prog.names, name), r, ctx, prog)
   END IF
   RETURN ""
 END FUNC"#;

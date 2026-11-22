@@ -2025,3 +2025,7 @@ path = "tests/runtime/rt_encoding_html_codec_scaling.rs"
 [[test]]
 name = "rt_strings_line_breaks_scaling"
 path = "tests/runtime/rt_strings_line_breaks_scaling.rs"
+
+[[test]]
+name = "rt_regex_projection_scaling"
+path = "tests/runtime/rt_regex_projection_scaling.rs"

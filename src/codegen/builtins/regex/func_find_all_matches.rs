@@ -136,7 +136,7 @@ r#"FUNC __regex_findAllMatches(value AS String, pattern AS String, start AS Inte
   END IF
   MUT out AS List OF MatchInfo = []
   FOR EACH r IN __regex_matchResults(prog, ctx, start)
-    out = collections::append(out, __regex_makeMatch(r, value, prog))
+    out = collections::append(out, __regex_makeMatch(r, ctx, prog))
   NEXT
   RETURN out
 END FUNC"#;

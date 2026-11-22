@@ -82,6 +82,7 @@ mod helper_search_from;
 mod helper_short_kind;
 mod helper_shorthand_match;
 mod helper_simple_match_at;
+mod helper_slice;
 mod helper_step_budget;
 mod helper_steps;
 mod helper_to_scalars;
@@ -883,6 +884,7 @@ pub(crate) fn register(r: &mut Registry) {
     helper_step_budget::register(&mut pkg);
     helper_parse_depth_limit::register(&mut pkg);
     helper_simple_match_at::register(&mut pkg);
+    helper_slice::register(&mut pkg);
     helper_init_caps::register(&mut pkg);
     helper_search_from::register(&mut pkg);
     helper_is_digit::register(&mut pkg);

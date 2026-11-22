@@ -131,11 +131,11 @@ r#"FUNC __regex_replace(value AS String, pattern AS String, replacement AS Strin
   MUT cursor AS Integer = 0
   FOR EACH r IN __regex_matchResults(prog, ctx, 0)
     LET mstart AS Integer = collections::get(r.caps, 0)
-    out = out & strings::mid(value, cursor, mstart - cursor)
-    out = out & __regex_expand(replacement, r, value, prog)
+    out = out & __regex_slice(ctx, cursor, mstart)
+    out = out & __regex_expand(replacement, r, ctx, prog)
     cursor = r.pos
   NEXT
-  out = out & strings::mid(value, cursor, ctx.n - cursor)
+  out = out & __regex_slice(ctx, cursor, ctx.n)
   RETURN out
 END FUNC"#;
 

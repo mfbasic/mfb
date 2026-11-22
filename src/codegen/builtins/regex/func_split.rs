@@ -11,7 +11,7 @@
 //! `__regex_replace` consume, so the match SEQUENCE — including the zero-width
 //! rule — is inherited rather than restated, and the engine is never re-run per
 //! piece. The body is `__regex_replace`'s loop with the replacement expansion
-//! dropped: emit `strings::mid(value, cursor, mstart - cursor)` per match, set
+//! dropped: emit `__regex_slice(ctx, cursor, mstart)` per match, set
 //! `cursor` to the match end, then emit the tail.
 
 use crate::codegen::registry::{
@@ -149,10 +149,10 @@ r#"FUNC __regex_split(value AS String, pattern AS String) AS List OF String
   MUT cursor AS Integer = 0
   FOR EACH r IN __regex_matchResults(prog, ctx, 0)
     LET mstart AS Integer = collections::get(r.caps, 0)
-    out = collections::append(out, strings::mid(value, cursor, mstart - cursor))
+    out = collections::append(out, __regex_slice(ctx, cursor, mstart))
     cursor = r.pos
   NEXT
-  out = collections::append(out, strings::mid(value, cursor, ctx.n - cursor))
+  out = collections::append(out, __regex_slice(ctx, cursor, ctx.n))
   RETURN out
 END FUNC"#;
 

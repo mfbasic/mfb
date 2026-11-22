@@ -326,8 +326,12 @@ template, and `findAllMatches` calls `__regex_makeMatch`.[[src/codegen/builtins/
 
 `__regex_makeMatch` reports what the search already computed; it never re-runs the
 matcher. Group `k`'s span is capture slots `2k`/`2k+1`, sliced out of the subject with
-the same `strings::mid` call `__regex_lookupNum` uses to expand `$k`, so `groups[k].text`
-and `$k` are the same text by construction. An unset slot stays at the `-1` that
+the same `__regex_slice` call `__regex_lookupNum` uses to expand `$k`, so `groups[k].text`
+and `$k` are the same text by construction. `__regex_slice` reads the scalars the context
+already holds (`__regex_Ctx.cps`) and costs the length of the slice, so `replace` (the
+text between matches and each `$k`), `split` (each piece) and `findAllMatches` (each match
+and group text) take time linear in the subject plus the matching work, not a rescan of the
+subject from its start per match.[[src/codegen/builtins/regex/helper_slice.rs:__regex_slice]] An unset slot stays at the `-1` that
 `__regex_initCaps` seeded, which is how a non-participating group is reported. Slots are
 scalar positions throughout, so no index conversion occurs. `names` is `prog.names`, the
 compile-time name→number map.[[src/codegen/builtins/regex/helper_make_match.rs:__regex_makeMatch]]

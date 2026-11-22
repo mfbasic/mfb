@@ -8,11 +8,11 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __regex_lookupRef(ref AS String, r AS __regex_Result, value AS String, prog AS __regex_Program) AS String
+r#"FUNC __regex_lookupRef(ref AS String, r AS __regex_Result, ctx AS __regex_Ctx, prog AS __regex_Program) AS String
   IF __regex_allDigits(ref) THEN
-    RETURN __regex_lookupNum(__regex_parseIntClamp(ref), r, value, prog)
+    RETURN __regex_lookupNum(__regex_parseIntClamp(ref), r, ctx, prog)
   END IF
-  RETURN __regex_lookupName(ref, r, value, prog)
+  RETURN __regex_lookupName(ref, r, ctx, prog)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

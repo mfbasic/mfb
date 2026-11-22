@@ -1,0 +1,125 @@
+' bug-1504: the exact results of regex::replace, split, findMatch and findAllMatches
+' on inputs that exercise every way a match is projected: capture references in the
+' replacement ($0, $1, $name, ${name}, $$, unknown, trailing $), unmatched optional
+' groups, zero-width matches, non-ASCII and astral subjects, empty subjects, a start
+' argument, and a long repeated subject. The slicing of the subject moved from per-match
+' strings::mid to the context's scalars; this proves the results did not change.
+IMPORT collections
+IMPORT io
+IMPORT regex
+IMPORT strings
+
+FUNC repText(subject AS String, pattern AS String, template AS String) AS String
+  RETURN "[" & regex::replace(subject, pattern, template) & "]"
+  TRAP(err)
+    RETURN "ERR " & toString(err.code)
+  END TRAP
+END FUNC
+
+FUNC rep(subject AS String, pattern AS String, template AS String) AS Nothing
+  io::print("replace [" & subject & "] /" & pattern & "/ [" & template & "] = " & repText(subject, pattern, template))
+END FUNC
+
+FUNC splText(subject AS String, pattern AS String) AS String
+  MUT out AS String = ""
+  FOR EACH part IN regex::split(subject, pattern)
+    out = out & " [" & part & "]"
+  NEXT
+  RETURN out
+  TRAP(err)
+    RETURN " ERR " & toString(err.code)
+  END TRAP
+END FUNC
+
+FUNC spl(subject AS String, pattern AS String) AS Nothing
+  io::print("split [" & subject & "] /" & pattern & "/ =" & splText(subject, pattern))
+END FUNC
+
+FUNC matchText(m AS regex::MatchInfo) AS String
+  MUT out AS String = "start=" & toString(m.start) & " end=" & toString(m.endIndex) & " text=[" & m.text & "] groups="
+  FOR EACH g IN m.groups
+    out = out & " (" & toString(g.start) & "," & toString(g.endIndex) & ",[" & g.text & "])"
+  NEXT
+  RETURN out
+END FUNC
+
+FUNC showMatch(label AS String, m AS regex::MatchInfo) AS Nothing
+  io::print(label & " " & matchText(m))
+END FUNC
+
+FUNC allText(subject AS String, pattern AS String, start AS Integer) AS String
+  MUT out AS String = ""
+  MUT i AS Integer = 0
+  FOR EACH m IN regex::findAllMatches(subject, pattern, start)
+    out = out & "\n  #" & toString(i) & " " & matchText(m)
+    i = i + 1
+  NEXT
+  RETURN out & "\n  count=" & toString(i)
+  TRAP(err)
+    RETURN " ERR " & toString(err.code)
+  END TRAP
+END FUNC
+
+FUNC all(subject AS String, pattern AS String, start AS Integer) AS Nothing
+  io::print("all [" & subject & "] /" & pattern & "/ from " & toString(start) & allText(subject, pattern, start))
+END FUNC
+
+FUNC main() AS Nothing
+  rep("", "a", "x")
+  rep("hello", "z", "x")
+  rep("hello world", "o", "0")
+  rep("ab,ab,ab", "a(b)", "$1$1")
+  rep("ab,ab,ab", "a(b)", "[$0|$1|$2]")
+  rep("2024-06 1999-12", "(?<year>\\d{4})-(?<month>\\d{2})", "${month}/$year")
+  rep("2024-06", "(?<year>\\d{4})-(?<month>\\d{2})", "$missing|${missing}|$year2")
+  rep("price 5", "(\\d)", "$$$1 $")
+  rep("price 5", "(\\d)", "$")
+  rep("price 5", "(\\d)", "${")
+  rep("price 5", "(\\d)", "${1}0")
+  rep("a1 b", "(\\d)|(b)", "<$1|$2>")
+  rep("caf\u{E9} \u{65E5}\u{672C} \u{1F600}x", "(\\p{L}+)", "[$1]")
+  rep("\u{1F600}\u{1F601}\u{1F602}", "(\u{1F601})", "<$1>")
+  rep("e\u{301}a\u{301}", "a", "A")
+  rep("aaa", "a*", "-")
+  rep("abc", "x*", "-")
+  rep("abc", "^", ">")
+  rep("abc", "$", "<")
+  rep("a\nb", "(?m)^", "> ")
+  rep("abc", "", "x")
+  rep("abc", "(", "x")
+  rep(strings::repeat("ab,", 50), "(a)(b)", "$2$1")
+
+  spl("", ",")
+  spl("a,b,,c,", ",")
+  spl("abc", "x")
+  spl("a1b22c333d", "\\d+")
+  spl("caf\u{E9},\u{65E5}\u{672C},\u{1F600}", ",")
+  spl("abc", "x*")
+  spl("a b  c", "\\s")
+  spl("abc", "")
+  spl(",,", ",")
+
+  all("", "a", 0)
+  all("ab,ab", "a(b)", 0)
+  all("ab,ab,ab", "a(b)", 3)
+  all("2024-06 1999-12", "(?<year>\\d{4})-(?<month>\\d{2})", 0)
+  all("a1 b", "(\\d)|(b)", 0)
+  all("caf\u{E9} \u{65E5}\u{672C} \u{1F600}x", "(\\p{L})(\\p{L}*)", 0)
+  all("abc", "x*", 0)
+  all("abc", "b", 4)
+  all("abc", "b", 0 - 1)
+
+  showMatch("find", regex::findMatch("xx2024-06yy", "(\\d{4})-(\\d{2})"))
+  showMatch("find absent", regex::findMatch("xx", "(\\d{4})"))
+  showMatch("find unicode", regex::findMatch("caf\u{E9} \u{1F600}!", "(\u{E9}) (.)"))
+  showMatch("find from", regex::findMatch("aXaX", "a(X)", 1))
+
+  LET long AS String = strings::repeat("ab\u{E9},", 400)
+  LET replaced AS String = regex::replace(long, "(a)(b)(\u{E9})", "$3$2$1")
+  LET parts AS List OF String = regex::split(long, ",")
+  LET found AS List OF regex::MatchInfo = regex::findAllMatches(long, "(b)(\u{E9})")
+  LET lastM AS regex::MatchInfo = collections::get(found, len(found) - 1)
+  LET lastG AS regex::Group = collections::get(lastM.groups, 2)
+  io::print("long replace=" & toString(len(replaced)) & " split=" & toString(len(parts)) & " matches=" & toString(len(found)) & " last=" & toString(lastM.start) & ".." & toString(lastM.endIndex) & " [" & lastG.text & "]")
+  io::print("long head=[" & strings::left(replaced, 12) & "]")
+END FUNC

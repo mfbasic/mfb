@@ -1,0 +1,257 @@
+{
+  "project": "regex-projection-edges-rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "collections", "line": 7 },
+    { "module": "io", "line": 8 },
+    { "module": "regex", "line": 9 },
+    { "module": "strings", "line": 10 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "repText",
+      "line": 12,
+      "params": [
+      { "name": "subject", "type": "String", "default": null, "line": 12 },
+      { "name": "pattern", "type": "String", "default": null, "line": 12 },
+      { "name": "template", "type": "String", "default": null, "line": 12 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "[" }, "right": { "kind": "call", "callee": "regex.replace", "arguments": [{ "kind": "identifier", "value": "subject" }, { "kind": "identifier", "value": "pattern" }, { "kind": "identifier", "value": "template" }] } }, "right": { "kind": "string", "value": "]" } }, "line": 13 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 14,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ERR " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "line": 15 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "rep",
+      "line": 19,
+      "params": [
+      { "name": "subject", "type": "String", "default": null, "line": 19 },
+      { "name": "pattern", "type": "String", "default": null, "line": 19 },
+      { "name": "template", "type": "String", "default": null, "line": 19 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "replace [" }, "right": { "kind": "identifier", "value": "subject" } }, "right": { "kind": "string", "value": "] /" } }, "right": { "kind": "identifier", "value": "pattern" } }, "right": { "kind": "string", "value": "/ [" } }, "right": { "kind": "identifier", "value": "template" } }, "right": { "kind": "string", "value": "] = " } }, "right": { "kind": "call", "callee": "repText", "arguments": [{ "kind": "identifier", "value": "subject" }, { "kind": "identifier", "value": "pattern" }, { "kind": "identifier", "value": "template" }] } }] }, "line": 20 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "splText",
+      "line": 23,
+      "params": [
+      { "name": "subject", "type": "String", "default": null, "line": 23 },
+      { "name": "pattern", "type": "String", "default": null, "line": 23 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "string", "value": "" }, "line": 24 },
+      {
+        "kind": "forEach",
+        "name": "part",
+        "iterable": { "kind": "call", "callee": "regex.split", "arguments": [{ "kind": "identifier", "value": "subject" }, { "kind": "identifier", "value": "pattern" }] },
+        "line": 25,
+        "body": [
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " [" } }, "right": { "kind": "identifier", "value": "part" } }, "right": { "kind": "string", "value": "]" } }, "line": 26 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "out" }, "line": 28 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 29,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": " ERR " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "line": 30 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "spl",
+      "line": 34,
+      "params": [
+      { "name": "subject", "type": "String", "default": null, "line": 34 },
+      { "name": "pattern", "type": "String", "default": null, "line": 34 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "split [" }, "right": { "kind": "identifier", "value": "subject" } }, "right": { "kind": "string", "value": "] /" } }, "right": { "kind": "identifier", "value": "pattern" } }, "right": { "kind": "string", "value": "/ =" } }, "right": { "kind": "call", "callee": "splText", "arguments": [{ "kind": "identifier", "value": "subject" }, { "kind": "identifier", "value": "pattern" }] } }] }, "line": 35 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "matchText",
+      "line": 38,
+      "params": [
+      { "name": "m", "type": "regex.MatchInfo", "default": null, "line": 38 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "start=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "m" }, "member": "start" }] } }, "right": { "kind": "string", "value": " end=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "m" }, "member": "endIndex" }] } }, "right": { "kind": "string", "value": " text=[" } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "m" }, "member": "text" } }, "right": { "kind": "string", "value": "] groups=" } }, "line": 39 },
+      {
+        "kind": "forEach",
+        "name": "g",
+        "iterable": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "m" }, "member": "groups" },
+        "line": 40,
+        "body": [
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " (" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "g" }, "member": "start" }] } }, "right": { "kind": "string", "value": "," } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "g" }, "member": "endIndex" }] } }, "right": { "kind": "string", "value": ",[" } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "g" }, "member": "text" } }, "right": { "kind": "string", "value": "])" } }, "line": 41 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "out" }, "line": 43 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "showMatch",
+      "line": 46,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 46 },
+      { "name": "m", "type": "regex.MatchInfo", "default": null, "line": 46 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "matchText", "arguments": [{ "kind": "identifier", "value": "m" }] } }] }, "line": 47 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "allText",
+      "line": 50,
+      "params": [
+      { "name": "subject", "type": "String", "default": null, "line": 50 },
+      { "name": "pattern", "type": "String", "default": null, "line": 50 },
+      { "name": "start", "type": "Integer", "default": null, "line": 50 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "string", "value": "" }, "line": 51 },
+      { "kind": "binding", "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 52 },
+      {
+        "kind": "forEach",
+        "name": "m",
+        "iterable": { "kind": "call", "callee": "regex.findAllMatches", "arguments": [{ "kind": "identifier", "value": "subject" }, { "kind": "identifier", "value": "pattern" }, { "kind": "identifier", "value": "start" }] },
+        "line": 53,
+        "body": [
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": "\n  #" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "i" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "matchText", "arguments": [{ "kind": "identifier", "value": "m" }] } }, "line": 54 },
+        { "kind": "assignment", "name": "i", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "i" }, "right": { "kind": "number", "value": "1" } }, "line": 55 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": "\n  count=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "i" }] } }, "line": 57 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 58,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": " ERR " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "line": 59 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "all",
+      "line": 63,
+      "params": [
+      { "name": "subject", "type": "String", "default": null, "line": 63 },
+      { "name": "pattern", "type": "String", "default": null, "line": 63 },
+      { "name": "start", "type": "Integer", "default": null, "line": 63 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "all [" }, "right": { "kind": "identifier", "value": "subject" } }, "right": { "kind": "string", "value": "] /" } }, "right": { "kind": "identifier", "value": "pattern" } }, "right": { "kind": "string", "value": "/ from " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "start" }] } }, "right": { "kind": "call", "callee": "allText", "arguments": [{ "kind": "identifier", "value": "subject" }, { "kind": "identifier", "value": "pattern" }, { "kind": "identifier", "value": "start" }] } }] }, "line": 64 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 67,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "" }, { "kind": "string", "value": "a" }, { "kind": "string", "value": "x" }] }, "line": 68 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "hello" }, { "kind": "string", "value": "z" }, { "kind": "string", "value": "x" }] }, "line": 69 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "hello world" }, { "kind": "string", "value": "o" }, { "kind": "string", "value": "0" }] }, "line": 70 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "ab,ab,ab" }, { "kind": "string", "value": "a(b)" }, { "kind": "string", "value": "$1$1" }] }, "line": 71 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "ab,ab,ab" }, { "kind": "string", "value": "a(b)" }, { "kind": "string", "value": "[$0|$1|$2]" }] }, "line": 72 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "2024-06 1999-12" }, { "kind": "string", "value": "(?<year>\\d{4})-(?<month>\\d{2})" }, { "kind": "string", "value": "${month}/$year" }] }, "line": 73 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "2024-06" }, { "kind": "string", "value": "(?<year>\\d{4})-(?<month>\\d{2})" }, { "kind": "string", "value": "$missing|${missing}|$year2" }] }, "line": 74 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "price 5" }, { "kind": "string", "value": "(\\d)" }, { "kind": "string", "value": "$$$1 $" }] }, "line": 75 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "price 5" }, { "kind": "string", "value": "(\\d)" }, { "kind": "string", "value": "$" }] }, "line": 76 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "price 5" }, { "kind": "string", "value": "(\\d)" }, { "kind": "string", "value": "${" }] }, "line": 77 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "price 5" }, { "kind": "string", "value": "(\\d)" }, { "kind": "string", "value": "${1}0" }] }, "line": 78 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "a1 b" }, { "kind": "string", "value": "(\\d)|(b)" }, { "kind": "string", "value": "<$1|$2>" }] }, "line": 79 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "café 日本 😀x" }, { "kind": "string", "value": "(\\p{L}+)" }, { "kind": "string", "value": "[$1]" }] }, "line": 80 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "😀😁😂" }, { "kind": "string", "value": "(😁)" }, { "kind": "string", "value": "<$1>" }] }, "line": 81 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "éá" }, { "kind": "string", "value": "a" }, { "kind": "string", "value": "A" }] }, "line": 82 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "aaa" }, { "kind": "string", "value": "a*" }, { "kind": "string", "value": "-" }] }, "line": 83 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "string", "value": "x*" }, { "kind": "string", "value": "-" }] }, "line": 84 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "string", "value": "^" }, { "kind": "string", "value": ">" }] }, "line": 85 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "string", "value": "$" }, { "kind": "string", "value": "<" }] }, "line": 86 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "a\nb" }, { "kind": "string", "value": "(?m)^" }, { "kind": "string", "value": "> " }] }, "line": 87 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "string", "value": "" }, { "kind": "string", "value": "x" }] }, "line": 88 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "string", "value": "(" }, { "kind": "string", "value": "x" }] }, "line": 89 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "rep", "arguments": [{ "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "ab," }, { "kind": "number", "value": "50" }] }, { "kind": "string", "value": "(a)(b)" }, { "kind": "string", "value": "$2$1" }] }, "line": 90 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "spl", "arguments": [{ "kind": "string", "value": "" }, { "kind": "string", "value": "," }] }, "line": 92 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "spl", "arguments": [{ "kind": "string", "value": "a,b,,c," }, { "kind": "string", "value": "," }] }, "line": 93 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "spl", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "string", "value": "x" }] }, "line": 94 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "spl", "arguments": [{ "kind": "string", "value": "a1b22c333d" }, { "kind": "string", "value": "\\d+" }] }, "line": 95 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "spl", "arguments": [{ "kind": "string", "value": "café,日本,😀" }, { "kind": "string", "value": "," }] }, "line": 96 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "spl", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "string", "value": "x*" }] }, "line": 97 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "spl", "arguments": [{ "kind": "string", "value": "a b  c" }, { "kind": "string", "value": "\\s" }] }, "line": 98 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "spl", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "string", "value": "" }] }, "line": 99 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "spl", "arguments": [{ "kind": "string", "value": ",," }, { "kind": "string", "value": "," }] }, "line": 100 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "all", "arguments": [{ "kind": "string", "value": "" }, { "kind": "string", "value": "a" }, { "kind": "number", "value": "0" }] }, "line": 102 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "all", "arguments": [{ "kind": "string", "value": "ab,ab" }, { "kind": "string", "value": "a(b)" }, { "kind": "number", "value": "0" }] }, "line": 103 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "all", "arguments": [{ "kind": "string", "value": "ab,ab,ab" }, { "kind": "string", "value": "a(b)" }, { "kind": "number", "value": "3" }] }, "line": 104 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "all", "arguments": [{ "kind": "string", "value": "2024-06 1999-12" }, { "kind": "string", "value": "(?<year>\\d{4})-(?<month>\\d{2})" }, { "kind": "number", "value": "0" }] }, "line": 105 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "all", "arguments": [{ "kind": "string", "value": "a1 b" }, { "kind": "string", "value": "(\\d)|(b)" }, { "kind": "number", "value": "0" }] }, "line": 106 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "all", "arguments": [{ "kind": "string", "value": "café 日本 😀x" }, { "kind": "string", "value": "(\\p{L})(\\p{L}*)" }, { "kind": "number", "value": "0" }] }, "line": 107 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "all", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "string", "value": "x*" }, { "kind": "number", "value": "0" }] }, "line": 108 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "all", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "string", "value": "b" }, { "kind": "number", "value": "4" }] }, "line": 109 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "all", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "string", "value": "b" }, { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0" }, "right": { "kind": "number", "value": "1" } }] }, "line": 110 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showMatch", "arguments": [{ "kind": "string", "value": "find" }, { "kind": "call", "callee": "regex.findMatch", "arguments": [{ "kind": "string", "value": "xx2024-06yy" }, { "kind": "string", "value": "(\\d{4})-(\\d{2})" }] }] }, "line": 112 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showMatch", "arguments": [{ "kind": "string", "value": "find absent" }, { "kind": "call", "callee": "regex.findMatch", "arguments": [{ "kind": "string", "value": "xx" }, { "kind": "string", "value": "(\\d{4})" }] }] }, "line": 113 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showMatch", "arguments": [{ "kind": "string", "value": "find unicode" }, { "kind": "call", "callee": "regex.findMatch", "arguments": [{ "kind": "string", "value": "café 😀!" }, { "kind": "string", "value": "(é) (.)" }] }] }, "line": 114 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "showMatch", "arguments": [{ "kind": "string", "value": "find from" }, { "kind": "call", "callee": "regex.findMatch", "arguments": [{ "kind": "string", "value": "aXaX" }, { "kind": "string", "value": "a(X)" }, { "kind": "number", "value": "1" }] }] }, "line": 115 },
+      { "kind": "binding", "mutable": false, "name": "long", "type": "String", "value": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "abé," }, { "kind": "number", "value": "400" }] }, "line": 117 },
+      { "kind": "binding", "mutable": false, "name": "replaced", "type": "String", "value": { "kind": "call", "callee": "regex.replace", "arguments": [{ "kind": "identifier", "value": "long" }, { "kind": "string", "value": "(a)(b)(é)" }, { "kind": "string", "value": "$3$2$1" }] }, "line": 118 },
+      { "kind": "binding", "mutable": false, "name": "parts", "type": "List OF String", "value": { "kind": "call", "callee": "regex.split", "arguments": [{ "kind": "identifier", "value": "long" }, { "kind": "string", "value": "," }] }, "line": 119 },
+      { "kind": "binding", "mutable": false, "name": "found", "type": "List OF regex.MatchInfo", "value": { "kind": "call", "callee": "regex.findAllMatches", "arguments": [{ "kind": "identifier", "value": "long" }, { "kind": "string", "value": "(b)(é)" }] }, "line": 120 },
+      { "kind": "binding", "mutable": false, "name": "lastM", "type": "regex.MatchInfo", "value": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "found" }, { "kind": "binary", "operator": "-", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "found" }] }, "right": { "kind": "number", "value": "1" } }] }, "line": 121 },
+      { "kind": "binding", "mutable": false, "name": "lastG", "type": "regex.Group", "value": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "lastM" }, "member": "groups" }, { "kind": "number", "value": "2" }] }, "line": 122 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "long replace=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "replaced" }] }] } }, "right": { "kind": "string", "value": " split=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "parts" }] }] } }, "right": { "kind": "string", "value": " matches=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "found" }] }] } }, "right": { "kind": "string", "value": " last=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "lastM" }, "member": "start" }] } }, "right": { "kind": "string", "value": ".." } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "lastM" }, "member": "endIndex" }] } }, "right": { "kind": "string", "value": " [" } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "lastG" }, "member": "text" } }, "right": { "kind": "string", "value": "]" } }] }, "line": 123 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "long head=[" }, "right": { "kind": "call", "callee": "strings.left", "arguments": [{ "kind": "identifier", "value": "replaced" }, { "kind": "number", "value": "12" }] } }, "right": { "kind": "string", "value": "]" } }] }, "line": 124 }
+      ]
+    }
+    ]
+  }
+  ]
+}
