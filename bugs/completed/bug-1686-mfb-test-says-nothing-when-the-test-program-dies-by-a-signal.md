@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Footgun (a crashed suite is indistinguishable from a silently truncated one)
 
-Status: Open
-Regression Test: (proposed) `tests/cli/test_case_killed_by_signal` — a TCASE that sends its own process SIGSEGV makes `mfb test` print an error naming the signal and the case that was running, and exit non-zero
+Status: Fixed (bug-staging-61, agent B; one fix with bug-1745/bug-1686 in `run_test_binary`)
+Regression Test: `tests/cli/cli_test_run_completion.rs`: `a_case_killed_by_a_signal_names_the_signal_and_the_case` (unix)
 Found by: bug hunt 2026-11-11 (g5)
 
 When the generated test driver is killed by a signal during a case, `mfb test` prints
@@ -144,3 +144,11 @@ before each case (shared with bug-1745's completion marker). Fix the §22 senten
   `process::shell`).
 - Doc sync: `src/docs/spec/language/22_test-framework.md` "Running" exit-status
   sentence.
+
+## Fix (bug-staging-61)
+
+Same fix as bug-1745 (one classification in `run_test_binary`): the signal arm names the signal
+(`error: the test program was killed by signal 11 (SIGSEGV) during case "dies by SIGSEGV" before the
+run finished`) and exits 1. `mfb spec language test-framework` no longer says `mfb test` "adopts its
+exit status": it exits 1 iff a case failed or the program did not finish; `mfb spec tooling
+cli-reference` (`test` row) says the same.
