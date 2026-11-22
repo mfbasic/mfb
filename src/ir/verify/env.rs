@@ -382,10 +382,6 @@ impl TypeEnv {
     // 13. Type-model lookup helpers (record_fields, union_variants, infer_type)
     // ===========================================================================
 
-    /// The complete set of field names for a record type, expanding `includes`
-    /// transitively. Returns `None` when the type is not a known record or when
-    /// an include cannot be resolved (so the field set is incomplete and the
-    /// member-existence check must be skipped).
     /// Register an imported record (or union variant) the way `TypeEnv::build`
     /// registers a local one (bug-1701): its field names and positional order,
     /// each field's visibility and the home package that decides who may see a
@@ -438,6 +434,10 @@ impl TypeEnv {
             });
     }
 
+    /// The complete set of field names for a record type, expanding `includes`
+    /// transitively. Returns `None` when the type is not a known record or when
+    /// an include cannot be resolved (so the field set is incomplete and the
+    /// member-existence check must be skipped).
     pub(super) fn record_fields(&self, type_: &ParameterType) -> Option<HashSet<String>> {
         // The read-only compiler/runtime records `Error`/`ErrorLoc` carry their
         // fields in a local table rather than the project type table.
