@@ -364,22 +364,20 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
         err_println!("error: app mode requires an executable project");
         return Err(());
     }
-    if app_mode {
-        if !target::target_supports_app_mode(&target) {
-            // Named from the registered backends, so the list cannot drift: "Linux"
-            // alone read as including linux-riscv64, which has no app backend.
-            let app_targets: Vec<String> = target::registered_targets()
-                .iter()
-                .filter(|candidate| target::target_supports_app_mode(candidate))
-                .map(|candidate| candidate.name())
-                .collect();
-            err_println!(
-                "error: app mode is not supported on {} (app-mode targets: {})",
-                target.name(),
-                app_targets.join(", ")
-            );
-            return Err(());
-        }
+    if app_mode && !target::target_supports_app_mode(&target) {
+        // Named from the registered backends, so the list cannot drift: "Linux"
+        // alone read as including linux-riscv64, which has no app backend.
+        let app_targets: Vec<String> = target::registered_targets()
+            .iter()
+            .filter(|candidate| target::target_supports_app_mode(candidate))
+            .map(|candidate| candidate.name())
+            .collect();
+        err_println!(
+            "error: app mode is not supported on {} (app-mode targets: {})",
+            target.name(),
+            app_targets.join(", ")
+        );
+        return Err(());
     }
     // The target OS selects the app toolkit and therefore the build mode. The CLI
     // has already verified the target supports app mode at this point.
