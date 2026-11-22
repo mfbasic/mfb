@@ -724,7 +724,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1890   | MED      | a decimal literal above `u64::MAX` is not `MFB_LEX_NUMBER_OUT_OF_RANGE` (only radix literals are): `toFloat(99999999999999999999999)` dies with the unlocated `error: invalid immediate`, `toString(…)` prints the spelling |
 | [ ]  | 830    | LOW      | stdlib spec drift — regex/datetime/csv/json topics contradict the code |
 | [ ]  | 857    | LOW      | language spec §9–§15 drift — stale claims, misplaced/dangling citations, nonexistent §15.4 (was waiting on 975, which is fixed) |
 | [ ]  | 873    | LOW      | stdlib spec topics http/url/math-rng/encoding/vector drift from the code — two stale line citations and a dozen inaccurate claims (close after the networking bugs) |

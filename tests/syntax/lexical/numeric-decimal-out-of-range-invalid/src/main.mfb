@@ -1,0 +1,11 @@
+IMPORT io
+
+' bug-1890: a decimal integer literal above u64::MAX is a lexer error at the literal,
+' exactly as the radix spelling of the same magnitude is; it never reaches a later pass.
+FUNC main AS Integer
+  LET a = 18446744073709551616
+  io::print(toString(toFloat(99999999999999999999999)))
+  io::print(toString(99999999999999999999999))
+  io::print(toString(0x10000000000000000))
+  RETURN 0
+END FUNC

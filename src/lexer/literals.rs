@@ -3,6 +3,7 @@
 //! `lexer/mod.rs`.
 
 use super::*;
+use crate::numeric::{classify_literal, LiteralType};
 
 impl Lexer<'_> {
     pub(super) fn lex_string(&mut self) {
@@ -456,12 +457,49 @@ impl Lexer<'_> {
             self.advance();
         }
 
+        // An untyped Integer literal (no fraction, exponent or suffix — the
+        // classification every later pass uses) obeys the one magnitude rule the
+        // radix scanner applies too; a Float, Fixed, Money or Byte literal keeps
+        // its own range rule in the type check.
+        if classify_literal(&value).1 == LiteralType::Integer
+            && self.integer_magnitude(&value, 10, line, start).is_none()
+        {
+            return;
+        }
+
         self.tokens.push(Token {
             kind: TokenKind::Number(value),
             line,
             start,
             end: self.column,
         });
+    }
+
+    /// The one magnitude rule for an untyped Integer literal, whichever scanner
+    /// spelled it: the digit run read in `radix` (separators already stripped) must
+    /// not exceed `u64::MAX`, so no later pass ever sees an unrepresentable integer
+    /// text. Returns the magnitude, or reports `MFB_LEX_NUMBER_OUT_OF_RANGE` at the
+    /// literal and returns `None`.
+    fn integer_magnitude(
+        &mut self,
+        digits: &str,
+        radix: u32,
+        line: usize,
+        start: usize,
+    ) -> Option<u128> {
+        match u128::from_str_radix(digits, radix) {
+            Ok(magnitude) if magnitude <= u64::MAX as u128 => Some(magnitude),
+            _ => {
+                self.report(
+                    "MFB_LEX_NUMBER_OUT_OF_RANGE",
+                    "This numeric literal is too large to represent.",
+                    line,
+                    start,
+                    self.column,
+                );
+                None
+            }
+        }
     }
 
     /// Non-consuming check: does a well-formed exponent follow the `e`/`E` at the
@@ -589,24 +627,13 @@ impl Lexer<'_> {
             return;
         }
 
-        match u128::from_str_radix(&digits, radix) {
-            Ok(magnitude) if magnitude <= u64::MAX as u128 => {
-                self.tokens.push(Token {
-                    kind: TokenKind::Number(magnitude.to_string()),
-                    line,
-                    start,
-                    end: self.column,
-                });
-            }
-            _ => {
-                self.report(
-                    "MFB_LEX_NUMBER_OUT_OF_RANGE",
-                    "This numeric literal is too large to represent.",
-                    line,
-                    start,
-                    self.column,
-                );
-            }
+        if let Some(magnitude) = self.integer_magnitude(&digits, radix, line, start) {
+            self.tokens.push(Token {
+                kind: TokenKind::Number(magnitude.to_string()),
+                line,
+                start,
+                end: self.column,
+            });
         }
     }
 }

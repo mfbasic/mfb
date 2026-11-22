@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (spec drift in the lexer; an unlocated backend error for a source mistake)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/lexical/numeric-decimal-out-of-range-invalid — `LET x = 18446744073709551616` must report `MFB_LEX_NUMBER_OUT_OF_RANGE` at the literal; `toFloat(99999999999999999999999)` and `toString(99999999999999999999999)` must report the same
+Status: Fixed (bug-staging-65)
+Regression Test: `tests/syntax/lexical/numeric-decimal-out-of-range-invalid` (golden: three decimal forms plus the hex control, each reported once, located) and the lexer units `an_integer_literal_above_u64_max_is_out_of_range_in_every_spelling`, `an_integer_literal_up_to_u64_max_lexes_in_every_spelling`, `a_typed_or_fractional_literal_keeps_its_own_range_rule` in `src/lexer/tests/edges.rs` (the first failed before the fix with `left: []` for `18446744073709551616`)
 Found by: bug hunt 2026-11-11 (b4)
 
 `mfb spec language lexical-structure` §2.1: "a magnitude above u64::MAX (e.g. a 17-digit hex
@@ -115,6 +115,32 @@ pushing a token.
   `18446744073709551616` (error).
 - Doc sync: §2.1 — move the u64::MAX sentence out of the radix paragraph so it plainly covers
   decimal.
+
+## Resolution (bug-staging-65)
+
+One rule, `Lexer::integer_magnitude` (`src/lexer/literals.rs`): the digit run, read in its
+radix, must be at most `u64::MAX`. `lex_radix_number` and the decimal path of `lex_number`
+both call it; the decimal path applies it only when `numeric::classify_literal` says the
+token is an untyped `Integer` (no fraction, exponent or suffix), the classification every
+later pass uses, so Float/Fixed/Money/Byte literals keep their own type-check range rules.
+Spec: `02_lexical-structure.md` §2.1 gains a "Magnitude" paragraph (the radix-only sentence
+is gone); `04_types.md` Integer rule cross-references it.
+
+### Existing goldens expected to move (not regenerated here)
+
+- `tests/syntax/types/literal-range-field-and-match-invalid/golden/build.log`: its source
+  writes `Box[300, 99999999999999999999, 3e9, 1e20]`; that literal is now a lexer error, the
+  only diagnostic (lexing stops the build before the type check), so the golden loses every
+  `TYPE_*_LITERAL_*` entry it exists to protect (`bug-820` field/WITH/CASE literal ranges).
+  The same fixture is the one failure in `scripts/test-fast.sh` (`build_replay::replay_shard_13`:
+  `got ["MFB_LEX_NUMBER_OUT_OF_RANGE"] exit 1, golden ["TYPE_BYTE_LITERAL_OVERFLOW", …]`; every
+  other test in the unit tier passed). Measured: `target/release/mfb build tests/syntax/types/literal-range-field-and-match-invalid`
+  prints only `1-101-0005 MFB_LEX_NUMBER_OUT_OF_RANGE` at line 18. Recommended coordinator
+  action: change that fixture's literal to `9223372036854775808` (within `u64`, above `i64`),
+  which keeps `TYPE_INTEGER_LITERAL_OVERFLOW` and the rest of the golden unchanged apart from
+  the quoted spelling.
+- Scan: no other `.mfb` under `tests/ packages/ examples/ repository/ benchmark/ tools/ src/`
+  has an unquoted decimal integer literal above `u64::MAX` (python scan over `git ls-files '*.mfb'`).
 
 ## Open Decisions
 
