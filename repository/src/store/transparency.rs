@@ -378,25 +378,20 @@ impl Store {
         let payload_ident = json_value(ident);
         let payload_version = json_value(version);
         let conn = self.conn();
-        // publish payloads are canonical (`{"ident":...,"version":...,"hash":...}`),
-        // so a prefix match on the two identity fields is exact.
+        // Publish payloads are canonical (`{"ident":...,"version":...,"hash":...}`),
+        // so the leading two identity fields name one release. Compare that prefix
+        // byte-exactly, the way `package_owner`/`package_version_exists` compare
+        // identity (`=`, BINARY collation). A `LIKE` pattern is the wrong tool: it
+        // folds ASCII case (bug-947: `1.0.0-RC` vs `1.0.0-rc` resolved to the
+        // earlier release) and treats `_`/`%` as wildcards (REPO-14), so it needs
+        // escaping that can still be wrong. `substr`/`length` count characters
+        // for TEXT on both sides, so they agree on non-ASCII identity.
         let prefix = format!("{{\"ident\":{payload_ident},\"version\":{payload_version},");
-        // REPO-14: `_` and `%` in the ident/version are SQL `LIKE` wildcards. Owner
-        // names admit `_` and package/version are otherwise unconstrained, so an
-        // un-escaped prefix could match a *different* package's log entry —
-        // corrupting the inclusion-proof mapping a client verifies. Escape the
-        // metacharacters (`\` first, then `%`/`_`) and match with an explicit
-        // `ESCAPE`, appending the single intended trailing wildcard.
-        let escaped = prefix
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_");
-        let pattern = format!("{escaped}%");
         conn.query_row(
             "SELECT idx, leaf_hash FROM log_entries
-             WHERE kind = 'publish' AND payload LIKE ?1 ESCAPE '\\'
+             WHERE kind = 'publish' AND substr(payload, 1, length(?1)) = ?1
              ORDER BY idx ASC LIMIT 1",
-            params![pattern],
+            params![prefix],
             |row| {
                 let index: i64 = row.get(0)?;
                 let raw: Vec<u8> = row.get(1)?;

@@ -41,6 +41,58 @@ fn publish_log_lookup_does_not_cross_match_like_wildcards() {
         .is_none());
 }
 
+/// bug-947: the publish-log lookup compares ident and version byte-exactly, the
+/// way `package_owner`/`package_version_exists` do. A `LIKE` pattern folds ASCII
+/// case, so `1.0.0-rc` (published after `1.0.0-RC`) resolved to the earlier
+/// release's entry: `mfb repo publish` failed after succeeding and
+/// `mfb pkg verify --proof` rejected the later release.
+#[test]
+fn publish_log_lookup_is_case_sensitive() {
+    let (_temp, store) = test_store();
+    register_keys(&store, "alice");
+    let alice_id = store.owner_with_ident_key("alice").unwrap().unwrap().0.id;
+    let mut published = Vec::new();
+    for (ident, version) in [
+        ("alice#toolbox", "1.0.0-RC"),
+        ("alice#toolbox", "1.0.0-rc"),
+        ("alice#Toolbox", "1.0.0-RC"),
+    ] {
+        let entry = store
+            .publish_package_version(
+                alice_id,
+                ident,
+                version,
+                &format!("hash-{ident}-{version}"),
+                "path",
+                "{}",
+                &[],
+                &PublishMetadata::default(),
+            )
+            .unwrap();
+        published.push((ident, version, entry.log_entry));
+    }
+    for (ident, version, entry) in &published {
+        let found = store
+            .publish_log_entry(ident, version)
+            .unwrap()
+            .unwrap_or_else(|| panic!("{ident}@{version} has a publish log entry"));
+        assert_eq!(
+            (found.index, found.leaf_hash),
+            (entry.index, entry.leaf_hash),
+            "{ident}@{version} resolved to another release's entry"
+        );
+    }
+    // A case variant that was never published resolves to nothing.
+    assert!(store
+        .publish_log_entry("ALICE#toolbox", "1.0.0-RC")
+        .unwrap()
+        .is_none());
+    assert!(store
+        .publish_log_entry("alice#toolbox", "1.0.0-Rc")
+        .unwrap()
+        .is_none());
+}
+
 /// bug-420 item 3: the anonymous fuzzy-search tail must only pull
 /// length-compatible rows out of SQL, not the whole `packages` table.
 /// `within_edit_distance_one` can never match when the ident length differs

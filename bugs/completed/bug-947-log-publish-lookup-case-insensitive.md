@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MEDIUM
 Class: Correctness
 
-Status: Open
-Regression Test: (proposed) repository/src/store.rs `publish_log_lookup_is_case_sensitive`
+Status: Fixed (bug-staging-64; the byte-exact version/ident lookup. bug-954 still owns making idents case-insensitive, which will fold the ident before this exact comparison)
+Regression Test: `repository/src/store/tests/packages.rs` `publish_log_lookup_is_case_sensitive` (fails before the fix: `alice#toolbox@1.0.0-rc resolved to another release's entry`, index 1 for the second release's index 2)
 
 ## Cause
 
@@ -93,3 +93,17 @@ Contrast: idents/versions that differ in anything other than ASCII case resolve 
 - `store.rs:publish_log_entry` — fixed by this bug.
 - `server.rs` index/audit builders that call `publish_log_entry` (`package_index`, `package_audit`) — fixed by the same change.
 - `store.rs:search_packages` — uses `lower(...) LIKE` deliberately (case-insensitive search); unaffected.
+
+## Fix (bug-staging-64)
+
+`Store::publish_log_entry` (`repository/src/store/transparency.rs`) now selects with
+`substr(payload, 1, length(?1)) = ?1`, an exact comparison of the canonical
+`{"ident":..,"version":..,` prefix (BINARY collation, the comparison `package_owner` and
+`package_version_exists` use). The REPO-14 wildcard escaping went with the `LIKE` it existed
+for; `publish_log_lookup_does_not_cross_match_like_wildcards` still passes. `GET /index`,
+`GET /packages/<ident>/audit` and `GET /log/publish` share this one function, so all three
+surfaces are fixed together. Spec: `package-manager repository-protocol` (the `/log/publish`
+bullet states the byte-exact match).
+
+Existing goldens expected to move: none (no golden renders a log lookup of a case-variant
+ident or version; the log payload and leaf hashes are unchanged).

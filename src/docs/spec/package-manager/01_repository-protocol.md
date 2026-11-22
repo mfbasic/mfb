@@ -492,7 +492,9 @@ entry.[[repository/src/log.rs:root]]
 * `GET /log/consistency?from=M[&to=N]` → `{"from", "to", "path"}` — the
   consistency proof between two tree sizes. [[repository/src/server/log_proofs.rs:log_consistency_proof]]
 * `GET /log/publish?ident=<i>&version=<v>` → the publish entry's
-  `{"index", "leafHash"}`. [[repository/src/server/log_proofs.rs:log_publish_entry]]
+  `{"index", "leafHash"}`. `ident` and `version` are matched byte-exactly, so
+  releases that differ only in ASCII case (`1.0.0-RC`, `1.0.0-rc`) have distinct
+  entries. [[repository/src/server/log_proofs.rs:log_publish_entry]] [[repository/src/store/transparency.rs:publish_log_entry]]
 
 Client behaviour: the last-seen checkpoint is pinned per repository
 (`~/.mfb/<repo-hash>/checkpoint`, `"<size> <root-hex>"`). Every checkpoint
