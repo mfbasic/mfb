@@ -662,7 +662,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1643   | MED      | `mfb fmt <project>` returns on the first file past the nesting cap, so the remaining files are neither formatted nor reported by `--check`; which files survive depends on filename order |
 | [ ]  | 921    | LOW      | `mfb fmt` deletes a comma-only line inside a bracket, shifting every later source line (changes `e.source.line` and test output) |
 | [ ]  | 922    | LOW      | `mfb fmt` deletes a trailing comment on an `END LINK` line |
 | [ ]  | 926    | LOW      | `mfb fmt` turns each leading tab in a DOC `EXAMPLE` into one space, changing the rendered example |

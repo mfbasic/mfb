@@ -142,3 +142,119 @@ fn fmt_formats_a_tower_exactly_at_the_cap() {
     assert!(formatted.starts_with("FUNC main() AS Nothing\n  IF TRUE THEN\n    IF TRUE THEN\n"));
     assert!(formatted.len() > source.len());
 }
+
+// bug-1643: a project run processes EVERY selected file. One hostile file is
+// diagnosed and left unchanged; the others format (or are reported under
+// `--check`) exactly as if it were absent, whatever its sort position.
+
+const UNFORMATTED_MAIN: &str = "import io\nfunc main() as Nothing\nio::print(\"a\")\nend func\n";
+const FORMATTED_MAIN: &str = "IMPORT io\nFUNC main() AS Nothing\n  io::print(\"a\")\nEND FUNC\n";
+const UNFORMATTED_UTIL: &str = "func helper() as Integer\nreturn 1\nend func\n";
+const FORMATTED_UTIL: &str = "FUNC helper() AS Integer\n  RETURN 1\nEND FUNC\n";
+
+/// A project with unformatted `main.mfb` and `util.mfb` plus a too-deep
+/// `<deep_name>` (which sorts before or after them).
+fn project_with_deep_file(name: &str, deep_name: &str) -> (std::path::PathBuf, String) {
+    let project = temp_project(name, UNFORMATTED_MAIN);
+    let src = project.join("src");
+    std::fs::write(src.join("util.mfb"), UNFORMATTED_UTIL).unwrap();
+    let deep = tower(1030);
+    std::fs::write(src.join(deep_name), &deep).unwrap();
+    (project, deep)
+}
+
+fn fmt_project(project: &std::path::Path, extra: &[&str]) -> Output {
+    fmt_file(project, extra)
+}
+
+#[test]
+fn fmt_project_formats_the_good_files_whatever_the_deep_file_sorts() {
+    for deep_name in ["adeep.mfb", "zdeep.mfb"] {
+        let (project, deep) =
+            project_with_deep_file(&format!("bug1643_fmt_{deep_name}"), deep_name);
+        let src = project.join("src");
+        let output = fmt_project(&project, &[]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{deep_name}: {stderr}");
+        assert!(
+            stderr.contains("MFB_PARSE_BLOCK_TOO_DEEP"),
+            "{deep_name}: {stderr}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(src.join("main.mfb")).unwrap(),
+            FORMATTED_MAIN,
+            "{deep_name}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(src.join("util.mfb")).unwrap(),
+            FORMATTED_UTIL,
+            "{deep_name}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(src.join(deep_name)).unwrap(),
+            deep,
+            "{deep_name}"
+        );
+    }
+}
+
+#[test]
+fn fmt_check_project_reports_every_unformatted_file_around_the_deep_one() {
+    for deep_name in ["adeep.mfb", "zdeep.mfb"] {
+        let (project, deep) =
+            project_with_deep_file(&format!("bug1643_check_{deep_name}"), deep_name);
+        let src = project.join("src");
+        let output = fmt_project(&project, &["--check"]);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{deep_name}: {stderr}");
+        assert!(
+            stderr.contains("MFB_PARSE_BLOCK_TOO_DEEP"),
+            "{deep_name}: {stderr}"
+        );
+        assert_eq!(
+            stdout.matches("Not formatted:").count(),
+            2,
+            "{deep_name}: {stdout}"
+        );
+        assert!(
+            stdout.contains("main.mfb") && stdout.contains("util.mfb"),
+            "{deep_name}: {stdout}"
+        );
+        // `--check` writes nothing.
+        assert_eq!(
+            std::fs::read_to_string(src.join("main.mfb")).unwrap(),
+            UNFORMATTED_MAIN
+        );
+        assert_eq!(std::fs::read_to_string(src.join(deep_name)).unwrap(), deep);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn fmt_project_continues_past_an_unreadable_file() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = temp_project("bug1643_unreadable", UNFORMATTED_MAIN);
+    let src = project.join("src");
+    std::fs::write(src.join("util.mfb"), UNFORMATTED_UTIL).unwrap();
+    let locked = src.join("a_locked.mfb");
+    std::fs::write(&locked, "func x() as Nothing\nend func\n").unwrap();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let probe = std::fs::read_to_string(&locked);
+    let output = fmt_project(&project, &[]);
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o644)).unwrap();
+    if probe.is_ok() {
+        return; // running as a user that ignores file modes (root)
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains("failed to read"), "{stderr}");
+    assert_eq!(
+        std::fs::read_to_string(src.join("main.mfb")).unwrap(),
+        FORMATTED_MAIN
+    );
+    assert_eq!(
+        std::fs::read_to_string(src.join("util.mfb")).unwrap(),
+        FORMATTED_UTIL
+    );
+}

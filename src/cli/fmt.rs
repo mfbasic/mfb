@@ -88,6 +88,11 @@ fn parse_indent(value: &str) -> Result<usize, String> {
 /// place and prints one line per file changed. With `check`, writes nothing and
 /// reports files that are not formatted. Returns `Ok(false)` only in check mode
 /// when at least one file would change (so the caller exits non-zero).
+///
+/// Every selected file is processed (bug-1643): a file that cannot be read,
+/// formatted or written is diagnosed, left as it was, and remembered, and the
+/// loop moves on; the remembered failures come back together as the `Err` once
+/// every file has been handled, so the outcome never depends on sort order.
 fn format_path(path: &Path, indent: usize, check: bool) -> Result<bool, String> {
     let files = if path.is_file() {
         if path.extension().and_then(|ext| ext.to_str()) != Some("mfb") {
@@ -105,9 +110,15 @@ fn format_path(path: &Path, indent: usize, check: bool) -> Result<bool, String> 
     };
 
     let mut changed = 0;
+    let mut failures: Vec<String> = Vec::new();
     for file in &files {
-        let original = fs::read_to_string(file)
-            .map_err(|err| format!("failed to read '{}': {err}", file.display()))?;
+        let original = match fs::read_to_string(file) {
+            Ok(original) => original,
+            Err(err) => {
+                failures.push(format!("failed to read '{}': {err}", file.display()));
+                continue;
+            }
+        };
         let formatted = match fmt::format_source(&original, indent) {
             Ok(formatted) => formatted,
             // bug-502: past the nesting cap the output would grow quadratically
@@ -127,10 +138,11 @@ fn format_path(path: &Path, indent: usize, check: bool) -> Result<bool, String> 
                     1,
                     1,
                 );
-                return Err(format!(
+                failures.push(format!(
                     "'{}' is nested too deeply to format",
                     file.display()
                 ));
+                continue;
             }
         };
         if formatted == original {
@@ -140,20 +152,30 @@ fn format_path(path: &Path, indent: usize, check: bool) -> Result<bool, String> 
         if check {
             println!("Not formatted: {}", file.display());
         } else {
-            replace_contents(file, &formatted)
-                .map_err(|err| format!("failed to write '{}': {err}", file.display()))?;
-            println!("Formatted {}", file.display());
+            match replace_contents(file, &formatted) {
+                Ok(()) => println!("Formatted {}", file.display()),
+                Err(err) => {
+                    changed -= 1;
+                    failures.push(format!("failed to write '{}': {err}", file.display()));
+                }
+            }
         }
     }
 
-    if check {
-        if changed > 0 {
-            rules::show_general_diagnostic(
-                "FMT_CHECK_FAILED",
-                &format!("{changed} file(s) are not formatted; run `mfb fmt` to fix."),
-            );
+    if check && changed > 0 {
+        rules::show_general_diagnostic(
+            "FMT_CHECK_FAILED",
+            &format!("{changed} file(s) are not formatted; run `mfb fmt` to fix."),
+        );
+        if failures.is_empty() {
             return Ok(false);
         }
+    }
+    if !failures.is_empty() {
+        // `run_fmt_command` prefixes the first line with `error: `.
+        return Err(failures.join("\nerror: "));
+    }
+    if check {
         println!("All {} file(s) already formatted", files.len());
     } else if changed == 0 {
         println!("Already formatted: {} file(s) unchanged", files.len());
