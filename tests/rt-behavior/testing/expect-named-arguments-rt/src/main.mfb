@@ -1,0 +1,39 @@
+' bug-1685: a named argument to an assertion binds to the parameter it names, as for
+' every other builtin call: `actual` is the value under test and `expected` the
+' reference, whatever order the call wrote them. The failing cases print the operands
+' the right way round; the passing ones prove named `expression`/`code` bind too.
+FUNC main() AS Nothing
+END FUNC
+
+FUNC boom(n AS Integer) AS Integer
+  FAIL error(1234, "boom")
+END FUNC
+
+TESTING
+  TGROUP "named"
+    TCASE "swapped by name"
+      expectString(expected := "want", actual := "got")
+    END TCASE
+    TCASE "in order by name"
+      expectInteger(actual := 4, expected := 5)
+    END TCASE
+    TCASE "positional then named"
+      expectEqual(7, expected := 8)
+    END TCASE
+    TCASE "inequality swapped by name"
+      expectNInteger(expected := 3, actual := 3)
+    END TCASE
+    TCASE "trap by name, swapped"
+      expectTrap(code := 1234, expression := boom(1))
+    END TCASE
+    TCASE "trap by name, in order"
+      expectTrap(expression := boom(1), code := 1234)
+    END TCASE
+    TCASE "trap code mismatch by name"
+      expectTrap(code := 99, expression := boom(1))
+    END TCASE
+    TCASE "no trap by name"
+      expectNTrap(expression := boom(1))
+    END TCASE
+  END TGROUP
+END TESTING

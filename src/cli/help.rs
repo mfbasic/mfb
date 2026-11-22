@@ -235,14 +235,16 @@ pub(crate) const TEST_HELP: &str = "\
 Usage: mfb test [options] [path]
 
 Build and run the project's TESTING blocks, streaming a pass/fail tree and a
-summary line. Exits non-zero iff any case failed.
+summary line. Exits non-zero if any case failed or the test program ended
+before printing its summary (os::exit, a signal).
 
 Arguments:
   [path]              Path to the project (default: current directory)
 
 Options:
   --coverage          Emit coverage.html for the exercised source lines
-  --target <os-arch>  Build for a specific target (only host targets are run)
+  --target <os-arch>  Build for a specific target (only host targets are run; a
+                      non-host target is built, not run, and exits 1)
   -O <level>          Optimization level: 0 off, 1 default, 2-3 enable more
                       passes (also -O0..-O3, --optimize <level>)
   --config <name>     Read os::getConfigOr values from the named config in

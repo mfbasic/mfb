@@ -886,11 +886,11 @@ fn build_project_rejects_a_source_dependency_cycle() {
     );
 }
 
-/// A cross-target `mfb test` build cannot run the produced binary on the host,
-/// so it writes the test executable and reports the artifact instead of
-/// executing it — driving the cross-target test-report arm.
+/// A cross-target `mfb test` build cannot run the produced binary on the host, so it
+/// is compiled in a private temp directory, not run, and fails with "no case ran"
+/// (bug-1688) — driving the cross-target arm of `run_test_session`.
 #[test]
-fn build_project_cross_target_test_reports_the_artifact() {
+fn build_project_cross_target_test_is_not_run_and_fails() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("project.json"),
@@ -930,9 +930,10 @@ fn build_project_cross_target_test_reports_the_artifact() {
         dir.path().to_str().unwrap(),
     ]))
     .expect("options");
-    // A cross target cannot be run on the host; the driver is written and
-    // reported (no execution, no host `build/` clobber).
-    build_project(&options).expect("cross-target test build writes an artifact");
+    // A cross target cannot be run on the host: nothing executes, no exit 0 claims
+    // cases passed, and the project's `build/` is never created or touched.
+    assert!(build_project(&options).is_err());
+    assert!(!dir.path().join("build").exists());
 }
 
 /// A package build whose output location is read-only fails when

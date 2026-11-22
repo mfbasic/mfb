@@ -363,17 +363,26 @@ fn emitted_link_targets_track_what_each_build_mode_actually_emits() {
 
 // ---- test_mode.rs: run_test_binary + generate_coverage_report (plan-68-B B1) ----
 
-/// `run_test_binary` maps the child's exit status onto `mfb test`'s result:
-/// success passes, a non-zero exit fails, and a failure to even spawn fails.
+/// `run_test_binary` maps the run onto `mfb test`'s result: success needs the driver's
+/// `Tests:` summary AND a zero exit; a non-zero exit fails; a failure to even spawn
+/// fails; a program that exits 0 without printing the summary (bug-1745) fails.
 #[test]
 #[cfg(unix)]
 fn run_test_binary_maps_every_exit_status() {
-    // Exit 0 -> Ok (the success arm).
-    assert!(run_test_binary(Path::new("/usr/bin/true"), None).is_ok());
-    // Non-zero exit -> Err (the `Ok(_) => Err(())` arm).
-    assert!(run_test_binary(Path::new("/usr/bin/false"), None).is_err());
+    // A finished run (summary printed, exit 0) -> Ok. `printf` stands in for the
+    // runner: it prints its argument, here the summary line, as the program would.
+    assert!(run_test_binary(
+        Path::new("Tests: 0  Pass: 0  Fail: 0\\n"),
+        Some("printf"),
+        &[]
+    )
+    .is_ok());
+    // Exit 0 without the summary -> Err: the driver never finished (bug-1745).
+    assert!(run_test_binary(Path::new("/usr/bin/true"), None, &[]).is_err());
+    // Non-zero exit -> Err.
+    assert!(run_test_binary(Path::new("/usr/bin/false"), None, &[]).is_err());
     // Spawn failure on a nonexistent path -> Err (the `Err(err)` arm).
-    assert!(run_test_binary(Path::new("/no/such/binary-xyzzy-42"), None).is_err());
+    assert!(run_test_binary(Path::new("/no/such/binary-xyzzy-42"), None, &[]).is_err());
 }
 
 /// An empty project directory has no `coverage.covmap.json`, so `read_covmap`
@@ -399,8 +408,64 @@ fn generate_coverage_report_writes_html_from_a_seeded_covmap() {
         }],
     )
     .unwrap();
+    // The run wrote its counts (one per slot), as the driver's dump does.
+    std::fs::write(dir.path().join(crate::testing::COVDATA_FILE), "1\n").unwrap();
     generate_coverage_report(dir.path());
     assert!(dir.path().join(crate::testing::COVERAGE_HTML).is_file());
+}
+
+/// A run that wrote no `coverage.covdata` (it ended before its dump) has nothing to
+/// report: no `coverage.html`, never a report of zeroes (bug-1744).
+#[test]
+fn generate_coverage_report_skips_when_the_run_wrote_no_data() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("main.mfb"), "PRINT 1\n").unwrap();
+    crate::testing::coverage::write_covmap(
+        &dir.path().join(crate::testing::COVMAP_FILE),
+        &[crate::testing::coverage::CovSlot {
+            file: "main.mfb".to_string(),
+            line: 1,
+        }],
+    )
+    .unwrap();
+    generate_coverage_report(dir.path());
+    assert!(!dir.path().join(crate::testing::COVERAGE_HTML).exists());
+}
+
+/// A `coverage.covdata` whose count differs from the slot map's is another build's
+/// and is rejected, not folded in (bug-1744).
+#[test]
+fn generate_coverage_report_rejects_counts_for_another_slot_map() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("main.mfb"), "PRINT 1\n").unwrap();
+    crate::testing::coverage::write_covmap(
+        &dir.path().join(crate::testing::COVMAP_FILE),
+        &[crate::testing::coverage::CovSlot {
+            file: "main.mfb".to_string(),
+            line: 1,
+        }],
+    )
+    .unwrap();
+    std::fs::write(dir.path().join(crate::testing::COVDATA_FILE), "1\n2\n3\n").unwrap();
+    generate_coverage_report(dir.path());
+    assert!(!dir.path().join(crate::testing::COVERAGE_HTML).exists());
+}
+
+/// The run-written sidecars are removed before a run; the build-written covmap stays.
+#[test]
+fn remove_coverage_sidecars_removes_only_the_run_written_files() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in [
+        crate::testing::COVDATA_FILE,
+        crate::testing::COVFAIL_FILE,
+        crate::testing::COVMAP_FILE,
+    ] {
+        std::fs::write(dir.path().join(name), "x\n").unwrap();
+    }
+    remove_coverage_sidecars(dir.path());
+    assert!(!dir.path().join(crate::testing::COVDATA_FILE).exists());
+    assert!(!dir.path().join(crate::testing::COVFAIL_FILE).exists());
+    assert!(dir.path().join(crate::testing::COVMAP_FILE).exists());
 }
 
 // ---- resources.rs: copy_resources remaining branches (plan-68-B B3) ----

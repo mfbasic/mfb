@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (silently wrong coverage report)
 
-Status: Open
-Regression Test: (proposed) tests/cli/test_coverage_stale_sidecars: a run whose program ends through `os::exit` (no dump) must not read a pre-existing `coverage.covdata`
+Status: Fixed (bug-staging-61, agent B)
+Regression Test: `tests/cli/cli_test_coverage_stale_sidecars.rs` (`a_run_that_ends_before_the_dump_does_not_read_the_previous_runs_counts`, `a_planted_covdata_is_removed_before_the_run`; `a_run_that_reaches_the_dump_still_writes_the_report` pins the normal path); unit tests in `src/cli/build/tests/outputs.rs`
 
 Found by: bug hunt 2026-11-11 (M)
 
@@ -105,3 +105,16 @@ map is accepted.
 - `coverage.covfail` has the same staleness: an old run's failed lines get the `fail`
   marker. Fixed by the same deletion.
 - The early exit itself passing `mfb test` is bug-1745.
+
+## Fix (bug-staging-61)
+
+`mfb test --coverage` removes `coverage.covdata` and `coverage.covfail` before the run
+(`remove_coverage_sidecars`); `generate_coverage_report` warns `the test run wrote no coverage data`
+and writes no report when `coverage.covdata` is absent after the run, and refuses (warning) a
+`coverage.covdata` whose count differs from the slot map's. A stale `coverage.html` from an earlier
+run is left alone (it is not read; only a fresh run replaces it).
+
+Existing test changed (proven wrong): `generate_coverage_report_writes_html_from_a_seeded_covmap`
+(`src/cli/build/tests/outputs.rs`, plan-68-B) seeded only the covmap and expected a report; that
+is this bug's "missing covdata -> report of zeroes" contrast. It now seeds the `coverage.covdata`
+a finished run writes. No other test depends on it (`grep -rn generate_coverage_report src tests`).

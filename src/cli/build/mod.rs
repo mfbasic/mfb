@@ -426,6 +426,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
         concrete_hir,
         entry,
         project_abs,
+        test_cases,
     } = front_end(&FrontEndRequest {
         location: &options.location,
         manifest: &manifest,
@@ -514,12 +515,12 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             // plan-167-B: the config `os::getConfigOr` calls fold from. Like the
             // ceiling above it is this project's, and applies to package code.
             ir.selected_config = selected_config.clone();
-            // A host `mfb test` links the driver into a unique temporary
-            // directory (removed after the run) so nothing is ever left in the
-            // project directory. A cross `-target` test build has no host binary
-            // to run, so it writes to the project directory like a normal build
-            // and reports the artifact.
-            let test_output_dir = if options.mode.is_test() && target.is_host() {
+            // `mfb test` links the driver into a unique temporary directory
+            // (removed afterwards) so nothing is ever left in the project directory
+            // and a test driver can never take the name of a release executable
+            // (bug-1688). That holds for a cross `-target` test build too: it is
+            // built there to check it compiles, but cannot be run on this host.
+            let test_output_dir = if options.mode.is_test() {
                 Some(make_temp_output_dir()?)
             } else {
                 None
@@ -528,12 +529,10 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             // plan-55-A §4.2: clear `build/` at the start of every real build so a
             // file a previous build left there — a stale resource whose source was
             // removed, a stale vendored library, or a prior-mode output (a console
-            // binary before an `--app` build) — never survives. Skipped only on the
-            // `mfb test` host path, which links into a private temp dir
-            // (`test_output_dir`) and must not touch the project's `build/`; a
-            // cross-`-target` test build has `test_output_dir == None` and clears
-            // like a normal build. Runs once per invocation, so the two Linux libc
-            // flavors written in one build survive each other.
+            // binary before an `--app` build) — never survives. Skipped for
+            // `mfb test`, which links into a private temp dir (`test_output_dir`)
+            // and must not touch the project's `build/`. Runs once per invocation,
+            // so the two Linux libc flavors written in one build survive each other.
             if test_output_dir.is_none() {
                 let build_dir = output_dir.join(crate::os::BUILD_DIR);
                 if let Err(err) = clear_build_dir(&build_dir) {
@@ -684,33 +683,17 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             // interleaved with the profile, and the profile is about the
             // *compile*.
             reporter.trace_report();
-            // `mfb test` compiles the driver, then runs it and adopts its exit
-            // status (non-zero iff any case failed).
-            if options.mode.is_test() {
-                if let Some(dir) = test_output_dir {
-                    // Host run: execute the freshly linked binary, then remove
-                    // the whole temp directory regardless of outcome.
-                    let status = match host_test_executable(&executable_paths) {
-                        Some(path) => {
-                            let runner = std::env::var("MFB_TEST_RUNNER").ok();
-                            run_test_binary(path, runner.as_deref())
-                        }
-                        None => {
-                            eprintln!("error: mfb test produced no executable to run");
-                            Err(())
-                        }
-                    };
-                    if options.mode.coverage() {
-                        generate_coverage_report(&project_abs);
-                    }
-                    let _ = std::fs::remove_dir_all(&dir);
-                    return status;
-                }
-                // Cross target: cannot run; report the artifact.
-                for executable_path in executable_paths {
-                    println!("Wrote test executable to {}", executable_path.display());
-                }
-                return Ok(());
+            // `mfb test` compiles the driver, then runs it: success only if every
+            // case passed and the driver finished (bug-1745).
+            if let Some(dir) = test_output_dir {
+                return run_test_session(&TestSession {
+                    dir: &dir,
+                    target: &target,
+                    coverage: options.mode.coverage(),
+                    project_dir: &project_abs,
+                    executables: &executable_paths,
+                    cases: &test_cases,
+                });
             }
             for executable_path in executable_paths {
                 println!("Wrote executable to {}", executable_path.display());

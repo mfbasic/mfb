@@ -51,6 +51,8 @@ pub(crate) struct FrontEnd {
     pub(crate) entry: Option<ir::EntryPoint>,
     /// The canonical project directory (the coverage sidecars' home).
     pub(crate) project_abs: PathBuf,
+    /// The `TCASE` descriptions in driver order (`mfb test` only; empty for a build).
+    pub(crate) test_cases: Vec<String>,
 }
 
 /// Runs the front end over a validated manifest whose source dependencies are
@@ -370,5 +372,6 @@ pub(crate) fn front_end(request: &FrontEndRequest) -> Result<FrontEnd, ()> {
         concrete_hir,
         entry,
         project_abs,
+        test_cases: test_lowering.case_descriptions,
     })
 }

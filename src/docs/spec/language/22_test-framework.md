@@ -59,6 +59,15 @@ failed assertion aborts its case, and sibling cases and groups continue.
 | `expectTrap(expr, code)` | evaluating `expr` traps **and** its `error.code = code` |
 | `expectNTrap(expr)` | evaluating `expr` does **not** trap |
 
+- The parameters are named — `actual`/`expected` for the equality and inequality
+  forms, `expression`/`code` for `expectTrap` (`expression` for `expectNTrap`) — and
+  arguments bind by name exactly as for every other builtin call (§6 named arguments,
+  the same binder): `expectString(expected := "want", actual := "got")` reports
+  `expected want, got got`. A name no parameter has is `TYPE_UNKNOWN_ARGUMENT_NAME`, a
+  repeated one `TYPE_DUPLICATE_ARGUMENT_NAME`, and a parameter left out before a later
+  named one `TYPE_CALL_ARITY_MISMATCH`; a call with such an error gets no further
+  assertion diagnostics. [[src/ir/shape/calls.rs:bind_named_builtin_arguments]]
+  [[src/ir/lower/call_args.rs:normalize_builtin_call_arguments]]
 - `expectEqual`/`expectNEqual` reuse the language `=`/`<>` operators — the operands
   must be comparable with `=` (`TESTING_EXPECT_INCOMPARABLE`) and printable for the
   failure message: a scalar, `String`, `Byte`, or `List OF Byte` (`TESTING_EXPECT_NOT_PRINTABLE`).
@@ -85,7 +94,7 @@ failed assertion aborts its case, and sibling cases and groups continue.
 
 `mfb test [path] [--coverage] [-v]` compiles the project with its `TESTING` blocks
 retained, replaces the normal entry point with a synthesized driver, builds a
-host executable, runs it, and adopts its exit status. The driver streams a tree
+host executable, and runs it. The driver streams a tree
 that indents two columns per nesting level, so a nested `TGROUP` sits under its
 parent and its cases sit under it:
 
@@ -119,7 +128,24 @@ Tests: <total>  Pass: <passed>  Fail: <failed>
   stamped origin (`Error.source`).
 - A genuine runtime error inside a case is reported as a failure — not a crash —
   and the remaining cases still run.
-- The process exits `0` iff `Fail: 0`, so `mfb test` is usable in CI.
+- The driver exits `0` iff `Fail: 0`, and `mfb test` exits `0` only if the driver also
+  *finished*: a run is complete only if the `Tests:` summary line came out (the CLI
+  relays the program's stdout unchanged while watching for it). A program that ends
+  without it — a case that calls `os::exit` (with any status, `0` included), or death by
+  a signal — is an error on stderr and `mfb test` exits `1`. The error names how the
+  program ended and the case that was running (the first case whose `[P]`/`[F]` line
+  had not appeared), e.g. `error: the test program exited (status 0) during case
+  "exit" before the run finished` or `error: the test program was killed by signal 11
+  (SIGSEGV) during case "dies by SIGSEGV" before the run finished`. Later cases do not
+  run. Otherwise `mfb test` exits `1` iff any case failed, so it is usable in CI.
+  [[src/cli/build/test_mode.rs:run_test_binary]] [[src/cli/build/test_mode.rs:RunProgress]]
+- `mfb test` always links the driver into a private temporary directory and removes it
+  afterwards; it never writes to, or clears, the project's `build/`, so it cannot replace
+  an `mfb build` artifact. With `--target <os-arch>` naming a target this host cannot
+  run, the tests are compiled for it (so a target-specific error still surfaces) but no
+  case runs, so `mfb test` reports `error: the test program was built for <target> but
+  cannot run on this host; no case ran` and exits `1`; the driver is not kept.
+  [[src/cli/build/test_mode.rs:run_test_session]]
 - `-v`/`--verbose` adds the ordinary verbose *build* reporting (the `Building …`
   summary, `phase <name> <N>ms`, live `codegen: <stage>`, optimizer fire counts)
   while the tests are compiled; those lines go to stderr, so the tree above and
@@ -132,6 +158,15 @@ writes the exercised hit counts at exit, and emits `coverage.html` — a file tr
 with per-file line-coverage stats and color-coded, annotated source. Coverage is
 gated entirely behind `--coverage`; it never affects a normal build or a plain
 `mfb test`.
+
+The counts in the report are always this run's. Before the program runs, `mfb test
+--coverage` deletes the run-written `coverage.covdata` and `coverage.covfail`; if the
+program ends before its dump (`os::exit`, a signal) no `coverage.covdata` exists
+afterwards, and `mfb test` warns `the test run wrote no coverage data` and writes no
+report. A `coverage.covdata` whose count differs from the instrumented-line count of
+this build is likewise refused with a warning.
+[[src/cli/build/test_mode.rs:remove_coverage_sidecars]]
+[[src/cli/build/test_mode.rs:generate_coverage_report]]
 
 ## See Also
 

@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Footgun (CI reports success for a suite that did not run)
 
-Status: Open
-Regression Test: (proposed) tests/cli/test_case_exits_early: a TCASE calling `os::exit(0)` followed by a failing TCASE makes `mfb test` exit non-zero and say the run ended early
+Status: Fixed (bug-staging-61, agent B; one fix with bug-1745/bug-1686 in `run_test_binary`)
+Regression Test: `tests/cli/cli_test_run_completion.rs`: `a_case_that_exits_zero_does_not_pass_the_run`, `a_case_that_exits_nonzero_names_the_status_and_the_case`; the `a_finished_*` tests pin the unchanged normal runs
 
 Found by: bug hunt 2026-11-11 (M)
 
@@ -105,3 +105,20 @@ the less invasive option.
   is then built from stale data. That is bug-1744.
 - Guess, not measured: a worker thread calling `os::exit(0)` during a case takes the
   same exit-0 shortcut. Same fix.
+
+## Fix (bug-staging-61)
+
+`run_test_binary` (`src/cli/build/test_mode.rs`) now relays the program's stdout unchanged
+while `RunProgress` watches it; a run is complete only if the driver's
+`Tests: <total>  Pass: <p>  Fail: <f>` line (with the declared total, after every declared
+case's `[P]`/`[F]` line) came out. Without it the run is an error naming how the program ended
+and the case that was running, and exits 1; the case list comes from the TESTING lowering
+(`TestLowering::case_descriptions`). Shared with bug-1686. The other `-1` outcomes are unchanged.
+Stdout is a pipe now (it was inherited), so a program cannot see a terminal on fd 1.
+
+Existing test changed (proven wrong, not weakened): `cli::build::tests::outputs::run_test_binary_maps_every_exit_status`
+asserted `/usr/bin/true` (exit 0, no summary) is `Ok`. Written in plan-68-B (5144fe442f) to cover the
+exit-status arms; only that test depends on it (`grep -rn run_test_binary src tests`). That exit-0
+no-summary run is exactly this bug's repro; the assertion became the finished-run case (a `printf`
+runner printing the summary -> Ok) plus `true` -> Err; the `false` and no-such-binary lines are
+unchanged apart from the new third argument.

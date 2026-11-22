@@ -1,0 +1,19 @@
+$ mfb test tests/rt-behavior/testing/expect-named-arguments-rt
+* named
+  * [F] swapped by name
+    X expected want, got got  (src/main.mfb:15)
+  * [F] in order by name
+    X expected 5, got 4  (src/main.mfb:18)
+  * [F] positional then named
+    X expected 8, got 7  (src/main.mfb:21)
+  * [F] inequality swapped by name
+    X expected values to differ, but both were 3  (src/main.mfb:24)
+  * [P] trap by name, swapped
+  * [P] trap by name, in order
+  * [F] trap code mismatch by name
+    X expected trap code 99, got 1234  (src/main.mfb:33)
+  * [F] no trap by name
+    X unexpected trap: boom  (src/main.mfb:36)
+
+Tests: 8  Pass: 2  Fail: 6
+[exit 1]

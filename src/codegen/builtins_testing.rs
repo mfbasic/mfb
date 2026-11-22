@@ -58,6 +58,14 @@ pub(crate) fn is_testing_call(name: &str) -> bool {
         .is_some_and(|package| package.function(name).is_some())
 }
 
+/// The registry's qualified spelling of an assertion (`expectEqual` ->
+/// `testing.expectEqual`): the name the ordinary builtin argument binders
+/// (`builtins::call_param_names`) look its parameters up by, so a named argument to
+/// an assertion binds exactly as it does for every other builtin (bug-1685).
+pub(crate) fn registry_name(callee: &str) -> String {
+    format!("testing.{callee}")
+}
+
 /// An equality assertion (`actual = expected`): the generic `expectEqual` or a
 /// typed `expectFloat`/`expectInteger`/`expectFixed`/`expectString`.
 pub(crate) fn is_equality_assert(name: &str) -> bool {
