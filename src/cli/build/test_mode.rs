@@ -45,6 +45,63 @@ pub(super) fn remove_coverage_sidecars(project_dir: &Path) {
     }
 }
 
+/// Everything `mfb test` needs once the driver is linked.
+pub(super) struct TestSession<'a> {
+    /// The private temp directory the driver was linked into; removed afterwards.
+    pub(super) dir: &'a Path,
+    pub(super) target: &'a target::BuildTarget,
+    pub(super) coverage: bool,
+    /// The absolute project directory (the coverage sidecars' home).
+    pub(super) project_dir: &'a Path,
+    pub(super) executables: &'a [PathBuf],
+    /// The declared `TCASE` descriptions in run order.
+    pub(super) cases: &'a [String],
+}
+
+/// Run the linked test driver and report the outcome: success only if every case
+/// passed and the driver finished. A target this host cannot run is an error, never
+/// an exit 0 that claims cases passed (bug-1688). The temp directory is removed
+/// regardless of outcome.
+pub(super) fn run_test_session(session: &TestSession) -> Result<(), ()> {
+    let TestSession {
+        dir,
+        target,
+        coverage,
+        project_dir,
+        executables,
+        cases,
+    } = *session;
+    let status = if !target.is_host() {
+        eprintln!(
+            "error: the test program was built for {} but cannot run on this host; no case ran",
+            target.name()
+        );
+        Err(())
+    } else {
+        // The previous run's sidecars belong to another build's slot map; a run that
+        // ends before the dump must not leave them to be read as this run's (bug-1744).
+        if coverage {
+            remove_coverage_sidecars(project_dir);
+        }
+        let status = match host_test_executable(executables) {
+            Some(path) => {
+                let runner = std::env::var("MFB_TEST_RUNNER").ok();
+                run_test_binary(path, runner.as_deref(), cases)
+            }
+            None => {
+                eprintln!("error: mfb test produced no executable to run");
+                Err(())
+            }
+        };
+        if coverage {
+            generate_coverage_report(project_dir);
+        }
+        status
+    };
+    let _ = std::fs::remove_dir_all(dir);
+    status
+}
+
 /// A unique temporary directory for a `mfb test` executable, so the linked
 /// binary never lands in the project directory. Named by process id + a
 /// high-resolution timestamp; created *exclusively* (like `write_new_file`'s

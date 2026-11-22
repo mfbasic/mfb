@@ -243,7 +243,8 @@ Arguments:
 
 Options:
   --coverage          Emit coverage.html for the exercised source lines
-  --target <os-arch>  Build for a specific target (only host targets are run)
+  --target <os-arch>  Build for a specific target (only host targets are run; a
+                      non-host target is built, not run, and exits 1)
   -O <level>          Optimization level: 0 off, 1 default, 2-3 enable more
                       passes (also -O0..-O3, --optimize <level>)
   --config <name>     Read os::getConfigOr values from the named config in

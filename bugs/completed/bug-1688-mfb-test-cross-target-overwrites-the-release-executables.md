@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Footgun (a test driver can be shipped as the release binary; CI reports a pass for tests that never ran)
 
-Status: Open
-Regression Test: (proposed) `tests/cli/test_cross_target_artifacts` — after `mfb build --target linux-x86_64` then `mfb test --target linux-x86_64`, `build/<name>-glibc.out` is still the release program, and the test driver lives under a name that cannot be mistaken for it
+Status: Fixed (bug-staging-61, agent B)
+Regression Test: `tests/cli/cli_test_cross_target_artifacts.rs` (`a_cross_target_test_build_leaves_the_release_executables_and_does_not_pass`, `a_cross_target_test_build_writes_nothing_into_a_project_without_a_build_dir`)
 Found by: bug hunt 2026-11-11 (g5)
 
 A host `mfb test` links its driver into a private temp directory and never touches
@@ -126,3 +126,18 @@ non-zero code. That is an owner decision (Open Decisions).
 
 - Exit status of a cross-target `mfb test`: 0 + warning (recommended, keeps "build the
   tests for X" usable in CI) vs. a distinct non-zero code.
+
+## Fix (bug-staging-61)
+
+`mfb test` links the driver into the private temp directory for every target (it was host-only), so
+`clear_build_dir` and the release names are never reached; `run_test_session` then reports
+`error: the test program was built for <target> but cannot run on this host; no case ran` and exits 1
+for a non-host target (the coordinator's ruling over this doc's "0 + warning" recommendation). The
+driver is not kept, so `Wrote test executable to ...` is gone. `mfb test` has no `--app` flag, and a
+manifest `"mode": "app"` project takes the same temp-dir path (its host-run failure is bug-1947).
+Spec `tooling cli-reference` (`test` row), `language test-framework` (Running) and `mfb test --help`
+updated. No golden relied on the old output (`grep -rn "Wrote test executable" src tests scripts` finds
+nothing). One unit test changed (proven wrong): `build_project_cross_target_test_reports_the_artifact`
+(`src/cli/build/tests/mod.rs`, e081c97cd7 plan-68 coverage backfill) asserted a cross-target
+`mfb test` build returns `Ok` after writing an artifact; that exit 0 for tests that never ran is this
+bug's defect. It is now `build_project_cross_target_test_is_not_run_and_fails`: `Err`, and no `build/`.

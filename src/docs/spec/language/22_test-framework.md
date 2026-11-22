@@ -130,6 +130,13 @@ Tests: <total>  Pass: <passed>  Fail: <failed>
   (SIGSEGV) during case "dies by SIGSEGV" before the run finished`. Later cases do not
   run. Otherwise `mfb test` exits `1` iff any case failed, so it is usable in CI.
   [[src/cli/build/test_mode.rs:run_test_binary]] [[src/cli/build/test_mode.rs:RunProgress]]
+- `mfb test` always links the driver into a private temporary directory and removes it
+  afterwards; it never writes to, or clears, the project's `build/`, so it cannot replace
+  an `mfb build` artifact. With `--target <os-arch>` naming a target this host cannot
+  run, the tests are compiled for it (so a target-specific error still surfaces) but no
+  case runs, so `mfb test` reports `error: the test program was built for <target> but
+  cannot run on this host; no case ran` and exits `1`; the driver is not kept.
+  [[src/cli/build/test_mode.rs:run_test_session]]
 - `-v`/`--verbose` adds the ordinary verbose *build* reporting (the `Building …`
   summary, `phase <name> <N>ms`, live `codegen: <stage>`, optimizer fire counts)
   while the tests are compiled; those lines go to stderr, so the tree above and
