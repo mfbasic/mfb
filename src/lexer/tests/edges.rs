@@ -24,6 +24,8 @@ fn has_identifier(tokens: &[TokenKind], name: &str) -> bool {
         .any(|kind| matches!(kind, TokenKind::Identifier(id) if id == name))
 }
 
+const OUT_OF_RANGE: &str = "This numeric literal is too large to represent.";
+
 const BAD_SEPARATOR: &str = "A `_` digit separator must sit between two digits.";
 
 #[test]
@@ -91,6 +93,76 @@ fn a_doc_line_that_is_no_doc_block_or_never_ends() {
             details,
             ["DOC block reached end of file before its `END DOC` line."],
             "{src:?}"
+        );
+    }
+}
+
+/// bug-1890: one magnitude rule for an untyped integer literal, whichever scanner
+/// spelled it: `u64::MAX` is the largest, in decimal, radix and separated spellings.
+#[test]
+fn an_integer_literal_above_u64_max_is_out_of_range_in_every_spelling() {
+    for number in [
+        "18446744073709551616",
+        "99999999999999999999999",
+        "1_8446_7440_7370_9551_616",
+        "340282366920938463463374607431768211456",
+        "9999999999999999999999999999999999999999999999",
+        "0x10000000000000000",
+        "0o2000000000000000000000",
+        "0b10000000000000000000000000000000000000000000000000000000000000000",
+    ] {
+        let (tokens, details) = lexed(&format!("LET v = {number}"));
+        assert_eq!(details, [OUT_OF_RANGE], "{number}");
+        assert!(
+            !tokens
+                .iter()
+                .any(|kind| matches!(kind, TokenKind::Number(_))),
+            "{number}: {tokens:?}"
+        );
+    }
+}
+
+#[test]
+fn an_integer_literal_up_to_u64_max_lexes_in_every_spelling() {
+    for (number, canonical) in [
+        ("18446744073709551615", "18446744073709551615"),
+        ("9223372036854775808", "9223372036854775808"),
+        ("0xFFFFFFFFFFFFFFFF", "18446744073709551615"),
+        (
+            "0000000000000000000000000000000000000000000000001",
+            "0000000000000000000000000000000000000000000000001",
+        ),
+        ("1_0", "10"),
+    ] {
+        let (tokens, details) = lexed(&format!("LET v = {number}"));
+        assert!(details.is_empty(), "{number}: {details:?}");
+        assert!(
+            tokens.contains(&TokenKind::Number(canonical.to_string())),
+            "{number}: {tokens:?}"
+        );
+    }
+}
+
+/// The magnitude rule is the untyped Integer's: a Float, Fixed, Money or Byte
+/// literal keeps its own range diagnostic from a later pass.
+#[test]
+fn a_typed_or_fractional_literal_keeps_its_own_range_rule() {
+    for number in [
+        "99999999999999999999999f",
+        "99999999999999999999999F",
+        "99999999999999999999999m",
+        "99999999999999999999999b",
+        "99999999999999999999999.5",
+        "99999999999999999999999e2",
+        "1e400",
+    ] {
+        let (tokens, details) = lexed(&format!("LET v = {number}"));
+        assert!(details.is_empty(), "{number}: {details:?}");
+        assert!(
+            tokens
+                .iter()
+                .any(|kind| matches!(kind, TokenKind::Number(_))),
+            "{number}: {tokens:?}"
         );
     }
 }

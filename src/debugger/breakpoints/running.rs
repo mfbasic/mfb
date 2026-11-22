@@ -196,7 +196,7 @@ impl Breakpoints {
                 // stopped is the watch's to look at.
                 let mut raised = None;
                 for &(thread, address) in &hits {
-                    if self.is_park(address) {
+                    if self.is_error_watch(address) {
                         raised = self.watched_raise(inferior, thread)?;
                         if raised.is_some() {
                             break;
@@ -255,7 +255,7 @@ impl Breakpoints {
                 self.matched.push(((thread, address), stopping));
             }
             if self.finishing.contains(&address)
-                || (!held && !self.is_park(address) && !self.report.holds(address))
+                || (!held && !self.is_error_watch(address) && !self.report.holds(address))
             {
                 own.push((thread, address));
             }
@@ -401,6 +401,11 @@ impl Breakpoints {
             watch.park = park_address(inferior)?;
             inferior.insert_breakpoint(watch.park)?;
             placed.push(watch.park);
+            watch.fail = fail_hook_address(inferior)?;
+            if let Some(fail) = watch.fail {
+                inferior.insert_breakpoint(fail)?;
+                placed.push(fail);
+            }
         }
         self.watch_report(inferior, &mut placed)?;
         let functions = inferior.functions().unwrap_or_default();

@@ -220,3 +220,99 @@ fn shutdown_calls_debug_report_after_the_done_label() {
         "a normal build's _mfb_shutdown must not call the report: {calls:?}"
     );
 }
+
+/// bug-1743: every way a `FAIL` of a freshly built `Error` leaves a function — a plain
+/// return, a return through the function's cleanups, a jump to its own `TRAP` — calls the
+/// debugger's hook in a `--debug` build, while a `FAIL e` that hands on an error already
+/// held does not, and a normal build has neither the call nor the function.
+const FAILS: &str = "\
+FUNC direct(n AS Integer) AS Integer
+  IF n > 5 THEN
+    FAIL error(4242, \"too big\")
+  END IF
+  RETURN n
+END FUNC
+
+FUNC cleanup(n AS Integer) AS Integer
+  LET s AS String = \"x\" & toString(n)
+  IF n > 5 THEN
+    FAIL error(4243, \"cleanup \" & s)
+  END IF
+  RETURN n
+END FUNC
+
+FUNC ownTrap(n AS Integer) AS Integer
+  IF n > 5 THEN
+    FAIL error(4244, \"same function\")
+  END IF
+  RETURN n
+TRAP
+  RETURN -1
+END TRAP
+END FUNC
+
+FUNC reraise(n AS Integer) AS Integer
+  RETURN direct(n)
+TRAP(e)
+  FAIL e
+END TRAP
+END FUNC
+
+FUNC main() AS Integer
+  RETURN direct(1) + cleanup(1) + ownTrap(1) + reraise(1)
+END FUNC
+";
+
+fn fails_plan(debug: bool, target: CodeTarget) -> crate::codegen::engine::types::NativeCodePlan {
+    use crate::codegen::error::constants::FAIL_HOOK_SYMBOL;
+    let mut module = crate::testutil::nir_for_src(FAILS, target, NativeBuildMode::Console).unwrap();
+    module.debug = DebugOptions { enabled: debug };
+    let plan = crate::testutil::code_for_nir(&module, target)
+        .unwrap_or_else(|err| panic!("{}: {err}", target.name()));
+    let defined = plan
+        .functions
+        .iter()
+        .filter(|function| function.symbol == FAIL_HOOK_SYMBOL)
+        .count();
+    assert_eq!(defined, usize::from(debug), "{}: the hook", target.name());
+    plan
+}
+
+fn calls_hook(plan: &crate::codegen::engine::types::NativeCodePlan, function: &str) -> bool {
+    plan.functions
+        .iter()
+        .find(|candidate| candidate.symbol == format!("_mfb_fn_{function}"))
+        .unwrap_or_else(|| panic!("no function {function}"))
+        .relocations
+        .iter()
+        .any(|relocation| relocation.to == crate::codegen::error::constants::FAIL_HOOK_SYMBOL)
+}
+
+#[test]
+fn a_debug_build_s_fail_of_a_fresh_error_calls_the_debugger_hook_and_no_other_does() {
+    for target in [
+        CodeTarget::MacosAarch64,
+        CodeTarget::LinuxAarch64,
+        CodeTarget::LinuxX86_64,
+        CodeTarget::LinuxRiscv64,
+        CodeTarget::WindowsX86_64,
+    ] {
+        let plan = fails_plan(true, target);
+        for raising in ["direct", "cleanup", "ownTrap"] {
+            assert!(calls_hook(&plan, raising), "{}: {raising}", target.name());
+        }
+        assert!(!calls_hook(&plan, "reraise"), "{}: reraise", target.name());
+        assert!(!calls_hook(&plan, "main"), "{}: main", target.name());
+
+        let normal = fails_plan(false, target);
+        assert!(
+            normal.functions.iter().all(|function| function
+                .relocations
+                .iter()
+                .all(|relocation| relocation.to
+                    != crate::codegen::error::constants::FAIL_HOOK_SYMBOL)),
+            "{}: a normal build calls the hook",
+            target.name()
+        );
+    }
+}

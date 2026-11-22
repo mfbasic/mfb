@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (the debugger changes the program's data; a failed command leaves a change behind)
 
-Status: Open
-Regression Test: (proposed) tests/cli/cli_dbg/session_launch_and_list.rs: `bp <address of a string literal>` is refused with the program's bytes unchanged (`show mem` before = after), and `bp <arena address>` is refused
+Status: Fixed (bug-staging-65; macOS. The Linux backend has the same missing check: filed as bug-2430, not fixed here)
+Regression Test: `tests/cli/cli_dbg/breakpoint_refusal.rs`: `a_breakpoint_on_a_string_literal_is_refused_and_the_literal_is_untouched` and `a_breakpoint_on_the_stack_is_refused_and_the_stack_is_untouched` (both failed before the fix: the stack `bp` was accepted, `Set a breakpoint at 0x…`; the literal's bytes became `00 00 20 d4`), and `a_breakpoint_in_a_system_library_is_still_set` (the non-goal: shared-cache code)
 
 Found by: bug hunt 2026-11-11 (e4)
 

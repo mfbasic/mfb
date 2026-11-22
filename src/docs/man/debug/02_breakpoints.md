@@ -47,6 +47,14 @@ DBG> bp _mfb_fn_show_24Integer
 Set a breakpoint at 0x000000010257884c in show.
 ```
 
+A breakpoint goes only on an instruction. An address in your program's data,
+a string literal, a value or the stack, is refused and left as it was:
+
+```
+DBG> bp 0x000000016fdff3c0
+error: 0x000000016fdff3c0 is not code: a breakpoint goes on an instruction
+```
+
 `breakpoint r` takes the same forms and removes every breakpoint they name,
 with a test or not. `list breakpoint` lists them.
 
@@ -193,7 +201,7 @@ for, as `list breakpoint` does after its list. It needs a `--debug` build.
 What `breakerror` does not catch, or does differently:
 
 - **An error raised again.** `FAIL e`, which raises an `Error` you already
-  hold, and the re-raise when a function's cleanup passes an error on, do not
+  hold (`FAIL error(4242, "too big")` builds a new one, and does stop), and the re-raise when a function's cleanup passes an error on, do not
   stop: they hand on an error that already exists rather than raising a new one.
   Watch for it where it was first raised.
 - **An error when memory has run out.** When there is no memory left to record

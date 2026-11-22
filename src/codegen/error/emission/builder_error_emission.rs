@@ -1055,6 +1055,7 @@ impl CodeBuilder<'_> {
         // whose standalone block was previously left on the legacy `ERR` path and
         // orphaned on every failure (a per-FAIL leak). The loose registers stay set
         // for the top-level exit printer and the OOM fallback.
+        let fresh = !Self::value_is_aliasing_source(error);
         let error = self.lower_value_owned(error)?;
         if !error.type_.is_named("Error") {
             return Err(format!(
@@ -1071,6 +1072,9 @@ impl CodeBuilder<'_> {
             &message_register,
             &source_register,
         );
+        if fresh {
+            self.emit_fail_hook(&error.location, code_register, source_register, true);
+        }
         self.emit_store_current_error(&error.location);
         self.store_pending_error_registers(
             &code_register,
@@ -1115,6 +1119,9 @@ impl CodeBuilder<'_> {
             &message_register,
             &source_register,
         );
+        if adopt {
+            self.emit_fail_hook(&error.location, code_register, source_register, true);
+        }
         self.emit(abi::move_register(RESULT_VALUE_REGISTER, &code_register));
         let tag = if adopt {
             self.emit_store_current_error(&error.location);
@@ -1141,6 +1148,7 @@ impl CodeBuilder<'_> {
         error: &NirValue,
         enclosing_temps: usize,
     ) -> Result<(), String> {
+        let fresh = !Self::value_is_aliasing_source(error);
         let error = self.lower_value(error)?;
         if !error.type_.is_named("Error") {
             return Err(format!(
@@ -1149,6 +1157,18 @@ impl CodeBuilder<'_> {
             ));
         }
         self.emit_pending_temp_frees_in_place_below(enclosing_temps)?;
+        if fresh && self.debug_hooks {
+            let code_register = self.allocate_register();
+            let message_register = self.allocate_register();
+            let source_register = self.allocate_register();
+            self.emit_load_error_fields(
+                &error.location,
+                code_register,
+                message_register,
+                source_register,
+            );
+            self.emit_fail_hook(&error.location, code_register, source_register, false);
+        }
         // Pinned trap-local slot from `TrapState` (see `route_current_result_to_trap`):
         // an inline `TRAP(e)` rebinds the shared name `e`, so `self.locals[name]`
         // is not a reliable source for the function-level trap slot (bug-148).

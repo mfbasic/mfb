@@ -41,10 +41,12 @@
 //! stepping thread's watchpoints off, so a step can carry a thread past the
 //! store; detaching clears them all.
 //!
-//! A breakpoint is a `brk #0` written over the instruction at its address:
-//! the page is made writable with `mach_vm_protect(VM_PROT_COPY)` (a private
-//! copy, so a shared-cache library page changes for this process only),
-//! written with `mach_vm_write`, and made executable again; removing it writes
+//! A breakpoint is a `brk #0` written over the instruction at its address, and
+//! only over code: an address whose memory is not executable is refused before
+//! anything is written. The page is made writable with
+//! `mach_vm_protect(VM_PROT_COPY)` (a private copy, so a shared-cache library
+//! page changes for this process only), written with `mach_vm_write`, and given
+//! its protection back (the bytes too if either step fails); removing it writes
 //! the original instruction back. `run` resumes the task and waits on the
 //! exception port for a `brk` at a breakpoint's address, another exception,
 //! the end of the process, or Ctrl-C. A launched program gets a process group
@@ -156,6 +158,10 @@ const KERN_INVALID_ADDRESS: KernReturn = 1;
 /// `<mach/vm_region.h>`: `VM_REGION_BASIC_INFO_64` and its size in `int`s.
 const VM_REGION_BASIC_INFO_64: c_int = 9;
 const VM_REGION_BASIC_INFO_COUNT_64: u32 = 9;
+/// `VM_REGION_SUBMAP_INFO_COUNT_64`: the size in `int`s of `vm_region_submap_info_data_64_t`
+/// (packed to 4 bytes), and the index of its `is_submap` field.
+const VM_REGION_SUBMAP_INFO_COUNT_64: u32 = 19;
+const SUBMAP_INFO_IS_SUBMAP: usize = 12;
 const VM_PROT_READ: i32 = 1;
 /// `<mach-o/loader.h>`: the main executable's `filetype`.
 const MH_EXECUTE: u32 = 0x2;
@@ -275,6 +281,14 @@ extern "C" {
         info: *mut i32,
         count: *mut u32,
         object_name: *mut MachPort,
+    ) -> KernReturn;
+    fn mach_vm_region_recurse(
+        task: MachPort,
+        address: *mut u64,
+        size: *mut u64,
+        depth: *mut u32,
+        info: *mut i32,
+        count: *mut u32,
     ) -> KernReturn;
     fn mach_vm_read_overwrite(
         task: MachPort,

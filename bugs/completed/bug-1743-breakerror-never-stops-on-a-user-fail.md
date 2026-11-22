@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (debugger misses the stop it documents)
 
-Status: Open
-Regression Test: (proposed) tests/cli/cli_dbg breakerror case: `be any` on a program whose only raise is `FAIL error(4242, …)` stops with `--[BE] … E: 4242`
+Status: Fixed (bug-staging-65; macOS verified. Linux/riscv64 share the codegen and the debugger logic but were not run)
+Regression Test: `tests/cli/cli_dbg/breakerror_fail.rs` `break_on_any_error_stops_at_a_user_fail_trapped_or_not` (`be any` and `be 4242`, both raises of the repro stop with `E: 4242` and `show error` names `src/main.mfb:5:10`; the main compiler's debugger ran straight past both and exited 255) and `a_fail_of_an_error_already_held_does_not_stop_again`; units `codegen::debug::tests::a_debug_build_s_fail_of_a_fresh_error_calls_the_debugger_hook_and_no_other_does` (five backends) and `debugger::breakpoints::tests::raising::a_fail_hook_is_watched_beside_the_park`
 
 Found by: bug hunt 2026-11-11 (M). The symptom was already reported informally in the
 untracked `debugger-report.md` (bs25-agent-b, bs27-agent-l, bs32-agent-b1: "`be any`
@@ -132,6 +132,31 @@ if that is the intended contract.
 
 - Non-`--debug` builds: no new calls or symbols.
 - The built-in raise stops, which already work.
+
+## Resolution (bug-staging-65)
+
+Fix option 1, gated on `--debug` (`NirModule::debug`, carried to `CodeBuilder::debug_hooks`): a `FAIL` of a freshly
+built `Error` (`!value_is_aliasing_source`, the contract the man page already states: `FAIL e` hands on an error
+that exists and does not stop) calls `_mfb_rt_fail_error` (`FAIL_HOOK_SYMBOL`), a bare-`ret` function emitted
+only when a relocation names it, with the park's own inputs (code in `RESULT_VALUE_REGISTER`, origin `ErrorLoc` in
+`RESULT_ERROR_SOURCE_REGISTER`). `emit_fail_hook` (`park_error_helper.rs`) is called from the three exits of a
+`FAIL`: `emit_direct_error_return` (no cleanups), `store_pending_error_from_value` (cleanups), and
+`emit_direct_error_route_to_trap` (the function's own `TRAP`; there the block is published in the current-error slot
+for the call, so `show error` works, and the slot is cleared again so the trap local stays the only owner). The
+call comes before the exit loads the result registers, which it would otherwise clobber. The debugger's
+`ErrorWatch` keeps a second breakpoint (`fail`, optional: a program built before the hook is watched at the park
+alone) and treats a hit at either as a raise (`is_error_watch`); `watched_raise` is unchanged, the inputs being
+the same registers.
+
+Measured (compilers: `/tmp/main-dbg-target/release/mfb` = main, and this branch): the release builds of the repro,
+of a three-shape FAIL program, and of a program with no FAIL are byte-identical at the default level, `-O0` and
+`-O2` (`shasum` of the executables); a `--debug` build of a program with no `FAIL` is byte-identical too; only a
+`--debug` build that has a `FAIL error(...)` differs. No golden is built with `--debug` (`grep -rl _mfb_debug_shutdown
+tests`: only `tests/runtime/rt_debug_report.rs`), so **no existing golden is expected to move**. The 13 runtime test
+binaries that build with `--debug` and exercise FAIL/TRAP all pass.
+
+Spec: `tooling/10_debugger.md` (`breakerror`: the hook and the three exits; the "cannot see" paragraph), `tooling/09_debug-report.md`
+(the `--debug` build carries the hook); man `debug/02_breakpoints.md` and `debug/05_inspecting.md`.
 
 ## Blast Radius
 

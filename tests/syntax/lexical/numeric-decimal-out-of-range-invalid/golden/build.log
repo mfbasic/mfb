@@ -1,0 +1,26 @@
+$ mfb build -ast -ir tests/syntax/lexical/numeric-decimal-out-of-range-invalid
+   4 | ' exactly as the radix spelling of the same magnitude is; it never reaches a later pass.
+   5 | FUNC main AS Integer
+   6 |   LET a = 18446744073709551616
+     |           ^^^^^^^^^^^^^^^^^^^^
+tests/syntax/lexical/numeric-decimal-out-of-range-invalid/src/main.mfb:6 error[1-101-0005 MFB_LEX_NUMBER_OUT_OF_RANGE]: numeric literal is out of range
+               This numeric literal is too large to represent.
+   5 | FUNC main AS Integer
+   6 |   LET a = 18446744073709551616
+   7 |   io::print(toString(toFloat(99999999999999999999999)))
+     |                              ^^^^^^^^^^^^^^^^^^^^^^^
+tests/syntax/lexical/numeric-decimal-out-of-range-invalid/src/main.mfb:7 error[1-101-0005 MFB_LEX_NUMBER_OUT_OF_RANGE]: numeric literal is out of range
+               This numeric literal is too large to represent.
+   6 |   LET a = 18446744073709551616
+   7 |   io::print(toString(toFloat(99999999999999999999999)))
+   8 |   io::print(toString(99999999999999999999999))
+     |                      ^^^^^^^^^^^^^^^^^^^^^^^
+tests/syntax/lexical/numeric-decimal-out-of-range-invalid/src/main.mfb:8 error[1-101-0005 MFB_LEX_NUMBER_OUT_OF_RANGE]: numeric literal is out of range
+               This numeric literal is too large to represent.
+   7 |   io::print(toString(toFloat(99999999999999999999999)))
+   8 |   io::print(toString(99999999999999999999999))
+   9 |   io::print(toString(0x10000000000000000))
+     |                      ^^^^^^^^^^^^^^^^^^^
+tests/syntax/lexical/numeric-decimal-out-of-range-invalid/src/main.mfb:9 error[1-101-0005 MFB_LEX_NUMBER_OUT_OF_RANGE]: numeric literal is out of range
+               This numeric literal is too large to represent.
+[exit 1]

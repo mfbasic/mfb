@@ -207,12 +207,22 @@ by the debugger passes through the terminal sanitizer.[[src/debugger/mod.rs:show
   stepped threads' watchpoints turned back on, a step that failed included.
   [[src/debugger/macos/exceptions.rs:ExceptionPort]] [[src/debugger/macos/mod.rs:Task]]
 - **Breakpoints.** `insert_breakpoint` saves the 4 bytes at the address and
-  writes `brk #0` (`0xd4200000`): the page (`getpagesize()`, aligned down) is
-  made `VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY` with `mach_vm_protect` —
+  writes `brk #0` (`0xd4200000`). A breakpoint goes only on code: `Task::patch`
+  first asks `mach_vm_region_recurse` (entering the shared-cache submap, where
+  the system libraries' code lives) for the protection of the memory holding the
+  address and refuses one without `VM_PROT_EXECUTE` — or none at all — with
+  `0x<address> is not code: a breakpoint goes on an instruction`, before any
+  byte or protection changes (data and the stack are not code; a `brk` written
+  there corrupts the program and a page forced to read+execute faults its next
+  write). Then the page (`getpagesize()`, aligned down) is made
+  `VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY` with `mach_vm_protect` —
   a private copy, so a shared-cache library page changes for this process
-  only — written with `mach_vm_write`, and set back to
-  `VM_PROT_READ | VM_PROT_EXECUTE`. `remove_breakpoint` writes the saved bytes
-  back the same way. Neither needs ptrace: the debugger entitlement's task
+  only — written with `mach_vm_write`, and set back to the protection it had
+  (read+execute for code). Should the write or that last protect fail, the
+  original 4 bytes and the protection are put back before the error is
+  reported, so a failed patch leaves the program as it was.
+  `remove_breakpoint` writes the saved bytes back the same way.
+  [[src/debugger/macos/threads.rs:patch]] [[src/debugger/macos/threads.rs:protection_at]] Neither needs ptrace: the debugger entitlement's task
   port suffices, and the program is not killed for the changed page. `step`
   lifts every breakpoint for its duration and writes them again afterwards, so
   a stepped thread runs the original instructions. Ending an attached session
@@ -1377,7 +1387,9 @@ The watch is a breakpoint of the debugger's own at the entry of
 `_mfb_rt_park_error` (`PARK_ERROR`), the runtime function a failing operation
 calls to park its new `Error` block (`./mfb spec memory fallible-call-abi`): its
 code in `x1`, its origin `ErrorLoc` in `x3`, returning to the function that
-raised the error. A stop there by itself is the debugger's: `run` reads `x1`, and
+raised the error — and a second at the entry of `_mfb_rt_fail_error`
+(`FAIL_HOOK`), when the program has one (below), with the same inputs and the
+same return. A stop at either by itself is the debugger's: `run` reads `x1`, and
 for a code not watched runs on, unseen; for a watched one it writes a second
 breakpoint of its own at the thread's `lr` and runs until that thread reaches it
 — back in the raising function, the error parked and the `TRAP` dispatch not
@@ -1389,9 +1401,28 @@ is theirs, and removing it keeps the watch's. `restart` places the watch again
 in the new process. A `finish` the raise stops ends early, as for any other
 stop. [[src/debugger/breakpoints/mod.rs:Breakpoints]]
 
-Errors the watch cannot see, since they do not pass through the park: an error
-re-raised from an `Error` value (`FAIL e`, a cleanup's re-raise), which stores
-its block in the slot directly; and a loose error (tag `1`), which has no block.
+**`FAIL` of a new error.** A user `FAIL error(code, message)` builds its `Error`
+and leaves through the error-value exit, which never calls the park. So a
+`--debug` build's `FAIL` of a freshly built `Error` (not an aliasing source such
+as a variable) announces itself: once the error is where `show error` reads it
+(the current-error slot) it calls `_mfb_rt_fail_error`, a function that only
+returns, with the code and the origin `ErrorLoc` in the park's input registers
+(`RESULT_VALUE_REGISTER`, `RESULT_ERROR_SOURCE_REGISTER`), and the watch stops
+there exactly as at the park. All three exits of a `FAIL` do it — a plain return,
+a return through the function's cleanups, and a jump to the function's own `TRAP`
+(which publishes the block in the slot for the call and clears it again, the
+`TRAP`'s local owning the block) — so `be any` and `be <code>` stop at every
+`FAIL error(...)`, trapped or not, with `show error` naming the code, message and
+location. Only a `--debug` build has the call and the function (a normal build is
+byte-identical to one made before the hook), and a program built before it is
+watched through the park alone. [[src/codegen/error/emission/park_error_helper.rs:emit_fail_hook]]
+[[src/codegen/error/emission/park_error_helper.rs:lower_fail_hook_helper]]
+[[src/debugger/breakpoints/errors.rs:ErrorWatch]]
+
+Errors the watch cannot see, since they pass through neither the park nor the
+hook: an error re-raised from an `Error` value (`FAIL e`, a cleanup's re-raise),
+which hands on an error that exists already and stores its block in the slot
+directly; and a loose error (tag `1`), which has no block.
 A worker's error that `thread::waitFor` passes to its caller is parked twice —
 by the worker and again in the caller — so it stops twice. Every raise in the
 program stops the process for the comparison, watched or not.
