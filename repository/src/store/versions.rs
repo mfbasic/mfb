@@ -197,9 +197,10 @@ impl Store {
     ///   matching [`crate::validation::state_is_active`] and through it the
     ///   install client's `state_is_floating_eligible`. Written as
     ///   `state != 'yanked'` it would admit `blocked` and `legal-tombstoned`.
-    /// * **Ordering is by publish time**, not semver — `max_by_key(published_at)`
-    ///   is how the install client selects, and diverging here would put the two
-    ///   surfaces in disagreement about the same package.
+    /// * **Ordering is by publish time**, not semver. The install client no
+    ///   longer selects that way (`pkg add` takes the highest version by
+    ///   `compare_versions`, bug-1807), so the headline and `pkg add` disagree
+    ///   after a backport; bug-2340 tracks moving this to the same order.
     ///
     /// This filters the *selection* only. [`Self::package_detail`] still returns
     /// every version unfiltered; the transparency listing is never narrowed.

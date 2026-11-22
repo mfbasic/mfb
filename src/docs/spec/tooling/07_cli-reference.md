@@ -406,9 +406,9 @@ explicit flag always wins.*[[src/cli/pkg/add.rs:infer_pin]]
 
 | Invocation | `version` written | `pin` written | Printed suffix |
 |---|---|---|---|
-| `mfb pkg add alice#shape` | newest floating-eligible | `false` | `(floating)` |
+| `mfb pkg add alice#shape` | highest floating-eligible | `false` | `(floating)` |
 | `mfb pkg add alice#shape@1.4.0` | `1.4.0` | `true` | `(pinned)` |
-| `mfb pkg add alice#shape --pin` | newest floating-eligible | `true` | `(pinned)` |
+| `mfb pkg add alice#shape --pin` | highest floating-eligible | `true` | `(pinned)` |
 | `mfb pkg add alice#shape@1.4.0 --no-pin` | `1.4.0` | `false` | `(floating, floor 1.4.0)` |
 | `mfb pkg add alice#shape --pin --no-pin` | — | — | usage error, exit `2` |
 

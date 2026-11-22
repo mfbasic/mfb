@@ -546,7 +546,9 @@ pub(crate) fn state_is_floating_eligible(state: &str) -> bool {
 }
 
 /// Choose the version to install from a registry index: an exact requested
-/// version (any non-blocked state), else the newest floating-eligible one.
+/// version (any non-blocked state), else the highest floating-eligible one by
+/// `resolve::compare_versions` (the order the resolver and `pkg update` use; a
+/// later-published backport is not "newest").
 pub(super) fn select_index_version<'a>(
     index: &'a mfb_repository::server::IndexResponse,
     requested: Option<&str>,
@@ -578,7 +580,7 @@ pub(super) fn select_index_version<'a>(
         .versions
         .iter()
         .filter(|entry| state_is_floating_eligible(&entry.state))
-        .max_by_key(|entry| entry.published_at)
+        .max_by(|a, b| super::resolve::compare_versions(&a.version, &b.version))
         .ok_or_else(|| {
             format!(
                 "registry has no install-eligible version of `{}` (all yanked or blocked)",

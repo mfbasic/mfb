@@ -142,6 +142,37 @@ fn select_index_version_floating_picks_newest_eligible() {
 }
 
 #[test]
+fn select_index_version_floating_picks_the_highest_version_not_the_latest_published() {
+    // A backport (`0.2.1`) published after `1.10.0` is not "newest": the highest
+    // version is, by the one comparator the resolver and `pkg update` use.
+    let backported = index(vec![
+        index_version("1.9.0", "available", 5),
+        index_version("1.10.0", "available", 6),
+        index_version("0.2.1", "available", 7),
+        index_version("2.0.0", "yanked", 8),
+    ]);
+    assert_eq!(
+        select_index_version(&backported, None)
+            .expect("chosen")
+            .version,
+        "1.10.0"
+    );
+    // Several publishes in one second do not make the pick depend on index order.
+    let forward = index(vec![
+        index_version("1.0.0", "available", 3),
+        index_version("1.1.0", "available", 3),
+    ]);
+    let backward = index(vec![
+        index_version("1.1.0", "available", 3),
+        index_version("1.0.0", "available", 3),
+    ]);
+    assert_eq!(
+        select_index_version(&forward, None).expect("a").version,
+        select_index_version(&backward, None).expect("b").version
+    );
+}
+
+#[test]
 fn select_index_version_floating_none_eligible_errors() {
     let index = index(vec![index_version("1.0.0", "yanked", 1)]);
     assert!(select_index_version(&index, None)

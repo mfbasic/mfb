@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness
 
-Status: Open
-Regression Test: (proposed) `src/cli/pkg/tests/mod.rs` — `select_index_version_floating_picks_the_highest_version_not_the_latest_published` (index `1.10.0` published at t=1, `0.2.1` at t=2 → `1.10.0`)
+Status: Fixed (bug-staging-61, agent A)
+Regression Test: `src/cli/pkg/tests/mod.rs` — `select_index_version_floating_picks_the_highest_version_not_the_latest_published`
 
 Found by: bug hunt 2026-11-11 (h6)
 
@@ -127,3 +127,31 @@ the shared comparator.
 
 A one-line ordering change in the client; the only judgment call is whether the server's
 headline follows.
+
+## Fix (bug-staging-61, agent A)
+
+`select_index_version` (`src/cli/pkg/add.rs`) takes `max_by(compare_versions)` over the
+floating-eligible entries: the comparator bug-1808 made correct, shared with
+`select_node` and `select_update_version` (one ordering, no second one added). Ties are
+impossible (the comparator is total), so equal `publishedAt` seconds no longer make the
+pick index-order dependent.
+
+A versionless add can therefore pick a pre-release when it is the highest version; the
+recorded floor is then a pre-release, which the 1808 rule treats as permission to float
+onto pre-releases. Preferring a stable release for a versionless add is a separate
+contract the bug doc does not settle.
+
+Open Decision (web headline): not changed here. `Store::latest_active_version`
+(`repository/`) cannot call `compare_versions` (it lives in the `mfb` binary crate), so
+following it needs the comparator moved to a shared crate; filed as bug-2340, and the
+stale "this is how the install client selects" comment now says so.
+
+Also seen, not changed: `src/cli/pkg/publish.rs` (`pkg publish --check` ABI comparison)
+compares against `max_by_key(published_at)`, i.e. "the latest publication" rather than
+the highest version; that is a different question (what changed since the last
+publication), left as is.
+
+Goldens expected to move: none.
+
+Spec: `mfb spec tooling cli-reference` (pin inference table), `mfb spec package-manager
+repository-protocol` (index selection), `mfb spec tooling lockfile` "Version ordering".

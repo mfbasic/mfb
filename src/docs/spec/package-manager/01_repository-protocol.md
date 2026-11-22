@@ -825,8 +825,9 @@ or unreadable ABI data produces `{}`. Release states are described below.
 signing keys have no status.
 
 The client picks the requested version (any non-`blocked`/`legal-tombstoned`
-state) or, for a floating add, the newest version whose state is `available`
-or `deprecated`.[[src/cli/pkg/add.rs:select_index_version]]
+state) or, for a floating add, the highest version (the order of
+`mfb spec tooling lockfile`, not the latest publication) whose state is
+`available` or `deprecated`.[[src/cli/pkg/add.rs:select_index_version]]
 
 **Transfer-chain verification.** Before a client pins or locks a release's
 `identKey` it verifies that key for the release's publisher, from an anchor:
