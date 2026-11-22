@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness
 
-Status: Open
-Regression Test: (proposed) `tests/cli/` or `src/codegen/link/locator/` unit test — two package units whose NATIVE_LIBRARY_TABLEs both carry logical `sqlite3` with different locators: the build either resolves each unit's LINK functions through its own table, or refuses with a located diagnostic naming both packages; never a silently-wrong executable
+Status: Fixed (bug-staging-64)
+Regression Test: `tests/cli/cli_build_link_label_conflict.rs` and `src/codegen/engine/tests/link_locator_edges.rs` (`a_label_two_units_declare_differently_is_refused_and_the_same_one_is_not`); originally proposed as a `tests/cli/` or `src/codegen/link/locator/` unit test — two package units whose NATIVE_LIBRARY_TABLEs both carry logical `sqlite3` with different locators: the build either resolves each unit's LINK functions through its own table, or refuses with a located diagnostic naming both packages; never a silently-wrong executable
 
 Found by: bug hunt 2026-11-11 (b6)
 
@@ -108,3 +108,33 @@ different locators and refuse with a new NATIVE_LIBRARY_* diagnostic.
 - Regression test(s): the test above.
 - Runtime proof: rerun the reproduction.
 - Doc sync: `mfb spec package native-bindings` — state the scoping rule for logical names.
+
+## Fix (bug-staging-64)
+
+The doc's second form (refuse), implemented where the units are combined:
+`LibraryTables::from_units` (`src/codegen/link/locator/link_locator.rs`, called by
+`LibraryTables::collect` for every build path, so the one rule covers
+`resolved_vendor_libraries` and the per-flavor `resolve_link_libraries`) runs
+`label_conflict` over the `(declaring unit, table)` list and refuses, with the new rule
+`2-203-0158 NATIVE_LIBRARY_LABEL_CONFLICT`, any logical name two different units declare
+with different locator sets. The message names the label, both units and both locator
+sets. It is reported once (the first caller aborts the build before codegen, before any
+executable is written).
+
+Rulings made here, all within what the doc settles:
+- "different locators" is compared as the full locator SET (order-insensitive) and is
+  target-independent, so a build that passes on macOS cannot start failing on Linux CI;
+  identical declarations (a shared system library) keep building (the doc's non-goal).
+- The project's own `libraries` section counts as a unit, so a package and the project
+  clashing on a label is refused the same way.
+- Rule code `2-203-0158`, not `0157`: bug-1889's doc already names `0157` as the next
+  free code for its own fix.
+- `resolved_vendor_libraries` / `check_vendor_collisions` are unaffected: the label check
+  runs first (inside `collect`), and `cli_build_vendor_collision` still passes.
+
+Spec: `mfb spec language native-libraries` (the resolution rules list) and the
+`2-203-0158` row in `mfb spec diagnostics rule-codes`; man: `mfb man link package`.
+
+Existing goldens expected to move: none. No existing fixture, example or package declares
+one logical name in two units (`grep -rl 'LINK "' packages examples repository tests`:
+`sqlite3` and `libsnd` are the only packages, with distinct labels).

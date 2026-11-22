@@ -58,7 +58,11 @@ The string in `LINK "sqlite3"` is a logical name. A `LINK` does not build until
 `project.json` maps that name under `libraries` to an ordered list of locators,
 one per OS and architecture: `"type": "system"` for a library installed on the
 machine, `"type": "vendor"` for a file shipped under the project's `vendor/`
-directory.
+directory. The name is yours to choose, but one program resolves it once: if two
+packages (or a package and your project) use the same name with different
+locators, the build stops with `NATIVE_LIBRARY_LABEL_CONFLICT` rather than
+binding one package's functions to the other's library. Give one of them a
+different name.
 
 ```
 "libraries": {
@@ -358,6 +362,7 @@ wrap native handles in `RESOURCE` types instead.
 | `2-203-0120` | `NATIVE_LIBRARY_FILE_MISSING` | a resolved `vendor` library is absent from the consumer's `vendor/` |
 | `2-203-0121` | `NATIVE_LIBRARY_HASH_MISMATCH` | a resolved `vendor` library is the wrong version (sha256 differs) |
 | `2-203-0122` | `NATIVE_LIBRARY_VENDOR_COLLISION` | two declaring units vendor different native libraries that copy to the same output filename |
+| `2-203-0158` | `NATIVE_LIBRARY_LABEL_CONFLICT` | two packages (or a package and your project) use one `LINK` logical name with different `libraries` locators |
 
 ## Errors
 
