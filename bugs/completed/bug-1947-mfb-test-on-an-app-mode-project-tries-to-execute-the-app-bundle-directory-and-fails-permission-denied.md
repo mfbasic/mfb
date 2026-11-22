@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (documented command unusable for a whole project class)
 
-Status: Open
-Regression Test: (proposed) tests/cli/cli_test_mode.rs — a project with `"mode": "app"` in project.json and one passing `TESTING`/`TGROUP`/`TCASE` runs under `mfb test` and reports `Tests: 1  Pass: 1  Fail: 0`
+Status: Fixed for the documented repro (bug-staging-63); the canvas residual is bug-2380
+Regression Test: `tests/cli/cli_test_app_mode.rs` — `an_app_mode_project_runs_its_cases`, `an_app_mode_project_reports_a_failing_case`, `an_app_mode_project_runs_under_coverage`, `an_app_mode_test_run_leaves_build_alone`
 
 Found by: bug hunt 2026-11-11 (d8)
 
@@ -171,3 +171,21 @@ Commit: —
 
 The test runner executes whatever path the build hands back; for an app project that is
 the bundle directory. Risk is confined to the build-mode selection for test drivers.
+
+## Resolution (bug-staging-63)
+
+`build_project` (`src/cli/build/mod.rs`) now separates what the project IS from what the build PRODUCES:
+`declared_app = options.app_mode || build_mode_is_app(&manifest)` still feeds the front end (so `IMPORT app` /
+`IMPORT canvas` stay legal and the "app mode requires an executable project" check is unchanged), while
+`app_mode = declared_app && !options.mode.is_test()` selects the build mode, the app-target check and the icon. A test
+build is therefore always `NativeBuildMode::Console`, decided where `app_mode` is derived, not by sniffing the
+bundle path. `mfb build` output for app projects is untouched. Spec: `mfb spec tooling project-manifest` footnote 2.
+
+Measured on the repro (an app project with `IMPORT app`): `mfb test .` printed `Permission denied` before, and
+`Tests: 1  Pass: 1  Fail: 0` after. **The Cause note's premise that the app package's calls "still compile in a console
+build" holds for `app::` (measured: `app::setTitle` reached from a case links and runs) but NOT for `canvas::`**: a
+project whose program contains a `canvas::` call fails to link the console driver (`_mfb_macapp_canvas_blit is not
+defined`; weather/canvas-demo print `runtime helper requires _free import`; dungeon the blit error). That residual,
+which the real-world instances in this doc (weather, dungeon, canvas-demo) hit, needs a new contract (a console
+binary containing canvas calls) and is filed as bug-2380, not fixed here.
+Existing goldens expected to move: none (every `tests/**/project.json` with `"mode": "app"` has no `*test*` file under `golden/`: `for p in $(grep -rl '"mode": *"app"' tests --include=project.json); do ls $(dirname $p)/golden | grep -i test; done` prints nothing, so no `.testrun` golden involves an app-mode `mfb test`).

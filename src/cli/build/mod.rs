@@ -347,17 +347,24 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
     // App mode is requested by either the `-app` CLI flag or `"mode": "app"` in
     // the manifest (plan-22-A §4.2); `-app` is additive, never subtractive, so the
     // two compose without double-erroring.
-    let app_mode = options.app_mode || build_mode_is_app(&manifest);
+    let declared_app = options.app_mode || build_mode_is_app(&manifest);
+    // What this build PRODUCES is separate from what the project IS. `mfb test`
+    // runs the driver it builds, so the driver is always a console executable: an
+    // app build would seal it into a bundle (a directory on macOS, a window-opening
+    // AppImage on Linux) that cannot be run as a test process (bug-1947). The
+    // project is still an app project (`declared_app`): it may `IMPORT app` /
+    // `canvas`, and the shipped artifact is `mfb build`'s concern alone.
+    let app_mode = declared_app && !options.mode.is_test();
 
     // `mfb build -app` (plan-04-macos-app.md §5.1, plan-05-linux-app.md §5.1) is an
     // executable-only build flag supported on app-capable native targets (macOS via
     // AppKit, Linux via GTK4). Reject incompatible combinations up front, before any
     // lowering. The `"mode": "app"` manifest field is gated identically.
+    if declared_app && project_kind != "executable" {
+        err_println!("error: app mode requires an executable project");
+        return Err(());
+    }
     if app_mode {
-        if project_kind != "executable" {
-            err_println!("error: app mode requires an executable project");
-            return Err(());
-        }
         if !target::target_supports_app_mode(&target) {
             // Named from the registered backends, so the list cannot drift: "Linux"
             // alone read as including linux-riscv64, which has no app backend.
@@ -439,7 +446,7 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
         location: &options.location,
         manifest: &manifest,
         project_name,
-        app_mode,
+        app_mode: declared_app,
         debug: options.debug,
         mode: options.mode,
         snapshot: if options.outputs.contains(&BuildOutput::Ast) {

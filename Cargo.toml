@@ -150,6 +150,10 @@ name = "cli_test_cross_target_artifacts"
 path = "tests/cli/cli_test_cross_target_artifacts.rs"
 
 [[test]]
+name = "cli_test_app_mode"
+path = "tests/cli/cli_test_app_mode.rs"
+
+[[test]]
 name = "cli_test_coverage_stale_sidecars"
 path = "tests/cli/cli_test_coverage_stale_sidecars.rs"
 

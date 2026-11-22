@@ -61,7 +61,11 @@ is set (`--app` is additive, never subtractive). Like `kind`, a present-and-stri
 `mode` that is neither `console` nor `app` only **warns**
 (`PROJECT_JSON_UNKNOWN_MODE`) and continues; a non-string `mode` is a hard error.
 App mode still requires `kind: "executable"` and an app-capable target (macOS/Linux).
-[[src/manifest/fields.rs:validate_mode]] [[src/manifest/mod.rs:build_mode_is_app]]
+`mfb test` on an app-mode project builds its test driver as a **console** executable, not
+the app bundle (the driver is the process `mfb test` runs, and a sealed `.app` directory
+cannot be run): the project is still an app project, so `IMPORT app` / `IMPORT canvas` stay
+legal, and an app-mode `mfb test` neither needs an app-capable target nor touches `build/`.
+[[src/manifest/fields.rs:validate_mode]] [[src/manifest/mod.rs:build_mode_is_app]] [[src/cli/build/mod.rs:build_project]]
 
 ³ `icon` is resolved and existence-checked only when app mode is active; a path
 that does not resolve to a readable file is a hard error
