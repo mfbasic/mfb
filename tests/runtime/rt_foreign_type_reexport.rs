@@ -145,6 +145,12 @@ const PB_SRC: &str =
     "IMPORT pa390\nEXPORT FUNC takesA(a AS pa390::A) AS Integer\n  RETURN a.n * 2\nEND FUNC\n";
 const PC_SRC: &str =
     "IMPORT pa390\nEXPORT FUNC makesA() AS pa390::A\n  RETURN pa390::A[21, \"made\"]\nEND FUNC\n";
+// bug-1701: against the one-field `A` of the ABI-incompatible test's pa2, the two-argument
+// constructor above is a constructor-arity error (it built only while the importer's own
+// source check did not know an imported record's fields), so that package builds a valid
+// one-argument construction instead.
+const PC_SRC_ONE_FIELD_A: &str =
+    "IMPORT pa390\nEXPORT FUNC makesA() AS pa390::A\n  RETURN pa390::A[21]\nEND FUNC\n";
 
 /// The full acceptance model: pB/pC build, app runs, value round-trips to 42.
 #[test]
@@ -306,7 +312,7 @@ fn abi_incompatible_dependency_versions_are_rejected() {
     .unwrap();
     build_ok(&root, "pb390");
 
-    write_project(&root, "pc390", "package", &["pa390"], false, PC_SRC);
+    write_project(&root, "pc390", "package", &["pa390"], false, PC_SRC_ONE_FIELD_A);
     fs::copy(
         root.join("pa2/pa390.mfp"),
         root.join("pc390/packages/pa390.mfp"),
