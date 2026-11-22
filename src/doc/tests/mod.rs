@@ -112,3 +112,63 @@ EXPORT RESOURCE Handle CLOSE BY io::print
         decls[0].signature
     );
 }
+
+/// bug-1740: a documented declaration's card shows the declaration as written —
+/// template parameters, defaults and `RES` return included — for `mfb doc`.
+#[test]
+fn a_documented_declaration_shows_every_clause_of_its_signature() {
+    let src = "\
+IMPORT fs
+DOC
+  FUNC ident
+  DESC generic identity
+END DOC
+EXPORT FUNC ident OF T(x AS T) AS T
+  RETURN x
+END FUNC
+DOC
+  TYPE Box
+  DESC generic box
+END DOC
+EXPORT TYPE Box OF T
+  v AS T
+END TYPE
+DOC
+  FUNC withDefault
+  DESC has a default
+END DOC
+EXPORT FUNC withDefault(a AS Integer, b AS Integer = 7) AS Integer
+  RETURN a + b
+END FUNC
+DOC
+  FUNC opener
+  DESC opens a file
+END DOC
+EXPORT FUNC opener(p AS String) AS RES fs::File
+  RETURN fs::open(p, \"read\")
+END FUNC
+";
+    let path = std::path::Path::new("signature_doc.mfb");
+    let file = crate::ast::parse_source(path, "signature_doc.mfb", src).expect("parse source");
+    let ast = AstProject {
+        name: "sig".to_string(),
+        files: vec![file],
+    };
+    let page = from_source(&ast);
+    let mut signatures: Vec<String> = page
+        .public
+        .iter()
+        .flat_map(|group| &group.decls)
+        .map(|decl| decl.signature.clone())
+        .collect();
+    signatures.sort();
+    assert_eq!(
+        signatures,
+        [
+            "EXPORT FUNC ident OF T(x AS T) AS T",
+            "EXPORT FUNC opener(p AS String) AS RES fs::File",
+            "EXPORT FUNC withDefault(a AS Integer, b AS Integer = 7) AS Integer",
+            "EXPORT TYPE Box OF T",
+        ]
+    );
+}

@@ -145,6 +145,7 @@ pub(crate) fn param(name: &str, type_name: &str) -> Param {
         type_name: Some(type_name.to_string()),
         state_type: None,
         default: None,
+        default_source: None,
         line: 0,
     }
 }

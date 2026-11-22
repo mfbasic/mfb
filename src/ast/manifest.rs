@@ -226,6 +226,7 @@ fn parse_source_with(
         lexer::lex(path, contents)?
     };
     let mut parser = FileParser::new(path, tokens);
+    parser.source = contents;
     if let Some(package) = builtin_package {
         parser.builtin_package = Some(package.to_string());
     }

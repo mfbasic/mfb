@@ -34,6 +34,7 @@ fn param(name: &str, type_name: Option<&str>) -> Param {
         type_name: type_name.map(str::to_string),
         state_type: None,
         default: None,
+        default_source: None,
         line: 1,
     }
 }

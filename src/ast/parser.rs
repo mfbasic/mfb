@@ -169,6 +169,10 @@ pub(super) struct FileParser<'a> {
     /// The built-in package this file is the injected companion of, or `None` for
     /// user source. See [`builtin_package_of`].
     pub(super) builtin_package: Option<String>,
+    /// The text the tokens were lexed from, so a construct's spelling can be
+    /// recorded as written (`source_text_since`). Empty for a parser built over
+    /// tokens alone, which then records no spelling.
+    pub(super) source: &'a str,
     /// Token indexes of written package roots already refused by
     /// [`check_written_package_root`](FileParser::check_written_package_root), so a
     /// speculative parse that backtracks (a union `CASE` probe) and then re-reads the
@@ -229,11 +233,49 @@ impl<'a> FileParser<'a> {
             import_bindings,
             package_type_names: HashMap::new(),
             builtin_package,
+            source: "",
             refused_package_roots: HashSet::new(),
             open_blocks: Vec::new(),
             diagnostics: 0,
             statement_mark: usize::MAX,
         }
+    }
+
+    /// The source text of the tokens `from..self.current`, as written: a token's
+    /// `line` and 1-based character `start`/`end` columns index the lexed text. A
+    /// span over several lines is joined with single spaces (each line trimmed).
+    /// `None` when the parser has no source or the span is empty.
+    pub(super) fn source_text_since(&self, from: usize) -> Option<String> {
+        if self.source.is_empty() || from >= self.current {
+            return None;
+        }
+        let first = &self.tokens[from];
+        let last = &self.tokens[self.current - 1];
+        let lines: Vec<&str> = self.source.lines().collect();
+        let piece = |line: usize, start: usize, end: Option<usize>| -> Option<String> {
+            let text = lines.get(line.checked_sub(1)?)?;
+            let skipped = text.chars().skip(start.saturating_sub(1));
+            Some(match end {
+                Some(end) => skipped.take(end.saturating_sub(start)).collect(),
+                None => skipped.collect(),
+            })
+        };
+        if first.line == last.line {
+            return piece(first.line, first.start, Some(last.end))
+                .map(|text| text.trim().to_string());
+        }
+        let mut parts = vec![piece(first.line, first.start, None)?];
+        for line in first.line + 1..last.line {
+            parts.push(lines.get(line - 1)?.to_string());
+        }
+        parts.push(piece(last.line, 1, Some(last.end))?);
+        Some(
+            parts
+                .iter()
+                .map(|part| part.trim())
+                .collect::<Vec<_>>()
+                .join(" "),
+        )
     }
 
     pub(super) fn parse(&mut self) -> Result<ParsedFile, ()> {

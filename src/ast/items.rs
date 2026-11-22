@@ -554,16 +554,21 @@ impl<'a> FileParser<'a> {
             // not knowable from the spelling, so it is decided after the parse
             // (`hir::ResourceTypes`), exactly as a `RES`-spelled parameter's was.
             let state_type = self.parse_optional_state();
+            let default_start = self.current + 1;
             let default = if self.match_kind(TokenKind::Equal) {
                 self.parse_expression()
             } else {
                 None
             };
+            let default_source = default
+                .as_ref()
+                .and_then(|_| self.source_text_since(default_start));
             params.push(Param {
                 name,
                 type_name,
                 state_type,
                 default,
+                default_source,
                 line,
             });
             if !self.match_kind(TokenKind::Comma) {

@@ -299,7 +299,13 @@ fn param_state_json_suffix(state_type: &Option<String>) -> String {
 
 impl Function {
     /// Render the declaration's source-form signature line for documentation
-    /// output, e.g. `EXPORT FUNC f(a AS Integer) AS Nothing`.
+    /// output, e.g. `EXPORT FUNC f OF T(a AS T, b AS Integer = 7) AS RES fs::File`.
+    ///
+    /// Every clause the declaration carries is rendered, from the AST fields, here
+    /// and nowhere else (bug-1740): the template parameters, each parameter's
+    /// `STATE` and default, and the return's `RES` and `STATE`. The signature feeds
+    /// both `mfb doc` and the `.mfp` doc section (`ir::docs`), so a clause dropped
+    /// here is a wrong contract on every page.
     pub fn signature_line(&self) -> String {
         let mut out = String::new();
         out.push_str(visibility_prefix(self.visibility));
@@ -308,6 +314,7 @@ impl Function {
         }
         out.push_str("FUNC ");
         out.push_str(&self.name);
+        out.push_str(&template_params_source(&self.template_params));
         out.push('(');
         let params = self
             .params
@@ -317,7 +324,15 @@ impl Function {
                 text.push_str(&param.name);
                 if let Some(type_name) = &param.type_name {
                     text.push_str(" AS ");
-                    text.push_str(type_name);
+                    text.push_str(&source_type(type_name));
+                }
+                if let Some(state) = &param.state_type {
+                    text.push_str(" STATE ");
+                    text.push_str(&source_type(state));
+                }
+                if let Some(default) = &param.default_source {
+                    text.push_str(" = ");
+                    text.push_str(default);
                 }
                 text
             })
@@ -325,27 +340,43 @@ impl Function {
             .join(", ");
         out.push_str(&params);
         out.push(')');
-        let ret = self.return_type.as_deref().unwrap_or("Nothing");
         out.push_str(" AS ");
-        out.push_str(ret);
+        if self.return_resource {
+            out.push_str("RES ");
+        }
+        out.push_str(&source_type(
+            self.return_type.as_deref().unwrap_or("Nothing"),
+        ));
+        if let Some(state) = &self.return_state_type {
+            out.push_str(" STATE ");
+            out.push_str(&source_type(state));
+        }
         out
     }
 }
 
 impl TypeDecl {
     /// Render the declaration's source-form header line for documentation output,
-    /// e.g. `EXPORT TYPE Column`.
+    /// e.g. `EXPORT TYPE Box OF T` or `EXPORT UNION Shape INCLUDES Round`.
     pub fn signature_line(&self) -> String {
         let keyword = match self.kind {
             TypeDeclKind::Type => "TYPE",
             TypeDeclKind::Union => "UNION",
             TypeDeclKind::Enum => "ENUM",
         };
-        format!(
-            "{}{keyword} {}",
+        let mut out = format!(
+            "{}{keyword} {}{}",
             visibility_prefix(self.visibility),
-            self.name
-        )
+            self.name,
+            template_params_source(&self.template_params)
+        );
+        if !self.includes.is_empty() {
+            let includes: Vec<String> =
+                self.includes.iter().map(|name| source_type(name)).collect();
+            out.push_str(" INCLUDES ");
+            out.push_str(&includes.join(", "));
+        }
+        out
     }
 }
 

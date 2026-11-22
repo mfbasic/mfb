@@ -309,6 +309,24 @@ fn resource_json_suffix(resource: bool, state_type: &Option<String>) -> String {
     format!(", \"resource\": true, \"state\": {state}")
 }
 
+/// A type as MFBASIC source spells it: the AST carries the internal
+/// package-qualified spelling (`fs.File`), and a dot in source is field access, so
+/// a user-facing rendering writes the qualifier as `::` (`fs::File`), the same rule
+/// as `ParameterType::display` (bug-605).
+fn source_type(name: &str) -> String {
+    name.replace('.', "::")
+}
+
+/// A declaration's template parameters as written after its name: ` OF T`, or
+/// ` OF (A, B)` for several; empty for a non-template declaration.
+fn template_params_source(params: &[String]) -> String {
+    match params {
+        [] => String::new(),
+        [only] => format!(" OF {only}"),
+        many => format!(" OF ({})", many.join(", ")),
+    }
+}
+
 fn template_params_json(params: &[String], indent: usize) -> String {
     if params.is_empty() {
         return String::new();

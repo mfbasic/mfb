@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (generated documentation states a wrong contract)
 
-Status: Open
-Regression Test: (proposed) src/ast/tests/serialize_and_signatures.rs (one case per dropped clause) plus a `src/doc/tests` page assertion
+Status: Fixed (bug-staging-61, agent A)
+Regression Test: `src/ast/tests/serialize_and_signatures.rs` — `function_signature_line_renders_every_clause_the_declaration_carries`, `type_decl_signature_line_renders_template_params_and_includes`; `src/doc/tests/mod.rs` — `a_documented_declaration_shows_every_clause_of_its_signature`
 
 Found by: bug hunt 2026-11-11 (M)
 
@@ -140,3 +140,37 @@ normalized spelling (`fs.File`), not the source spelling.
   keep the old strings until they are rebuilt.
 - `src/ast/tests/serialize_and_signatures.rs`: pins today's strings for the simple
   cases only. Those stay correct.
+
+## Fix (bug-staging-61, agent A)
+
+`Function::signature_line` and `TypeDecl::signature_line` (`src/ast/serialize/decls.rs`)
+are the one rendering, shared by `mfb doc` (`doc::from_source`) and the `.mfp` doc
+section (`ir::docs`), so both pages and the stored strings change together. They now
+render, from the AST fields, `template_params` (`OF T` / `OF (A, B)`, via
+`template_params_source`), each `Param::state_type` and default, `return_resource` and
+`return_state_type`, and a type's `INCLUDES` (a dropped clause of the same class; the
+bug doc did not list it). Types are spelled through `source_type` (`.` to `::`, the rule
+`ParameterType::display` states, bug-605).
+
+Reuse check (asked for by the brief): the formatter (`src/fmt.rs`) is a text re-indenter
+that never renders AST declarations, and the AST serialize path renders JSON
+(`template_params_json`, `param_state_json_suffix`), so no source-form renderer for
+these clauses existed; the JSON helpers are the structure, `template_params_source` and
+`source_type` sit beside them in `ast/serialize/mod.rs`.
+
+A default is any expression and the AST keeps no expression-to-source renderer (a second
+renderer over ~20 expression forms and their precedence is what this must not become), so
+the parser records the default's spelling once where it reads it: new field
+`Param::default_source`, filled by `FileParser::source_text_since` from the token line and
+column range of the default (set only through `parse_source_with`; a multi-line default is
+joined with single spaces). The field is not serialized, so no `.ast` golden moves.
+
+Measured: the bug's `d5` reproduction, `mfb doc .` and `mfb pkg doc ./d5.mfp`, print the
+four expected lines (the pre-fix binary printed the four wrong ones). The 18 checked-in
+`golden/*.mfp` package goldens (`find tests -path '*golden*' -name '*.mfp'`) rebuilt with
+the fixed compiler are byte-identical (`cmp`), so no `.mfp` golden moves. Packages
+published before the fix keep their old strings until rebuilt (as the bug doc says).
+
+Goldens expected to move: none found; the full gates are the coordinator's.
+
+Spec: `mfb spec tooling doc-html` (signature rendering).

@@ -163,6 +163,15 @@ followed by the escaped remainder.
 
 [[src/doc/html.rs:inline]] [[src/doc/html.rs:escape]]
 
+A signature is the declaration's source-form header, built in one place from its
+AST fields (`Function::signature_line`, `TypeDecl::signature_line`) and shared by
+`mfb doc` and the `.mfp` doc section: visibility, `ISOLATED`, the name, the
+template parameters (`OF T`, `OF (A, B)`), each parameter's `AS` type, `STATE`
+type and default (the default as written in source), and the return's `RES`,
+type and `STATE`; a type's header adds `OF …` and a union's `INCLUDES …`. A
+package-qualified type is spelled `fs::File`, not the internal `fs.File`.
+[[src/ast/serialize/decls.rs:signature_line]]
+
 Signatures and examples are rendered with `escape` only (no backtick handling) —
 they appear inside `<pre><code>` and are taken verbatim.
 

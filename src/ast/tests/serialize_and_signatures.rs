@@ -251,6 +251,84 @@ fn function_signature_line_renders_visibility_isolated_and_params() {
     assert_eq!(h.signature_line(), "FUNC h() AS Nothing");
 }
 
+/// bug-1740: the signature carries every clause the declaration was written with:
+/// template parameters, parameter `STATE` and defaults (as written), and the
+/// return's `RES` and `STATE`, with a package qualifier spelled `::`.
+#[test]
+fn function_signature_line_renders_every_clause_the_declaration_carries() {
+    let sig = |src: &str, name: &str| {
+        let file = parse_file(src);
+        function(&file, name).signature_line()
+    };
+    assert_eq!(
+        sig(
+            "EXPORT FUNC ident OF T(x AS T) AS T\n  RETURN x\nEND FUNC\n",
+            "ident"
+        ),
+        "EXPORT FUNC ident OF T(x AS T) AS T"
+    );
+    assert_eq!(
+        sig(
+            "FUNC pair OF (A, B)(a AS A, b AS B) AS A\n  RETURN a\nEND FUNC\n",
+            "pair"
+        ),
+        "FUNC pair OF (A, B)(a AS A, b AS B) AS A"
+    );
+    assert_eq!(
+        sig(
+            "EXPORT FUNC withDefault(a AS Integer, b AS Integer = 7, c AS String = \"x y\", d AS Integer = a2 + (1 * 3)) AS Integer\n  RETURN a\nEND FUNC\n",
+            "withDefault"
+        ),
+        "EXPORT FUNC withDefault(a AS Integer, b AS Integer = 7, c AS String = \"x y\", d AS Integer = a2 + (1 * 3)) AS Integer"
+    );
+    // A default written over several lines is one line, each piece trimmed.
+    assert_eq!(
+        sig(
+            "FUNC wrapped(a AS Integer = 1 +\n      2) AS Integer\n  RETURN a\nEND FUNC\n",
+            "wrapped"
+        ),
+        "FUNC wrapped(a AS Integer = 1 + 2) AS Integer"
+    );
+    assert_eq!(
+        sig(
+            "EXPORT FUNC opener(p AS String) AS RES fs::File\n  RETURN fs::open(p, \"read\")\nEND FUNC\n",
+            "opener"
+        ),
+        "EXPORT FUNC opener(p AS String) AS RES fs::File"
+    );
+    assert_eq!(
+        sig(
+            "FUNC stateful(h AS fs::File STATE Info) AS RES fs::File STATE Info\n  RETURN h\nEND FUNC\n",
+            "stateful"
+        ),
+        "FUNC stateful(h AS fs::File STATE Info) AS RES fs::File STATE Info"
+    );
+}
+
+/// bug-1740: a generic type and a union's `INCLUDES` are part of the header line.
+#[test]
+fn type_decl_signature_line_renders_template_params_and_includes() {
+    let sig = |src: &str| {
+        let file = parse_file(src);
+        let Item::Type(decl) = &file.items[0] else {
+            panic!("type");
+        };
+        decl.signature_line()
+    };
+    assert_eq!(
+        sig("EXPORT TYPE Box OF T\n  v AS T\nEND TYPE\n"),
+        "EXPORT TYPE Box OF T"
+    );
+    assert_eq!(
+        sig("TYPE Pair OF (A, B)\n  a AS A\n  b AS B\nEND TYPE\n"),
+        "TYPE Pair OF (A, B)"
+    );
+    assert_eq!(
+        sig("UNION U INCLUDES V, W\n  T\nEND UNION\n"),
+        "UNION U INCLUDES V, W"
+    );
+}
+
 #[test]
 fn type_decl_signature_line_covers_all_kinds_and_visibility() {
     let file = parse_file("EXPORT TYPE T\n  x AS Integer\nEND TYPE\n");

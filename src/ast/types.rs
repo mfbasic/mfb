@@ -498,6 +498,12 @@ pub struct Param {
     /// HIR elaboration decides (`HirParam::resource`).
     pub state_type: Option<String>,
     pub default: Option<Expression>,
+    /// The default's source text as written (`= 7` stores `7`), for the signature
+    /// documentation prints (`Function::signature_line`). The AST keeps no
+    /// expression-to-source renderer, and a default is any expression, so the
+    /// parser records the spelling once, where it is read. `None` when there is
+    /// no default.
+    pub default_source: Option<String>,
     pub line: usize,
 }
 
