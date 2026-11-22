@@ -1,5 +1,7 @@
 # bug-2340: the registry's "latest version" (web headline, search `latestVersion`, Docs tab) is the most recently published active release, so after a backport it names `0.2.1` while `mfb pkg add` installs `1.10.0`
 
+> **Cause (coordinator, phase 45).** `compare_versions` lives in the `mfb` binary crate and the registry's `Store::latest_active_version` orders by `published_at` in SQL. Fix: move the SemVer comparator to `mfb_wire::validation` (beside `validate_version`), have both the CLI and the registry call it, and order in Rust after the allowlisted query, so `pkg add` and the registry headline can never disagree.
+
 Last updated: 2026-11-21
 Effort: medium (1h–2h; the shared comparator has to move out of the `mfb` binary crate)
 Severity: MED

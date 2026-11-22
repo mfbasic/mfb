@@ -1,5 +1,7 @@
 # bug-1711: two imported packages that both `LINK "sqlite3"` (same logical name, different `libraries` locators) build without a diagnostic; one package's locator silently wins and the executable dies at startup with 7-703-0007
 
+> **Cause (coordinator, phase 45).** `LinkLocator::resolve` (`src/codegen/link/locator/link_locator.rs`) walks the units and answers the first table that holds a logical name, and the merged IR's LINK functions carry only the logical `library` string, so two packages that pick one label with different locators silently share one library. Fix (the doc's second form): the build refuses, with a diagnostic naming the label and both packages, when one logical name is declared with different locators by two units; add the rule to the rule table with its spec row.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

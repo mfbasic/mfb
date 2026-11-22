@@ -1,5 +1,7 @@
 # bug-1825: `mfb-repo gc --delete` racing a publish deletes a now-referenced blob's backing object, leaving a permanent dangling reference (GET /blob 404, package uninstallable)
 
+> **Cause (coordinator, phase 45).** `gc::run` (`repository/src/gc.rs`) decides `blob_is_reachable == false`, deletes the backing object, and only then removes the row, so a publish that commits its `package_version_blobs` edge in that gap leaves a live reference to a deleted object, which is then classed reachable forever. Fix: make reachability and the delete one atomic step (row first under a transaction that a live edge aborts, object deleted only after it commits), not a retry or a sleep.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

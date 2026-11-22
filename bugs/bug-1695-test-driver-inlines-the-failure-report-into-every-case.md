@@ -1,5 +1,7 @@
 # bug-1695: the `mfb test` driver inlines the whole failure-report handler (about 15 string concatenations, `[F]` line, assertion/runtime detail) into every case's call site, so a suite of 2000 one-line cases takes 28.9 s user to build against 6.0 s for the same 2000 checks written as plain functions
 
+> **Cause (coordinator, phase 45).** `case_call` (`src/testing/desugar/driver.rs`) builds the full failure-report handler (assertion/runtime detail over `#e.message`, `#e.code`, `#e.source.*`) afresh for every case, so the backend lowers it N times. Fix: emit the report once as a generated helper function that every case's handler calls with the description and the error, keeping the output byte-identical.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

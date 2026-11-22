@@ -1,5 +1,7 @@
 # bug-1815: a package whose `/index` response grows past the client's 1 MiB JSON cap becomes permanently uninstallable — about 11,500 exported-symbol × release pairs (100 exports × ~115 releases) and every `pkg add`/`pkg update` of it fails
 
+> **Cause (coordinator, phase 45).** `fetch_index` reads through `MAX_JSON_BYTES` (1 MiB) while `package_index` serialises every version with its stored ABI map, unbounded, and `publish_package` never checks the resulting size, so a release can make its package uninstallable. Fix (minimum the doc allows): `publish_package` refuses a release that would push the index past the client cap, with a diagnostic naming the limit, using the same size the index endpoint serialises (one computation, not a second estimate).
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

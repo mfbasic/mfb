@@ -1,5 +1,7 @@
 # bug-947: `/log/publish` returns another release's entry for idents/versions that differ only in ASCII case
 
+> **Cause (coordinator, phase 45).** `Store::publish_log_entry` (`repository/src/store.rs`) selects with `payload LIKE ?1 ESCAPE '\'`, and `LIKE` folds ASCII case, while every other identity lookup (`package_owner`, `package_version_exists`) uses `=`. Fix: look the entry up by exact identity (the same comparison the other lookups use), not a case-folding pattern.
+
 Last updated: 2026-10-05
 Effort: small (<1h)
 Severity: MEDIUM

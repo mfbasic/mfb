@@ -1,5 +1,7 @@
 # bug-1741: `mfb test --coverage` reports every line run on a `thread::start` worker as uncovered
 
+> **Cause (coordinator, phase 45).** `instrument_coverage` (`src/testing/desugar/coverage.rs`) keeps the counters in a generated `MUT __mfb_cov` global; globals are per-thread, so a `thread::start` worker bumps its own zeroed copy that is dropped when it ends, and `__mfb_cov_dump` writes only the main thread's list. Fix: one of the two designs the doc lists (process-wide atomic counters, or each worker handing its counts back at exit); choose the smaller, say which, and STOP and report if neither fits in about 600 non-test lines.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED
