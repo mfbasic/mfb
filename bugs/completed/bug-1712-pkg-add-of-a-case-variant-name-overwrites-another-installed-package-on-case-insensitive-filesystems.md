@@ -125,9 +125,10 @@ Audit of the Blast Radius: `install_verified_package` / `install_local_package`
 (closure and `pkg install` paths) take names from the already-validated manifest or
 lockfile, not from an add, so they are covered through the manifest; the
 `packages/<name>.vendor/` directory shares the name and so the same slot. Not covered
-here: a hand-edited `project.json` that already declares both `geo` and `GEO` (the
-build still cascades); no bug filed because the manifest gate does not currently reject
-it either way and that is a separate manifest rule, not an add rule.
+here: a hand-edited `project.json` that already declares both `geo` and `GEO` (probed:
+both entries pointing at one `geo.mfp` build with exit 0 and two `uses` lines, because
+the declared name `GEO` is accepted for a file whose embedded name is `geo`; that is
+bug-1868's name-mismatch rule, not an add rule).
 
 Goldens expected to move: none.
 
