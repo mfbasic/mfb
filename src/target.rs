@@ -266,6 +266,15 @@ fn backend_for(target: &BuildTarget) -> Result<&'static dyn NativeBackend, Strin
         .ok_or_else(|| format!("native output does not support {} yet", target.name()))
 }
 
+/// Whether some registered native backend serves `target`. `BuildTarget::parse`
+/// checks only the `os-arch` shape; this asks the backend registry itself, so the
+/// CLI can refuse an unserved target (`linux-arm64`, a typo such as `linux-x86`)
+/// before anything is lowered or `build/` is cleared (bug-1900). The error is the
+/// one `write_executable` would otherwise raise at the end of the pipeline.
+pub fn require_registered(target: &BuildTarget) -> Result<(), String> {
+    backend_for(target).map(|_| ())
+}
+
 /// Whether the resolved target supports `mfb build -app`. Used by the CLI to
 /// reject `-app` for targets whose backend lacks app mode, before any lowering
 /// happens. (Not "non-macOS": Linux app mode exists as `NativeBuildMode::LinuxApp`

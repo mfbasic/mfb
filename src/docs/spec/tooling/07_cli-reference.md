@@ -161,7 +161,14 @@ Console outputs are `build/<name>.out` on macOS,
 | `-q` / `--quiet` | — | print only the `Wrote … to` artifact line and diagnostics |
 | `-v` / `--verbose` | — | additionally print a `phase <name> <N>ms` line per front-end stage |
 
-`--target` requires a value (`mfb build -target requires os-arch`). `--sign`
+`--target` requires a value (`mfb build -target requires os-arch`). A well-formed
+`os-arch` that no registered native backend serves (for example the typo `linux-x86`) is refused first thing in `build_project`, before the manifest
+is read, anything is lowered, or `build/` is cleared, with
+`error: native output does not support <os-arch> yet` and exit `1`; `build/` is left
+byte-for-byte unchanged. The check asks the backend registry
+(`target::require_registered`), not a name list, and applies to package projects, the
+dump flags and `mfb test --target` alike.[[src/cli/build/mod.rs:build_project]] [[src/target.rs:require_registered]]
+`--sign`
 requires a value, accepts at most one (`mfb build accepts at most one --sign
 option`), and is only honored when no output flag is given (package/executable
 builds); combined with any output flag it errors with `mfb build --sign is

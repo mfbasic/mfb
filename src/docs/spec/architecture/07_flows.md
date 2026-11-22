@@ -42,7 +42,8 @@ With no output flags, an executable build lowers the concrete HIR with all
 external signatures, assembles native-library metadata, and applies runtime
 configuration. It clears `build/` for a normal build, resolves and verifies
 vendored libraries, then dispatches to the selected native backend.
-[[src/cli/build/mod.rs:build_project]]
+A target no registered backend serves is refused before any of this, so a failed
+build for it never clears `build/`. [[src/cli/build/mod.rs:build_project]]
 
 The backend:
 

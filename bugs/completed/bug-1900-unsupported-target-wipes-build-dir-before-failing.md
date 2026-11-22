@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Footgun (destroys prior build outputs on a usage error)
 
-Status: Open
-Regression Test: (proposed) src/cli/build/tests/outputs.rs — a build into a tempdir with a pre-seeded `build/keep.txt` and `--target linux-arm64` exits 1 and still has `build/keep.txt`; same for `mfb test --target macos-x86_64`
+Status: Fixed (bug-staging-62)
+Regression Test: `tests/cli/cli_build_unsupported_target.rs` (was proposed as src/cli/build/tests/outputs.rs) — a build into a tempdir with a pre-seeded `build/keep.txt` and `--target linux-arm64` exits 1 and still has `build/keep.txt`; same for `mfb test --target macos-x86_64`
 
 Found by: bug hunt 2026-11-11 (U)
 
@@ -127,3 +127,18 @@ long before both, which is why `--app --target linux-riscv64` is immune.
 - Package builds — measured: `mfb build -q --target bogus-x pk` on an `mfb init-pkg`
   project → `Wrote package to pk/pk.mfp`, rc 0. The `.mfp` is target-independent, but a
   target no backend accepts is still a usage error; an early check fixes this too.
+
+## Resolution (bug-staging-62)
+
+`target::require_registered` (asks `backend_for`, i.e. the registered backend set) is the first statement of
+`build_project`, ahead of manifest validation, source-dependency builds, lowering and `clear_build_dir`; it
+raises the existing `native output does not support <target> yet` error (exit 1). Package projects and the
+dump flags get the same refusal (the doc's blast-radius case), and `mfb test --target` goes through the same
+function. Spec: `mfb spec tooling cli-reference` (`--target`), `mfb spec architecture flows`.
+
+Measured at HEAD (`/tmp/main-dbg-target/release/mfb`, macos-aarch64): the `mfb test --target macos-x86_64`
+half of the report does NOT reproduce any more (`build/h.out` survives; test mode no longer clears `build/`); the
+early check still moves its error ahead of the front end. The test case for it is kept as a guard (it was green
+before the fix); the build and package cases were RED.
+Existing goldens expected to move: none (no golden runs an unsupported `--target`; `grep -rln "native output does
+not support" src tests scripts` finds only `src/target.rs`).

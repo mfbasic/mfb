@@ -266,6 +266,10 @@ name = "cli_man_summary_plain"
 path = "tests/cli/cli_man_summary_plain.rs"
 
 [[test]]
+name = "cli_build_unsupported_target"
+path = "tests/cli/cli_build_unsupported_target.rs"
+
+[[test]]
 name = "cli_closed_output"
 path = "tests/cli/cli_closed_output.rs"
 

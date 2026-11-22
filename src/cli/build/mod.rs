@@ -304,6 +304,14 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
     crate::optimizer::set_opt_level(options.opt);
     let reporter = Reporter::new(options.verbosity);
     let target = options.target.clone();
+    // bug-1900: a target no registered backend serves is refused here, before the
+    // manifest is read, anything is lowered, or `build/` is cleared (the clear
+    // drops the outputs of a build that is about to replace them; this build can
+    // never produce one). `BuildTarget::parse` checks only the `os-arch` shape.
+    if let Err(err) = target::require_registered(&target) {
+        err_println!("error: {err}");
+        return Err(());
+    }
     let project_path = options.location.join("project.json");
     let (manifest, manifest_text) = validate_project_manifest_text(&project_path)?;
     // plan-167-C: select the named config on every path of the invoked
