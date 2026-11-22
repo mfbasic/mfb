@@ -108,3 +108,31 @@ which copies only those two classes; not measured) to an owning copy (its own cl
 resource-bearing kinds (bug-538's "an alias is the correct and existing behaviour" for
 resource-bearing values). Owner question: should a resource-bearing value whose resources
 are alias slots be owned (copied and dropped) like its resource-free twin?
+
+## Measurement (bs66 agent B, 2026-11-22) — STOPPED again, the drop plan cannot decide freshness
+
+Re-measured at bs66-agent-b (`mfb build -q --debug -O0`): the repro still ends `alloc_calls 101 / free_calls 51 /
+live_bytes 800` (N = 10). The temp's drop plan (`adopt_statement_temp` / `emit_statement_temp_drop`) only drains its
+resource and dynamic lists; the result block is never registered for a free because
+`pending_temp_is_freeable(Kit)` is false (`is_freeable_flat_value` false: a `FUNC` field; `owns_graph` false:
+`needs_graph_copy` excludes `type_contains_resource`). Composing a free of the record block and its closures into the
+temp drop is NOT safe, because a call result of this type is not known to be fresh. Probe (`/tmp/bs66b/p2140b`):
+
+```
+FUNC same(k AS Kit) AS Kit
+  RETURN k
+END FUNC
+...
+  LET k = mkKit("y")
+  FOR i = 1 TO 3
+    t = t + useKit(same(k))
+  NEXT
+  io::print(toString(t) & " " & toString(callIt(k)))   -- callIt reads k.g
+```
+
+prints `0 4` with `alloc_calls 21 / free_calls 13 / live_bytes 128`: `lower_returned_value` does not deep-copy a
+`Kit` returned from a parameter (it is in no owned class, so the aliasing-source branch returns the pointer), so the
+call result shares `k`'s block and closure. A temp drop that freed them would free `k`'s own block and closure under
+`k` (use after free at `callIt(k)`). The record and its closure can be freed at the statement end only if every
+producer of a `Kit` hands back an independent copy, which is the owned-class admission bs53's note asks the owner to
+decide (resource-alias-only values owned: copied by an owning store, dropped by the owner). Not changed here.
