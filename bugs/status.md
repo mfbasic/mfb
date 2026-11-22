@@ -690,7 +690,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1711   | MED      | two packages that `LINK` the same logical library name with different locators build silently; one locator wins and the executable dies at startup with 7-703-0007 |
 | [ ]  | 1728   | MED      | an unused `IMPORT crypto` adds 134,338 instructions / +1.65 s (all 30 `always_natively_called` helpers are DCE roots); an unused `IMPORT color`/`astrings` adds 17,508 (`nameTable`/`srgbTable` initialisers) |
 | [ ]  | 1904   | MED      | the `libraries` locator validator ignores unknown keys, so a typo like `"archh"` makes the locator a wildcard and bakes another arch's soname into the binary; it accepts `os`/`arch` pairs no target has (`macos`+`riscv64`) |
-| [ ]  | 1905   | MED      | a `sources` root or resource `src` inside `build/` passes validation and the build then deletes it (next build: `MFB_SOURCE_ROOT_MISSING`; a resource: nothing copied, file deleted, exit 0) |
 | [ ]  | 1906   | MED      | windows-x86_64: `os::prog()` in a program whose `main` takes no `args` fails to link (`external relocation target 'GetCommandLineW' is not imported`): the import table covers only `os.args`/`accepts_args`; fixture `func_os_prog_valid` shows it |
 | [ ]  | 853    | LOW      | importing a source dependency whose manifest is `kind: "executable"` first compiles and links it into its own `build/`, then refuses it |
 | [ ]  | 923    | LOW      | A `libraries` locator with `libc` on `os: "windows"` passes validation but can never match |

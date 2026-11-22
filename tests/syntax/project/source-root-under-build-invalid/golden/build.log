@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/project/source-root-under-build-invalid
+  11 |     },
+  12 |     {
+  13 |       "root": "build/gen",
+     |       ^^^^^^
+tests/syntax/project/source-root-under-build-invalid/project.json:13 error[2-200-0006 PROJECT_JSON_FIELD_TYPE]: project.json field has the wrong type
+               Source entry #1 field `root` (`build/gen`) is inside the build output directory `build/`, which every build empties, so the build would delete it. Move it out of `build/`.
+[exit 1]

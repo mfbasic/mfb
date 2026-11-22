@@ -1,0 +1,11 @@
+IMPORT io
+
+' bug-1905: a project INPUT (source root, resource src, icon) may not live inside
+' `build/`, the output directory every build empties: the build would read it and
+' then delete it. Manifest validation rejects it at the field, before anything is
+' cleared (the bug's own fixture; the file-survives check is
+' tests/cli/cli_build_inputs_under_build.rs).
+FUNC main AS Integer
+  io::print("hi")
+  RETURN 0
+END FUNC

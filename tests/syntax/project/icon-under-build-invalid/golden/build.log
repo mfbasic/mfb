@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/project/icon-under-build-invalid
+   4 |   "mfb": "1.0",
+   5 |   "kind": "executable",
+   6 |   "icon": "./build/icon.png",
+     |   ^^^^^^
+tests/syntax/project/icon-under-build-invalid/project.json:6 error[2-200-0006 PROJECT_JSON_FIELD_TYPE]: project.json field has the wrong type
+               Project field `icon` (`./build/icon.png`) is inside the build output directory `build/`, which every build empties, so the build would delete it. Move it out of `build/`.
+[exit 1]

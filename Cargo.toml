@@ -266,6 +266,10 @@ name = "cli_man_summary_plain"
 path = "tests/cli/cli_man_summary_plain.rs"
 
 [[test]]
+name = "cli_build_inputs_under_build"
+path = "tests/cli/cli_build_inputs_under_build.rs"
+
+[[test]]
 name = "cli_build_resource_collisions"
 path = "tests/cli/cli_build_resource_collisions.rs"
 
