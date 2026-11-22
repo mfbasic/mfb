@@ -409,6 +409,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1648   | LOW      | `strings::normalizeNfc`'s run-time canonical ordering is a bubble sort: a run of alternating-ccc marks is quadratic (16k→32k scalars: 0.10→0.43 s user); the result stays correct |
 | [ ]  | 1898   | LOW      | a UTF-8 BOM at the start of a `.mfb` file is `MFB_LEX_UNEXPECTED_CHARACTER \u{feff}`, so a BOM'd hello-world does not build, yet `mfb fmt --check` calls the same file formatted |
 | [ ]  | 2420   | LOW      | `strings::lineBreaks` is quadratic in a run of regional indicators: LB30a's parity count walks the whole run back from every position (80,000 RI scalars 10.7 s) |
+| [ ]  | 2421   | LOW      | `astrings::addAttribute` costs time proportional to the spans already on the value: attaching `k` spans is quadratic in `k` (8,000 spans 0.7 s, x4 per doubling), independent of the text length |
 
 ## Numbers (Float, Fixed, Byte, Money)
 
