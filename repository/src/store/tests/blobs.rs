@@ -407,12 +407,13 @@ fn a_shared_blob_survives_removing_one_of_its_versions() {
     assert_eq!(candidates, vec!["mfp-1.0.0"]);
 }
 
-/// `forget_blob` reports whether it actually removed a row, so a second
-/// sweep over the same hash is a visible no-op. A row still referenced by a
-/// `package_version_blobs` edge is refused by the foreign key rather than
-/// stranding a live version's vendor blob.
+/// `forget_unreferenced_blob` (bug-1825; it replaced the unconditional
+/// `forget_blob`) reports whether it actually removed a row, so a second sweep
+/// over the same hash is a visible no-op, and it refuses a blob a
+/// `package_version_blobs` edge references instead of stranding a live
+/// version's vendor blob.
 #[test]
-fn forget_blob_is_idempotent_and_fk_guarded() {
+fn forget_unreferenced_blob_is_idempotent_and_refuses_a_referenced_blob() {
     let (_temp, store) = test_store();
     register_keys(&store, "alice");
     let alice_id = store.owner_with_ident_key("alice").unwrap().unwrap().0.id;
@@ -435,14 +436,107 @@ fn forget_blob_is_idempotent_and_fk_guarded() {
         .record_native_blob("orphanhash", "data/orphanhash.bin")
         .unwrap();
 
-    assert!(store.forget_blob("orphanhash").unwrap());
-    assert!(
-        !store.forget_blob("orphanhash").unwrap(),
+    assert!(matches!(
+        store.forget_unreferenced_blob("orphanhash").unwrap(),
+        BlobCollection::Removed(row) if row.hash == "orphanhash" && row.kind == "native"
+    ));
+    assert_eq!(
+        store.forget_unreferenced_blob("orphanhash").unwrap(),
+        BlobCollection::Absent,
         "a second delete removes nothing"
     );
-    // The referenced vendor blob cannot be deleted out from under its
-    // version even if a caller asks.
-    assert!(store.forget_blob("vendorhash").is_err());
+    // The referenced vendor blob cannot be collected out from under its
+    // version even if a caller asks: its row is untouched.
+    assert_eq!(
+        store.forget_unreferenced_blob("vendorhash").unwrap(),
+        BlobCollection::Referenced
+    );
+    assert_eq!(
+        store.blob_kind("vendorhash").unwrap().as_deref(),
+        Some("native")
+    );
+}
+
+/// bug-1825: the collection takes SQLite's write lock BEFORE it checks
+/// reachability. A publish holding that lock (its edge insert in flight) makes the
+/// collector wait; when the publish commits, the collector's check sees the edge
+/// and removes nothing. A deferred transaction would have checked first, seen
+/// "unreferenced", and then lost the lock race to a publish it already misjudged.
+#[test]
+fn forget_unreferenced_blob_waits_for_an_in_flight_publish_and_then_sees_its_edge() {
+    let (temp, store) = test_store();
+    register_keys(&store, "alice");
+    let alice_id = store.owner_with_ident_key("alice").unwrap().unwrap().0.id;
+    store
+        .record_native_blob("racehash", "data/racehash.bin")
+        .unwrap();
+    store
+        .publish_package_version(
+            alice_id,
+            "alice#toolbox",
+            "1.0.0",
+            "mfphash",
+            "data/mfphash.mfp",
+            "{}",
+            &[],
+            &PublishMetadata::default(),
+        )
+        .unwrap();
+
+    let mut publisher = Connection::open(temp.path().join("meta.db")).unwrap();
+    publisher.pragma_update(None, "foreign_keys", "ON").unwrap();
+    let tx = publisher
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .unwrap();
+    tx.execute(
+        "INSERT INTO package_version_blobs (package_version_id, hash)
+         VALUES ((SELECT id FROM package_versions LIMIT 1), 'racehash')",
+        [],
+    )
+    .unwrap();
+
+    let collector = {
+        let store = store.clone();
+        std::thread::spawn(move || store.forget_unreferenced_blob("racehash"))
+    };
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    tx.commit().unwrap();
+
+    assert_eq!(
+        collector.join().unwrap().unwrap(),
+        BlobCollection::Referenced,
+        "the collector judged the blob unreferenced across a publish's commit"
+    );
+    assert_eq!(
+        store.blob_kind("racehash").unwrap().as_deref(),
+        Some("native")
+    );
+}
+
+/// A removed row comes back exactly as it was, so a failed object delete is
+/// re-listed by the next sweep; restoring over an existing row changes nothing.
+#[test]
+fn restore_blob_row_reinstates_a_collected_row_once() {
+    let (_temp, store) = test_store();
+    store
+        .record_native_blob("orphanhash", "data/orphanhash.bin")
+        .unwrap();
+    let BlobCollection::Removed(row) = store.forget_unreferenced_blob("orphanhash").unwrap() else {
+        panic!("an unreferenced blob is removed");
+    };
+    assert!(store.blob_kind("orphanhash").unwrap().is_none());
+    store.restore_blob_row(&row).unwrap();
+    store.restore_blob_row(&row).unwrap();
+    assert_eq!(
+        store.blob_kind("orphanhash").unwrap().as_deref(),
+        Some("native")
+    );
+    let restored: Vec<_> = store
+        .unreachable_blobs(row.created_at + 10, 1)
+        .unwrap()
+        .into_iter()
+        .collect();
+    assert_eq!(restored, vec![row]);
 }
 
 /// `blob_is_reachable` answers the same question as the sweep's scan, one

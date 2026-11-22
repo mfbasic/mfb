@@ -1040,11 +1040,17 @@ seconds without overflow. The grace period is age-based, not a lock or lease
 against concurrent publishers.
 [[repository/src/gc.rs:run]][[repository/src/gc.rs:grace_seconds]][[repository/src/store/blobs.rs:unreachable_blobs]]
 
-Deletion removes the backing object before the database row. A failure between
-those operations leaves a row that a later run can collect again. Collection
-is not atomic with publication. Files without `package_blobs` rows are outside
-the candidate set.
-[[repository/src/gc.rs:run]][[repository/src/blobstore.rs:BlobStore]]
+Deletion removes the database row first and the backing object second. The row
+is removed in the same `BEGIN IMMEDIATE` write transaction that re-checks
+reachability, so a publish that lands during the sweep either commits its
+`package_version_blobs` edge first (the blob is then skipped and reported) or
+finds the row gone and is refused; a referenced blob's object is never deleted.
+A failure to delete the object puts the row back, so a later run collects it
+again. A crash after the row commit and before the object delete leaves an
+object with no row, which is outside the candidate set: a disk leak, never a
+dangling reference. Files without `package_blobs` rows are outside the
+candidate set.
+[[repository/src/gc.rs:run]][[repository/src/store/blobs.rs:forget_unreferenced_blob]][[repository/src/blobstore.rs:BlobStore]]
 
 The report obtains sizes from local file metadata or S3 `head_object` calls.
 `--json` also measures reachable blobs. Per-blob failures are reported while

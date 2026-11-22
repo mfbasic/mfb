@@ -22,11 +22,15 @@
 //!     long after any plausible publish has finished or died — no lock, no
 //!     lease, no two-phase protocol. `--grace-hours 0` is refused because it
 //!     removes the only protection there is.
-//!   * **Store before DB** (§4.4). The inverse of the publish path's ordering,
-//!     on purpose: a crash mid-delete leaves a row pointing at a missing object,
-//!     which the next run re-collects idempotently. The other order leaves an
-//!     object with no row — invisible to every future run, unreclaimable
-//!     forever. Neither is atomic; pick the failure that self-heals.
+//!   * **Row before object, as one atomic step with the check** (bug-1825). The
+//!     DB row is removed in the same write transaction that re-checks
+//!     reachability, and the backing object is deleted only after that commits.
+//!     The old order (object first) deleted a blob's bytes and only then
+//!     discovered, at the foreign key, that a publish had just referenced it:
+//!     a live edge pointing at a missing object, forever. The residual failure
+//!     is a crash between the commit and the object delete, which leaves an
+//!     object with no row — a disk leak, never a dangling reference — and a
+//!     failed object delete puts the row back so the next run retries.
 //!   * **Recompute, never refcount** (§3.4). A drifted refcount either leaks
 //!     forever or deletes a live blob. A scan from truth is self-correcting.
 //!
@@ -35,7 +39,7 @@
 //! that way on purpose.
 
 use crate::blobstore::{BlobKind, BlobStore};
-use crate::store::Store;
+use crate::store::{BlobCollection, Store};
 
 /// Grace period default (§3.1) — comfortably longer than any plausible publish.
 pub const DEFAULT_GRACE_HOURS: i64 = 24;
@@ -180,54 +184,52 @@ pub async fn run(
         }
 
         let mut deleted = false;
-        // Re-ask reachability immediately before deleting, rather than trusting
-        // the scan this run started with. A publish that lands mid-sweep can
-        // reference a blob that was a legitimate candidate a moment ago — the
-        // grace period covers an in-flight publish, not a slow publisher whose
-        // upload predates it by more than the window.
-        let still_unreachable = if options.delete {
-            match store.blob_is_reachable(&row.hash) {
-                Ok(false) => true,
-                Ok(true) => {
-                    report.errors.push(format!(
-                        "skipped blob {}: a publish referenced it during this sweep",
-                        row.hash
-                    ));
-                    false
-                }
-                // Never delete on a failed check. Leaking a blob costs disk;
-                // deleting a live one is unrecoverable.
-                Err(err) => {
-                    report.errors.push(format!(
-                        "skipped blob {}: could not re-check reachability: {err}",
-                        row.hash
-                    ));
-                    false
-                }
-            }
-        } else {
-            false
-        };
-        if still_unreachable {
-            // Store first, then the DB row (§4.4).
-            match blobs.delete(&row.hash, kind).await {
-                Ok(()) => match store.forget_blob(&row.hash) {
-                    Ok(_) => {
+        if options.delete {
+            // Collect the row first, as ONE atomic step with the reachability
+            // check (bug-1825): the store re-asks "does a live version
+            // reference this?" and removes the row inside a single write
+            // transaction, so a publish that lands mid-sweep either made the
+            // blob reachable first (skipped here) or finds its row gone and is
+            // refused. Only after that commit is the backing object deleted; the
+            // grace period covers an in-flight publish, not a slow publisher
+            // whose upload predates the window by more than the grace.
+            match store.forget_unreferenced_blob(&row.hash) {
+                Ok(BlobCollection::Removed(removed)) => match blobs.delete(&row.hash, kind).await {
+                    Ok(()) => {
                         deleted = true;
                         report.deleted_count += 1;
                         report.deleted_bytes = report
                             .deleted_bytes
                             .saturating_add(size.unwrap_or_default());
                     }
-                    Err(err) => report.errors.push(format!(
-                        "deleted object for {} but failed to remove its row: {err} \
-                         (the next gc run will re-collect it)",
-                        row.hash
-                    )),
+                    // The row is already gone, so put it back: a row without an
+                    // object is re-listed by the next run, an object without a
+                    // row is invisible to every run.
+                    Err(err) => match store.restore_blob_row(&removed) {
+                        Ok(()) => report
+                            .errors
+                            .push(format!("failed to delete blob {}: {err}", row.hash)),
+                        Err(restore) => report.errors.push(format!(
+                            "failed to delete blob {}: {err}; its row was removed and \
+                             could not be restored ({restore}), so the object at {blob_ref} \
+                             is now unlisted and must be removed by hand",
+                            row.hash
+                        )),
+                    },
                 },
-                Err(err) => report
-                    .errors
-                    .push(format!("failed to delete blob {}: {err}", row.hash)),
+                Ok(BlobCollection::Referenced) => report.errors.push(format!(
+                    "skipped blob {}: a publish referenced it during this sweep",
+                    row.hash
+                )),
+                // Another collector took it between the scan and here: its
+                // owner deletes the object, so there is nothing left to do.
+                Ok(BlobCollection::Absent) => {}
+                // Never delete on a failed check. Leaking a blob costs disk;
+                // deleting a live one is unrecoverable.
+                Err(err) => report.errors.push(format!(
+                    "skipped blob {}: could not collect it atomically: {err}",
+                    row.hash
+                )),
             }
         }
 
