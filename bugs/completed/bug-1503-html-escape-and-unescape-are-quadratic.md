@@ -8,8 +8,8 @@ Severity: MED
 Class: Correctness (performance cliff / effective hang)
 Found by: bug hunt 2026-11-11 (A)
 
-Status: Open
-Regression Test: tests/rt-behavior/encoding/html-codec-large-text-rt (proposed; 500,000-scalar input with entities and non-ASCII text, must finish within the harness timeout)
+Status: Fixed (bug-staging-65)
+Regression Test: `tests/runtime/rt_encoding_html_codec_scaling.rs` `the_html_codecs_are_linear_in_the_text_length` (wall time at 1,500 and 6,000 repeats of a reference-bearing, non-ASCII text; before the fix: 210 ms then 3.31 s, x15.7 for x4 the input; after: 2.6 ms then 4.8 ms, x1.8) and `tests/rt-behavior/encoding/html-codec-edges-rt` (exact results and error codes of both codecs on 43 edge inputs, output identical before and after the fix)
 
 Both HTML codecs walk their input one scalar at a time with `strings::mid(text, i, 1)`.
 `mid` maps a scalar index to a byte offset by scanning from the start of the string on every
@@ -100,3 +100,26 @@ index mapping.
 ## Summary
 
 Small helper-body change; risk is the memory bound plan-146-F pinned.
+
+## Fix (bug-staging-65)
+
+The Cause note's rule, restored where it lives: both bodies walk `strings::toScalars(text)` (native, one linear decode into an
+exactly-sized `List OF Scalar`) instead of calling `strings::mid(text, i, 1)` per index. `__encoding_htmlEscape` is a
+`FOR EACH` over the scalars; `__encoding_htmlUnescape` indexes the list with `collections::get` (O(1)) and scans to the `;` over the same
+list, so the `&...;` body scan no longer rescans from byte 0 either. The rest of the unescape body (`startsWith`, `parseHex`,
+`parseDecimal`, the entity table, the surrogate/range checks) is untouched, so every result and error is the same.
+
+- Peak live bytes (plan-146-F): the scalar list is one fixed-width element per scalar, not one heap `String` per grapheme, so the
+  `exempt` bound on the `cases.tsv` rows holds: `MFB_SELF_UPDATE_FILTER='encoding::html' cargo test --release --test rt_inplace_self_update -- --ignored every_self_update_case_meets_its_allocation_bound` passes.
+- The `htmlUnescape` description said it scans "grapheme by grapheme"; it always read a scalar at a time. The man text now says
+  "scalar by scalar" (no behavior change).
+- Spec: `stdlib encoding` ("URL and HTML escaping") states the linear walk.
+- `net::percentDecode` (listed in the Blast Radius as the same idiom) is not touched here: it is another area's builtin and
+  bug-1503 settles only the two `encoding` codecs.
+
+Existing goldens expected to move: every `.ir` golden of a fixture whose build includes the `encoding` helper bodies, because
+`#encoding_htmlEscape` / `#encoding_htmlUnescape` (their IR bodies) changed: `git grep -l '"name": "#encoding_htmlEscape"' -- 'tests/**/*.ir'` lists 91; the
+`build_replay` run in `scripts/test-fast.sh` reproduced 84 of them as differing. Native: `tests/byte-identity/encoding`
+(`encoding_codegen_cover_rt.ir` and its five `.ncode` hashes: linux-aarch64, linux-riscv64, linux-x86_64, macos-aarch64,
+windows-x86_64; the `.ast` is unchanged), measured by `scripts/test-fast.sh --artifact encoding` (6 of 7 goldens differ). Prebuilt
+`.mfp` fixtures embed the old IR and are not rebuilt by the gates. The new fixture's goldens were created, not regenerated.

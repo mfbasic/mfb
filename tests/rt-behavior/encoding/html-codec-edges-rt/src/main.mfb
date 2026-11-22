@@ -1,0 +1,65 @@
+' bug-1503: the exact results and error codes of encoding::htmlEscape and
+' htmlUnescape on small and edge inputs, so the linear rewrite is proved
+' byte-for-byte identical to the per-index `mid` scan it replaced.
+IMPORT io
+IMPORT strings
+IMPORT encoding
+
+FUNC esc(s AS String) AS String
+  RETURN "[" & encoding::htmlEscape(s) & "]"
+END FUNC
+
+FUNC unesc(s AS String) AS String
+  RETURN "[" & encoding::htmlUnescape(s) & "]"
+  TRAP(err)
+    RETURN "ERR " & toString(err.code) & " " & err.message
+  END TRAP
+END FUNC
+
+FUNC main() AS Nothing
+  io::print("esc empty " & esc(""))
+  io::print("esc plain " & esc("hello world"))
+  io::print("esc five " & esc("&<>\"'"))
+  io::print("esc mixed " & esc("<a href='#'>Tom & Jerry</a>"))
+  io::print("esc twice " & esc(encoding::htmlEscape("&")))
+  io::print("esc nonascii " & esc("caf\u{E9} \u{2615} \u{65E5}\u{672C} <\u{E9}>"))
+  io::print("esc astral " & esc("a\u{1F600}&\u{1F600}"))
+  io::print("esc combining " & esc("e\u{301}&e\u{301}"))
+  io::print("esc entity text " & esc("&amp;&lt;"))
+  io::print("esc len " & toString(len(encoding::htmlEscape("&&&&"))))
+
+  io::print("unesc empty " & unesc(""))
+  io::print("unesc plain " & unesc("hello world"))
+  io::print("unesc named " & unesc("&lt;a&gt; &amp; &quot;x&quot; &apos;y&apos;"))
+  io::print("unesc named table " & unesc("&nbsp;&copy;&reg;&trade;&hellip;&mdash;&ndash;&euro;&pound;&szlig;&frac12;"))
+  io::print("unesc decimal " & unesc("caf&#233; &#65;&#97;"))
+  io::print("unesc hex lower " & unesc("caf&#xe9; &#x41;"))
+  io::print("unesc hex upper " & unesc("caf&#XE9; &#X41;"))
+  io::print("unesc astral numeric " & unesc("&#128512;&#x1F600;"))
+  io::print("unesc nonascii text " & unesc("caf\u{E9}&amp;\u{65E5}\u{672C}&lt;\u{1F600}&gt;"))
+  io::print("unesc combining " & unesc("e\u{301}&amp;e\u{301}"))
+  io::print("unesc adjacent " & unesc("&amp;&amp;&lt;&lt;"))
+  io::print("unesc no amp " & unesc("a;b;c"))
+  io::print("unesc nul " & toString(len(encoding::htmlUnescape("&#0;"))))
+  io::print("unesc max " & unesc("&#1114111;"))
+  io::print("unesc roundtrip " & unesc(encoding::htmlEscape("5 > 3 & 2 < 4 \u{E9}\u{1F600}")))
+  io::print("unesc after semicolon " & unesc("&amp;;;"))
+  io::print("unesc big text " & toString(len(encoding::htmlUnescape(strings::repeat("ab&amp;\u{E9};", 500)))))
+
+  io::print("err no semicolon " & unesc("a&amp"))
+  io::print("err lone amp " & unesc("a&"))
+  io::print("err amp then text " & unesc("&abc def"))
+  io::print("err unknown " & unesc("&alpha;"))
+  io::print("err empty name " & unesc("&;"))
+  io::print("err empty decimal " & unesc("&#;"))
+  io::print("err empty hex " & unesc("&#x;"))
+  io::print("err bad decimal " & unesc("&#12a;"))
+  io::print("err bad hex " & unesc("&#xZZ;"))
+  io::print("err too big " & unesc("&#1114112;"))
+  io::print("err surrogate " & unesc("&#55296;"))
+  io::print("err surrogate hex " & unesc("&#xDFFF;"))
+  io::print("err nested amp " & unesc("&&amp;"))
+  io::print("err after good " & unesc("&lt;&nope;"))
+  io::print("err case " & unesc("&AMP;"))
+  io::print("err negative " & unesc("&#-5;"))
+END FUNC

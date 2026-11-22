@@ -11,7 +11,7 @@ use crate::types::ParameterType;
 
 const INTRO: &str =
     r#"Decode HTML/XML named and numeric character references in a `String` back to text."#;
-const DESC: &str = r#"`encoding::htmlUnescape` scans `text` grapheme by grapheme and replaces each
+const DESC: &str = r#"`encoding::htmlUnescape` scans `text` scalar by scalar and replaces each
 character reference — a run that begins with `&` and ends at the next `;` — with
 the character it denotes. Every other character, including `&` characters that
 are part of a valid reference's expansion, passes through unchanged.
@@ -50,33 +50,39 @@ Anything outside this list must be written as a numeric reference — `&#945;`
 or `&#x3B1;` for the Greek letter alpha, for instance."#;
 #[rustfmt::skip]
 const BODY: &str =
-r##"' plan-146-F: the scan reads `text` a grapheme at a time with `strings::mid`,
-' NOT through `strings::graphemes`. That list holds one heap `String` per
-' grapheme and stays live while `text` does, which costs ~42 bytes per character
-' of `text`: the `exempt` peak-live-bytes bound on this row's `cases.tsv` line
-' rejects it (measured: 2785376 -> 5554272 for |x| 65536 -> 131072, against a
-' bound of 2360320). Reading through `mid` allocates one short-lived grapheme per
-' step instead, so the only thing that scales with `text` is `out`.
+r##"' plan-146-F: the scan walks `strings::toScalars(text)`, NOT `text` through
+' `strings::graphemes`. That list holds one heap `String` per grapheme and stays
+' live while `text` does, which costs ~42 bytes per character of `text`: the
+' `exempt` peak-live-bytes bound on this row's `cases.tsv` line rejects it
+' (measured: 2785376 -> 5554272 for |x| 65536 -> 131072, against a bound of
+' 2360320). A `List OF Scalar` is one fixed-width element per scalar with no heap
+' block each, so the only thing that scales with `text` besides `out` is that flat
+' table.
+'
+' It does NOT read `text` with `strings::mid(text, i, 1)` either (bug-1503):
+' `mid` maps a scalar index to a byte offset by scanning from byte 0, so a
+' per-index read is O(n^2) in the text length.
 FUNC __encoding_htmlUnescape(text AS String) AS String
-  LET n AS Integer = len(text)
+  LET scalars AS List OF Scalar = strings::toScalars(text)
+  LET n AS Integer = len(scalars)
   MUT out AS String = ""
   MUT i AS Integer = 0
-  MUT ch AS String = ""
   MUT body AS String = ""
   MUT j AS Integer = 0
   MUT found AS Boolean = FALSE
   MUT code AS Integer = 0
   WHILE i < n
-    ch = strings::mid(text, i, 1)
-    IF ch = "&" THEN
+    LET sc AS Scalar = collections::get(scalars, i)
+    IF sc = `&` THEN
       body = ""
       j = i + 1
       found = FALSE
       WHILE j < n AND found = FALSE
-        IF strings::mid(text, j, 1) = ";" THEN
+        LET inner AS Scalar = collections::get(scalars, j)
+        IF inner = `;` THEN
           found = TRUE
         ELSE
-          body = body & strings::mid(text, j, 1)
+          body = body & strings::fromScalars([inner])
           j = j + 1
         END IF
       END WHILE
@@ -98,7 +104,7 @@ FUNC __encoding_htmlUnescape(text AS String) AS String
       out = out & __encoding_fromCodepoint(code)
       i = j + 1
     ELSE
-      out = out & ch
+      out = out & strings::fromScalars([sc])
       i = i + 1
     END IF
   END WHILE

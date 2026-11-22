@@ -1,0 +1,52 @@
+$ mfb build -ast -ir tests/rt-behavior/encoding/html-codec-edges-rt
+Wrote AST to tests/rt-behavior/encoding/html-codec-edges-rt/html-codec-edges-rt.ast
+Wrote IR to tests/rt-behavior/encoding/html-codec-edges-rt/html-codec-edges-rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/encoding/html-codec-edges-rt
+Wrote executable to tests/rt-behavior/encoding/html-codec-edges-rt/build/html-codec-edges-rt.out
+[exit 0]
+$ tests/rt-behavior/encoding/html-codec-edges-rt/build/html-codec-edges-rt.out
+esc empty []
+esc plain [hello world]
+esc five [&amp;&lt;&gt;&quot;&apos;]
+esc mixed [&lt;a href=&apos;#&apos;&gt;Tom &amp; Jerry&lt;/a&gt;]
+esc twice [&amp;amp;]
+esc nonascii [café ☕ 日本 &lt;é&gt;]
+esc astral [a😀&amp;😀]
+esc combining [é&amp;é]
+esc entity text [&amp;amp;&amp;lt;]
+esc len 20
+unesc empty []
+unesc plain [hello world]
+unesc named [<a> & "x" 'y']
+unesc named table [ ©®™…—–€£ß½]
+unesc decimal [café Aa]
+unesc hex lower [café A]
+unesc hex upper [café A]
+unesc astral numeric [😀😀]
+unesc nonascii text [café&日本<😀>]
+unesc combining [é&é]
+unesc adjacent [&&<<]
+unesc no amp [a;b;c]
+unesc nul 1
+unesc max [􏿿]
+unesc roundtrip [5 > 3 & 2 < 4 é😀]
+unesc after semicolon [&;;]
+unesc big text 2500
+err no semicolon ERR 77050003 malformed entity
+err lone amp ERR 77050003 malformed entity
+err amp then text ERR 77050003 malformed entity
+err unknown ERR 77050003 unknown entity
+err empty name ERR 77050003 unknown entity
+err empty decimal ERR 77050003 unknown entity
+err empty hex ERR 77050003 unknown entity
+err bad decimal ERR 77050003 unknown entity
+err bad hex ERR 77050003 unknown entity
+err too big ERR 77050003 unknown entity
+err surrogate ERR 77020004 Text encoding or decoding failed.
+err surrogate hex ERR 77020004 Text encoding or decoding failed.
+err nested amp ERR 77050003 unknown entity
+err after good ERR 77050003 unknown entity
+err case ERR 77050003 unknown entity
+err negative ERR 77050003 unknown entity
+[exit 0]

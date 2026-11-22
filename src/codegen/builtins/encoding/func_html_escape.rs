@@ -38,39 +38,38 @@ The inverse operation is `encoding::htmlUnescape`, which parses named and
 numeric character references back into text."#;
 #[rustfmt::skip]
 const BODY: &str =
-r#"' plan-146-F: a single left-to-right grapheme scan. It replaces five
+r#"' plan-146-F: a single left-to-right scalar scan. It replaces five
 ' `strings::replace` passes over `MUT out AS String = text` — a binding that
 ' COPIED the argument, which is what the `Exempt` row for `encoding::htmlEscape`
 ' may not do. One pass also makes the "ampersand first" ordering structural
-' rather than an invariant of the pass order: each grapheme is emitted once, so
+' rather than an invariant of the pass order: each scalar is emitted once, so
 ' no reference this function writes can be escaped a second time.
 '
-' The scan reads `text` a grapheme at a time with `strings::mid`, NOT through
-' `strings::graphemes`: that list holds one heap `String` per grapheme and is
-' live while `text` still is, which costs ~42 bytes per character of `text` and
+' The scan walks `strings::toScalars(text)`: one exactly-sized `List OF Scalar`
+' (a fixed element width per scalar, no per-element heap block), decoded in one
+' linear pass. It does NOT read `text` with `strings::mid(text, i, 1)` (bug-1503):
+' `mid` maps a scalar index to a byte offset by scanning from byte 0, so a
+' per-index read is O(n^2) in the text length. It does not go through
+' `strings::graphemes` either: that list holds one heap `String` per grapheme and
+' is live while `text` still is, which costs ~42 bytes per character of `text` and
 ' fails the `exempt` peak-live-bytes bound outright (plan-146-F Correction F4).
 FUNC __encoding_htmlEscape(text AS String) AS String
-  LET n AS Integer = len(text)
   MUT out AS String = ""
-  MUT i AS Integer = 0
-  MUT ch AS String = ""
-  WHILE i < n
-    ch = strings::mid(text, i, 1)
-    IF ch = "&" THEN
+  FOR EACH sc IN strings::toScalars(text)
+    IF sc = `&` THEN
       out = out & "&amp;"
-    ELSEIF ch = "<" THEN
+    ELSEIF sc = `<` THEN
       out = out & "&lt;"
-    ELSEIF ch = ">" THEN
+    ELSEIF sc = `>` THEN
       out = out & "&gt;"
-    ELSEIF ch = "\"" THEN
+    ELSEIF sc = `"` THEN
       out = out & "&quot;"
-    ELSEIF ch = "'" THEN
+    ELSEIF sc = `'` THEN
       out = out & "&apos;"
     ELSE
-      out = out & ch
+      out = out & strings::fromScalars([sc])
     END IF
-    i = i + 1
-  END WHILE
+  NEXT
   RETURN out
 END FUNC"#;
 const EX: &str = r#"Escape a fragment before placing it in element content:

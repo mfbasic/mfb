@@ -7,6 +7,7 @@ pub mod loopback_peer;
 pub mod ncode_emu;
 mod process;
 pub mod remote;
+pub mod scaling;
 #[allow(unused_imports)] // each includer uses a subset of these helpers
 pub use process::*;
 

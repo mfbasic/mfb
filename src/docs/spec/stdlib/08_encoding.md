@@ -89,7 +89,11 @@ bytes that already back a `String`. Its inverse is the universal
   `&amp;`, `&quot;`, and `&apos;` (ampersand first, so nothing is double-escaped).
   **`htmlUnescape`** decodes numeric entities (`&#233;`, `&#xE9;`) and a named
   entity set (the core five plus the common Latin-1/symbol names); it fails on a
-  malformed entity structure (no terminating `;`) or an unknown name.
+  malformed entity structure (no terminating `;`) or an unknown name. Both walk
+  the text once as its `List OF Scalar` and take time linear in its length; neither
+  re-maps a scalar index to a byte offset per character.
+  [[src/codegen/builtins/encoding/func_html_escape.rs:__encoding_htmlEscape]]
+  [[src/codegen/builtins/encoding/func_html_unescape.rs:__encoding_htmlUnescape]]
 
 ## Punycode (RFC 3492)
 

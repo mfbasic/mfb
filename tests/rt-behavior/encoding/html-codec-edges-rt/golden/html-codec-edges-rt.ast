@@ -1,0 +1,105 @@
+{
+  "project": "html-codec-edges-rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 4 },
+    { "module": "strings", "line": 5 },
+    { "module": "encoding", "line": 6 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "esc",
+      "line": 8,
+      "params": [
+      { "name": "s", "type": "String", "default": null, "line": 8 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "[" }, "right": { "kind": "call", "callee": "encoding.htmlEscape", "arguments": [{ "kind": "identifier", "value": "s" }] } }, "right": { "kind": "string", "value": "]" } }, "line": 9 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "unesc",
+      "line": 12,
+      "params": [
+      { "name": "s", "type": "String", "default": null, "line": 12 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "[" }, "right": { "kind": "call", "callee": "encoding.htmlUnescape", "arguments": [{ "kind": "identifier", "value": "s" }] } }, "right": { "kind": "string", "value": "]" } }, "line": 13 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 14,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ERR " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "message" } }, "line": 15 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 19,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "esc empty " }, "right": { "kind": "call", "callee": "esc", "arguments": [{ "kind": "string", "value": "" }] } }] }, "line": 20 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "esc plain " }, "right": { "kind": "call", "callee": "esc", "arguments": [{ "kind": "string", "value": "hello world" }] } }] }, "line": 21 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "esc five " }, "right": { "kind": "call", "callee": "esc", "arguments": [{ "kind": "string", "value": "&<>\"'" }] } }] }, "line": 22 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "esc mixed " }, "right": { "kind": "call", "callee": "esc", "arguments": [{ "kind": "string", "value": "<a href='#'>Tom & Jerry</a>" }] } }] }, "line": 23 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "esc twice " }, "right": { "kind": "call", "callee": "esc", "arguments": [{ "kind": "call", "callee": "encoding.htmlEscape", "arguments": [{ "kind": "string", "value": "&" }] }] } }] }, "line": 24 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "esc nonascii " }, "right": { "kind": "call", "callee": "esc", "arguments": [{ "kind": "string", "value": "café ☕ 日本 <é>" }] } }] }, "line": 25 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "esc astral " }, "right": { "kind": "call", "callee": "esc", "arguments": [{ "kind": "string", "value": "a😀&😀" }] } }] }, "line": 26 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "esc combining " }, "right": { "kind": "call", "callee": "esc", "arguments": [{ "kind": "string", "value": "é&é" }] } }] }, "line": 27 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "esc entity text " }, "right": { "kind": "call", "callee": "esc", "arguments": [{ "kind": "string", "value": "&amp;&lt;" }] } }] }, "line": 28 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "esc len " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "encoding.htmlEscape", "arguments": [{ "kind": "string", "value": "&&&&" }] }] }] } }] }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc empty " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "" }] } }] }, "line": 31 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc plain " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "hello world" }] } }] }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc named " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&lt;a&gt; &amp; &quot;x&quot; &apos;y&apos;" }] } }] }, "line": 33 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc named table " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&nbsp;&copy;&reg;&trade;&hellip;&mdash;&ndash;&euro;&pound;&szlig;&frac12;" }] } }] }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc decimal " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "caf&#233; &#65;&#97;" }] } }] }, "line": 35 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc hex lower " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "caf&#xe9; &#x41;" }] } }] }, "line": 36 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc hex upper " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "caf&#XE9; &#X41;" }] } }] }, "line": 37 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc astral numeric " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&#128512;&#x1F600;" }] } }] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc nonascii text " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "café&amp;日本&lt;😀&gt;" }] } }] }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc combining " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "é&amp;é" }] } }] }, "line": 40 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc adjacent " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&amp;&amp;&lt;&lt;" }] } }] }, "line": 41 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc no amp " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "a;b;c" }] } }] }, "line": 42 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc nul " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "encoding.htmlUnescape", "arguments": [{ "kind": "string", "value": "&#0;" }] }] }] } }] }, "line": 43 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc max " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&#1114111;" }] } }] }, "line": 44 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc roundtrip " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "call", "callee": "encoding.htmlEscape", "arguments": [{ "kind": "string", "value": "5 > 3 & 2 < 4 é😀" }] }] } }] }, "line": 45 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc after semicolon " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&amp;;;" }] } }] }, "line": 46 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "unesc big text " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "call", "callee": "encoding.htmlUnescape", "arguments": [{ "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "ab&amp;é;" }, { "kind": "number", "value": "500" }] }] }] }] } }] }, "line": 47 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err no semicolon " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "a&amp" }] } }] }, "line": 49 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err lone amp " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "a&" }] } }] }, "line": 50 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err amp then text " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&abc def" }] } }] }, "line": 51 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err unknown " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&alpha;" }] } }] }, "line": 52 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err empty name " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&;" }] } }] }, "line": 53 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err empty decimal " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&#;" }] } }] }, "line": 54 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err empty hex " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&#x;" }] } }] }, "line": 55 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err bad decimal " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&#12a;" }] } }] }, "line": 56 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err bad hex " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&#xZZ;" }] } }] }, "line": 57 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err too big " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&#1114112;" }] } }] }, "line": 58 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err surrogate " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&#55296;" }] } }] }, "line": 59 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err surrogate hex " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&#xDFFF;" }] } }] }, "line": 60 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err nested amp " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&&amp;" }] } }] }, "line": 61 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err after good " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&lt;&nope;" }] } }] }, "line": 62 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err case " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&AMP;" }] } }] }, "line": 63 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "err negative " }, "right": { "kind": "call", "callee": "unesc", "arguments": [{ "kind": "string", "value": "&#-5;" }] } }] }, "line": 64 }
+      ]
+    }
+    ]
+  }
+  ]
+}

@@ -2017,3 +2017,7 @@ path = "tests/runtime/rt_fieldless_type_field_access.rs"
 [[test]]
 name = "rt_import_alias_per_file_overloads"
 path = "tests/runtime/rt_import_alias_per_file_overloads.rs"
+
+[[test]]
+name = "rt_encoding_html_codec_scaling"
+path = "tests/runtime/rt_encoding_html_codec_scaling.rs"
