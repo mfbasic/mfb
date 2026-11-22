@@ -143,6 +143,15 @@ with per-file line-coverage stats and color-coded, annotated source. Coverage is
 gated entirely behind `--coverage`; it never affects a normal build or a plain
 `mfb test`.
 
+The counts in the report are always this run's. Before the program runs, `mfb test
+--coverage` deletes the run-written `coverage.covdata` and `coverage.covfail`; if the
+program ends before its dump (`os::exit`, a signal) no `coverage.covdata` exists
+afterwards, and `mfb test` warns `the test run wrote no coverage data` and writes no
+report. A `coverage.covdata` whose count differs from the instrumented-line count of
+this build is likewise refused with a warning.
+[[src/cli/build/test_mode.rs:remove_coverage_sidecars]]
+[[src/cli/build/test_mode.rs:generate_coverage_report]]
+
 ## See Also
 
 - `./mfb spec diagnostics rule-codes` — the `TESTING_*` and

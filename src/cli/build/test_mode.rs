@@ -9,8 +9,23 @@ pub(super) fn generate_coverage_report(project_dir: &Path) {
         eprintln!("warning: coverage map missing; skipping coverage report");
         return;
     };
-    let counts =
-        crate::testing::coverage::read_counts(&project_dir.join(crate::testing::COVDATA_FILE));
+    // `remove_coverage_sidecars` cleared the run-written files before the run, so a
+    // file present here was written by this run; one absent means the program ended
+    // before its dump, and there is nothing to report (bug-1744).
+    let covdata = project_dir.join(crate::testing::COVDATA_FILE);
+    if !covdata.exists() {
+        eprintln!("warning: the test run wrote no coverage data; skipping coverage report");
+        return;
+    }
+    let counts = crate::testing::coverage::read_counts(&covdata);
+    if counts.len() != slots.len() {
+        eprintln!(
+            "warning: the coverage data has {} counts for {} instrumented lines; skipping coverage report",
+            counts.len(),
+            slots.len()
+        );
+        return;
+    }
     let failed =
         crate::testing::coverage::read_failed(&project_dir.join(crate::testing::COVFAIL_FILE));
     let html = crate::testing::coverage::generate_html(project_dir, &slots, &counts, &failed);
@@ -18,6 +33,15 @@ pub(super) fn generate_coverage_report(project_dir: &Path) {
     match std::fs::write(&out, html) {
         Ok(()) => println!("Wrote coverage report to {}", out.display()),
         Err(err) => eprintln!("warning: failed to write coverage report: {err}"),
+    }
+}
+
+/// Remove the files a `--coverage` run writes (`coverage.covdata`, `coverage.covfail`)
+/// before the run, so a run that ends without its dump cannot leave the previous
+/// build's counts to be folded in against this build's slot map (bug-1744).
+pub(super) fn remove_coverage_sidecars(project_dir: &Path) {
+    for name in [crate::testing::COVDATA_FILE, crate::testing::COVFAIL_FILE] {
+        let _ = std::fs::remove_file(project_dir.join(name));
     }
 }
 

@@ -146,6 +146,10 @@ name = "cli_build_config"
 path = "tests/cli/cli_build_config.rs"
 
 [[test]]
+name = "cli_test_coverage_stale_sidecars"
+path = "tests/cli/cli_test_coverage_stale_sidecars.rs"
+
+[[test]]
 name = "cli_test_run_completion"
 path = "tests/cli/cli_test_run_completion.rs"
 

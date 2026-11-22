@@ -691,6 +691,12 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
                 if let Some(dir) = test_output_dir {
                     // Host run: execute the freshly linked binary, then remove
                     // the whole temp directory regardless of outcome.
+                    // The previous run's sidecars belong to another build's slot map; a
+                    // run that ends before the dump must not leave them to be read as
+                    // this run's (bug-1744).
+                    if options.mode.coverage() {
+                        remove_coverage_sidecars(&project_abs);
+                    }
                     let status = match host_test_executable(&executable_paths) {
                         Some(path) => {
                             let runner = std::env::var("MFB_TEST_RUNNER").ok();
