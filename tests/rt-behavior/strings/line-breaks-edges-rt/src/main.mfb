@@ -1,0 +1,74 @@
+' bug-1502: the exact breaks of strings::lineBreaks on inputs that reach the unit
+' builder's every branch (marks joining or standing alone, ZWJ, runs of spaces and
+' regional indicators, hard breaks) and on a long mixed text, so the linear rewrite of
+' the unit table is proved identical to the copying one it replaced. Each break prints
+' as its scalar index, `!` when mandatory.
+IMPORT collections
+IMPORT encoding
+IMPORT io
+IMPORT strings
+
+FUNC cps(values AS List OF Integer) AS String
+  RETURN encoding::utf32Decode(values)
+END FUNC
+
+FUNC show(label AS String, s AS String) AS Nothing
+  MUT out AS String = label & ":"
+  FOR EACH b IN strings::lineBreaks(s)
+    out = out & " " & toString(b.index)
+    IF b.mandatory THEN
+      out = out & "!"
+    END IF
+  NEXT
+  io::print(out)
+END FUNC
+
+FUNC main AS Integer
+  show("empty", "")
+  show("one", "a")
+  show("spaces", "a   b    c")
+  show("leading spaces", "   a")
+  show("trailing spaces", "a   ")
+  show("space run only", "     ")
+  show("crlf", "a" & cps([13, 10]) & "b" & cps([13]) & "c" & cps([10]) & "d" & cps([11, 12, 133, 8232, 8233]) & "e")
+  show("mark joins letter", "e" & cps([769, 769]) & " f")
+  show("mark after space", "a " & cps([769]) & "b")
+  show("mark after hard break", "a" & cps([10, 769]) & "b")
+  show("mark first", cps([769, 65, 32, 66]))
+  show("marks only", cps([769, 768, 769]))
+  show("zwj join", "a" & cps([8205]) & "b c")
+  show("zwj emoji", cps([128104, 8205, 128105, 8205, 128103, 32, 128512]))
+  show("zwj first", cps([8205, 65, 32, 66]))
+  show("zero width space", "a" & cps([8203]) & "  b")
+  show("ri two", cps([127462, 127463]))
+  show("ri three", cps([127462, 127463, 127464]))
+  show("ri four", cps([127462, 127463, 127464, 127465, 127466, 127467]))
+  show("ri run spaced", cps([127462, 127463, 32, 127464, 127465]))
+  show("cjk", "日本語のテキスト。")
+  show("hangul jamo", cps([4352, 4449, 4520, 44032, 44033, 32, 54616]))
+  show("number", "cost $(12.35) now 1,000.50% and -5")
+  show("prose", "Hello world, (tax-free). \"Quoted\" text -- more")
+  show("quotes", cps([8220, 97, 8221, 32, 171, 98, 187, 32, 8216, 99, 8217]))
+  show("hebrew", cps([1488, 45, 1489, 32, 1490, 46, 1491]))
+  show("nbsp and wj", "10" & cps([160]) & "kg" & cps([8288]) & "x y")
+  show("cb", "a" & cps([65532]) & "b")
+  show("aksara", cps([2325, 2381, 2325, 32, 2326, 2366]))
+  show("emoji modifier", cps([128077, 127995, 32, 128077]))
+  show("slashes", "a/b//c  d/ e")
+  show("long word", strings::repeat("x", 30) & " " & strings::repeat("y", 30))
+
+  ' A long mixed text: the whole list, folded to (count, index sum, mandatory count).
+  LET unit AS String = "Ab, 12.5% \"q\" " & cps([8205, 128512, 10, 769, 127462, 127463, 4352, 4449, 44032, 12354, 13, 10, 32, 32])
+  LET text AS String = strings::repeat(unit, 300)
+  LET all AS List OF strings::LineBreak = strings::lineBreaks(text)
+  MUT sum AS Integer = 0
+  MUT hard AS Integer = 0
+  FOR EACH b IN all
+    sum = sum + b.index
+    IF b.mandatory THEN
+      hard = hard + 1
+    END IF
+  NEXT
+  io::print("long: scalars=" & toString(len(text)) & " breaks=" & toString(len(all)) & " indexSum=" & toString(sum) & " mandatory=" & toString(hard) & " last=" & toString(collections::get(all, len(all) - 1).index))
+  RETURN 0
+END FUNC

@@ -8,8 +8,8 @@ Severity: MED
 Class: Correctness (performance cliff / effective hang)
 Found by: bug hunt 2026-11-11 (A)
 
-Status: Open
-Regression Test: tests/rt-behavior/strings/line-breaks-large-text-rt (proposed; 200,000-scalar input, must finish within the harness timeout)
+Status: Fixed (bug-staging-65)
+Regression Test: `tests/runtime/rt_strings_line_breaks_scaling.rs` `line_breaks_is_linear_in_the_text_length` (wall time at 3,000 and 12,000 repeats; before the fix 303 ms then 3.93 s, x13.0 for x4 the input; after 4.1 ms then 9.0 ms, x2.2) and `tests/rt-behavior/strings/line-breaks-edges-rt` (every break of 32 edge inputs and a 300-times-repeated mixed text, output identical before and after)
 
 `strings::lineBreaks` is the documented basis for wrapping text ("Wrapping is your loop:
 walk the breaks ..." — `mfb man strings lineBreaks`), so it is naturally called on a whole
@@ -106,3 +106,23 @@ or build five parallel lists in the loop. No golden other than the `lineBreaks` 
 ## Summary
 
 A small helper-body change; the risk is only golden movement for programs that embed it.
+
+## Fix (bug-staging-65)
+
+The Cause note's rule: the unit table is built where the list is local. The five appends of `__strings_lbPush` are inlined into the
+two sites in `__strings_lbUnits` (`src/codegen/builtins/strings/func_line_breaks.rs`) as in-place `units = collections::append(units, ...)`
+on the MUT local, and `__strings_lbPush` is deleted. No size cut-off, no change to any verdict.
+
+- The doc's open question ("whether `__strings_lbAt`'s per-position reads add a second linear factor") was measured after the fix
+  (`K=<n> W=<shape> ./lb.out`, scalars 20,000 / 40,000 / 80,000): the `a`+ideograph, spaces, marks, `SY` run, digit/comma and `ZW SP*`
+  shapes stay under 0.02 s at every size (reads are O(1) `getOr`). One shape is still quadratic and is a different cause: a run of
+  regional indicators, whose LB30a parity count walks the whole run back from every position (10,000 breaks: 0.83 s, 2.93 s,
+  10.72 s at 20,000 / 40,000 / 80,000 scalars). Filed as bug-2420, not fixed here.
+- The sibling `canvas` parameter-append sites named in the Blast Radius (`helper_glyph.rs`, `helper_picture/item.rs`) are untouched.
+- Spec: `unicode tables-and-algorithms` ("Runtime algorithm: line breaking") states that the unit table is built in place.
+- The UAX #14 conformance run (`tests/runtime/rt_strings_line_breaks.rs`, 16,672 cases) is the standing proof the verdicts are unchanged.
+
+Existing goldens expected to move: the `.ir` goldens that embed the `lineBreaks` helper, because `#strings_lbPush` is gone and
+`__strings_lbUnits` has ten inline appends: `tests/rt-behavior/strings/line-breaks-valid` and
+`tests/rt-behavior/control-flow/gated-builtin-in-every-position-rt` (`git grep -l '#strings_lbPush' -- tests`), and the native
+goldens of any byte-identity fixture that calls `strings::lineBreaks` (see the `--artifact strings` run in the commit report).

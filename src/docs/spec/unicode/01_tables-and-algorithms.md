@@ -496,6 +496,12 @@ never break. A unit that ends in ZWJ forbids a break after it (LB8a). Each posit
 between units then runs LB4 to LB31 in order, and the first rule that matches decides
 it.
 
+The unit table is one flat list of five `Integer` words per unit (class, flags, base
+codepoint, start index, ends-in-ZWJ), appended to in place by the one loop that cuts the
+text, so building it costs time linear in the text; it is never handed to a helper that
+returns it per unit, which would copy it once per unit.
+[[src/codegen/builtins/strings/func_line_breaks.rs:LINE_BREAKS]]
+
 The result lists each break as `(index, mandatory)`, in Unicode scalars. Position 0 is
 never reported (LB2). The end of the text is always reported, as mandatory (LB3).
 `mandatory` is set after BK, CR (not before its LF), LF and NL. An empty string has no

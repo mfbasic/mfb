@@ -1,0 +1,33 @@
+empty:
+one: 1!
+spaces: 4 9 10!
+leading spaces: 3 4!
+trailing spaces: 4!
+space run only: 5!
+crlf: 3! 5! 7! 9! 10! 11! 12! 13! 14!
+mark joins letter: 4 5!
+mark after space: 2 4!
+mark after hard break: 2! 4!
+mark first: 3 4!
+marks only: 3!
+zwj join: 4 5!
+zwj emoji: 6 7!
+zwj first: 3 4!
+zero width space: 4 5!
+ri two: 2!
+ri three: 2 3!
+ri four: 2 4 6!
+ri run spaced: 3 5!
+cjk: 1 2 3 4 5 6 7 9!
+hangul jamo: 3 4 6 7!
+number: 5 14 18 28 32 34!
+prose: 6 13 18 25 34 39 42 46!
+quotes: 4 8 11!
+hebrew: 2 4 7!
+nbsp and wj: 8 9!
+cb: 1 2 3!
+aksara: 4 6!
+emoji modifier: 3 4!
+slashes: 2 5 8 11 12!
+long word: 31 61!
+long: scalars=8400 breaks=3000 indexSum=12612600 mandatory=601 last=8400

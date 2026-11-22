@@ -182,7 +182,10 @@ END FUNC
 
 REM LB1, LB9 and LB10: the scalars as units. The unit being built is held in locals
 REM and appended only when the next one starts, so a mark joining it updates a local
-REM rather than writing back into the list.
+REM rather than writing back into the list. The five words of a finished unit are
+REM appended right here, to the local `units` (an in-place append, bug-1502): a helper
+REM that took the table and returned it would append to its PARAMETER, which cannot
+REM reuse the caller's buffer, and so copy the whole table once per unit.
 FUNC __strings_lbUnits(scalars AS List OF Scalar) AS List OF Integer
   MUT units AS List OF Integer = []
   MUT open AS Boolean = FALSE
@@ -206,7 +209,11 @@ FUNC __strings_lbUnits(scalars AS List OF Scalar) AS List OF Integer
       uZwj = zwj
     ELSE
       IF open THEN
-        units = __strings_lbPush(units, uClass, uFlags, uCp, uStart, uZwj)
+        units = collections::append(units, uClass)
+        units = collections::append(units, uFlags)
+        units = collections::append(units, uCp)
+        units = collections::append(units, uStart)
+        units = collections::append(units, uZwj)
       END IF
       open = TRUE
       uStart = i
@@ -225,17 +232,13 @@ FUNC __strings_lbUnits(scalars AS List OF Scalar) AS List OF Integer
     i = i + 1
   NEXT
   IF open THEN
-    units = __strings_lbPush(units, uClass, uFlags, uCp, uStart, uZwj)
+    units = collections::append(units, uClass)
+    units = collections::append(units, uFlags)
+    units = collections::append(units, uCp)
+    units = collections::append(units, uStart)
+    units = collections::append(units, uZwj)
   END IF
   RETURN units
-END FUNC
-
-FUNC __strings_lbPush(units AS List OF Integer, cls AS Integer, flags AS Integer, cp AS Integer, start AS Integer, zwj AS Integer) AS List OF Integer
-  MUT out AS List OF Integer = collections::append(units, cls)
-  out = collections::append(out, flags)
-  out = collections::append(out, cp)
-  out = collections::append(out, start)
-  RETURN collections::append(out, zwj)
 END FUNC
 
 REM Word `field` of unit `k`; a unit past either end reads -1 (sot or eot).

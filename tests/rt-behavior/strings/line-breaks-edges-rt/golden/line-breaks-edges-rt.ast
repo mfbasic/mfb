@@ -1,0 +1,135 @@
+{
+  "project": "line-breaks-edges-rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "collections", "line": 6 },
+    { "module": "encoding", "line": 7 },
+    { "module": "io", "line": 8 },
+    { "module": "strings", "line": 9 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "cps",
+      "line": 11,
+      "params": [
+      { "name": "values", "type": "List OF Integer", "default": null, "line": 11 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "encoding.utf32Decode", "arguments": [{ "kind": "identifier", "value": "values" }] }, "line": 12 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "show",
+      "line": 15,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 15 },
+      { "name": "s", "type": "String", "default": null, "line": 15 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": "String", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": ":" } }, "line": 16 },
+      {
+        "kind": "forEach",
+        "name": "b",
+        "iterable": { "kind": "call", "callee": "strings.lineBreaks", "arguments": [{ "kind": "identifier", "value": "s" }] },
+        "line": 17,
+        "body": [
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "index" }] } }, "line": 18 },
+        {
+          "kind": "if",
+          "condition": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "mandatory" },
+          "line": 19,
+          "then": [
+          { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "string", "value": "!" } }, "line": 20 }
+          ],
+          "else": [
+          ]
+        }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "identifier", "value": "out" }] }, "line": 23 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 26,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "empty" }, { "kind": "string", "value": "" }] }, "line": 27 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "one" }, { "kind": "string", "value": "a" }] }, "line": 28 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "spaces" }, { "kind": "string", "value": "a   b    c" }] }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "leading spaces" }, { "kind": "string", "value": "   a" }] }, "line": 30 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "trailing spaces" }, { "kind": "string", "value": "a   " }] }, "line": 31 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "space run only" }, { "kind": "string", "value": "     " }] }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "crlf" }, { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "a" }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "13" }, { "kind": "number", "value": "10" }] }] } }, "right": { "kind": "string", "value": "b" } }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "13" }] }] } }, "right": { "kind": "string", "value": "c" } }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "10" }] }] } }, "right": { "kind": "string", "value": "d" } }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "11" }, { "kind": "number", "value": "12" }, { "kind": "number", "value": "133" }, { "kind": "number", "value": "8232" }, { "kind": "number", "value": "8233" }] }] } }, "right": { "kind": "string", "value": "e" } }] }, "line": 33 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "mark joins letter" }, { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "e" }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "769" }, { "kind": "number", "value": "769" }] }] } }, "right": { "kind": "string", "value": " f" } }] }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "mark after space" }, { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "a " }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "769" }] }] } }, "right": { "kind": "string", "value": "b" } }] }, "line": 35 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "mark after hard break" }, { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "a" }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "10" }, { "kind": "number", "value": "769" }] }] } }, "right": { "kind": "string", "value": "b" } }] }, "line": 36 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "mark first" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "769" }, { "kind": "number", "value": "65" }, { "kind": "number", "value": "32" }, { "kind": "number", "value": "66" }] }] }] }, "line": 37 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "marks only" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "769" }, { "kind": "number", "value": "768" }, { "kind": "number", "value": "769" }] }] }] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "zwj join" }, { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "a" }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "8205" }] }] } }, "right": { "kind": "string", "value": "b c" } }] }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "zwj emoji" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "128104" }, { "kind": "number", "value": "8205" }, { "kind": "number", "value": "128105" }, { "kind": "number", "value": "8205" }, { "kind": "number", "value": "128103" }, { "kind": "number", "value": "32" }, { "kind": "number", "value": "128512" }] }] }] }, "line": 40 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "zwj first" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "8205" }, { "kind": "number", "value": "65" }, { "kind": "number", "value": "32" }, { "kind": "number", "value": "66" }] }] }] }, "line": 41 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "zero width space" }, { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "a" }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "8203" }] }] } }, "right": { "kind": "string", "value": "  b" } }] }, "line": 42 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "ri two" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "127462" }, { "kind": "number", "value": "127463" }] }] }] }, "line": 43 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "ri three" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "127462" }, { "kind": "number", "value": "127463" }, { "kind": "number", "value": "127464" }] }] }] }, "line": 44 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "ri four" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "127462" }, { "kind": "number", "value": "127463" }, { "kind": "number", "value": "127464" }, { "kind": "number", "value": "127465" }, { "kind": "number", "value": "127466" }, { "kind": "number", "value": "127467" }] }] }] }, "line": 45 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "ri run spaced" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "127462" }, { "kind": "number", "value": "127463" }, { "kind": "number", "value": "32" }, { "kind": "number", "value": "127464" }, { "kind": "number", "value": "127465" }] }] }] }, "line": 46 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "cjk" }, { "kind": "string", "value": "日本語のテキスト。" }] }, "line": 47 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "hangul jamo" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "4352" }, { "kind": "number", "value": "4449" }, { "kind": "number", "value": "4520" }, { "kind": "number", "value": "44032" }, { "kind": "number", "value": "44033" }, { "kind": "number", "value": "32" }, { "kind": "number", "value": "54616" }] }] }] }, "line": 48 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "number" }, { "kind": "string", "value": "cost $(12.35) now 1,000.50% and -5" }] }, "line": 49 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "prose" }, { "kind": "string", "value": "Hello world, (tax-free). \"Quoted\" text -- more" }] }, "line": 50 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "quotes" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "8220" }, { "kind": "number", "value": "97" }, { "kind": "number", "value": "8221" }, { "kind": "number", "value": "32" }, { "kind": "number", "value": "171" }, { "kind": "number", "value": "98" }, { "kind": "number", "value": "187" }, { "kind": "number", "value": "32" }, { "kind": "number", "value": "8216" }, { "kind": "number", "value": "99" }, { "kind": "number", "value": "8217" }] }] }] }, "line": 51 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "hebrew" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "1488" }, { "kind": "number", "value": "45" }, { "kind": "number", "value": "1489" }, { "kind": "number", "value": "32" }, { "kind": "number", "value": "1490" }, { "kind": "number", "value": "46" }, { "kind": "number", "value": "1491" }] }] }] }, "line": 52 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "nbsp and wj" }, { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "10" }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "160" }] }] } }, "right": { "kind": "string", "value": "kg" } }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "8288" }] }] } }, "right": { "kind": "string", "value": "x y" } }] }, "line": 53 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "cb" }, { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "a" }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "65532" }] }] } }, "right": { "kind": "string", "value": "b" } }] }, "line": 54 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "aksara" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "2325" }, { "kind": "number", "value": "2381" }, { "kind": "number", "value": "2325" }, { "kind": "number", "value": "32" }, { "kind": "number", "value": "2326" }, { "kind": "number", "value": "2366" }] }] }] }, "line": 55 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "emoji modifier" }, { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "128077" }, { "kind": "number", "value": "127995" }, { "kind": "number", "value": "32" }, { "kind": "number", "value": "128077" }] }] }] }, "line": 56 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "slashes" }, { "kind": "string", "value": "a/b//c  d/ e" }] }, "line": 57 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "long word" }, { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "x" }, { "kind": "number", "value": "30" }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "string", "value": "y" }, { "kind": "number", "value": "30" }] } }] }, "line": 58 },
+      { "kind": "binding", "mutable": false, "name": "unit", "type": "String", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "Ab, 12.5% \"q\" " }, "right": { "kind": "call", "callee": "cps", "arguments": [{ "kind": "list", "values": [{ "kind": "number", "value": "8205" }, { "kind": "number", "value": "128512" }, { "kind": "number", "value": "10" }, { "kind": "number", "value": "769" }, { "kind": "number", "value": "127462" }, { "kind": "number", "value": "127463" }, { "kind": "number", "value": "4352" }, { "kind": "number", "value": "4449" }, { "kind": "number", "value": "44032" }, { "kind": "number", "value": "12354" }, { "kind": "number", "value": "13" }, { "kind": "number", "value": "10" }, { "kind": "number", "value": "32" }, { "kind": "number", "value": "32" }] }] } }, "line": 61 },
+      { "kind": "binding", "mutable": false, "name": "text", "type": "String", "value": { "kind": "call", "callee": "strings.repeat", "arguments": [{ "kind": "identifier", "value": "unit" }, { "kind": "number", "value": "300" }] }, "line": 62 },
+      { "kind": "binding", "mutable": false, "name": "all", "type": "List OF strings.LineBreak", "value": { "kind": "call", "callee": "strings.lineBreaks", "arguments": [{ "kind": "identifier", "value": "text" }] }, "line": 63 },
+      { "kind": "binding", "mutable": true, "name": "sum", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 64 },
+      { "kind": "binding", "mutable": true, "name": "hard", "type": "Integer", "value": { "kind": "number", "value": "0" }, "line": 65 },
+      {
+        "kind": "forEach",
+        "name": "b",
+        "iterable": { "kind": "identifier", "value": "all" },
+        "line": 66,
+        "body": [
+        { "kind": "assignment", "name": "sum", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "sum" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "index" } }, "line": 67 },
+        {
+          "kind": "if",
+          "condition": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "mandatory" },
+          "line": 68,
+          "then": [
+          { "kind": "assignment", "name": "hard", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "hard" }, "right": { "kind": "number", "value": "1" } }, "line": 69 }
+          ],
+          "else": [
+          ]
+        }
+        ]
+      },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "long: scalars=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "text" }] }] } }, "right": { "kind": "string", "value": " breaks=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "all" }] }] } }, "right": { "kind": "string", "value": " indexSum=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "sum" }] } }, "right": { "kind": "string", "value": " mandatory=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "hard" }] } }, "right": { "kind": "string", "value": " last=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "all" }, { "kind": "binary", "operator": "-", "left": { "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "all" }] }, "right": { "kind": "number", "value": "1" } }] }, "member": "index" }] } }] }, "line": 72 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 73 }
+      ]
+    }
+    ]
+  }
+  ]
+}

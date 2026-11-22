@@ -403,7 +403,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1502   | MED      | `strings::lineBreaks` is quadratic (80,000 scalars about 30 s; 600,000 did not finish): `__strings_lbPush` appends to a list parameter and copies the table per unit |
 | [ ]  | 1504   | MED      | `regex::replace`/`split`/`findAllMatches` cost match count times text length: each match re-slices the subject with `strings::mid` (240,000 scalars: `replace` 7.3 s, `count` 0.07 s) |
 | [ ]  | 1505   | MED      | `astrings::toMarkdown` (attribute lookup per scalar) and `strings::replace` on an AttributedString (`mid` at every position) are quadratic: 160,000 scalars take 81 s and 54 s |
 | [ ]  | 2250   | MED      | `os::userHomePath`/`userDocumentsPath`/`appDataPath`/`appCachePath`/`appResourcePath` copy a non-UTF-8 host base (`HOME`, XDG, exe dir) into a String unchecked (`HOME=$'/tmp/h\xff'` → byteLen 7); the in-place arm has no ErrEncoding path (bug-1623's audit) |
