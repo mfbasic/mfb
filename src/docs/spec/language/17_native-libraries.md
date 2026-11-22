@@ -621,9 +621,15 @@ The *input* side is disambiguated too, by a different mechanism: an imported
 binding's vendored files live in a per-package `packages/<name>.vendor/`
 directory, so two imported packages that each vendor a `libfoo.so` hold distinct
 files on disk and both resolve. The prefix then keeps them distinct in the flat
-output directory. Only a project that shares its own name with one of its
-dependencies could still collide, which
-`NATIVE_LIBRARY_VENDOR_COLLISION` catches and which should never occur.
+output directory. The prefix does not make the name unique, though: unit names and
+vendor filenames may both contain `-`, so project `a-b` vendoring `c.dylib` and
+dependency `a` vendoring `b-c.dylib` both copy to `a-b-c.dylib` (as would a project
+that shares its own name with one of its dependencies). Two resolved libraries with
+one output name and different contents are `NATIVE_LIBRARY_VENDOR_COLLISION`, naming
+both declaring units and the output name; the build is refused before anything is
+linked, so no executable is written. Libraries with one output name and identical
+contents (the two Linux libc flavors resolving to one locator) are one library.
+[[src/cli/build/native_libs.rs:resolved_vendor_libraries]] [[src/cli/build/native_libs.rs:check_vendor_collisions]]
 
 The build performs **no signature check** on a vendored dylib, and adds no
 diagnostic for it. Worth knowing rather than discovering: Apple Silicon requires

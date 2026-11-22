@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (silent wrong-library load; the guard rail the spec relies on is dead code)
 
-Status: Open
-Regression Test: (proposed) `src/cli/build/tests/outputs.rs` — two `ResolvedLibrary` values with equal `dlopen_name` and different `locator.hash` reaching `copy_vendor_libraries` through `resolved_vendor_libraries`; plus a `tests/cli/` fixture: executable project `a-b` with `libraries.own` vendoring `c.dylib`, source dependency `a` vendoring `b-c.dylib`, expecting `NATIVE_LIBRARY_VENDOR_COLLISION` and no executable
+Status: Fixed (bug-staging-63)
+Regression Test: `tests/cli/cli_build_vendor_collision.rs` — `two_units_whose_vendor_outputs_share_a_name_are_refused` (project `a-b` vendoring `c.dylib`, source dependency `a` vendoring `b-c.dylib`: `NATIVE_LIBRARY_VENDOR_COLLISION`, no executable) and the control `the_same_two_libraries_under_a_unit_name_with_no_collision_still_build`; the existing `colliding_output_names_with_*` unit tests in `src/cli/build/tests/outputs.rs` still pass
 
 Found by: bug hunt 2026-11-11 (c8)
 
@@ -117,3 +117,15 @@ linux-*` dual-flavor path hits the same dedup, so this is not macOS-specific.
   unaffected: it verifies whichever entries survive; after the fix both entries are verified.
 - bug-1711 (same logical name across units) — related but distinct: that is about which
   *locator* a logical name resolves to; this is about the *output filename* after resolution.
+
+## Resolution (bug-staging-63)
+
+`resolved_vendor_libraries` (`src/cli/build/native_libs.rs`) now dedups on `(dlopen_name, locator.hash)`, i.e. only a
+genuinely identical library (the two Linux libc flavors resolving to one locator), so two different libraries sharing an
+output name both survive. The collision check was extracted as `check_vendor_collisions` and is run at the end of
+`resolved_vendor_libraries`, i.e. BEFORE codegen: the build is refused with `NATIVE_LIBRARY_VENDOR_COLLISION` naming both units
+and `a-b-c.dylib`, and no executable is written (running it only inside `copy_vendor_libraries`, as before, would have
+refused after `write_executable` had already produced the binary; `copy_vendor_libraries` still calls it, as the last guard before
+a file is overwritten, which keeps its existing unit tests meaningful). Spec: `mfb spec language native-libraries`
+(the paragraph that said the diagnostic "should never occur").
+Existing goldens expected to move: none (guess, not gate-measured: a collision needs two units with one output name and different bytes, which no fixture is known to build; the full artifact gate was not run, per the rules, so the coordinator's gate run is the proof).

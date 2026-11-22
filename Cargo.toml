@@ -194,6 +194,10 @@ name = "cli_build_progress"
 path = "tests/cli/cli_build_progress.rs"
 
 [[test]]
+name = "cli_build_vendor_collision"
+path = "tests/cli/cli_build_vendor_collision.rs"
+
+[[test]]
 name = "cli_build_verbosity_output"
 path = "tests/cli/cli_build_verbosity_output.rs"
 

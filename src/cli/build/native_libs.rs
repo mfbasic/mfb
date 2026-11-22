@@ -68,9 +68,10 @@ pub(super) fn emitted_link_targets(
 /// Resolve every `vendor` library this build emits, in a deterministic order.
 ///
 /// Shared by the hash verify (plan-46-C §4.4) and the output copy (plan-46-D
-/// §4.5) so both act on exactly the same resolved set. Deduplicated by the
-/// emitted `dlopen_name`, since both Linux flavors commonly resolve to the same
-/// `system` locator and may share a `vendor` one.
+/// §4.5) so both act on exactly the same resolved set. Deduplicated by the emitted
+/// `dlopen_name` AND the library's hash, since both Linux flavors commonly resolve to
+/// the same locator; two libraries that share an output name but not their bytes are
+/// both kept and refused as `NATIVE_LIBRARY_VENDOR_COLLISION` (bug-1867).
 pub(super) fn resolved_vendor_libraries(
     ir: &ir::IrProject,
     packages: &[PathBuf],
@@ -99,15 +100,22 @@ pub(super) fn resolved_vendor_libraries(
             &link_target,
         )?;
         for library in resolved.vendored() {
-            if !vendored
-                .iter()
-                .any(|existing| existing.dlopen_name == library.dlopen_name)
-            {
+            // One entry per distinct library: the two Linux libc flavors resolve to the
+            // SAME locator (same name, same bytes) and merge here. Two different
+            // libraries that happen to share an output name must both survive, so
+            // `check_vendor_collisions` can see them (bug-1867).
+            if !vendored.iter().any(|existing| {
+                existing.dlopen_name == library.dlopen_name
+                    && existing.locator.hash == library.locator.hash
+            }) {
                 vendored.push(library.clone());
             }
         }
     }
     vendored.sort_by(|a, b| a.dlopen_name.cmp(&b.dlopen_name));
+    // Refused here, before anything is linked or copied: no executable is written for a
+    // build whose vendored libraries would overwrite one another.
+    check_vendor_collisions(&vendored)?;
     Ok(vendored)
 }
 
@@ -319,6 +327,40 @@ pub(super) fn resource_output_dirs(
     }
 }
 
+/// §4.5.2 residual check: the `<declaring-unit>-` prefix makes a collision of output
+/// names rare, but not impossible — unit names and vendor filenames may both contain
+/// `-`, so unit `a-b` with `c.dylib` and unit `a` with `b-c.dylib` copy to the same
+/// `a-b-c.dylib` (bug-1867), as would a project that shares its name with a dependency.
+/// The cost of missing it is a silent wrong-library load, so two entries with one
+/// output name and different hashes are an error. Identical hashes are fine: the same
+/// bytes, legitimately shared (the two Linux libc flavors), and the copy is idempotent.
+pub(super) fn check_vendor_collisions(
+    vendored: &[crate::codegen::link::locator::ResolvedLibrary],
+) -> Result<(), String> {
+    for (index, library) in vendored.iter().enumerate() {
+        for other in &vendored[index + 1..] {
+            if library.dlopen_name == other.dlopen_name
+                && library.locator.hash != other.locator.hash
+            {
+                rules::show_general_diagnostic(
+                    "NATIVE_LIBRARY_VENDOR_COLLISION",
+                    &format!(
+                        "`{}` and `{}` both vendor a native library that copies to \"{}\", with \
+                         different contents. One would silently overwrite the other and both \
+                         bindings would load whichever won. Rename one of the vendored files.",
+                        library.declaring_unit, other.declaring_unit, library.dlopen_name
+                    ),
+                );
+                return Err(format!(
+                    "vendored native library name collision on \"{}\"",
+                    library.dlopen_name
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Copy each resolved `vendor` library into the output directory the executable's
 /// RPATH points at (plan-46-D §4.5), preserving the executable bit.
 ///
@@ -342,34 +384,9 @@ pub(super) fn copy_vendor_libraries(
         return Ok(());
     }
 
-    // §4.5.2 residual check: the `<declaring-unit>-` prefix makes a collision
-    // essentially unrepresentable, but not provably so — a project named `sqlite3`
-    // that also imports a package named `sqlite3` could reach the same output name.
-    // Absurd, but the cost is a silent wrong-library load, so assert it. Identical
-    // hashes are fine: the same bytes, legitimately shared, and the copy is
-    // idempotent. This check should never fire; it is the guard rail that lets the
-    // prefix be trusted, not the mechanism.
-    for (index, library) in vendored.iter().enumerate() {
-        for other in &vendored[index + 1..] {
-            if library.dlopen_name == other.dlopen_name
-                && library.locator.hash != other.locator.hash
-            {
-                rules::show_general_diagnostic(
-                    "NATIVE_LIBRARY_VENDOR_COLLISION",
-                    &format!(
-                        "`{}` and `{}` both vendor a native library that copies to \"{}\", with \
-                         different contents. One would silently overwrite the other and both \
-                         bindings would load whichever won. Rename one of the vendored files.",
-                        library.declaring_unit, other.declaring_unit, library.dlopen_name
-                    ),
-                );
-                return Err(format!(
-                    "vendored native library name collision on \"{}\"",
-                    library.dlopen_name
-                ));
-            }
-        }
-    }
+    // §4.5.2 residual check, repeated here because this is the last step before a
+    // file is overwritten; `resolved_vendor_libraries` already refused at the start.
+    check_vendor_collisions(vendored)?;
 
     for output_dir in output_dirs {
         std::fs::create_dir_all(output_dir)
