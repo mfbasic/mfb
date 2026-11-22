@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected on one target; internal link error reaches the user)
 
-Status: Open
-Regression Test: tests/rt-behavior/os/func_os_prog_valid (existing; it already fails to build for `--target windows-x86_64` at every -O level) plus a unit test beside `src/target/win_x86_64/plan.rs` asserting a module that calls only `os.prog` imports GetCommandLineW / CommandLineToArgvW / LocalFree / WideCharToMultiByte
+Status: Fixed (bug-staging-66, agent A) — awaiting the coordinator's golden proof
+Regression Test: tests/cli/cli_entry_args.rs `windows_prog_only_program_imports_the_argv_apis` (console and `-app`; RED at HEAD with `external relocation target 'GetCommandLineW' is not imported`) and `windows_argv_imports_follow_whether_the_program_reads_argv` (guard: a silent no-args `main` imports no argv API, an `os::args`-only one does); `tests/rt-behavior/os/func_os_prog_valid` now builds for windows-x86_64
 
 Found by: bug hunt 2026-11-11 (U) — cross-target build sweep
 
@@ -102,3 +102,24 @@ So the capture trigger (`["os.args", "os.prog"]`) and the import trigger
 - Other Windows helpers whose emitted externals are not in `runtime_imports` — the
   cross-target sweep (~420 fixtures × 4 cross targets at -O1, plus a -O3 sweep) found
   no other "is not imported" error.
+
+## Fix (agent A, bug-staging-66)
+
+One predicate, `entry_reads_args(module)` (`src/codegen/engine/analysis/module_analysis/mod.rs`:
+`entry.accepts_args || module_captures_args(module)`), now decides everything the entry does with argv:
+`worker_passes_args` and `capture_args` in `module_layout.rs` (the latter via `module_captures_args`, which also
+gates the `os_args` data region) and the Windows import table. `entry_imports` in `src/target/win_x86_64/plan.rs`
+adds GetCommandLineW / CommandLineToArgvW / LocalFree / WideCharToMultiByte under `entry_reads_args`, which is the
+condition under which `lower_program_entry` calls `emit_build_argv_utf8`
+(`defers_arg_capture && (capture_args || language_entry_accepts_args)`). The `"os.args"` arm of `runtime_imports`
+was the second list and is deleted (the entry import covers it; `os.args` imports are now attributed to `_start`).
+
+Measured: before, `mfb build -q --target windows-x86_64` of the repro and `--app` both printed
+`error: native code external relocation target 'GetCommandLineW' is not imported` (exit 1); after, both print
+`Wrote executable to wp/build/wp.exe`; `func_os_prog_valid` builds for windows-x86_64. The Windows box
+(`ssh test@192.168.1.206`) timed out on connect, so no run of the built `.exe` was done (not faked).
+
+Goldens expected to move: none. `grep -rl GetCommandLineW tests` finds only `tests/cli/cli_entry_args.rs` and
+`tests/rt-behavior/os/os-args-basic/src/main.mfb`, so no committed golden carries a Windows import table; the
+only emitted difference is the `required_by` attribution of an `os.args` import in a no-args `main` (`_start`
+instead of the calling function) and the newly valid `os.prog`-only link.

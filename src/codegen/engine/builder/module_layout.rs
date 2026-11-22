@@ -169,7 +169,7 @@ pub(super) fn module_data_objects(
     // program entry from the values the OS passes in, read back when a later
     // `os::args()` builds its `List OF String`. Emitted only when the module uses
     // `os.args`, so existing programs' data layout is unchanged.
-    if module_uses_any_call(module, &["os.args", "os.prog"]) {
+    if module_captures_args(module) {
         for symbol in [
             crate::codegen::builtins::os::OS_ARGC_GLOBAL_SYMBOL,
             crate::codegen::builtins::os::OS_ARGV_GLOBAL_SYMBOL,
@@ -727,8 +727,7 @@ pub(super) fn emit_program_entries(
                 // for `os::args`/`os::prog`. Keyed on the parameter alone, a
                 // `FUNC main AS Integer` that calls `os::args` captured the argument
                 // block's pointer as argc and a garbage argv (macOS: SIGSEGV).
-                worker_passes_args: entry.accepts_args
-                    || module_uses_any_call(module, &["os.args", "os.prog"]),
+                worker_passes_args: entry_reads_args(module),
                 uses_term,
                 initial_mode,
                 uses_canvas: module_uses_canvas(module)
@@ -762,7 +761,7 @@ pub(super) fn emit_program_entries(
                     emit_cleanup_failure_audit: module_may_record_cleanup_failure(module),
                     seed_rng: uses_rng,
                     register_signal_handlers,
-                    capture_args: module_uses_any_call(module, &["os.args", "os.prog"]),
+                    capture_args: module_captures_args(module),
                     // App mode reads the window input pipe, not fd 0 — no broadcast log.
                     subscribe_stdin: false,
                     // The toolkit bootstrap owns `_main`; this body is CALLED by
@@ -838,7 +837,7 @@ pub(super) fn emit_program_entries(
                     emit_cleanup_failure_audit: module_may_record_cleanup_failure(module),
                     seed_rng: uses_rng,
                     register_signal_handlers,
-                    capture_args: module_uses_any_call(module, &["os.args", "os.prog"]),
+                    capture_args: module_captures_args(module),
                     subscribe_stdin: module_uses_any_call(
                         module,
                         crate::codegen::io::input::STDIN_READER_CALLS,

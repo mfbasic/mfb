@@ -8,6 +8,7 @@
 //! `runtime_calls` the backend advertises, so an unimplemented surface is a
 //! compile-time rejection, never a dead IAT entry.
 
+use crate::codegen::engine::analysis::module_analysis::entry_reads_args;
 use crate::target::shared::nir::NirModule;
 use crate::target::shared::plan::{self, NativePlan, NativePlanPlatform, PlatformImport};
 use crate::target::shared::runtime::RuntimeHelperSpec;
@@ -79,11 +80,10 @@ impl NativePlanPlatform for Platform {
         if crate::codegen::runtime::arena_cap::arena_cap_enabled(module) {
             imports.push(import("GlobalMemoryStatusEx", KERNEL32, "_start"));
         }
-        if module
-            .entry
-            .as_ref()
-            .is_some_and(|entry| entry.accepts_args)
-        {
+        // The entry builds argv from GetCommandLineW exactly when the program
+        // reads it (bug-1906): the same predicate that makes the entry emit
+        // `emit_build_argv_utf8`, so the call and its imports cannot drift.
+        if entry_reads_args(module) {
             imports.extend([
                 import("GetCommandLineW", KERNEL32, "_start"),
                 import("CommandLineToArgvW", SHELL32, "_start"),
@@ -345,12 +345,8 @@ impl NativePlanPlatform for Platform {
                 import("FreeEnvironmentStringsW", KERNEL32, required_by),
                 import("WideCharToMultiByte", KERNEL32, required_by),
             ],
-            "os.args" => vec![
-                import("GetCommandLineW", KERNEL32, required_by),
-                import("CommandLineToArgvW", SHELL32, required_by),
-                import("LocalFree", KERNEL32, required_by),
-                import("WideCharToMultiByte", KERNEL32, required_by),
-            ],
+            // `os.args` / `os.prog`: no arm. The argv APIs ride `entry_imports`
+            // (`entry_reads_args`), the one predicate for the entry's argv build.
             // Phase C — io console input. isBuffered/setBuffered make no OS call
             // (fall through). The stdin-broadcast log rides heap + SRWLOCK/condvar.
             //

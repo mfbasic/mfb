@@ -356,3 +356,85 @@ fn app_build_os_args_without_a_main_parameter() {
     assert!(stdout.contains("ARGS 2:one,two"), "{stdout}");
     let _ = fs::remove_dir_all(&project);
 }
+
+/// A no-args `main` that reads argv[0] only through `os::prog`.
+const PROG_ONLY_SOURCE: &str = "IMPORT os\nIMPORT io\n\n\
+     FUNC main() AS Integer\n\
+    \x20 io::print(os::prog())\n\
+    \x20 RETURN 0\n\
+     END FUNC\n";
+
+/// A no-args `main` that reads the argument vector only through `os::args`.
+const ARGS_ONLY_SOURCE: &str = "IMPORT os\nIMPORT io\n\n\
+     FUNC main() AS Integer\n\
+    \x20 io::print(toString(len(os::args())))\n\
+    \x20 RETURN 0\n\
+     END FUNC\n";
+
+/// Link `source` for windows-x86_64 (a full build, not `-ncode`: the missing
+/// import is reported by the native object link) and return the PE bytes.
+fn build_windows_exe(name: &str, source: &str, app: bool) -> Vec<u8> {
+    let project = temp_project(name, source);
+    let mut command = Command::new(common::mfb_exe());
+    command.arg("build").args(["-target", "windows-x86_64"]);
+    if app {
+        command.arg("-app");
+    }
+    let output = command.arg(&project).output().expect("run mfb build");
+    assert!(
+        output.status.success(),
+        "windows-x86_64 build failed (app={app}):\n{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let exe = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .find_map(|line| line.strip_prefix("Wrote executable to "))
+        .map(PathBuf::from)
+        .expect("build printed an executable path");
+    let bytes = fs::read(&exe).expect("read the PE");
+    let _ = fs::remove_dir_all(&project);
+    bytes
+}
+
+fn contains(haystack: &[u8], needle: &str) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|window| window == needle.as_bytes())
+}
+
+/// bug-1906: the entry builds argv from `GetCommandLineW` whenever the program
+/// reads it (`os::args`, `os::prog`, or an `args` parameter). The import table
+/// was keyed on the parameter alone, so an `os::prog`-only program emitted the
+/// call and never imported the API: an internal link error on valid source.
+/// Console and app entries share the predicate.
+#[test]
+fn windows_prog_only_program_imports_the_argv_apis() {
+    for app in [false, true] {
+        let pe = build_windows_exe("entry_prog_windows", PROG_ONLY_SOURCE, app);
+        for api in [
+            "GetCommandLineW",
+            "CommandLineToArgvW",
+            "LocalFree",
+            "WideCharToMultiByte",
+        ] {
+            assert!(contains(&pe, api), "app={app}: import table lacks {api}");
+        }
+    }
+}
+
+/// The imports follow the predicate in both directions: a program that never
+/// reads its arguments does not import the argv APIs, and `os::args` alone does.
+#[test]
+fn windows_argv_imports_follow_whether_the_program_reads_argv() {
+    let silent = build_windows_exe(
+        "entry_noargs_windows",
+        "IMPORT io\n\nFUNC main() AS Integer\n  io::print(\"x\")\n  RETURN 0\nEND FUNC\n",
+        false,
+    );
+    assert!(!contains(&silent, "GetCommandLineW"));
+    assert!(!contains(&silent, "CommandLineToArgvW"));
+    let args_only = build_windows_exe("entry_argsonly_windows", ARGS_ONLY_SOURCE, false);
+    assert!(contains(&args_only, "GetCommandLineW"));
+    assert!(contains(&args_only, "CommandLineToArgvW"));
+}

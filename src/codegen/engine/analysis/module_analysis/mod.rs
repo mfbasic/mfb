@@ -310,6 +310,27 @@ pub(crate) fn module_uses_any_call(module: &NirModule, targets: &[&str]) -> bool
         .any(|target| module_uses_call(module, target))
 }
 
+/// Whether the program reads its own argument vector through `os::args` or
+/// `os::prog` (the `ProgramEntrySpec::capture_args` trigger).
+pub(crate) fn module_captures_args(module: &NirModule) -> bool {
+    module_uses_any_call(module, &["os.args", "os.prog"])
+}
+
+/// Whether the program entry takes the argument vector from the host: it
+/// materializes `main`'s `args` parameter, or captures argv for `os::args` /
+/// `os::prog`. This is the one predicate for everything the entry does with
+/// argv, on every target: the code that reads it (`worker_passes_args`, the
+/// Windows `emit_build_argv_utf8` call) and the imports that code needs
+/// (`entry_imports`) must agree, or the program emits a call it never imported
+/// (bug-1906).
+pub(crate) fn entry_reads_args(module: &NirModule) -> bool {
+    module
+        .entry
+        .as_ref()
+        .is_some_and(|entry| entry.accepts_args)
+        || module_captures_args(module)
+}
+
 /// Declared field types of every record, union variant, and builtin `net` record
 /// in `module`, keyed `(owning type name, field name)`.
 ///
