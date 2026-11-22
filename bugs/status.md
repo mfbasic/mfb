@@ -630,7 +630,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2400   | LOW      | the package detail's `author`/`url`/`description` and `/search`'s description match come from the most recently published release, not the release the same response names as `latestVersion` (found by bug-2340) |
 | [ ]  | 2401   | LOW      | `PUT /blob/<hash>` answers `200` for a hash whose object exists but whose `package_blobs` row does not, so the upload records nothing and the next publish cannot reference it (found by bug-1825; read from the code, not reproduced) |
 | [ ]  | 2402   | LOW      | only `/publish` is held to the client's 1 MiB cap on `/index`; a release-state change (`available` -> `legal-tombstoned` adds 7 bytes per release) or an ownership transfer can still grow an at-limit index past it (found by bug-1815) |
-| [ ]  | 2431   | LOW      | `src/ir/verify/link.rs` is 1029 non-comment lines, over the 1000-line code budget, with no ceiling entry (`cargo test --test file_size_budget` banner: `NEW code 1029 > 1000`) |
 | [ ]  | 909    | LOW      | a malformed `.mfp` that only fails the lossy metadata readers is reported as an unrelated type/symbol/manifest error, never as an invalid package |
 | [ ]  | 916    | LOW      | `mfb pkg verify` reports a working `file:<dir>` source dependency as `Invalid Package`, and exits 0 when a dependency is `Invalid Package` or `Needs Update` |
 | [ ]  | 925    | LOW      | `mfb pkg install` with no registry dependencies but a leftover `mfb.lock` fails instead of "nothing to install" |
@@ -693,7 +692,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1593   | LOW      | more than 8 `CDouble` ABI slots fail every non-Windows target (linux-x86_64 and riscv64 too) with the unlocated "aarch64 code plan cannot pass float argument 8"; Win64's 4 shared positions contradict the man page, and its message calls the doubles "integer ABI slots" |
 | [ ]  | 1902   | LOW      | project `name` accepts Windows reserved device names (`nul`, `CON`, `com1`…), so the build writes `build/nul.exe` and reports success (Windows-side behavior inferred, not measured) |
 | [ ]  | 1903   | LOW      | a second `--target` or `-O` is silently accepted with the last one winning, unlike `--sign`/`--app`/`--debug`/`--config`, which reject duplicates |
-| [ ]  | 2120   | LOW      | `src/ir/verify/link.rs` is 1015 code lines, over the 1000-line file-size budget (the `file_size_budget` banner; phase 27 landed it): split it as pure motion |
 
 ## Test tooling
 

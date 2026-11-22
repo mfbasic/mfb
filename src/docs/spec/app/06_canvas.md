@@ -2734,7 +2734,7 @@ their result by *placing* an operand into it — `append`, `prepend`, `insert`, 
 appended item names, and handing it to `setGroup` takes all of it over. Any other call
 is opaque: a function's result is not assumed to hold its arguments, so
 `collections::filter(items, keep)` neither moves nor hands over what `items` named.
-[[src/codegen/resource/mod.rs:builtin_placing_operand_indices]] [[src/codegen/mod.rs:resource_containment]] [[src/ir/verify/link.rs:collect_held]]
+[[src/codegen/resource/mod.rs:builtin_placing_operand_indices]] [[src/codegen/mod.rs:resource_containment]] [[src/ir/verify/resource_containment.rs:collect_held]]
 
 The compiler enforces the hand-off rather than leaving it to a convention: after
 `canvas::setGroup`, naming the same font again is `2-203-0055`. If two groups need
@@ -2757,7 +2757,7 @@ reads `0` and the second visit passes it over. The move checker sees every liste
 too: its containment walk goes through the `Text` constructor into the list literal,
 so naming any font of a handed-off `Text` again is `2-203-0055`.
 [[src/codegen/builtins/canvas/helper_geometry/tail.rs:__canvas_closeTextFonts]]
-[[src/ir/verify/link.rs:collect_held]]
+[[src/ir/verify/resource_containment.rs:collect_held]]
 
 One consequence follows from the field being a resource rather than a plain value:
 **a `List OF canvas::DrawItem` cannot cross a thread's data plane.** A `Picture` or

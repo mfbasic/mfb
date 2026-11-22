@@ -1482,6 +1482,7 @@ pub(crate) use members::fieldless_class;
 mod module_init;
 mod operands;
 mod ops;
+mod resource_containment;
 mod resources;
 mod trap_init;
 mod types;
