@@ -891,6 +891,14 @@ pub(crate) trait CodegenPlatform {
         instructions: &mut Vec<CodeInstruction>,
         relocations: &mut Vec<CodeRelocation>,
     ) -> Result<(), String>;
+    /// Whether `emit_rename_path` does not return until the move has reached the
+    /// disk, so the atomic-write tail has no parent directory left to fsync
+    /// (bug-1866). The POSIX targets' `rename` only updates the cache, and the
+    /// directory entry is made durable by opening and fsyncing the parent; Windows
+    /// issues `MoveFileExW` with `MOVEFILE_WRITE_THROUGH`, which is that guarantee.
+    fn rename_is_write_through(&self) -> bool {
+        false
+    }
     fn emit_mkstemps(
         &self,
         from: &str,

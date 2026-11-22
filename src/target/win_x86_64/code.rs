@@ -3188,6 +3188,11 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
         Ok(())
     }
 
+    fn rename_is_write_through(&self) -> bool {
+        // `emit_rename_path` issues MoveFileExW with MOVEFILE_WRITE_THROUGH.
+        true
+    }
+
     fn emit_rename_path(
         &self,
         from: &str,
@@ -3197,7 +3202,7 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
     ) -> Result<(), String> {
         // rename(old, new): old (arena UTF-8) in ARG[0], new in ARG[1]; return 0 on
         // success. Marshal BOTH paths to UTF-16, then MoveFileExW(old, new,
-        // MOVEFILE_REPLACE_EXISTING). The marshal helper works on one path at a
+        // MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH). The marshal helper works on one path at a
         // time via [0x20..0x38], so the frame adds slots at 0x48 (saved new path)
         // and 0x50 (first wide buffer) that survive the second marshal.
         const FRAME: usize = 0x60;
@@ -3220,7 +3225,10 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
         instructions.extend([
             abi::load_u64(abi::mfb_arg(0), abi::stack_pointer(), WBUF_OLD_SLOT), // lpExistingFileName
             abi::load_u64(abi::mfb_arg(1), abi::stack_pointer(), MARSHAL_WBUF_SLOT), // lpNewFileName
-            abi::move_immediate(abi::mfb_arg(2), "Integer", "1"), // MOVEFILE_REPLACE_EXISTING
+            // MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH (bug-1866): the call
+            // does not return until the move is on the disk, which is the durability
+            // the atomic write otherwise gets from fsyncing the parent directory.
+            abi::move_immediate(abi::mfb_arg(2), "Integer", "9"),
         ]);
         call_external(from, "MoveFileExW", KERNEL32, instructions, relocations);
         instructions.extend([

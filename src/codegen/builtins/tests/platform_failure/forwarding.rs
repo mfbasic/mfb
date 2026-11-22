@@ -72,6 +72,9 @@ impl CodegenPlatform for FailAt<'_> {
     fn defers_arg_capture(&self) -> bool {
         self.inner.defers_arg_capture()
     }
+    fn rename_is_write_through(&self) -> bool {
+        self.inner.rename_is_write_through()
+    }
     fn emit_build_argv_utf8(
         &self,
         _entry_symbol: &str,

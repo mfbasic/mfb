@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (durability contract silently unmet on one platform)
 
-Status: Open
-Regression Test: (proposed) a codegen-inspection unit test in `src/target/win_x86_64/code.rs` tests asserting `emit_rename_path` passes `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` (9) and that the Windows atomic-write tail does not call `CreateFileW` with disposition 0
+Status: Fixed (bug-staging-66, agent A) — awaiting the coordinator's golden proof; NOT run on a Windows box (192.168.1.206 timed out on ssh connect)
+Regression Test: tests/cli/cli_windows_atomic_write_durable.rs `windows_atomic_rename_is_write_through_and_opens_no_directory` (codegen inspection of the windows-x86_64 `-ncode` plan: RED against the pre-fix compiler with `MoveFileExW must pass ... left: "1" right: "9"`) and the control `posix_atomic_write_still_flushes_the_parent_directory` (linux-x86_64 keeps the `_dir_open` flush)
 Found by: bug hunt 2026-11-11 (d7)
 
 `mfb man fs writeTextAtomic`: "The replacement is also crash-durable: after the rename the
@@ -99,3 +99,28 @@ Contrast: Linux and macOS open the directory `O_RDONLY|O_CLOEXEC` and `fsync` it
 - `fs::writeTextAtomic`, `fs::writeBytesAtomic` on Windows — fixed here.
 - `emit_rename_path` has no other durability-sensitive caller (guess; `grep -rn emit_rename_path src`).
 - Linux/macOS: unaffected.
+
+## Fix (agent A, bug-staging-66)
+
+Rule restored where it lives: whether the parent directory still needs flushing after the rename is a property of
+the platform's rename. New `CodegenPlatform::rename_is_write_through` (`src/codegen/engine/types/types.rs`,
+default false; true in `src/target/win_x86_64/code.rs`, forwarded by the `FailAt` wrapper in
+`builtins/tests/platform_failure/forwarding.rs`). Windows `emit_rename_path` now passes
+`MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` (9; it has no other caller than the atomic-write tail,
+`grep -rn emit_rename_path src`). The shared tail (`builtins/fs/gen_atomic_write/atomic.rs`) moved its
+scan/open/fsync/close block, unchanged, into `emit_parent_directory_sync` and emits it only when the platform's
+rename is not write-through, so Windows no longer issues the `CreateFileW` with disposition 0 / access 0 (and the
+`/`-only parent scan, and the missing `FILE_FLAG_BACKUP_SEMANTICS`, are moot there: the option the Cause note
+allows is "drop it where write-through already provides the guarantee"). The best-effort contract is unchanged.
+Man prose of `fs::writeTextAtomic` / `fs::writeBytesAtomic` gains the Windows sentence (rendered with
+`mfb man fs writeTextAtomic`). No spec topic describes the atomic-write durability.
+
+Measured: `cargo test --release --test cli_windows_atomic_write_durable` RED (`MoveFileExW` flags `1`) with the
+pre-fix compiler, green after. `scripts/test-fast.sh --artifact fs`: 1 diff of 7 goldens, exactly
+`byte-identity/fs/fs_codegen_cover_rt.windows-x86_64.ncode`; the six non-Windows goldens (including macOS and linux
+atomic-write helpers) are byte-identical, so the extraction is neutral off Windows. Not run on Windows (the box
+did not answer ssh).
+
+Goldens expected to move: `tests/byte-identity/fs/golden/fs_codegen_cover_rt.windows-x86_64.ncodesum` (measured)
+and every other windows-x86_64 `.ncode`/`.nobj`/`.exe`-derived sum of a fixture that calls
+`fs::writeTextAtomic`/`writeBytesAtomic` (not measured beyond the `fs` artifact).

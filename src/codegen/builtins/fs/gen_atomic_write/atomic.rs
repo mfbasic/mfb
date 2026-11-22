@@ -2,6 +2,7 @@
 //! `builtins/fs/gen_atomic_write/mod.rs`.
 
 use super::*;
+use crate::codegen::engine::operand::VirtualRegister;
 
 pub(crate) fn lower_fs_atomic_write_helper(
     symbol: &str,
@@ -289,21 +290,6 @@ pub(crate) fn lower_fs_atomic_write_helper(
         &mut instructions,
         &mut relocations,
     )?;
-    // bug-166: durability of the rename itself requires fsyncing the containing
-    // directory — otherwise the directory-entry update can be lost across a
-    // crash/power loss even though the temp file's data was fsynced. Derive the
-    // parent directory from the final-path C-string, open it O_RDONLY, fsync, and
-    // close it before reporting Ok.
-    let dir_scan = vregs.next();
-    let dir_slash = vregs.next();
-    let dir_fd = vregs.next();
-    let dir_scan_loop = format!("{symbol}_dir_scan_loop");
-    let dir_scan_next = format!("{symbol}_dir_scan_next");
-    let dir_scan_done = format!("{symbol}_dir_scan_done");
-    let dir_root = format!("{symbol}_dir_root");
-    let dir_cwd = format!("{symbol}_dir_cwd");
-    let dir_open = format!("{symbol}_dir_open");
-    let dir_done = format!("{symbol}_dir_done");
     instructions.extend([
         abi::compare_immediate(abi::return_register(), "0"),
         abi::branch_eq(&rename_ok),
@@ -312,74 +298,26 @@ pub(crate) fn lower_fs_atomic_write_helper(
         // `rename_error` instead and skips the unlink.
         abi::branch(&rename_failed),
         abi::label(&rename_ok),
-        // Scan `c_final` for the last '/' (47); `dir_slash` = 0 means none found.
-        // `c_final` already served the rename, so we are free to truncate it here.
-        abi::move_immediate(&dir_slash, "Integer", "0"),
-        abi::move_register(&dir_scan, &c_final),
-        abi::label(&dir_scan_loop),
-        abi::load_u8(&byte, &dir_scan, 0),
-        abi::compare_immediate(&byte, "0"),
-        abi::branch_eq(&dir_scan_done),
-        abi::compare_immediate(&byte, "47"),
-        abi::branch_ne(&dir_scan_next),
-        abi::move_register(&dir_slash, &dir_scan),
-        abi::label(&dir_scan_next),
-        abi::add_immediate(&dir_scan, &dir_scan, 1),
-        abi::branch(&dir_scan_loop),
-        abi::label(&dir_scan_done),
-        abi::compare_immediate(&dir_slash, "0"),
-        abi::branch_eq(&dir_cwd),
-        abi::compare_registers(&dir_slash, &c_final),
-        abi::branch_eq(&dir_root),
-        // "dir/file" -> NUL-terminate at the last slash so the string names the dir.
-        abi::store_u8(abi::ZERO, &dir_slash, 0),
-        abi::branch(&dir_open),
-        // "/file" -> the parent directory is the filesystem root "/".
-        abi::label(&dir_root),
-        abi::store_u8(abi::ZERO, &c_final, 1),
-        abi::branch(&dir_open),
-        // "file" (no slash) -> the parent directory is the current directory ".".
-        abi::label(&dir_cwd),
-        abi::move_immediate(&byte, "Byte", "46"),
-        abi::store_u8(&byte, &c_final, 0),
-        abi::store_u8(abi::ZERO, &c_final, 1),
-        abi::label(&dir_open),
-        // open(dir, O_RDONLY | O_CLOEXEC, 0) — close-on-exec so a concurrent
-        // `process::spawn` child cannot inherit the directory fd (bug-499).
-        abi::move_register(abi::return_register(), &c_final),
-        abi::move_immediate(abi::c_arg(1), "Integer", o_cloexec(platform.family())),
-        abi::move_immediate(abi::c_arg(2), "Integer", "0"),
     ]);
-    platform.emit_open_file(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
-    )?;
-    normalize_c_int_result(&mut instructions);
+    // bug-166: durability of the rename itself requires fsyncing the containing
+    // directory — otherwise the directory-entry update can be lost across a
+    // crash/power loss even though the temp file's data was fsynced. A platform
+    // whose rename is write-through (Windows: MOVEFILE_WRITE_THROUGH, bug-1866)
+    // has already made the move durable when it returns, and its directory-open
+    // seam is file-shaped, so the flush is emitted only where the rename is not.
+    if !platform.rename_is_write_through() {
+        emit_parent_directory_sync(
+            symbol,
+            platform,
+            platform_imports,
+            &mut vregs,
+            &c_final,
+            &byte,
+            &mut instructions,
+            &mut relocations,
+        )?;
+    }
     instructions.extend([
-        // Directory fsync is best-effort: the atomic rename already succeeded, so a
-        // directory that cannot be opened or fsynced must not fail the write.
-        abi::move_register(&dir_fd, abi::return_register()),
-        abi::compare_immediate(&dir_fd, "0"),
-        abi::branch_lt(&dir_done),
-        abi::move_register(abi::return_register(), &dir_fd),
-    ]);
-    platform.emit_sync_file(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
-    )?;
-    instructions.push(abi::move_register(abi::return_register(), &dir_fd));
-    platform.emit_close_file(
-        symbol,
-        platform_imports,
-        &mut instructions,
-        &mut relocations,
-    )?;
-    instructions.extend([
-        abi::label(&dir_done),
         abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
         abi::branch(&done),
         abi::label(&rename_error),
@@ -510,4 +448,86 @@ pub(crate) fn lower_fs_atomic_write_helper(
     );
     instructions.push(abi::return_());
     Ok((instructions, relocations, 0))
+}
+
+/// The parent-directory flush after a successful rename (bug-166), for a platform
+/// whose rename is not itself write-through (`rename_is_write_through`): derive
+/// the parent from the final-path C-string, open it read-only, fsync it, close
+/// it. Best-effort: a directory that cannot be opened or flushed never fails the
+/// write.
+#[allow(clippy::too_many_arguments)]
+fn emit_parent_directory_sync(
+    symbol: &str,
+    platform: &dyn CodegenPlatform,
+    platform_imports: &HashMap<String, String>,
+    vregs: &mut Vregs,
+    c_final: &VirtualRegister,
+    byte: &VirtualRegister,
+    instructions: &mut Vec<CodeInstruction>,
+    relocations: &mut Vec<CodeRelocation>,
+) -> Result<(), String> {
+    let dir_scan = vregs.next();
+    let dir_slash = vregs.next();
+    let dir_fd = vregs.next();
+    let dir_scan_loop = format!("{symbol}_dir_scan_loop");
+    let dir_scan_next = format!("{symbol}_dir_scan_next");
+    let dir_scan_done = format!("{symbol}_dir_scan_done");
+    let dir_root = format!("{symbol}_dir_root");
+    let dir_cwd = format!("{symbol}_dir_cwd");
+    let dir_open = format!("{symbol}_dir_open");
+    let dir_done = format!("{symbol}_dir_done");
+    instructions.extend([
+        // Scan `c_final` for the last '/' (47); `dir_slash` = 0 means none found.
+        // `c_final` already served the rename, so we are free to truncate it here.
+        abi::move_immediate(&dir_slash, "Integer", "0"),
+        abi::move_register(&dir_scan, c_final),
+        abi::label(&dir_scan_loop),
+        abi::load_u8(byte, &dir_scan, 0),
+        abi::compare_immediate(byte, "0"),
+        abi::branch_eq(&dir_scan_done),
+        abi::compare_immediate(byte, "47"),
+        abi::branch_ne(&dir_scan_next),
+        abi::move_register(&dir_slash, &dir_scan),
+        abi::label(&dir_scan_next),
+        abi::add_immediate(&dir_scan, &dir_scan, 1),
+        abi::branch(&dir_scan_loop),
+        abi::label(&dir_scan_done),
+        abi::compare_immediate(&dir_slash, "0"),
+        abi::branch_eq(&dir_cwd),
+        abi::compare_registers(&dir_slash, c_final),
+        abi::branch_eq(&dir_root),
+        // "dir/file" -> NUL-terminate at the last slash so the string names the dir.
+        abi::store_u8(abi::ZERO, &dir_slash, 0),
+        abi::branch(&dir_open),
+        // "/file" -> the parent directory is the filesystem root "/".
+        abi::label(&dir_root),
+        abi::store_u8(abi::ZERO, c_final, 1),
+        abi::branch(&dir_open),
+        // "file" (no slash) -> the parent directory is the current directory ".".
+        abi::label(&dir_cwd),
+        abi::move_immediate(byte, "Byte", "46"),
+        abi::store_u8(byte, c_final, 0),
+        abi::store_u8(abi::ZERO, c_final, 1),
+        abi::label(&dir_open),
+        // open(dir, O_RDONLY | O_CLOEXEC, 0) — close-on-exec so a concurrent
+        // `process::spawn` child cannot inherit the directory fd (bug-499).
+        abi::move_register(abi::return_register(), c_final),
+        abi::move_immediate(abi::c_arg(1), "Integer", o_cloexec(platform.family())),
+        abi::move_immediate(abi::c_arg(2), "Integer", "0"),
+    ]);
+    platform.emit_open_file(symbol, platform_imports, instructions, relocations)?;
+    normalize_c_int_result(instructions);
+    instructions.extend([
+        // Directory fsync is best-effort: the atomic rename already succeeded, so a
+        // directory that cannot be opened or fsynced must not fail the write.
+        abi::move_register(&dir_fd, abi::return_register()),
+        abi::compare_immediate(&dir_fd, "0"),
+        abi::branch_lt(&dir_done),
+        abi::move_register(abi::return_register(), &dir_fd),
+    ]);
+    platform.emit_sync_file(symbol, platform_imports, instructions, relocations)?;
+    instructions.push(abi::move_register(abi::return_register(), &dir_fd));
+    platform.emit_close_file(symbol, platform_imports, instructions, relocations)?;
+    instructions.extend([abi::label(&dir_done)]);
+    Ok(())
 }

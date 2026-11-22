@@ -44,6 +44,8 @@ file survives a crash or power loss and never reverts to the previous contents.
 The directory flush is best-effort — if the containing directory cannot be
 opened or flushed the write is still reported as successful, because the atomic
 rename has already completed.
+On Windows the rename itself is made write-through, so the call does not return
+until the move has reached the disk and no separate directory flush is needed.
 
 The temporary file is created next to `path` with a name derived from `path`'s
 final component plus a `.mfb-XXXXXX.tmp` suffix, where the host fills in the `X`

@@ -358,6 +358,10 @@ name = "cli_win_app_term_fidelity"
 path = "tests/cli/cli_win_app_term_fidelity.rs"
 
 [[test]]
+name = "cli_windows_atomic_write_durable"
+path = "tests/cli/cli_windows_atomic_write_durable.rs"
+
+[[test]]
 name = "cli_windows_console_utf8"
 path = "tests/cli/cli_windows_console_utf8.rs"
 
