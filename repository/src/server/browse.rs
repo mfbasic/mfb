@@ -505,8 +505,8 @@ pub(super) async fn package_detail(
     }
 
     let (server_public, _server_private) = state.store.server_keypair().map_err(internal)?;
-    // plan-126-A: the headline version is the newest **active** release, not
-    // simply the newest row. `versions.first()` had no state predicate, so a
+    // plan-126-A: the headline version is the highest **active** release
+    // (bug-2340: by the install client's version order), not simply the newest row. `versions.first()` had no state predicate, so a
     // package whose newest release was yanked advertised that release here — and
     // API consumers read this field as "the version to use". `versions` itself
     // stays complete and unfiltered above; only this selection narrows.

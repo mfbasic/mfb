@@ -1,6 +1,7 @@
-//! Name, version and ident validators shared by the compiler and the registry
-//! (plan-126-C, moved from `repository/src/validation.rs` and
-//! `src/manifest/package.rs`).
+//! Name, version and ident validators, and the registry version order
+//! ([`compare_versions`]), shared by the compiler and the registry (plan-126-C,
+//! moved from `repository/src/validation.rs` and `src/manifest/package.rs`;
+//! the comparator moved from the compiler's resolver by bug-2340).
 //!
 //! # Two package-name policies, and why there are still two
 //!
@@ -180,9 +181,111 @@ pub fn validate_ident(ident: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Compare one dotted component of a version.
+///
+/// A component that is not a `u64` (`"2x"`, or a number too large to fit) must not
+/// be coerced to `0` — that silently ranks `"2x.0.0"` as `"0.0.0"`. Numeric
+/// components compare as numbers; a numeric component outranks a malformed one;
+/// two malformed components compare lexically, so the order is total and stable.
+fn compare_version_components(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    match (a.parse::<u64>(), b.parse::<u64>()) {
+        (Ok(left), Ok(right)) => left.cmp(&right),
+        (Ok(_), Err(_)) => Ordering::Greater,
+        (Err(_), Ok(_)) => Ordering::Less,
+        (Err(_), Err(_)) => a.cmp(b),
+    }
+}
+
+/// Split a registry version into its dotted release components and its optional
+/// pre-release tag. `+build` metadata is dropped first: it never takes part in
+/// precedence (SemVer 2.0.0 §10), and the first `-` after it starts the tag.
+fn split_version(version: &str) -> (Vec<&str>, Option<&str>) {
+    let core = version.split_once('+').map_or(version, |(core, _)| core);
+    let (release, pre) = match core.split_once('-') {
+        Some((release, pre)) => (release, Some(pre)),
+        None => (core, None),
+    };
+    (release.split('.').collect(), pre)
+}
+
+/// Whether `version` carries a semantic-version pre-release tag (`1.0.0-beta.2`).
+pub fn is_prerelease(version: &str) -> bool {
+    split_version(version).1.is_some()
+}
+
+/// Compare two dot-separated pre-release tags by SemVer 2.0.0 §11.4: identifiers
+/// pairwise, all-digit identifiers numerically (by length then digits, so an
+/// arbitrarily long number needs no integer type), a numeric identifier below an
+/// alphanumeric one, alphanumerics in byte order, and the shorter tag lower when
+/// every shared identifier is equal.
+fn compare_prerelease_tags(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let numeric = |id: &str| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit());
+    let mut left = a.split('.');
+    let mut right = b.split('.');
+    loop {
+        match (left.next(), right.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, Some(_)) => return Ordering::Less,
+            (Some(_), None) => return Ordering::Greater,
+            (Some(l), Some(r)) => {
+                let ordering = match (numeric(l), numeric(r)) {
+                    (true, true) => {
+                        let (l, r) = (l.trim_start_matches('0'), r.trim_start_matches('0'));
+                        l.len().cmp(&r.len()).then_with(|| l.cmp(r))
+                    }
+                    (true, false) => Ordering::Less,
+                    (false, true) => Ordering::Greater,
+                    (false, false) => l.cmp(r),
+                };
+                if ordering != Ordering::Equal {
+                    return ordering;
+                }
+            }
+        }
+    }
+}
+
+/// The one total order over registry version strings, used by every selection:
+/// the CLI's `select_node`, `pkg update` and `pkg add`, and the registry's
+/// headline "latest version" (bug-2340). It lives here, beside
+/// [`validate_version`], because both the compiler and the registry depend on this
+/// crate and a copy on either side is how the two disagree.
+///
+/// Precedence is SemVer 2.0.0: dotted release components numerically (a missing
+/// trailing component is zero), a pre-release below its release, pre-release
+/// tags by `compare_prerelease_tags`, `+build` metadata ignored. Distinct
+/// registry releases can tie on precedence (`3.1` and `3.1.0`, `1.0.0+a` and
+/// `1.0.0+b`) yet are different content, so the version string breaks the tie:
+/// no two distinct versions compare equal and none is unselectable.
+pub fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let (a_nums, a_pre) = split_version(a);
+    let (b_nums, b_pre) = split_version(b);
+    let width = a_nums.len().max(b_nums.len());
+    for index in 0..width {
+        let left = a_nums.get(index).copied().unwrap_or("0");
+        let right = b_nums.get(index).copied().unwrap_or("0");
+        match compare_version_components(left, right) {
+            Ordering::Equal => {}
+            other => return other,
+        }
+    }
+    // Equal release: a version WITHOUT a pre-release outranks one with.
+    let precedence = match (a_pre, b_pre) {
+        (None, None) => Ordering::Equal,
+        (None, Some(_)) => Ordering::Greater,
+        (Some(_), None) => Ordering::Less,
+        (Some(left), Some(right)) => compare_prerelease_tags(left, right),
+    };
+    precedence.then_with(|| a.cmp(b))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cmp::Ordering;
 
     #[test]
     fn owner_validation_accepts_valid_names() {
@@ -316,5 +419,82 @@ mod tests {
         assert!(validate_path_component_name("")
             .unwrap_err()
             .contains("is not a valid path component"));
+    }
+
+    #[test]
+    fn version_comparison_orders_releases_and_prereleases() {
+        assert_eq!(compare_versions("1.0.1", "1.0.0"), Ordering::Greater);
+        assert_eq!(compare_versions("1.2.0", "1.10.0"), Ordering::Less);
+        assert_eq!(compare_versions("2.0.0", "2.0.0"), Ordering::Equal);
+        // A release outranks the same release with a pre-release suffix.
+        assert_eq!(compare_versions("1.0.0", "1.0.0-rc1"), Ordering::Greater);
+        assert_eq!(
+            compare_versions("1.0.0-rc2", "1.0.0-rc1"),
+            Ordering::Greater
+        );
+        // Missing trailing components are zero for precedence, but `1.2` and `1.2.0`
+        // are two registry releases: the version string breaks the tie, so neither is
+        // unselectable (bug-1808).
+        assert_eq!(compare_versions("1.2", "1.2.0"), Ordering::Less);
+        assert_eq!(compare_versions("1.2.0", "1.2"), Ordering::Greater);
+        assert_eq!(compare_versions("1.2.1", "1.2"), Ordering::Greater);
+    }
+
+    #[test]
+    fn compare_versions_follows_semver_precedence() {
+        let less = |a: &str, b: &str| {
+            assert_eq!(compare_versions(a, b), Ordering::Less, "{a} < {b}");
+            assert_eq!(compare_versions(b, a), Ordering::Greater, "{b} > {a}");
+        };
+        // SemVer 2.0.0 §11.4: numeric identifiers numerically.
+        less("1.0.0-beta.2", "1.0.0-beta.10");
+        less("1.0.0-2", "1.0.0-10");
+        less("2.0.0-beta.2", "2.0.0-beta.10");
+        // Numeric below alphanumeric; a shorter tag below its extension.
+        less("1.0.0-1", "1.0.0-alpha");
+        less("1.0.0-alpha", "1.0.0-alpha.1");
+        less("1.0.0-alpha.1", "1.0.0-alpha.beta");
+        less("1.0.0-alpha.beta", "1.0.0-beta");
+        less("1.0.0-beta", "1.0.0-beta.2");
+        less("1.0.0-rc.1", "1.0.0");
+        // A pre-release of a higher release outranks a lower stable release.
+        less("1.0.0", "2.0.0-beta.1");
+        // Build metadata does not take part in precedence ...
+        less("1.0.0-beta.2+zzz", "1.0.0-beta.10+aaa");
+        less("1.0.0+zzz", "1.0.1+aaa");
+        // ... and never makes a release look malformed.
+        less("0.9.0", "1.0.0+b");
+        // Distinct versions never compare equal; the order is total.
+        less("1.0.0+a", "1.0.0+b");
+        less("3.1", "3.1.0");
+        assert_eq!(compare_versions("3.1.0", "3.1.0"), Ordering::Equal);
+        // An arbitrarily long numeric identifier needs no integer type.
+        less("1.0.0-9", "1.0.0-18446744073709551616");
+    }
+
+    #[test]
+    fn is_prerelease_reads_the_tag_not_build_metadata() {
+        assert!(is_prerelease("2.0.0-beta.2"));
+        assert!(is_prerelease("1.0.0-1"));
+        assert!(is_prerelease("1.0.0-rc.1+build"));
+        assert!(!is_prerelease("1.0.0"));
+        assert!(!is_prerelease("1.0.0+build"));
+    }
+
+    #[test]
+    fn version_comparison_does_not_coerce_malformed_components_to_zero() {
+        // `"2x"` used to parse as 0, ranking `2x.0.0` exactly like `0.0.0` — so
+        // a malformed registry version could silently outrank `0.9.0`.
+        assert_ne!(compare_versions("2x.0.0", "0.0.0"), Ordering::Equal);
+        assert_eq!(compare_versions("2.0.0", "2x.0.0"), Ordering::Greater);
+        assert_eq!(compare_versions("2x.0.0", "2.0.0"), Ordering::Less);
+        // A component too large for u64 is malformed, not zero.
+        assert_eq!(
+            compare_versions("18446744073709551616.0.0", "1.0.0"),
+            Ordering::Less
+        );
+        // Two malformed components order lexically, so the comparison is total.
+        assert_eq!(compare_versions("2x.0.0", "2y.0.0"), Ordering::Less);
+        assert_eq!(compare_versions("2x.0.0", "2x.0.0"), Ordering::Equal);
     }
 }

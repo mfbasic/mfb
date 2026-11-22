@@ -37,8 +37,10 @@ and takes its exact version.[[src/cli/resolve/mod.rs:select_node]]
 ### Version ordering
 
 "Highest" is one total order over registry version strings, shared by the
-resolver, `pkg update` and a versionless `pkg add` (so the version `add` records
-is the version the resolver installs, not the most recently published one).
+resolver, `pkg update`, a versionless `pkg add` (so the version `add` records
+is the version the resolver installs, not the most recently published one) and
+the registry's own headline "latest version" (one comparator in `mfb_wire`, called
+from both the compiler and the registry).
 Precedence is SemVer 2.0.0: the dot-separated release components compare
 numerically (a missing trailing component is zero), a version with a `-`
 pre-release tag ranks below the same release, pre-release tags compare
@@ -47,11 +49,11 @@ ones; a shorter tag is lower when every shared identifier is equal, so
 `1.0.0-beta.2 < 1.0.0-beta.10`), and `+build` metadata is ignored. Two distinct
 registry releases can tie on precedence (`3.1` and `3.1.0`; `1.0.0+a` and
 `1.0.0+b`): the version string then breaks the tie, so no two published versions
-compare equal and none is unselectable.[[src/cli/resolve/mod.rs:compare_versions]]
+compare equal and none is unselectable.[[wire/src/validation.rs:compare_versions]]
 
 A floating dependency does not move onto a pre-release: floating resolution and
 `pkg update` consider a pre-release only when the declared version (the floor)
-is itself one. An exact pin takes any version as given.[[src/cli/resolve/mod.rs:is_prerelease]]
+is itself one. An exact pin takes any version as given.[[wire/src/validation.rs:is_prerelease]]
 
 ## Location and presence
 

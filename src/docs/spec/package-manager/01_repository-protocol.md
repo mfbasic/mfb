@@ -151,6 +151,17 @@ do not establish that the registry disclosed every version. The index's name
 binding authenticates the owner key, not the version array.
 [[repository/src/server/browse.rs:package_detail]][[repository/src/server/browse.rs:package_audit]][[repository/src/client/packages.rs:fetch_index_with_key]]
 
+**The headline "latest version"** (`latestVersion`/`latestState` on the package
+detail and on every search result, and the release the Docs tab documents) is the
+**highest** release whose state is `available` or `deprecated`, ordered by the
+one version order of `mfb spec tooling lockfile` ("Version ordering"), not the
+most recently published one. The registry and the install client call the same
+comparator (`mfb_wire::validation::compare_versions`), so a backport published
+after `1.10.0` (say `0.2.1`) never displaces it, and the headline is the version a
+floating `mfb pkg add` installs. The selection is `null` when
+every release is `yanked`, `blocked` or
+`legal-tombstoned`.[[repository/src/store/versions.rs:latest_active_release]][[wire/src/validation.rs:compare_versions]]
+
 **`description` is populated from the artifact, never from the request.** It is
 read out of MFPC section 18 inside the signed payload (see
 `./mfb spec package package-meta-section`), so the registry renders a string the publisher actually signed. A package

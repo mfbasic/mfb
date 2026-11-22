@@ -10,6 +10,7 @@ mod faults_open;
 mod faults_schema;
 mod faults_transparency;
 mod faults_versions;
+mod latest_version;
 mod owner_limit;
 mod packages;
 mod registry_tables;

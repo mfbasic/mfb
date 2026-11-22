@@ -281,7 +281,7 @@ pub fn landing(registry_id: &str, root_fingerprint: Option<&str>) -> Markup {
 pub struct SearchRow {
     pub ident: String,
     pub owner: String,
-    /// The newest **active** release (plan-126-A). `None` for a package with no
+    /// The highest **active** release (plan-126-A, bug-2340). `None` for a package with no
     /// published version, and for one whose every version is yanked or blocked.
     pub latest_version: Option<String>,
     /// The release state of `latest_version`, badged beside the version chip.
@@ -779,7 +779,7 @@ pub struct PackageView {
     pub author: Option<String>,
     pub url: Option<String>,
     pub description: Option<String>,
-    /// The newest **active** release (plan-126-A), not simply the newest row.
+    /// The highest **active** release (plan-126-A, bug-2340), not simply the newest row.
     /// `None` means every published version is yanked, blocked or
     /// legal-tombstoned — rendered as an explicit statement, not an omission.
     pub latest_version: Option<String>,
@@ -805,7 +805,7 @@ pub fn package_page(registry_id: &str, view: &PackageView) -> Markup {
             div."pkg-head" {
                 h1."pkg-head__ident" { (view.ident) }
                 div."pkg-head__row" {
-                    // plan-126-A: the headline version is the newest *active*
+                    // plan-126-A: the headline version is the highest *active*
                     // release, and its state is badged beside it — a
                     // `deprecated` headline must not read as current. When
                     // there is no active release the absence is *stated*: an
