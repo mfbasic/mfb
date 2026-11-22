@@ -449,8 +449,16 @@ pub(crate) fn lower_thread_stdin_subscription_helper(
     instructions.extend([
         abi::load_u64(abi::c_arg(0), abi::c_arg(0), CONTROL_OFFSET_WORKER_ARENA),
         abi::label(&do_call),
-        abi::branch_link(target),
     ]);
+    if subscribe {
+        // An explicit subscriber reads (bug-1624): its cursor holds the log back.
+        instructions.push(abi::move_immediate(
+            abi::c_arg(1),
+            "Integer",
+            &STDIN_SUBSCRIBER_READING.to_string(),
+        ));
+    }
+    instructions.push(abi::branch_link(target));
     let mut relocations = vec![internal_branch(symbol, target)];
     instructions.push(abi::move_immediate(
         RESULT_TAG_REGISTER,

@@ -2033,3 +2033,7 @@ path = "tests/runtime/rt_regex_projection_scaling.rs"
 [[test]]
 name = "rt_astrings_markdown_replace_scaling"
 path = "tests/runtime/rt_astrings_markdown_replace_scaling.rs"
+
+[[test]]
+name = "rt_worker_stdin_reader_past_log_cap"
+path = "tests/runtime/rt_worker_stdin_reader_past_log_cap.rs"

@@ -7,7 +7,7 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (silent permanent hang) / Footgun
 
-Status: Open
+Status: Fixed (bug-staging-66)
 Regression Test: (proposed) tests/runtime/rt_worker_stdin_reader_past_log_cap.rs (pipe 10 MB into the probe below with a watchdog)
 Found by: bug hunt 2026-11-11 (G)
 
@@ -126,3 +126,38 @@ signal that only a main-thread read or unsubscribe would send.
 - Regression test: the probe with a 10 MB pipe and a watchdog (fail on timeout).
 - Doc sync: `mfb man thread openStdIn`/`closeStdIn` and `mfb spec threading
   os-integration` § Standard Input Broadcast describe the main subscription's new rule.
+
+## Fix (bug-staging-66, agent B)
+
+Option A of Open Decisions, as the Cause note settles it ("advance an idle subscriber"). The rule lives where the
+cap decision is made, `_mfb_rt_stdin_next_byte` (`next_byte.rs:lower_stdin_next_byte`):
+
+- A registry entry's `active` word is now `STDIN_SUBSCRIBER_READING` (1) or `STDIN_SUBSCRIBER_IDLE` (2);
+  `_mfb_rt_stdin_subscribe` takes it as its second argument (`subscription.rs:lower_stdin_subscribe`). Program entry
+  (`lower_program_entry`) subscribes `main` IDLE; `thread::openStdIn` (`lower_thread_stdin_subscription_helper`) passes
+  READING. No other reader of `active` distinguishes the values (free slot is 0, everything else tests `!= 0`).
+- At the cap (`fill >= base + stdinLogCap`) the reader first advances every IDLE cursor strictly behind `fill` to
+  `fill`, recomputes `base` (which frees the blocks) and re-evaluates; it waits only when no cursor moved, i.e. a
+  READING subscriber is the slow one. Backpressure from an explicitly subscribed reader is unchanged.
+- `main`'s first byte fetch (the `have_bytes` path) sets its entry READING.
+- Below the cap nothing changes: an idle `main` keeps the stream from byte 0, so a `main` that reads after a worker
+  below the cap still sees the first line (test 2). Only a program that previously hung behaves differently: a
+  `main` that has not read when a worker has read past the cap starts at the frontier (spec sentence added).
+
+Tests (`tests/runtime/rt_worker_stdin_reader_past_log_cap.rs`, `options.stdinLogCap` at its 8192 floor, 30 s watchdog):
+RED at HEAD `a_worker_reads_past_the_log_cap_while_main_never_reads` ("still running after 30s"), GREEN after; the two
+guards (`main_reading_after_a_worker_below_the_cap_still_sees_the_first_line`,
+`a_main_only_reader_reads_the_whole_stream_past_the_cap`) pass before and after. The bug's own probe at the default
+4 MiB cap (`/tmp/bs66b/p1624`): 10 000 000 bytes from a file and from a pipe both print `worker read 100000 lines`,
+exit 0.
+
+Docs: `mfb spec threading os-integration` (idle subscription paragraph, backpressure sentence),
+`mfb spec memory program-startup` (step 1), `mfb man thread openStdIn` (a main that has not read never holds the
+stream up).
+
+Goldens expected to move (measured with `scripts/artifact-gate.sh target/release/mfb <builtin>`): the `.ncode`
+sums of every fixture whose module uses a stdin builtin, on every target, because `_mfb_rt_stdin_subscribe` and
+`_mfb_rt_stdin_next_byte` changed and program entry / the thread subscription helper gained a one-instruction argument
+move: `thread` and `io` byte-identity fixtures differ on 5 of 7 goldens each (the five native targets' `.ncode`;
+`.ir`/`.ast` unchanged), `term` is 0 diffs. Other stdin-using fixtures under `tests/` move the same way (not
+enumerated; the coordinator regenerates). Also `man thread openStdIn` text moves wherever it is golden.

@@ -134,11 +134,26 @@ program is byte-identical to a direct per-byte reader with no source change
 thread that reads stdin without a subscription raises `ErrInvalidContext`
 (`77050019`).
 
+The main thread's subscription is **idle** until its first read: its registry entry's
+`active` word is `STDIN_SUBSCRIBER_IDLE` (2) instead of `STDIN_SUBSCRIBER_READING`
+(1), which the program-entry call passes as the second argument of
+`_mfb_rt_stdin_subscribe` (`thread::openStdIn` passes `READING`). While idle the cursor
+retains the stream from byte 0, so a main thread that reads after a worker below the
+cap still sees the stream from the start. An idle subscriber never holds the log
+at its cap: a reader that finds `fill >= base + cap` first advances every idle
+cursor that is behind `fill` to `fill` and recomputes `base`, and waits only when no
+cursor moved (a *reading* subscriber is the slow one). The main thread's first byte
+fetch turns the entry to `READING`, from where its cursor applies backpressure like
+any reader's. A main thread that has not read when a worker has read past the cap
+therefore starts at the frontier its last advance reached, and nothing earlier is
+replayed to it.
+
 The log is bounded by the manifest's `options.stdinLogCap`, baked into the executable
 (see `./mfb spec tooling project-manifest`): the reader refuses to advance past
 `base + cap` and blocks on the condvar until a slow subscriber advances the
-minimum cursor (`base`) or unsubscribes, so a stalled subscriber applies
-backpressure rather than growing memory without limit. Worker teardown
+minimum cursor (`base`) or unsubscribes, so a stalled *reading* subscriber applies
+backpressure rather than growing memory without limit (the main thread's idle
+subscription excepted, above). Worker teardown
 auto-unsubscribes (the trampoline calls `_mfb_rt_stdin_unsubscribe` for the worker
 arena when the module uses stdin), so a worker returning normally or with a
 language error releases its subscription. On process shutdown a worker parked in a blocking stdin read is
@@ -154,6 +169,7 @@ thread unregistered without reporting an error; a later read reports
 waiting for log capacity.
 [[src/codegen/io/stdin/stdin_broadcast/subscription.rs:lower_stdin_subscribe]]
 [[src/codegen/io/stdin/stdin_broadcast/subscription.rs:lower_stdin_unsubscribe]]
+[[src/codegen/engine/function/entry/mod.rs:lower_program_entry]]
 
 ### The per-subscriber input buffer
 

@@ -100,8 +100,10 @@ pub(crate) fn lower_stdin_recompute_base(
 
 /// `_mfb_rt_stdin_subscribe` — lazily initialize the global log and subscribe the
 /// target thread at the current frontier. `x0` = the arena-state pointer of the
-/// thread to subscribe (the caller's own `x19` for the self form). Idempotent per
-/// thread. Returns nothing.
+/// thread to subscribe (the caller's own `x19` for the self form); `x1` = the
+/// entry's `active` word, `STDIN_SUBSCRIBER_READING` for an explicit subscriber
+/// (`thread::openStdIn`) or `STDIN_SUBSCRIBER_IDLE` for the compiler's implicit
+/// main-thread subscription (bug-1624). Idempotent per thread. Returns nothing.
 pub(crate) fn lower_stdin_subscribe(
     platform_imports: &HashMap<String, String>,
     platform: &dyn CodegenPlatform,
@@ -122,7 +124,9 @@ pub(crate) fn lower_stdin_subscribe(
     let v78 = vregs.next();
     let v79 = vregs.next();
     let v89 = vregs.next();
+    let mode = vregs.next();
     instructions.push(abi::move_register(&v53, abi::c_arg(0)));
+    instructions.push(abi::move_register(&mode, abi::c_arg(1)));
     // Lazy setup: init mutex/cond, eofOffset = U64_MAX, initialized = 1. Runs
     // single-threaded at main entry (the compat shim), so no init race in practice.
     push_log_address(symbol, &v78, &mut instructions, &mut relocations);
@@ -207,8 +211,7 @@ pub(crate) fn lower_stdin_subscribe(
         abi::add_immediate(&v74, &v74, 1),
         abi::branch(&l("find")),
         abi::label(&l("got_slot")),
-        abi::move_immediate(&v1, "Integer", "1"),
-        abi::store_u64(&v1, &v67, STDIN_SUBSCRIBER_ACTIVE_OFFSET),
+        abi::store_u64(&mode, &v67, STDIN_SUBSCRIBER_ACTIVE_OFFSET),
         abi::load_u64(&v70, &v78, STDIN_LOG_FILL_OFFSET),
         abi::store_u64(&v70, &v67, STDIN_SUBSCRIBER_CURSOR_OFFSET),
     ]);

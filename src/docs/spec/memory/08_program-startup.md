@@ -316,7 +316,11 @@ fallible result (`x0` tag, `x1` value/code, `x2` message, `x3` source — owned 
    initializer runs: the initializers below are user code on the main thread, so a
    module-level `LET FIRST AS String = io::readLine()` reads the first line exactly
    as the same read in `main` would (bug-901). No thread exists yet, so the log's
-   lazy setup is single-threaded. A program with no stdin builtin emits no call.
+   lazy setup is single-threaded. The subscription is *idle* (second argument
+   `STDIN_SUBSCRIBER_IDLE`) until the main thread's first read, so a worker that
+   reads past `options.stdinLogCap` while `main` never reads is not stalled by it
+   (bug-1624; `./mfb spec threading os-integration`). A program with no stdin
+   builtin emits no call.
    An app-mode program reads the window input pipe and never subscribes; a worker
    subscribes only through `thread::openStdIn` (`./mfb spec threading
    os-integration`). [[src/codegen/engine/function/entry/mod.rs:lower_program_entry]]
