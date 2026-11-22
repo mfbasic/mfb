@@ -322,6 +322,16 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 * **Phase 42 (bug-staging-61, list fixed when its first agent starts):** MED, packages and `mfb test`. A (package
   versions, installs, doc): 1808, 1807, 1712, 1868, 1740 (agent numbers 2340-2349). B (`mfb test`): 1745 and 1686
   (one classification), 1744, 1688, 1685 (agent numbers 2350-2359).
+  Landed: 1808, 1807, 1712, 1868, 1740, 1745 and 1686 (one classification: a test run is complete only if the driver
+  printed its `Tests:` line after every declared case; otherwise an error naming the exit status or signal and the
+  running case), 1744, 1688, 1685. Filed: 2340 (the registry's own 'latest version' is still publish-time; the
+  comparator must move to a shared crate). Decisions recorded for owner confirmation: a versionless `pkg add` can pick
+  a pre-release if it is the highest version; `pkg publish --check` still compares against the most recently published
+  release; `mfb test --target <non-host>` now compiles into the private temp dir, never touches `build/`, and exits 1
+  ('cannot run on this host; no case ran'), so no cross-target test driver is kept; `mfb test` pipes the program's
+  stdout (relayed unchanged, but no longer a terminal). Gate: artifact-gate all 0 diffs; test-accept full: only the
+  environmental `openFileNoFollow` mismatch; test-fast ok; man 1146 checked, 0 failed; check-generated ok; clippy
+  nothing on touched lines.
 * Review 2026-11-14 (HEAD 090201c9df, release build): all 431 open docs re-run or source-checked, one agent per area
   (results in /tmp/bugreview, not committed). 411 reproduce as filed; 18 cannot be measured on macOS (Windows or Linux
   halves, box 2226/206, a slow resolver, load-only timing, owner rulings); 1946's behaviour is fixed (its row says what
