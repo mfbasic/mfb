@@ -166,6 +166,14 @@ name = "cli_test_run_completion"
 path = "tests/cli/cli_test_run_completion.rs"
 
 [[test]]
+name = "cli_build_link_label_conflict"
+path = "tests/cli/cli_build_link_label_conflict.rs"
+
+[[test]]
+name = "cli_test_driver_report_size"
+path = "tests/cli/cli_test_driver_report_size.rs"
+
+[[test]]
 name = "cli_app_canvas_mode"
 path = "tests/cli/cli_app_canvas_mode.rs"
 

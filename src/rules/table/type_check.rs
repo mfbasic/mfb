@@ -717,6 +717,12 @@ pub(super) const RULES: &[Rule] = &[
         message: "two declaring units vendor different native libraries that copy to the same output filename",
     },
     Rule {
+        code: "2-203-0158",
+        name: "NATIVE_LIBRARY_LABEL_CONFLICT",
+        severity: Severity::Error,
+        message: "two units declare one LINK logical library name with different locators",
+    },
+    Rule {
         code: "2-203-0123",
         name: "NATIVE_ABI_UNKNOWN_CTYPE",
         severity: Severity::Error,

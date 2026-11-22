@@ -536,6 +536,7 @@ advisories. Reserved entries remain lookupable but have no production emitter.
 | `2-203-0120` | `NATIVE_LIBRARY_FILE_MISSING` | error | a resolved `vendor` native library is missing from the consumer project's `vendor/` directory |
 | `2-203-0121` | `NATIVE_LIBRARY_HASH_MISMATCH` | error | a resolved `vendor` native library does not match the sha256 the binding recorded for it |
 | `2-203-0122` | `NATIVE_LIBRARY_VENDOR_COLLISION` | error | two declaring units vendor different native libraries that copy to the same output filename |
+| `2-203-0158` | `NATIVE_LIBRARY_LABEL_CONFLICT` | error | two units (imported packages, or a package and the project) declare one `LINK` logical library name with different `libraries` locators; reported once, naming the label, both units and both locator sets, before any library is resolved [[src/codegen/link/locator/link_locator.rs:label_conflict]] |
 | `2-203-0123` | `NATIVE_ABI_UNKNOWN_CTYPE` | error | an ABI slot or return names a C type the marshaling backend does not implement |
 | `2-203-0124` | `NATIVE_CSTRUCT_INVALID` | error | a CSTRUCT declaration is not a layout the compiler can compute faithfully |
 | `2-203-0125` | `NATIVE_CSTRUCT_TOO_LARGE` | error | a CSTRUCT lays out larger than the maximum native struct size |

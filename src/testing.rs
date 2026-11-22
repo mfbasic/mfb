@@ -165,6 +165,9 @@ fn desugar_project(
     ensure_import(sink, "io");
     sink.items
         .extend(driver_functions.into_iter().map(Item::Function));
+    // bug-1695: the failure reporter every case's handler calls, emitted once.
+    sink.items
+        .push(Item::Function(desugar::report_helper(coverage)));
     // bug-879: the renderers an equality failure's detail calls for a numeric
     // operand (`expand_expect`), public like the driver so every case file
     // reaches them; they need `json` and `strings` in this file.
@@ -357,6 +360,14 @@ END TESTING
         assert!(names.iter().any(|name| name == "__mfb_test_case_0"));
         assert!(names.iter().any(|name| name == "__mfb_test_case_1"));
         assert!(!names.iter().any(|name| name == "__mfb_test_case_2"));
+        // bug-1695: ONE shared failure reporter, however many cases there are.
+        assert_eq!(
+            names
+                .iter()
+                .filter(|name| *name == "__mfb_test_report")
+                .count(),
+            1
+        );
 
         // The driver exists, returns Integer, and the sink file gained an `io`
         // import for its `io.print` calls.

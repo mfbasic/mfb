@@ -33,6 +33,18 @@ pub(crate) enum ResolveErr {
     },
     /// The imported binding carries no section-10 table for this library at all.
     NotDeclared { logical: String },
+    /// Two units declare one logical name with different locators (bug-1711). The
+    /// logical name is a label each package picks for itself, but the merged IR's
+    /// `LINK` functions carry only that label, so the build binds every unit's
+    /// functions for it to ONE library and the other unit's symbols are looked up in
+    /// the wrong file.
+    LabelConflict {
+        logical: String,
+        first_unit: String,
+        first: Vec<String>,
+        second_unit: String,
+        second: Vec<String>,
+    },
 }
 
 impl ResolveErr {
@@ -41,6 +53,7 @@ impl ResolveErr {
         match self {
             Self::NoMatch { .. } | Self::NotDeclared { .. } => "NATIVE_LIBRARY_NO_MATCH",
             Self::Ambiguous { .. } => "NATIVE_LIBRARY_AMBIGUOUS",
+            Self::LabelConflict { .. } => "NATIVE_LIBRARY_LABEL_CONFLICT",
         }
     }
 
@@ -73,6 +86,22 @@ impl ResolveErr {
                 "two equally-specific `libraries` locators for `{logical}` both match this \
                  build's target ({target}): {first} and {second}. Remove the duplicate, or make \
                  one of them more specific."
+            ),
+            Self::LabelConflict {
+                logical,
+                first_unit,
+                first,
+                second_unit,
+                second,
+            } => format!(
+                "logical native library \"{logical}\" is declared by `{first_unit}` and \
+                 `{second_unit}` with different locators: `{first_unit}` declares {}, \
+                 `{second_unit}` declares {}. A `LINK` logical name is resolved once for the \
+                 whole program, so one package's functions would be bound to the other's \
+                 library. Give one of them a different logical name, or declare identical \
+                 locators.",
+                first.join("; "),
+                second.join("; ")
             ),
         }
     }
@@ -227,6 +256,39 @@ pub(crate) fn dlopen_name(locator: &NativeLibraryLocator, declaring_unit: &str) 
     }
 }
 
+/// The first logical name two different units both declare with different
+/// locator sets, in import order. Locators are compared as sets (order is not
+/// meaningful) and in full, so a rule that holds on one target holds on every
+/// target: a build that passes on macOS cannot start failing on Linux.
+/// Identical declarations (a shared system library) are one library and pass.
+pub(crate) fn label_conflict(units: &[(String, NativeLibraryTable)]) -> Option<ResolveErr> {
+    for (index, (first_unit, first_table)) in units.iter().enumerate() {
+        for entry in &first_table.entries {
+            for (second_unit, second_table) in &units[index + 1..] {
+                if second_unit == first_unit {
+                    continue;
+                }
+                let Some(second) = second_table.locators(&entry.logical) else {
+                    continue;
+                };
+                let same = entry.locators.len() == second.len()
+                    && entry.locators.iter().all(|l| second.contains(l))
+                    && second.iter().all(|l| entry.locators.contains(l));
+                if !same {
+                    return Some(ResolveErr::LabelConflict {
+                        logical: entry.logical.clone(),
+                        first_unit: first_unit.clone(),
+                        first: entry.locators.iter().map(describe).collect(),
+                        second_unit: second_unit.clone(),
+                        second: second.iter().map(describe).collect(),
+                    });
+                }
+            }
+        }
+    }
+    None
+}
+
 /// A logical library's resolved locator, plus the unit that declared it.
 #[derive(Clone, Debug)]
 pub(crate) struct ResolvedLibrary {
@@ -265,7 +327,23 @@ impl LibraryTables {
         if !own.is_empty() {
             units.push((own_unit.to_string(), own));
         }
-        Ok(Self { units })
+        Self::from_units(units)
+    }
+
+    /// The tables of `units` (`(declaring unit, table)` in import order), refusing a
+    /// logical name two of them declare with different locators (bug-1711). The
+    /// diagnostic is rendered here and the error returned, as
+    /// [`LinkLibraries::resolve_all`] does, so the build aborts before any library
+    /// is resolved or any executable written.
+    pub(crate) fn from_units(units: Vec<(String, NativeLibraryTable)>) -> Result<Self, String> {
+        let tables = Self { units };
+        match label_conflict(&tables.units) {
+            None => Ok(tables),
+            Some(error) => {
+                crate::rules::show_general_diagnostic(error.rule(), &error.message());
+                Err("conflicting native library declarations".to_string())
+            }
+        }
     }
 
     /// Every logical library any reachable table declares, deduplicated and
@@ -295,9 +373,10 @@ impl LibraryTables {
     /// Resolve `logical` for `target`, returning the locator and the unit that
     /// declared it.
     ///
-    /// Searches each declaring unit's table in turn. A logical name is expected to
-    /// be declared by exactly one unit (the binding that owns the `LINK` block),
-    /// so the first table carrying it wins.
+    /// Searches each declaring unit's table in turn. A logical name declared by
+    /// several units has identical locators in all of them ([`Self::from_units`]
+    /// refuses anything else, bug-1711), so the first table carrying it answers for
+    /// every unit.
     pub(crate) fn resolve(
         &self,
         logical: &str,

@@ -522,6 +522,16 @@ outranks a wildcarding `system` entry for its exact slot.
   cannot load.
 - Two equally-specific matches → `NATIVE_LIBRARY_AMBIGUOUS` (build error). Only
   reachable via genuinely duplicate entries.
+- A logical name is a label each package picks for itself, but the merged IR's
+  `LINK` functions carry only that label, so it is resolved once for the whole
+  program. Two units (imported packages, or a package and the project) that declare
+  one logical name must therefore declare the same locators — compared as a set, in
+  full and independent of the target, so a build that passes on one target cannot
+  start failing on another. Different locators → `NATIVE_LIBRARY_LABEL_CONFLICT`
+  (build error, reported once, before any library is resolved or any executable is
+  written), naming the label, both units and both locator sets. Identical
+  declarations (a shared system library) are one library and build.
+  [[src/codegen/link/locator/link_locator.rs:label_conflict]] [[src/codegen/link/locator/link_locator.rs:from_units]]
 
 A Linux `mfb build` emits both libc flavors from one invocation, each its own
 codegen pass with its own data image, so a locator that differs per libc lands in

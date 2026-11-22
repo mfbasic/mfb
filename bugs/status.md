@@ -680,7 +680,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1707   | SECURITY | `mfb info` on a crafted 1 MB ELF or PE uses 0.85–3.2 GB RSS and prints 400 MB (one PE past 7 GB): DT_NEEDED and PE import names are uncapped copies of the same NUL-less string |
-| [ ]  | 1711   | MED      | two packages that `LINK` the same logical library name with different locators build silently; one locator wins and the executable dies at startup with 7-703-0007 |
 | [ ]  | 1728   | MED      | an unused `IMPORT crypto` adds 134,338 instructions / +1.65 s (all 30 `always_natively_called` helpers are DCE roots); an unused `IMPORT color`/`astrings` adds 17,508 (`nameTable`/`srgbTable` initialisers) |
 | [ ]  | 1906   | MED      | windows-x86_64: `os::prog()` in a program whose `main` takes no `args` fails to link (`external relocation target 'GetCommandLineW' is not imported`): the import table covers only `os.args`/`accepts_args`; fixture `func_os_prog_valid` shows it |
 | [ ]  | 853    | LOW      | importing a source dependency whose manifest is `kind: "executable"` first compiles and links it into its own `build/`, then refuses it |
@@ -699,7 +698,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1059   | MED      | two GPU text tests in `rt_canvas_font` fail with main's compiler on the development Mac (6 of 6 runs on 2026-10-11; they passed in the batch 20 gate hours earlier, 5 of 5 times on 2026-10-12, and all 61 tests pass at main `9494e20a3` on 2026-10-31; cause not traced; the same two tests as bug-1024, closed in `bugs/completed/`) |
-| [ ]  | 1695   | MED      | the test driver inlines the whole failure-report handler (15 concatenations, 4 prints) into every case: 2000 one-line cases take 28.9 s user to build against 6.0 s for the same checks as plain functions (about 5×) |
 | [ ]  | 1741   | MED      | `mfb test --coverage` reports every line run on a `thread::start` worker as uncovered: the counters are a per-thread `MUT` global, so the worker's counts are lost when it ends |
 | [ ]  | 2380   | MED      | `mfb test` on a `"mode": "app"` project whose code uses `canvas::` fails to link the console test driver (`_mfb_macapp_canvas_blit is not defined`, `runtime helper requires _free import`): dungeon, weather, canvas-demo, fractals; the console backend has no canvas runtime or `ErrWrongMode` lowering (found by bug-1947) |
 | [ ]  | 987    | LOW      | the Windows test scripts still default to the retired box 2230 (owner decided: repoint to box 206) |

@@ -103,3 +103,45 @@ fn the_entry_calls_each_chunk_exactly_once() {
         );
     }
 }
+
+/// The failure report is emitted ONCE, as a helper, and each case's handler only
+/// calls it (bug-1695).
+///
+/// The handler used to be synthesized afresh inside every case's inline TRAP, so
+/// the backend lowered about fifteen concatenations and four `io::print`s per
+/// case: a 2000-case suite built in 28.9 s against 6.0 s for the same checks as
+/// plain functions. The property is structural: a chunk holds no string
+/// concatenation at all (the header is a literal), one report call per case, and
+/// the helper exists exactly once however many cases there are.
+#[test]
+fn the_failure_report_is_one_shared_helper_not_one_handler_per_case() {
+    const REPORT: &str = "__mfb_test_report";
+    for coverage in [false, true] {
+        let functions = build_driver(&steps(DRIVER_CHUNK_SIZE * 2 + 1), coverage);
+        for chunk in functions
+            .iter()
+            .filter(|f| f.name.starts_with("__mfb_test_chunk_"))
+        {
+            let body = format!("{:?}", chunk.body);
+            assert_eq!(
+                body.matches(REPORT).count(),
+                body.matches("#mfb_test_case_").count(),
+                "coverage={coverage}: `{}` calls the report once per case",
+                chunk.name
+            );
+            assert!(
+                !body.contains("Concat"),
+                "coverage={coverage}: `{}` must carry no per-case report concatenation",
+                chunk.name
+            );
+        }
+        // The helper itself is built once, by `report_helper`, whatever the suite size.
+        let helper = super::report_helper(coverage);
+        assert_eq!(helper.name, REPORT);
+        assert_eq!(
+            format!("{:?}", helper.body).contains("__mfb_cov_fail"),
+            coverage,
+            "the reporter records the failed line only under coverage"
+        );
+    }
+}

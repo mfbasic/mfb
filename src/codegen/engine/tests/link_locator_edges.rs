@@ -3,7 +3,9 @@
 //! link set, and a lookup of a library the build never resolved.
 
 use crate::binary_repr::{NativeLibraryEntry, NativeLibraryLocator, NativeLibraryTable};
-use crate::codegen::link::locator::{resolve, LibraryTables, LinkLibraries, LinkTarget};
+use crate::codegen::link::locator::{
+    label_conflict, resolve, LibraryTables, LinkLibraries, LinkTarget,
+};
 use crate::manifest::libraries::{LibType, Libc};
 
 fn linux_x86_64() -> LinkTarget {
@@ -62,4 +64,69 @@ fn a_library_is_resolved_once_and_an_unresolved_one_is_refused() {
         err,
         "native library `zlib` was not resolved before code emission"
     );
+}
+
+fn system(os: &str, source: &str) -> NativeLibraryLocator {
+    NativeLibraryLocator {
+        os: os.to_string(),
+        arch: None,
+        libc: None,
+        lib_type: LibType::System,
+        source: source.to_string(),
+        hash: None,
+    }
+}
+
+/// bug-1711: a logical name two units declare with different locators is refused,
+/// and the refusal names the label, both units and both locators; the same
+/// declarations (in any order) are one library and pass.
+#[test]
+fn a_label_two_units_declare_differently_is_refused_and_the_same_one_is_not() {
+    let a = sqlite(vec![system("macos", "libz.dylib")]);
+    let b = sqlite(vec![system("macos", "libsqlite3.dylib")]);
+    let units = vec![("a".to_string(), a.clone()), ("b".to_string(), b)];
+    let err = label_conflict(&units).expect("different locators for one label");
+    assert_eq!(err.rule(), "NATIVE_LIBRARY_LABEL_CONFLICT");
+    let message = err.message();
+    for needle in [
+        "\"sqlite3\"",
+        "`a`",
+        "`b`",
+        "libz.dylib",
+        "libsqlite3.dylib",
+    ] {
+        assert!(message.contains(needle), "{needle} missing: {message}");
+    }
+    assert!(LibraryTables::from_units(units).is_err());
+
+    // Order of the locators is not meaningful.
+    let two =
+        |first: &str, second: &str| sqlite(vec![system("macos", first), system("linux", second)]);
+    let same = vec![
+        ("a".to_string(), two("m.dylib", "l.so")),
+        ("b".to_string(), {
+            let mut table = two("m.dylib", "l.so");
+            table.entries[0].locators.reverse();
+            table
+        }),
+    ];
+    assert!(label_conflict(&same).is_none());
+    assert!(LibraryTables::from_units(same).is_ok());
+
+    // One unit alone, and distinct labels in distinct units, never conflict.
+    assert!(label_conflict(&[("a".to_string(), a)]).is_none());
+    let other = NativeLibraryTable {
+        entries: vec![NativeLibraryEntry {
+            logical: "zlib".to_string(),
+            locators: vec![system("macos", "libz.dylib")],
+        }],
+    };
+    let distinct = vec![
+        (
+            "a".to_string(),
+            sqlite(vec![system("macos", "libsqlite3.dylib")]),
+        ),
+        ("b".to_string(), other),
+    ];
+    assert!(label_conflict(&distinct).is_none());
 }

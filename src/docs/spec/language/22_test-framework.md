@@ -128,6 +128,14 @@ Tests: <total>  Pass: <passed>  Fail: <failed>
   stamped origin (`Error.source`).
 - A genuine runtime error inside a case is reported as a failure — not a crash —
   and the remaining cases still run.
+- The failure text (the `[F]` line and its `<detail>`) is built by ONE generated
+  helper, `__mfb_test_report(Error, String, String) AS Nothing`, in the driver's
+  file; each case's failure handler only marks the case failed and calls it with the
+  error, the `[F]` line and the detail indentation. The driver's size per case is
+  therefore a call and a constant-size dispatch, independent of the report's length
+  (a suite of N cases never lowers N copies of the report). Under `--coverage` the
+  same helper records the failed source line.
+  [[src/testing/desugar/driver.rs:report_helper]] [[src/testing/desugar/driver.rs:case_call]]
 - The driver exits `0` iff `Fail: 0`, and `mfb test` exits `0` only if the driver also
   *finished*: a run is complete only if the `Tests:` summary line came out (the CLI
   relays the program's stdout unchanged while watching for it). A program that ends
