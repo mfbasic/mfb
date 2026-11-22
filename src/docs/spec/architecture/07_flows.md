@@ -74,6 +74,18 @@ A host `mfb test` links into a temporary output directory, runs the driver, and
 removes that directory; a cross-target test build emits artifacts for the target.
 [[src/cli/build/mod.rs:build_project]]
 
+That directory is removed on every way `mfb test` can end, not only a finished run: a
+build or link error removes it as the build returns, and on POSIX hosts SIGTERM, SIGHUP,
+SIGALRM and SIGINT sent to `mfb` alone are caught while the directory exists. A caught
+signal during the run SIGTERMs the driver (or the `MFB_TEST_RUNNER` program), SIGKILLs it
+after a 2-second grace period and reaps it, so it is never orphaned; a caught signal at
+any other time finds no driver. Either way the directory is removed and `mfb` then ends
+*by that signal* (default disposition restored and re-raised, so a shell reports 128 plus
+the signal) rather than with an exit code. A signal that was ignored on entry (`nohup`)
+stays ignored. SIGKILL cannot be caught, and Windows has no such signals (its Ctrl-C
+reaches the driver through the shared console), so neither is covered.
+[[src/cli/build/test_signals.rs:wait_for_driver]] [[src/cli/build/test_signals.rs:TestDir]]
+
 ## Source to package
 
 With no output flags, a package build lowers concrete HIR using the complete

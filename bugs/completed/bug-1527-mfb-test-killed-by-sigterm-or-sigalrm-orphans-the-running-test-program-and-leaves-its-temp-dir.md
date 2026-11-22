@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (process lifecycle / resource leak)
 
-Status: Open
-Regression Test: (proposed) tests/cli/test_killed_reaps_driver — start `mfb test` on a project whose TCASE loops forever, send the `mfb` pid SIGTERM, then assert within 2s that no process runs `$TMPDIR/mfb-test-<that pid>-*/build/*.out` and that the directory is gone
+Status: Fixed (bug-staging-63)
+Regression Test: `tests/cli/cli_test_signal_cleanup.rs` — one case per SIGTERM/SIGHUP/SIGALRM/SIGINT (looping TCASE; asserts mfb ends by that signal, the driver is gone, `$TMPDIR` is empty) plus `sigterm_as_soon_as_the_temp_dir_exists_leaves_nothing_behind`
 
 Found by: bug hunt 2026-11-11 (a6)
 
@@ -148,3 +148,19 @@ Install SIGTERM/SIGHUP/SIGALRM/SIGINT handlers (or a signal-watching thread) for
 still alive, remove the temp dir, then re-raise the signal with default disposition. Use
 `Command::spawn` + `wait` instead of `status()` so the child pid is known. Windows: a Job object with
 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` gives the same guarantee.
+
+## Resolution (bug-staging-63)
+
+New `src/cli/build/test_signals.rs`. `make_temp_output_dir` now returns a `TestDir` guard: it removes the directory on drop,
+so every return path out of `build_project` after the directory is created (a codegen or link error too: the old code only
+removed it in `run_test_session`, so those paths leaked it as well) cleans up, and while any `TestDir` is live SIGHUP, SIGINT,
+SIGALRM and SIGTERM are caught (a signal ignored on entry, as under `nohup`, stays ignored). The handler only writes the
+signal number to a self-pipe; a watcher thread reacts. During the run, `run_test_binary` waits with `try_wait` polling
+(`wait_for_driver`) instead of blocking in `wait`, so it owns the child: on a signal it SIGTERMs the driver (or
+`MFB_TEST_RUNNER` program), SIGKILLs after 2 s, reaps, removes the directory and ends `mfb` by the signal (default
+disposition restored and re-raised: exit status 128+signal to a shell). At any other time the watcher removes the directory and
+ends `mfb` by the signal itself. Process groups are not changed (the Ctrl-C contrast case is untouched). Spec:
+`mfb spec architecture flows` and the `test` row of `mfb spec tooling cli-reference`.
+Not covered: SIGKILL (cannot be caught; the optional parent-death hardening the doc lists is not done) and Windows (no POSIX
+signals; a Ctrl-C reaches the driver through the shared console; the Job-object idea in Fix Design is not implemented).
+Existing goldens expected to move: none (no golden records the temp directory's lifetime).

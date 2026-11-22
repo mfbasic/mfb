@@ -540,7 +540,9 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             } else {
                 None
             };
-            let output_dir = test_output_dir.as_deref().unwrap_or(&options.location);
+            let output_dir = test_output_dir
+                .as_ref()
+                .map_or(options.location.as_path(), TestDir::path);
             // plan-55-A §4.2: clear `build/` at the start of every real build so a
             // file a previous build left there — a stale resource whose source was
             // removed, a stale vendored library, or a prior-mode output (a console
@@ -700,9 +702,10 @@ pub(crate) fn build_project(options: &BuildOptions) -> Result<(), ()> {
             reporter.trace_report();
             // `mfb test` compiles the driver, then runs it: success only if every
             // case passed and the driver finished (bug-1745).
-            if let Some(dir) = test_output_dir {
+            if test_output_dir.is_some() {
+                // `test_output_dir` (a `TestDir`) removes the temp directory when this
+                // returns, and a terminating signal removes it too (bug-1527).
                 return run_test_session(&TestSession {
-                    dir: &dir,
                     target: &target,
                     coverage: options.mode.coverage(),
                     project_dir: &project_abs,
@@ -1072,6 +1075,7 @@ mod resources;
 mod signing;
 mod source_packages;
 mod test_mode;
+mod test_signals;
 
 use native_libs::*;
 use packages::*;
@@ -1079,6 +1083,7 @@ use resources::*;
 use signing::*;
 use source_packages::*;
 use test_mode::*;
+use test_signals::TestDir;
 
 pub(crate) use front_end::{front_end, AstSnapshot, FrontEnd, FrontEndRequest};
 pub(crate) use options::{parse_build_options, parse_test_options};

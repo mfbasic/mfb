@@ -53,7 +53,7 @@ Any other write error stays an error: it is reported as `error: failed writing o
 | `init` | `mfb init <location>` | 0 ok; 2 missing/extra arg; 1 create/write failed |
 | `init-pkg` | `mfb init-pkg <location>` | 0 ok; 2 missing/extra arg; 1 create/write failed |
 | `build` | `mfb build [flags] [location]` | 0 ok; 2 bad flags; 1 build failed |
-| `test` | `mfb test [--coverage] [--debug] [--config name] [--target os-arch] [-O level] [-v] [location]` | 0 all cases passed and the run finished; 1 a case failed, the test program ended before printing its summary (`os::exit`, a signal), `--target` is not the host (built, not run), or build error; 2 bad flags |
+| `test` | `mfb test [--coverage] [--debug] [--config name] [--target os-arch] [-O level] [-v] [location]` | 0 all cases passed and the run finished; 1 a case failed, the test program ended before printing its summary (`os::exit`, a signal), `--target` is not the host (built, not run), or build error; 2 bad flags; a SIGTERM/SIGHUP/SIGALRM/SIGINT sent to `mfb test` itself terminates its driver, removes its temp directory and ends `mfb` by that signal (see `./mfb spec architecture flows`) |
 | `fmt` | `mfb fmt [--check] [--indent N] [location]` | 0 ok; 2 bad flags; 1 not-formatted (`--check`) or error |
 | `doc` | `mfb doc [--out file] [location]` | 0 ok; 2 bad flags; 1 invalid DOC block or error |
 | `pkg add` | `mfb pkg add <file://…​.mfp or <owner>#<pkg>[@version]> [--pin\|--no-pin]` | 0 ok; 2 usage; 1 failed |

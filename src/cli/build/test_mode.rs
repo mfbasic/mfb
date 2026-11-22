@@ -47,8 +47,6 @@ pub(super) fn remove_coverage_sidecars(project_dir: &Path) {
 
 /// Everything `mfb test` needs once the driver is linked.
 pub(super) struct TestSession<'a> {
-    /// The private temp directory the driver was linked into; removed afterwards.
-    pub(super) dir: &'a Path,
     pub(super) target: &'a target::BuildTarget,
     pub(super) coverage: bool,
     /// The absolute project directory (the coverage sidecars' home).
@@ -60,45 +58,41 @@ pub(super) struct TestSession<'a> {
 
 /// Run the linked test driver and report the outcome: success only if every case
 /// passed and the driver finished. A target this host cannot run is an error, never
-/// an exit 0 that claims cases passed (bug-1688). The temp directory is removed
-/// regardless of outcome.
+/// an exit 0 that claims cases passed (bug-1688). The temp directory belongs to the
+/// caller's [`TestDir`], which removes it on every exit path.
 pub(super) fn run_test_session(session: &TestSession) -> Result<(), ()> {
     let TestSession {
-        dir,
         target,
         coverage,
         project_dir,
         executables,
         cases,
     } = *session;
-    let status = if !target.is_host() {
+    if !target.is_host() {
         err_println!(
             "error: the test program was built for {} but cannot run on this host; no case ran",
             target.name()
         );
-        Err(())
-    } else {
-        // The previous run's sidecars belong to another build's slot map; a run that
-        // ends before the dump must not leave them to be read as this run's (bug-1744).
-        if coverage {
-            remove_coverage_sidecars(project_dir);
+        return Err(());
+    }
+    // The previous run's sidecars belong to another build's slot map; a run that
+    // ends before the dump must not leave them to be read as this run's (bug-1744).
+    if coverage {
+        remove_coverage_sidecars(project_dir);
+    }
+    let status = match host_test_executable(executables) {
+        Some(path) => {
+            let runner = std::env::var("MFB_TEST_RUNNER").ok();
+            run_test_binary(path, runner.as_deref(), cases)
         }
-        let status = match host_test_executable(executables) {
-            Some(path) => {
-                let runner = std::env::var("MFB_TEST_RUNNER").ok();
-                run_test_binary(path, runner.as_deref(), cases)
-            }
-            None => {
-                err_println!("error: mfb test produced no executable to run");
-                Err(())
-            }
-        };
-        if coverage {
-            generate_coverage_report(project_dir);
+        None => {
+            err_println!("error: mfb test produced no executable to run");
+            Err(())
         }
-        status
     };
-    let _ = std::fs::remove_dir_all(dir);
+    if coverage {
+        generate_coverage_report(project_dir);
+    }
     status
 }
 
@@ -107,8 +101,10 @@ pub(super) fn run_test_session(session: &TestSession) -> Result<(), ()> {
 /// high-resolution timestamp; created *exclusively* (like `write_new_file`'s
 /// `create_new`/`O_EXCL`) so a pre-existing or symlinked directory an attacker
 /// planted at the predictable path cannot redirect where the executable is
-/// written and run. Retries with a fresh suffix on `AlreadyExists`.
-pub(super) fn make_temp_output_dir() -> Result<PathBuf, ()> {
+/// written and run. Retries with a fresh suffix on `AlreadyExists`. The returned
+/// [`TestDir`] removes the directory when dropped and when a signal ends `mfb`
+/// (bug-1527).
+pub(super) fn make_temp_output_dir() -> Result<TestDir, ()> {
     let base = std::env::temp_dir();
     let pid = std::process::id();
     for _ in 0..64 {
@@ -120,7 +116,7 @@ pub(super) fn make_temp_output_dir() -> Result<PathBuf, ()> {
         // `create_dir` (not `create_dir_all`) fails atomically on an existing
         // path, so we never adopt a directory we did not create ourselves.
         match std::fs::create_dir(&dir) {
-            Ok(()) => return Ok(dir),
+            Ok(()) => return Ok(TestDir::adopt(dir)),
             Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(err) => {
                 err_println!("error: failed to create temporary test directory: {err}");
@@ -356,7 +352,7 @@ pub(super) fn run_test_binary(
         let done = std::sync::Arc::clone(&done);
         std::thread::spawn(move || relay_stdout(stdout, &progress, &done));
     }
-    let status = child.wait();
+    let status = test_signals::wait_for_driver(&mut child);
     // A grandchild that inherited the pipe can keep it open after the program exits:
     // give the reader a moment to drain what is already buffered, then stop waiting
     // for it (it is not joined).
