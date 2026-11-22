@@ -100,6 +100,13 @@ sorted by name before they are visited. [[src/ast/manifest.rs:collect_mfb_files]
     `src/f -> ../lib`, the file is `b/d.mfb` to the patterns and `src/b/d.mfb`
     in diagnostics, whatever order the OS lists the two links in; a pattern
     spelled through `f` matches nothing there. [[src/ast/manifest.rs:collect_mfb_files]]
+- The project's own **`build/` output directory** is never descended into: every
+  build empties it, so a file selected there would be compiled and then deleted
+  (and `mfb fmt` would rewrite it). A source root that contains `build/` (for
+  example `"root": "."`) therefore skips it; a directory symlink that resolves
+  into it is skipped too. A directory merely *named* `build` elsewhere in the
+  tree is ordinary source. A root that itself lies inside `build/` is a manifest
+  error. [[src/ast/manifest.rs:collect_mfb_files]]
 - Non-directory entries are filtered by extension and include/exclude patterns
   **before** canonicalization. Only selected `.mfb` entries are canonicalized
   and containment-checked; excluded files and non-source symlinks are skipped.

@@ -382,10 +382,15 @@ pub(super) fn collect_selected_source_files(
             }
         } else {
             let mut visited_dirs = HashSet::new();
+            // `build/` is the output directory every build empties: never a source
+            // (bug-2370), so a root that contains it does not select its files.
+            let canonical_build_dir =
+                fs::canonicalize(canonical_project_dir.join(crate::os::BUILD_DIR)).ok();
             let walk = SourceWalk {
                 logical_root: &root,
                 canonical_root: &canonical_root,
                 canonical_project_dir,
+                canonical_build_dir: canonical_build_dir.as_deref(),
                 source_entry: &source_entry,
             };
             collect_mfb_files(&walk, &root, &mut visited_dirs, &mut source_files).map_err(
@@ -473,6 +478,9 @@ struct SourceWalk<'a> {
     /// alias of a directory the walk already reaches under its real name.
     canonical_root: &'a Path,
     canonical_project_dir: &'a Path,
+    /// The project's own output directory, canonicalized; `None` when it does not
+    /// exist. The walk never descends into it.
+    canonical_build_dir: Option<&'a Path>,
     source_entry: &'a SourceEntry,
 }
 
@@ -507,6 +515,13 @@ fn collect_mfb_files(
             // one root-relative path whatever order `read_dir` lists the two names
             // in (bug-920). Symlinks resolving outside the root are still followed.
             if entry.file_type()?.is_symlink() && canonical_path.starts_with(walk.canonical_root) {
+                continue;
+            }
+            // Including a directory symlink that resolves into it.
+            if walk
+                .canonical_build_dir
+                .is_some_and(|build| canonical_path.starts_with(build))
+            {
                 continue;
             }
             ensure_within_project(&path, &canonical_path, walk.canonical_project_dir)?;

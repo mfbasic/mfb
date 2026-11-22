@@ -139,3 +139,94 @@ fn a_source_root_that_resolves_into_build_through_a_symlink_is_refused() {
     assert_refused(&output, "root", "symlinked root");
     assert_eq!(std::fs::read_to_string(&generated).unwrap(), HELPER);
 }
+
+/// bug-2370: the rule's other direction. A source root that CONTAINS `build/`
+/// (`"root": "."`) must not select the `.mfb` files under the output directory:
+/// the build used to compile them into the program and then delete them, and
+/// `mfb fmt` rewrote them. (The build empties `build/` by contract; the bug is
+/// that the files were compiled first.)
+fn project_rooted_at_dot(name: &str) -> PathBuf {
+    let project = project_with(name, "");
+    std::fs::write(
+        project.join("project.json"),
+        format!("{{\"name\":\"{name}\",\"version\":\"0.1.0\",\"mfb\":\"1.0\",\"kind\":\"executable\",\"sources\":[{{\"root\":\".\",\"role\":\"main\",\"include\":[\"**/*.mfb\"]}}],\"entry\":\"main\",\"targets\":[\"native\"]}}\n"),
+    )
+    .unwrap();
+    project
+}
+
+#[test]
+fn a_source_root_containing_build_does_not_select_its_files() {
+    let project = project_rooted_at_dot("bug2370_build");
+    // A duplicate `main` would be a diagnostic if the walk selected this file.
+    let generated = project.join("build/gen/h.mfb");
+    std::fs::create_dir_all(generated.parent().unwrap()).unwrap();
+    let clashing = "func main() as Nothing\nend func\n";
+    std::fs::write(&generated, clashing).unwrap();
+    let output = mfb(&project, &["build", "-q"]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn fmt_leaves_files_under_build_alone_for_a_root_containing_build() {
+    let project = project_rooted_at_dot("bug2370_fmt");
+    let generated = project.join("build/gen/h.mfb");
+    std::fs::create_dir_all(generated.parent().unwrap()).unwrap();
+    let unformatted = "func   helper()   as Integer\nreturn 1\nend func\n";
+    std::fs::write(&generated, unformatted).unwrap();
+    let output = mfb(&project, &["fmt"]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(std::fs::read_to_string(&generated).unwrap(), unformatted);
+}
+
+/// Only the project's own `build/` is the output directory: a `build` directory
+/// nested elsewhere in a source tree is ordinary source.
+#[test]
+fn a_nested_directory_named_build_is_still_walked() {
+    let project = project_with("bug2370_nested", "");
+    std::fs::write(
+        project.join("src/main.mfb"),
+        "import io\nfunc main() as Nothing\nio::print(toString(helper()))\nend func\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(project.join("src/build")).unwrap();
+    std::fs::write(project.join("src/build/h.mfb"), HELPER).unwrap();
+    let output = mfb(&project, &["build", "-q"]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// A directory symlink inside a walked root that resolves into `build/` reaches the
+/// output directory by another name: the walk skips it too. (The build itself
+/// empties `build/`, so what is proven here is that nothing there is compiled.)
+#[cfg(unix)]
+#[test]
+fn a_directory_symlink_into_build_is_not_walked() {
+    let project = project_rooted_at_dot("bug2370_link");
+    let generated = project.join("build/gen/h.mfb");
+    std::fs::create_dir_all(generated.parent().unwrap()).unwrap();
+    let clashing = "func main() as Nothing\nend func\n";
+    std::fs::write(&generated, clashing).unwrap();
+    std::os::unix::fs::symlink(project.join("build/gen"), project.join("src/gen")).unwrap();
+    let output = mfb(&project, &["build", "-q"]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

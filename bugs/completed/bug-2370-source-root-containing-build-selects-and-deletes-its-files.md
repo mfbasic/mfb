@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Footgun (build silently deletes user files it just compiled; `mfb fmt` rewrites files in the output directory)
 
-Status: Open
-Regression Test: (proposed) `tests/cli/cli_build_inputs_under_build.rs` — a project with `"sources": [{"root": "."}]` and `build/gen/h.mfb` builds without `h.mfb` in the program and `h.mfb` still exists afterwards; `mfb fmt` leaves it unformatted
+Status: Fixed (bug-staging-63)
+Regression Test: `tests/cli/cli_build_inputs_under_build.rs` — `a_source_root_containing_build_does_not_select_its_files`, `a_directory_symlink_into_build_is_not_walked`, `fmt_leaves_files_under_build_alone_for_a_root_containing_build`, `a_nested_directory_named_build_is_still_walked`
 
 Found by: bug-1905 fix (bug-staging-62), probing the sibling of the rule it restored
 
@@ -52,3 +52,14 @@ mfb build -q h; echo rc=$?; ls h/build h/build/gen
 Skip `<project>/build` in `collect_mfb_files` (one place, shared by `build`, `test`, `fmt`, `doc`). Spec:
 `mfb spec tooling source-selection` "Recursive Walk" gains the exclusion. Expect existing goldens to move only
 if a fixture keeps `.mfb` files under `build/` (none expected; verify with the gates).
+
+## Resolution (bug-staging-63)
+
+`collect_mfb_files` (`src/ast/manifest.rs`) takes the project's canonical `build/` (`SourceWalk::canonical_build_dir`) and
+skips any directory whose canonical path lies inside it, so a root containing `build/` selects nothing there and a
+directory symlink resolving into it is skipped too. One rule in the shared walk (`build`, `test`, `fmt`, `doc`). A
+directory merely named `build` elsewhere in a tree is still walked. Correction to "Expected" above: every build still
+EMPTIES `build/` (plan-55-A §4.2); the contract restored is that nothing there is *selected* (compiled or formatted), so the
+RED test proves it by a duplicate `main` under `build/gen` (`SYMBOL_DUPLICATE_TOP_LEVEL` before the fix, a clean build after),
+not by the file surviving the clear. Spec: `mfb spec tooling source-selection` "Recursive Walk".
+Existing goldens expected to move: none (no fixture keeps `.mfb` files under a `build/` that a source root contains).
