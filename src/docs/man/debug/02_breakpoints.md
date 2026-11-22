@@ -47,6 +47,14 @@ DBG> bp _mfb_fn_show_24Integer
 Set a breakpoint at 0x000000010257884c in show.
 ```
 
+A breakpoint goes only on an instruction. An address in your program's data,
+a string literal, a value or the stack, is refused and left as it was:
+
+```
+DBG> bp 0x000000016fdff3c0
+error: 0x000000016fdff3c0 is not code: a breakpoint goes on an instruction
+```
+
 `breakpoint r` takes the same forms and removes every breakpoint they name,
 with a test or not. `list breakpoint` lists them.
 

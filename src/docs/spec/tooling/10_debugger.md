@@ -207,12 +207,22 @@ by the debugger passes through the terminal sanitizer.[[src/debugger/mod.rs:show
   stepped threads' watchpoints turned back on, a step that failed included.
   [[src/debugger/macos/exceptions.rs:ExceptionPort]] [[src/debugger/macos/mod.rs:Task]]
 - **Breakpoints.** `insert_breakpoint` saves the 4 bytes at the address and
-  writes `brk #0` (`0xd4200000`): the page (`getpagesize()`, aligned down) is
-  made `VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY` with `mach_vm_protect` —
+  writes `brk #0` (`0xd4200000`). A breakpoint goes only on code: `Task::patch`
+  first asks `mach_vm_region_recurse` (entering the shared-cache submap, where
+  the system libraries' code lives) for the protection of the memory holding the
+  address and refuses one without `VM_PROT_EXECUTE` — or none at all — with
+  `0x<address> is not code: a breakpoint goes on an instruction`, before any
+  byte or protection changes (data and the stack are not code; a `brk` written
+  there corrupts the program and a page forced to read+execute faults its next
+  write). Then the page (`getpagesize()`, aligned down) is made
+  `VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY` with `mach_vm_protect` —
   a private copy, so a shared-cache library page changes for this process
-  only — written with `mach_vm_write`, and set back to
-  `VM_PROT_READ | VM_PROT_EXECUTE`. `remove_breakpoint` writes the saved bytes
-  back the same way. Neither needs ptrace: the debugger entitlement's task
+  only — written with `mach_vm_write`, and set back to the protection it had
+  (read+execute for code). Should the write or that last protect fail, the
+  original 4 bytes and the protection are put back before the error is
+  reported, so a failed patch leaves the program as it was.
+  `remove_breakpoint` writes the saved bytes back the same way.
+  [[src/debugger/macos/threads.rs:patch]] [[src/debugger/macos/threads.rs:protection_at]] Neither needs ptrace: the debugger entitlement's task
   port suffices, and the program is not killed for the changed page. `step`
   lifts every breakpoint for its duration and writes them again afterwards, so
   a stepped thread runs the original instructions. Ending an attached session

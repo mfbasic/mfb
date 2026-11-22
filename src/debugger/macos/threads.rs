@@ -5,13 +5,28 @@ use super::*;
 
 impl Task {
     /// Write `bytes` over the code at `address`: the page is made writable
-    /// (as a private copy) for the write, then executable again.
+    /// (as a private copy) for the write, then back to the protection it had.
+    ///
+    /// Only code is patched: an address whose region is not executable is refused
+    /// before anything is written, since a `brk` written into data corrupts the
+    /// program and a page forced to read+execute faults its next write. Any later
+    /// failure puts the bytes and the protection back before it is reported, so a
+    /// refused patch leaves the program as it was.
     pub(super) fn patch(&self, address: u64, bytes: &[u8; 4]) -> Result<(), String> {
+        let protection = match self.protection_at(address) {
+            Some(protection) if protection & VM_PROT_EXECUTE != 0 => protection,
+            _ => {
+                return Err(format!(
+                    "0x{address:016x} is not code: a breakpoint goes on an instruction"
+                ));
+            }
+        };
+        let original = self.read(address, 4)?;
         // SAFETY: `getpagesize` has no preconditions.
         let page_size = u64::try_from(unsafe { getpagesize() }).unwrap_or(16384);
         let page = address & !(page_size - 1);
-        // SAFETY: the calls name memory in the debuggee only; `bytes` is
-        // readable for the 4 bytes written.
+        // SAFETY: the calls name memory in the debuggee only; `bytes` and `original`
+        // are readable for the 4 bytes written.
         let status = unsafe {
             let status = mach_vm_protect(
                 self.task,
@@ -21,21 +36,22 @@ impl Task {
                 VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY,
             );
             if status != KERN_SUCCESS {
+                // Nothing changed: the page is as it was.
                 status
             } else {
                 let written = mach_vm_write(self.task, address, bytes.as_ptr(), 4);
-                let restored = mach_vm_protect(
-                    self.task,
-                    page,
-                    page_size,
-                    0,
-                    VM_PROT_READ | VM_PROT_EXECUTE,
-                );
-                if written != KERN_SUCCESS {
-                    written
+                let status = if written == KERN_SUCCESS {
+                    mach_vm_protect(self.task, page, page_size, 0, protection)
                 } else {
-                    restored
+                    written
+                };
+                if status != KERN_SUCCESS {
+                    // The page is still writable: put the bytes and the protection
+                    // back (best effort, the failure reported is the first).
+                    mach_vm_write(self.task, address, original.as_ptr(), 4);
+                    mach_vm_protect(self.task, page, page_size, 0, protection);
                 }
+                status
             }
         };
         if status != KERN_SUCCESS {
@@ -225,6 +241,41 @@ impl Task {
             )
         };
         (status == KERN_SUCCESS && start <= address).then(|| (start, start.saturating_add(size)))
+    }
+
+    /// The protection (`VM_PROT_*` bits) of the memory holding `address`, if
+    /// any is mapped there. The system libraries live in the shared-cache
+    /// submap, where only a recursive query reaches the entry that holds the
+    /// code's own protection, so each submap on the way is entered.
+    fn protection_at(&self, address: u64) -> Option<c_int> {
+        let mut start = address;
+        let mut depth = 0u32;
+        loop {
+            let mut size = 0u64;
+            let mut info = [0i32; VM_REGION_SUBMAP_INFO_COUNT_64 as usize];
+            let mut count = VM_REGION_SUBMAP_INFO_COUNT_64;
+            // SAFETY: every out-parameter is a valid local; `info` holds `count`
+            // ints, the size of `vm_region_submap_info_data_64_t`.
+            let status = unsafe {
+                mach_vm_region_recurse(
+                    self.task,
+                    &mut start,
+                    &mut size,
+                    &mut depth,
+                    info.as_mut_ptr(),
+                    &mut count,
+                )
+            };
+            if status != KERN_SUCCESS || start > address {
+                return None;
+            }
+            if info[SUBMAP_INFO_IS_SUBMAP] != 0 {
+                depth += 1;
+                continue;
+            }
+            // `protection` is the first field of the region info.
+            return Some(info[0]);
+        }
     }
 
     pub(super) fn facts(&self, thread: MachPort) -> Result<ThreadFacts, String> {
