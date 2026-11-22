@@ -113,15 +113,10 @@ fn ops_use_unicode_runtime_tables(
                     return true;
                 }
                 for case in cases {
-                    if let NirMatchPattern::Value(value) = &case.pattern {
-                        if value_uses_unicode_runtime_tables(value, constants, types, fields) {
-                            return true;
-                        }
-                    }
-                    if let Some(guard) = &case.guard {
-                        if value_uses_unicode_runtime_tables(guard, constants, types, fields) {
-                            return true;
-                        }
+                    if case.values().any(|value| {
+                        value_uses_unicode_runtime_tables(value, constants, types, fields)
+                    }) {
+                        return true;
                     }
                     let mut case_constants = constants.clone();
                     let mut case_types = types.clone();

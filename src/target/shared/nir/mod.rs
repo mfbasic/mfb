@@ -268,6 +268,34 @@ pub(crate) enum NirMatchPattern {
     OneOf(Vec<NirValue>),
 }
 
+impl NirMatchCase {
+    /// Every value the case evaluates besides its body, in evaluation order: the
+    /// pattern's value (`Value`) or each value of its list (`OneOf`), then the
+    /// `WHEN` guard. The one iteration a walker over a `Match` takes of a case's
+    /// expressions (bug-1965): a walker that spelled the pattern and guard out by
+    /// hand skipped the guard or the `OneOf` list and missed the runtime data a
+    /// feature used only there needs. Exhaustive on purpose: a new pattern form
+    /// must say here which values it evaluates.
+    pub(crate) fn values(&self) -> impl Iterator<Item = &NirValue> {
+        let pattern: &[NirValue] = match &self.pattern {
+            NirMatchPattern::Else => &[],
+            NirMatchPattern::Value(value) => std::slice::from_ref(value),
+            NirMatchPattern::OneOf(values) => values,
+        };
+        pattern.iter().chain(self.guard.iter())
+    }
+
+    /// [`NirMatchCase::values`], mutably.
+    pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = &mut NirValue> {
+        let pattern: &mut [NirValue] = match &mut self.pattern {
+            NirMatchPattern::Else => &mut [],
+            NirMatchPattern::Value(value) => std::slice::from_mut(value),
+            NirMatchPattern::OneOf(values) => values,
+        };
+        pattern.iter_mut().chain(self.guard.iter_mut())
+    }
+}
+
 #[derive(Clone)]
 pub(crate) enum NirValue {
     Const {

@@ -85,11 +85,9 @@ fn ops_may_emit_float_arithmetic_error(
             NirOp::Match { value, cases } => {
                 value_may_emit_float_arithmetic_error(value, locals, fields)
                     || cases.iter().any(|case| {
-                        matches!(
-                            &case.pattern,
-                            NirMatchPattern::Value(value)
-                                if value_may_emit_float_arithmetic_error(value, locals, fields)
-                        ) || ops_may_emit_float_arithmetic_error(
+                        case.values().any(|value| {
+                            value_may_emit_float_arithmetic_error(value, locals, fields)
+                        }) || ops_may_emit_float_arithmetic_error(
                             &case.body,
                             &mut locals.clone(),
                             fields,

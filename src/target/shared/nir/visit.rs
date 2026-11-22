@@ -19,7 +19,7 @@
 //! map: encoding one analysis's scoping policy into the shared seam would leak
 //! it into every other analysis.
 
-use super::{NirMatchPattern, NirOp, NirValue};
+use super::{NirOp, NirValue};
 #[cfg(test)]
 use crate::operators::{BinaryOp, UnaryOp};
 
@@ -80,12 +80,10 @@ pub(crate) fn walk_op<V: NirVisitor + ?Sized>(visitor: &mut V, op: &NirOp) {
             for case in cases {
                 // The scrutinee, the pattern's own values, the `WHEN … WHERE`
                 // guard, and the body are all executable and all part of the
-                // one complete traversal. Walking the guard is the divergence
-                // bug-118 fixed on some siblings and left broken on others
-                // (bug-328); centralising it here makes it uniform.
-                walk_match_pattern(visitor, &case.pattern);
-                if let Some(guard) = &case.guard {
-                    visitor.visit_value(guard);
+                // one complete traversal (`NirMatchCase::values` is the one
+                // iteration of a case's expressions: bug-118/bug-328/bug-1965).
+                for value in case.values() {
+                    visitor.visit_value(value);
                 }
                 visitor.visit_ops(&case.body);
             }
@@ -117,18 +115,6 @@ pub(crate) fn walk_op<V: NirVisitor + ?Sized>(visitor: &mut V, op: &NirOp) {
             visitor.visit_ops(body);
         }
         NirOp::Trap { body, .. } => visitor.visit_ops(body),
-    }
-}
-
-fn walk_match_pattern<V: NirVisitor + ?Sized>(visitor: &mut V, pattern: &NirMatchPattern) {
-    match pattern {
-        NirMatchPattern::Else => {}
-        NirMatchPattern::Value(value) => visitor.visit_value(value),
-        NirMatchPattern::OneOf(values) => {
-            for value in values {
-                visitor.visit_value(value);
-            }
-        }
     }
 }
 
@@ -228,17 +214,8 @@ fn walk_op_values_mut(op: &mut NirOp, f: &mut dyn FnMut(&mut NirValue)) {
         NirOp::Match { value, cases } => {
             walk_value_mut(value, f);
             for case in cases {
-                match &mut case.pattern {
-                    NirMatchPattern::Else => {}
-                    NirMatchPattern::Value(value) => walk_value_mut(value, f),
-                    NirMatchPattern::OneOf(values) => {
-                        for value in values {
-                            walk_value_mut(value, f);
-                        }
-                    }
-                }
-                if let Some(guard) = &mut case.guard {
-                    walk_value_mut(guard, f);
+                for value in case.values_mut() {
+                    walk_value_mut(value, f);
                 }
                 walk_ops_values_mut(&mut case.body, f);
             }
@@ -333,7 +310,9 @@ pub(crate) fn walk_value_mut(value: &mut NirValue, f: &mut dyn FnMut(&mut NirVal
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::target::shared::nir::{NirMatchCase, NirRecordUpdate, NirSourceLoc};
+    use crate::target::shared::nir::{
+        NirMatchCase, NirMatchPattern, NirRecordUpdate, NirSourceLoc,
+    };
     use crate::target::shared::runtime::RuntimeHelper;
     use crate::types::ParameterType;
 
@@ -590,6 +569,35 @@ mod tests {
             3,
             "walk_op did not reach the scrutinee, pattern, and body values"
         );
+    }
+
+    /// `NirMatchCase::values` is the one iteration of a case's expressions: every
+    /// `OneOf` entry and the guard, in evaluation order (bug-1965), for every
+    /// pattern form, mutably and not.
+    #[test]
+    fn match_case_values_cover_pattern_forms_and_guard() {
+        let names = |case: &NirMatchCase| -> Vec<String> {
+            case.values()
+                .map(|value| match value {
+                    NirValue::Local(name) => name.clone(),
+                    _ => "?".to_string(),
+                })
+                .collect()
+        };
+        let mut case = NirMatchCase {
+            pattern: NirMatchPattern::OneOf(vec![local("a"), local("b")]),
+            guard: Some(local("g")),
+            body: Vec::new(),
+        };
+        assert_eq!(names(&case), ["a", "b", "g"]);
+        assert_eq!(case.values_mut().count(), 3);
+        case.pattern = NirMatchPattern::Value(local("v"));
+        assert_eq!(names(&case), ["v", "g"]);
+        case.guard = None;
+        assert_eq!(names(&case), ["v"]);
+        case.pattern = NirMatchPattern::Else;
+        assert!(names(&case).is_empty());
+        assert_eq!(case.values_mut().count(), 0);
     }
 
     /// A visitor that overrides `visit_op` for one arm and delegates the rest to

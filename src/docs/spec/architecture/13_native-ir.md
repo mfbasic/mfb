@@ -253,7 +253,15 @@ invariant: a runtime call or platform import used only in a guard still executes
 complete order), rather than hand-writing its own recursion.
 [[src/target/shared/nir/visit.rs:walk_ops_values_mut]] Scope-sensitive analyses that thread a per-branch constants
 map, and the code-emitting lowering passes, keep that state themselves and are
-written directly against the enums rather than the shared seam.
+written directly against the enums rather than the shared seam. Such a hand-written
+walker takes a `Match` case's expressions from `NirMatchCase::values` (the pattern's
+value or each `OneOf` entry, then the guard; `values_mut` for a rewrite) rather than
+spelling the pattern and guard out: the module analyses that decide which runtime data
+a module needs (the Float error messages, per-call error strings, the stdin log, the
+type-name and Unicode tables) skipped the guard and the `OneOf` list that way, and a
+feature used only there failed the build with an unlocated "has no data object"
+(bug-1965).
+[[src/target/shared/nir/mod.rs:NirMatchCase]] [[src/codegen/engine/analysis/module_analysis/mod.rs:ops_use_call]]
 
 ## Call routing: native-direct vs runtime-call
 

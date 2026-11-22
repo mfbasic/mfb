@@ -240,31 +240,13 @@ fn collect_string_values_from_ops_with_constants(
             NirOp::Match { value, cases } => {
                 collect_string_values_from_value(value, values, constants, types, fields);
                 for case in cases {
-                    // Exhaustive on purpose: an `if let` here silently skipped
-                    // `OneOf`, so `CASE "B", "C"` reached codegen with no data
-                    // object for either literal (bug-361A). Keeping the match
-                    // exhaustive makes the next pattern variant a build error
-                    // rather than another silent miss.
-                    match &case.pattern {
-                        NirMatchPattern::Value(value) => {
-                            collect_string_values_from_value(
-                                value, values, constants, types, fields,
-                            );
-                        }
-                        NirMatchPattern::OneOf(patterns) => {
-                            for pattern in patterns {
-                                collect_string_values_from_value(
-                                    pattern, values, constants, types, fields,
-                                );
-                            }
-                        }
-                        NirMatchPattern::Else => {}
-                    }
-                    // A guard is a value expression that may hold string
-                    // literals; without walking it, `fs::exists("/tmp/x")` in a
-                    // `WHEN` guard has no data object at codegen (bug-118).
-                    if let Some(guard) = &case.guard {
-                        collect_string_values_from_value(guard, values, constants, types, fields);
+                    // `NirMatchCase::values` is the one iteration of a case's
+                    // expressions, pattern values (every `OneOf` entry: a
+                    // `CASE "B", "C"` literal needs its data object, bug-361A)
+                    // then the guard (`fs::exists("/tmp/x")` in a `WHEN` guard,
+                    // bug-118).
+                    for value in case.values() {
+                        collect_string_values_from_value(value, values, constants, types, fields);
                     }
                     let mut case_constants = constants.clone();
                     let mut case_types = types.clone();

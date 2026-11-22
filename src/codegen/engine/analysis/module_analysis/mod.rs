@@ -363,15 +363,17 @@ pub(crate) fn module_field_types(module: &NirModule) -> FieldTypes {
 
 fn ops_use_call(ops: &[NirOp], target: &str) -> bool {
     ops.iter().any(|op| match op {
-        NirOp::Bind { value, .. }
-        | NirOp::StoreGlobal { value, .. }
-        | NirOp::Return { value } => {
-            value.as_ref().is_some_and(|value| value_uses_call(value, target))
+        NirOp::Bind { value, .. } | NirOp::StoreGlobal { value, .. } | NirOp::Return { value } => {
+            value
+                .as_ref()
+                .is_some_and(|value| value_uses_call(value, target))
         }
         NirOp::ExitLoop { .. } | NirOp::ContinueLoop { .. } => false,
         NirOp::ExitProgram { code } => value_uses_call(code, target),
         NirOp::Fail { error } => value_uses_call(error, target),
-        NirOp::Assign { value, .. } | NirOp::StateAssign { value, .. } | NirOp::Eval { value } => value_uses_call(value, target),
+        NirOp::Assign { value, .. } | NirOp::StateAssign { value, .. } | NirOp::Eval { value } => {
+            value_uses_call(value, target)
+        }
         NirOp::If {
             condition,
             then_body,
@@ -384,13 +386,13 @@ fn ops_use_call(ops: &[NirOp], target: &str) -> bool {
         NirOp::Match { value, cases } => {
             value_uses_call(value, target)
                 || cases.iter().any(|case| {
-                    matches!(&case.pattern, NirMatchPattern::Value(value) if value_uses_call(value, target))
+                    case.values().any(|value| value_uses_call(value, target))
                         || ops_use_call(&case.body, target)
                 })
         }
-        NirOp::While { condition, body, .. } => {
-            value_uses_call(condition, target) || ops_use_call(body, target)
-        }
+        NirOp::While {
+            condition, body, ..
+        } => value_uses_call(condition, target) || ops_use_call(body, target),
         NirOp::For {
             start,
             end,
@@ -520,10 +522,12 @@ fn ops_use_type_name(ops: &[NirOp]) -> bool {
                 || ops_use_type_name(then_body)
                 || ops_use_type_name(else_body)
         }
-        NirOp::Match { value, cases } => value_uses_type_name(value) || cases.iter().any(|case| {
-            matches!(&case.pattern, NirMatchPattern::Value(value) if value_uses_type_name(value))
-                || ops_use_type_name(&case.body)
-        }),
+        NirOp::Match { value, cases } => {
+            value_uses_type_name(value)
+                || cases.iter().any(|case| {
+                    case.values().any(value_uses_type_name) || ops_use_type_name(&case.body)
+                })
+        }
         NirOp::While {
             condition, body, ..
         } => value_uses_type_name(condition) || ops_use_type_name(body),

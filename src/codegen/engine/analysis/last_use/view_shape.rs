@@ -83,17 +83,8 @@ impl ViewShape {
                             self.visit_value(value);
                         }
                         for case in cases {
-                            match &case.pattern {
-                                NirMatchPattern::Else => {}
-                                NirMatchPattern::Value(pattern) => self.visit_value(pattern),
-                                NirMatchPattern::OneOf(patterns) => {
-                                    for pattern in patterns {
-                                        self.visit_value(pattern);
-                                    }
-                                }
-                            }
-                            if let Some(guard) = &case.guard {
-                                self.visit_value(guard);
+                            for value in case.values() {
+                                self.visit_value(value);
                             }
                             self.visit_ops(&case.body);
                         }

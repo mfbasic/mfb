@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (valid program rejected; unlocated internal codegen error)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/control-flow/guard-only-builtin-calls-rt (one program per row of the guard table below; golden: the runtime report the same expression gives in an `IF` condition)
+Status: Fixed (bug-staging-62, agent A)
+Regression Test: `tests/runtime/rt_match_guard_only_features.rs` (`cargo test --release --test rt_match_guard_only_features`: nine tests, one per row of the guard table plus three `CASE a, b` list rows; each builds at `-O0` and `-O2` and must report the same error code and message, located at the CASE line, as its `IF`/`LET` twin) and the `visit` unit test `match_case_values_cover_pattern_forms_and_guard`
 
 Found by: bug hunt 2026-11-11 (g4)
 
@@ -121,3 +121,28 @@ the guard (comment cites bug-118), which is why string literals in guards work.
 - Every other `NirOp::Match` arm in `src/codegen/engine/analysis/` (e.g. `ops_bind_type_in`,
   `ops_may_record_cleanup_failure`) should be audited for the same omission; one shared NIR
   visitor would remove the class.
+
+## Fix (bug-staging-62)
+
+The omission was in how each walker spelled a case's expressions, so the rule now lives in one place:
+`NirMatchCase::values` / `values_mut` (`src/target/shared/nir/mod.rs`) iterate the pattern's value or every
+`OneOf` entry, then the guard, with an exhaustive match. Every `Match` arm of the module-analysis walkers takes
+its expressions from it: `ops_use_call`, `ops_use_type_name`, `ops_may_emit_float_arithmetic_error`
+and `ops_use_unicode_runtime_tables` (that one skipped only `OneOf`), and so do the shared traversal seam
+(`walk_op`, `walk_ops_values_mut`, whose private pattern helper is gone) and two arms that already walked both
+(`collect_string_values_from_ops_with_constants`, the `view_shape` visitor; same visiting order, so data order is
+unchanged). The three bodies-only arms (`op_requires_empty_string_constant`, `ops_bind_type_in`,
+`ops_may_record_cleanup_failure`) evaluate no value and stay as they are. RED: all nine rows failed to build before
+the change (`string literal ... has no data object` / `_mfb_rt_stdin_log` relocation); all pass after.
+
+Existing goldens expected to move: none. A guard or list entry that needs this data did not build before, so no
+building program can change, and the predicates only widen for programs whose feature sits solely there. Measured:
+`grep -rlE --include='*.mfb' 'WHEN.*typeName|CASE.*typeName' tests examples` finds nothing; the only fixtures with a
+native golden that have a `WHEN` guard or a `CASE a, b` list are `tests/rt-behavior/control-flow/match-jump-table`
+and `match-sparse-switch`, whose guards and lists hold no feature (`n > 0`, integer literals).
+
+Audit of the other hand-written `Match` arms (not fixed here, not shown wrong): `src/optimizer/opt1/globals.rs:substitute_op`
+skips the pattern values (a global read in a `CASE` pattern stays a `Global` read: a missed fold, still correct), and
+`promotion_analysis.rs:scan_loop_locals` scans the guard but not the pattern values; a `CASE total` read inside a
+nested `FOR` gave the right answer at `-O0..-O2` in the one shape tried, so no failing program is known.
+Spec: `architecture native-ir` (Traversal seam).
