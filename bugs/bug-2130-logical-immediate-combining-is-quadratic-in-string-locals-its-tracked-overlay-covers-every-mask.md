@@ -1,5 +1,7 @@
 # bug-2130: logical-immediate combining is quadratic in the `String` locals of one function — 2,000 `LET vi AS String` take 5.9 s in `opt2::logimm::combine`
 
+> **Cause (coordinator, phase 48).** `opt2::logimm::combine` (`src/optimizer/opt2/logimm.rs`) tracks `mask_variables` and builds `ssa::build_tracking` over them; on the `String` probe the tracked set grows with N, bringing back bug-1280's variables × joins overlay. Fix: restrict tracking to what combining needs (or make the tracked overlay sparse in joins), profile first to confirm the term. Pure performance fix: the compiler's output must stay byte-identical (every `.ir`/`.ncode` golden, artifact gate 0 diffs); measure scaling by doubling N (not absolute seconds, the machine is loaded) with a RED test that fails before and passes after; do not add size cut-offs.
+
 Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: MED

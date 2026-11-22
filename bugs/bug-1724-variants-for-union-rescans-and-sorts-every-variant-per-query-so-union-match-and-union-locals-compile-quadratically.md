@@ -1,5 +1,7 @@
 # bug-1724: `TypeModel::variants_for_union` rescans and re-sorts every variant on each query, so a MATCH over an N-member union (7.7 s at N = 800) and N union-typed locals (29.8 s, 1.5 GB at N = 800) compile quadratically
 
+> **Cause (coordinator, phase 48).** `TypeModel::variants_for_union` (`src/codegen/engine/validation/validation.rs`) refilters every union variant and re-sorts with a `String` key per comparison on every query, though the order is a pure function of the model fixed at `from_module`. Fix: compute the per-union variant lists once when the model is built (and let the predicates that call it reuse the result), not a cache keyed on call sites. Pure performance fix: the compiler's output must stay byte-identical (every `.ir`/`.ncode` golden, artifact gate 0 diffs); measure scaling by doubling N (not absolute seconds, the machine is loaded) with a RED test that fails before and passes after; do not add size cut-offs.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

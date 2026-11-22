@@ -1,5 +1,7 @@
 # bug-1730: `regalloc::linear_scan::run` is superlinear in the statements of one function with a single live variable — 16,000 `x = x + i` statements: `coloring` 4.6 s (×2.4 per doubling), 3.4 s `user`, 382 MB (3 KB per instruction); 4,000 `s = s & "lit"` statements: 7.9 s, 793 MB
 
+> **Cause (coordinator, phase 48).** `regalloc::linear_scan::run` (`src/codegen/engine/regalloc/linear_scan.rs`) is superlinear in the statements of one function with one live variable; the filer's candidates are `active`-list scans per value, `spill_costs.occurrences` scans per full-register event, per-interval `phys_busy_in`/`call_clobber_in` walks and `flow_breaks` over every error-exit branch. Fix: profile first, then remove the term that scales (index the structure it scans), re-measuring bug-1547's literal case too. Pure performance fix: the compiler's output must stay byte-identical (every `.ir`/`.ncode` golden, artifact gate 0 diffs); measure scaling by doubling N (not absolute seconds, the machine is loaded) with a RED test that fails before and passes after; do not add size cut-offs.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

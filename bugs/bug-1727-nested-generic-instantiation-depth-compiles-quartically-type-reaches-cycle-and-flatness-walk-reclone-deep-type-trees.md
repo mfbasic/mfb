@@ -1,5 +1,7 @@
 # bug-1727: nested generic instantiation depth compiles ~quartically — `wrap(wrap(…wrap(1)…))` 100 deep takes 5.8 s, 200 deep 78 s (`type_reaches_cycle` and `flatness_walk` re-clone and re-hash the deep `List OF List OF …` type tree at every query)
 
+> **Cause (coordinator, phase 48).** `type_participates_in_cycle`/`type_reaches_cycle` (`type_predicates.rs`) are DFSs over `ParameterType` VALUES: each step clones subtrees and hashes whole types, so a chain type of depth D costs O(D⁴) across its callers, while a type with no nominal recursion can never be in a cycle. Fix: decide cycles on the nominal-type graph once (memoised per nominal), not by re-walking value trees; the lowering half (`flatness_walk` via `needs_graph_copy`) must stop re-proving every nesting level. Pure performance fix: the compiler's output must stay byte-identical (every `.ir`/`.ncode` golden, artifact gate 0 diffs); measure scaling by doubling N (not absolute seconds, the machine is loaded) with a RED test that fails before and passes after; do not add size cut-offs.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

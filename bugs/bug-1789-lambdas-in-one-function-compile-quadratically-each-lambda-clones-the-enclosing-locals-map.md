@@ -1,5 +1,7 @@
 # bug-1789: N lambdas in one function compile in O(N²) time — every lambda clones the enclosing function's whole locals map in the typer, the shape walker and the monomorphizer (4,000 lambdas: 51 s `user`, 665 MB; 4,000 plain locals: under 2 s)
 
+> **Cause (coordinator, phase 48).** The `HirExpression::Lambda` arms in `ir/shape/expressions.rs:walk_expecting`, `ir/lower/typing.rs:expression_type` and `monomorph/lower/body.rs` copy the enclosing scope's whole locals map (`locals.clone()`) to add the lambda's parameters, so N lambdas cost O(N × locals). Fix: a scope that layers the lambda's parameters over the parent (parent chain or persistent map) instead of cloning, used by all three walkers. Pure performance fix: the compiler's output must stay byte-identical (every `.ir`/`.ncode` golden, artifact gate 0 diffs); measure scaling by doubling N (not absolute seconds, the machine is loaded) with a RED test that fails before and passes after; do not add size cut-offs.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

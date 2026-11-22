@@ -1,5 +1,7 @@
 # bug-1649: branch relaxation splices one veneer at a time into the function's instruction Vec — compile time is quadratic in the size of a large function while its code stays linear (2000 five-call statements: 32 s, "relax branches" 16.9 s)
 
+> **Cause (coordinator, phase 48).** `relax_function` (`src/arch/aarch64/encode/relax.rs`, same loop on x86_64) performs one `Vec::splice` per out-of-range branch, O(k·n) per round. Fix: build the relaxed instruction list in one pass (gather the veneer insertions, apply them in a single rebuild) on both architectures, keeping branch targets and emitted bytes identical. Pure performance fix: the compiler's output must stay byte-identical (every `.ir`/`.ncode` golden, artifact gate 0 diffs); measure scaling by doubling N (not absolute seconds, the machine is loaded) with a RED test that fails before and passes after; do not add size cut-offs.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

@@ -1,5 +1,7 @@
 # bug-2131: `emit ops` is quadratic in the `String` locals of one function — each owned bind's error exit (`emit_error_return_through_pad`) costs time growing with the owned locals before it
 
+> **Cause (coordinator, phase 48).** `emit_error_return_through_pad` (`src/codegen/engine/control/builder_exits.rs`) is reached from each owned bind's error exit and, by the filer's sample, hashes or walks the whole cleanup stack of the owned locals before it (a key per prefix, the bug-860 trap). Fix: share the pad decision incrementally (a key or handle updated per bind, not recomputed from the whole stack); profile first to confirm the term. Pure performance fix: the compiler's output must stay byte-identical (every `.ir`/`.ncode` golden, artifact gate 0 diffs); measure scaling by doubling N (not absolute seconds, the machine is loaded) with a RED test that fails before and passes after; do not add size cut-offs.
+
 Last updated: 2026-11-15
 Effort: medium (1h–2h)
 Severity: MED
