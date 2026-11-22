@@ -312,7 +312,14 @@ fn abi_incompatible_dependency_versions_are_rejected() {
     .unwrap();
     build_ok(&root, "pb390");
 
-    write_project(&root, "pc390", "package", &["pa390"], false, PC_SRC_ONE_FIELD_A);
+    write_project(
+        &root,
+        "pc390",
+        "package",
+        &["pa390"],
+        false,
+        PC_SRC_ONE_FIELD_A,
+    );
     fs::copy(
         root.join("pa2/pa390.mfp"),
         root.join("pc390/packages/pa390.mfp"),
