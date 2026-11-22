@@ -1,5 +1,7 @@
 # bug-1947: `mfb test` on a `"mode": "app"` project tries to execute the sealed `.app` bundle directory and fails with `Permission denied`
 
+> **Cause (coordinator, phase 44).** For an app build `finalize_app_bundle` replaces `executable_paths` with the sealed bundle (the `.app` directory on macOS) and the test branch of `build_project` hands the first path to `run_test_binary`; a test driver inherits `app_mode` from the manifest although it must never be an app. Fix: a test build is always a console build (the driver is the executable that runs), decided where `app_mode` is derived, not by sniffing the path.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

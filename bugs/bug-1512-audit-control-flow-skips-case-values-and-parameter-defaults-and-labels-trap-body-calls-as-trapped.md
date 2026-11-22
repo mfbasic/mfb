@@ -1,5 +1,7 @@
 # bug-1512: `mfb audit` reports a function total when its only failure is in a `CASE` value or a parameter default, and labels a call inside a function-level `TRAP` body `-> trap` although that handler does not cover it
 
+> **Cause (coordinator, phase 44).** All in `src/audit/collect/source.rs`: `walk_statements`'s `Match` arm skips `MatchPattern::Literal`/`OneOf` values, the `calls`/fixpoint passes never walk `Param.default` (a default runs at each omitting call site), and the `propagation` label treats a trap body's calls as `-> trap`. Fix: one visitor that yields every expression position of a statement (patterns, guards, defaults), used by every audit walker, and label propagation by where the call sits relative to the handler.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

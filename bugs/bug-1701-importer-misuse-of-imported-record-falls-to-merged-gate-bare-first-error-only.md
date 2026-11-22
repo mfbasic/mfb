@@ -1,5 +1,7 @@
 # bug-1701: misuse of an imported record in the importer's own source is judged only by the merged-project gate — hidden-field read/construct/`WITH` and `LET` of an imported thread handle render as one bare line (`error: src/main.mfb:5: RULE: …`, no rule id, no snippet, first error only), and `t.nope` on an imported record gets no `TYPE_UNKNOWN_FIELD` at all
 
+> **Cause (coordinator, phase 44).** The importer's own source path (`ir::verify::collect_source_diagnostics`) does not know an imported record's field set, field visibility or an imported function's resource return type, so these are caught only by the merged-project gate (`ir::verify::check`) as one bare line. Fix: give the source path the imported package's type surface (fields, visibility, return kinds) from the same package interface the resolver already installs, so the existing located rules fire; do not add imported-record special cases to the rules.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

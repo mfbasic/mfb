@@ -1,5 +1,7 @@
 # bug-1904: the `libraries` locator validator silently ignores unknown keys, so a typo'd `arch` becomes a wildcard, and accepts `os`/`arch` pairs no target has (`macos`+`riscv64`, `windows`+`aarch64`)
 
+> **Cause (coordinator, phase 44).** `check_locator` (`src/manifest/locator_check.rs`) reads `os`/`arch`/`libc`/`type`/`source` by name without iterating the object's keys, and matches `os` and `arch` against separate known lists with no pairing check. Fix: reject any key outside the locator schema, and reject an `os`/`arch` pair no registered target has (derive the pair set from the backend registry, not a hand list).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

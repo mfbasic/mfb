@@ -1,5 +1,7 @@
 # bug-1870: `mfb audit` on a project whose `pin: true` dependency is installed at a different version reports `TYPE_CALL_ARGUMENT_MISMATCH … (Unknown)` at the user's call and exits 3, instead of `PACKAGE_PIN_MISMATCH` / an `AUDIT-DEP-OUTDATED` finding
 
+> **Cause (coordinator, phase 44).** `audit::run` builds the front end directly and never calls `verify_and_report_packages` (where `mfb build` turns the discarded `installed_package_files` pin `Err` into `PACKAGE_PIN_MISMATCH`), so the pinned package is simply absent and `tinypkg::add` types as `Unknown`. Fix: audit runs the same package verification step `build` runs before resolution (shared function, not a copy), reporting `PACKAGE_PIN_MISMATCH`/`AUDIT-DEP-OUTDATED` as the unpinned twin does.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

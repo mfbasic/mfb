@@ -1,5 +1,7 @@
 # bug-2370: a `sources` root that contains `build/` (e.g. `"root": "."`) selects `.mfb` files under `build/`, compiles them, and the build then deletes them
 
+> **Cause (coordinator, phase 44).** `collect_mfb_files` (`src/ast/manifest.rs`) walks every directory below a source root and nothing excludes `crate::os::BUILD_DIR`; bug-1905 restored the rule for the manifest-path side only. Fix: the source walk never descends into the project's `build/` output directory, so a root containing it neither compiles nor lets `fmt` touch its files (one rule in the walk, not per root spelling).
+
 Last updated: 2026-11-21
 Effort: small (<1h)
 Severity: MED

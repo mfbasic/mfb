@@ -1,5 +1,7 @@
 # bug-1867: `NATIVE_LIBRARY_VENDOR_COLLISION` can never fire — `resolved_vendor_libraries` deduplicates by output filename before the collision check runs, so a project `a-b` vendoring `c.dylib` and a dependency `a` vendoring `b-c.dylib` both load whichever `a-b-c.dylib` was copied last
 
+> **Cause (coordinator, phase 44).** `resolved_vendor_libraries` (`src/cli/build/native_libs.rs`) dedups by `dlopen_name` before `copy_vendor_libraries` checks for two different locators with one output name, so `NATIVE_LIBRARY_VENDOR_COLLISION` is unreachable; the dedup exists only to merge the two Linux libc flavours that resolve to one shared file. Fix: dedup only identical resolved locators (same hash), leaving different libraries with one output name to the existing collision check.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

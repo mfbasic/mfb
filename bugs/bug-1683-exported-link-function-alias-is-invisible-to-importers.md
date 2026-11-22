@@ -1,5 +1,7 @@
 # bug-1683: an `EXPORT FUNC name AS alias::func` re-export of a `LINK` function builds into the package but an importer is told "Package `x` does not export `name`" — only a resource's close op works
 
+> **Cause (coordinator, phase 44).** `install_package_type_names` (`src/resolver/packages.rs`) builds an imported package's visible surface from the export table, resource table and global table; a non-close `LINK` function alias lives only in the package IR's `link_aliases` (`src/ir/lower_link.rs:link_aliases`, merged in `src/ir/package.rs`), so the resolver refuses it before the merge. Fix: make a re-exported LINK alias part of the package's visible surface through the same table the close aliases use (and carry its signature), not a second lookup.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED

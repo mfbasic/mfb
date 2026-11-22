@@ -1,5 +1,7 @@
 # bug-1742: `mfb audit` reports a call through a function value (`f(x)` on a `FUNC` parameter) or to an imported package function (`ap::hello`) as total, so errors that do escape are under-reported
 
+> **Cause (coordinator, phase 44).** `is_fallible_call` (`src/audit/collect/source.rs`) answers `builtin_declares_error(callee)` for a built-in and `fallible.contains(callee)` otherwise, so a call through a function-typed binding or to an imported package function names nothing in either set and is judged total. Fix: a callee that resolves to neither a built-in nor a project function is conservatively fallible (the spec promises audit never under-reports), including calls through function values and package functions (use the package's declared error info where the interface carries it).
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

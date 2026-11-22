@@ -1,5 +1,7 @@
 # bug-1527: `mfb test` killed by SIGTERM/SIGALRM/SIGHUP orphans the running test program (it keeps spinning, reparented to pid 1) and leaves its `mfb-test-<pid>-<nanos>` temp directory behind
 
+> **Cause (coordinator, phase 44).** `run_test_binary` (`src/cli/build/test_mode.rs`) blocks in `Command::status()`; `mfb` installs no handler for SIGTERM/SIGHUP/SIGALRM, so the process dies before `build_project` removes the `mfb-test-<pid>-<nanos>` dir and nothing signals the child. Fix: one signal-aware wait that forwards the signal to the child, waits for it, removes the temp dir and then exits with the signal's status, so the cleanup runs on every exit path.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED
