@@ -193,3 +193,111 @@ fn an_ungated_link_call_is_total_and_unproven_to_int_stays_fallible() {
         vec![("toInteger".to_string(), 10), ("toInteger".to_string(), 11)]
     );
 }
+
+fn flow_of<'a>(flow: &'a [FlowFunction], function: &str) -> &'a FlowFunction {
+    flow.iter()
+        .find(|entry| entry.function == function)
+        .unwrap_or_else(|| panic!("no function `{function}`"))
+}
+
+fn call_rows(flow: &[FlowFunction], function: &str) -> Vec<(String, usize, String)> {
+    flow_of(flow, function)
+        .calls
+        .iter()
+        .map(|call| (call.callee.clone(), call.line, call.propagation.clone()))
+        .collect()
+}
+
+/// bug-1512: a `CASE` value is evaluated when the arm is tried, so a call in one
+/// (`CASE 1, toInteger("x")`, or a single-value arm such as `CASE 1 + toInteger("y")`) is a call site of the
+/// function, exactly like the call in a `WHEN` guard.
+#[test]
+fn a_call_in_a_case_value_is_a_call_site_of_the_function() {
+    let source = concat!(
+        "FUNC viaPattern(n AS Integer) AS Integer\n",
+        "  MATCH n\n",
+        "    CASE 1, toInteger(\"x\")\n",
+        "      RETURN 1\n",
+        "    CASE 1 + toInteger(\"y\")\n",
+        "      RETURN 2\n",
+        "    CASE ELSE\n",
+        "      RETURN 0\n",
+        "  END MATCH\n",
+        "END FUNC\n",
+        "FUNC main() AS Nothing\n",
+        "  LET r = viaPattern(3)\n",
+        "END FUNC\n",
+    );
+    let (flow, ..) = collect_source(&project(source));
+    assert!(flow_of(&flow, "viaPattern").fallible);
+    assert_eq!(
+        call_rows(&flow, "viaPattern"),
+        vec![
+            ("toInteger".to_string(), 3, "return".to_string()),
+            ("toInteger".to_string(), 5, "return".to_string()),
+        ]
+    );
+    assert!(flow_of(&flow, "main").fallible);
+    assert_eq!(
+        call_rows(&flow, "main"),
+        vec![("viaPattern".to_string(), 12, "return".to_string())]
+    );
+}
+
+/// bug-1512: a parameter default runs at each call that omits the argument, so
+/// the omitting call is the fallible one: the caller that omits it is fallible
+/// and lists the call; the declaring function (whose body fails nowhere) and a
+/// caller that supplies the argument are not.
+#[test]
+fn a_call_omitting_a_parameter_with_a_fallible_default_is_fallible() {
+    let source = concat!(
+        "FUNC viaDefault(n AS Integer = toInteger(\"x\")) AS Integer\n",
+        "  RETURN n\n",
+        "END FUNC\n",
+        "FUNC callsDefault() AS Integer\n",
+        "  RETURN viaDefault()\n",
+        "END FUNC\n",
+        "FUNC supplies() AS Integer\n",
+        "  RETURN viaDefault(1)\n",
+        "END FUNC\n",
+        "FUNC suppliesNamed() AS Integer\n",
+        "  RETURN viaDefault(n := 1)\n",
+        "END FUNC\n",
+        "FUNC outer() AS Integer\n",
+        "  RETURN callsDefault()\n",
+        "END FUNC\n",
+    );
+    let (flow, ..) = collect_source(&project(source));
+    assert!(!flow_of(&flow, "viaDefault").fallible);
+    assert!(flow_of(&flow, "callsDefault").fallible);
+    assert_eq!(
+        call_rows(&flow, "callsDefault"),
+        vec![("viaDefault".to_string(), 5, "return".to_string())]
+    );
+    assert!(!flow_of(&flow, "supplies").fallible);
+    assert!(!flow_of(&flow, "suppliesNamed").fallible);
+    assert!(flow_of(&flow, "outer").fallible);
+}
+
+/// bug-1512: a function-level `TRAP` handler does not cover its own body, so an
+/// error raised there goes to the caller: its calls are `-> return`, while the
+/// calls the handler does cover (the function body's) stay `-> trap`.
+#[test]
+fn a_call_in_a_function_trap_body_is_labelled_return() {
+    let source = concat!(
+        "FUNC trapBodyCall() AS Integer\n",
+        "  RETURN toInteger(\"q\")\n",
+        "TRAP(e)\n",
+        "  RETURN toInteger(\"r\")\n",
+        "END TRAP\n",
+        "END FUNC\n",
+    );
+    let (flow, ..) = collect_source(&project(source));
+    assert_eq!(
+        call_rows(&flow, "trapBodyCall"),
+        vec![
+            ("toInteger".to_string(), 2, "trap".to_string()),
+            ("toInteger".to_string(), 4, "return".to_string()),
+        ]
+    );
+}

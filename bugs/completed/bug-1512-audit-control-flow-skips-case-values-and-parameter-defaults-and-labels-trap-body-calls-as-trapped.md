@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (audit under-reports fallibility; wrong propagation label)
 
-Status: Open
-Regression Test: (proposed) src/audit/collect/source/tests/mod.rs — three cases (CASE-value call, default-argument call, call in a function TRAP body), plus the program below as a tests/ audit golden
+Status: Fixed (bug-staging-63)
+Regression Test: `src/audit/collect/source/tests/walks.rs` `a_call_in_a_case_value_is_a_call_site_of_the_function`, `a_call_omitting_a_parameter_with_a_fallible_default_is_fallible`, `a_call_in_a_function_trap_body_is_labelled_return`. Proposed shape: three cases (CASE-value call, default-argument call, call in a function TRAP body), plus the program below as a tests/ audit golden
 
 Found by: bug hunt 2026-11-11 (a5)
 
@@ -139,3 +139,30 @@ the default's fallibility to the callee's call-site verdict); visit `trap.body` 
 
 Three small traversal fixes in one file; the default-parameter rule needs one decision
 (attribute to the omitting caller — recommended — or to the callee).
+
+## Fix (bug-staging-63)
+
+The cause the doc names ("hand-written walks each miss a position") was already answered in the tree by
+`src/ast/visit.rs` (`Visitor`, bug-1506: its `walk_*` descend into pattern values, guards, parameter defaults,
+lambda parameters and inline handlers). The audit census kept its own copy. It now has none: `src/audit/collect/source/walk.rs`
+holds four `Visitor`s, `CallWalker` (calls, with the line/`in_trap` context the old `walk_statements`/`walk_expression`
+carried), `Exits` (fail/propagate/valued-return, replacing the four `statements_*` recursions, so it now also
+descends into inline `TRAP` handlers: the not-reproduced gap in this doc's Root Cause), `Acquisitions` (replacing
+`collect_resources` and the `trapped_handlers` position list) and `EnumLets` (replacing `collect_enum_lets`).
+Measured with the pre-fix reference compiler on the doc's repro (`/tmp/main-dbg-target/release/mfb audit`): `viaPattern`
+and `callsDefault` absent, `main` lists no `viaPattern`, both `trapBodyCall` calls `-> trap`; with this tree
+(`target/debug/mfb audit`): `viaPattern (fallible)` with `toInteger` at line 4 `-> return`, `callsDefault (fallible)` with
+`viaDefault` at line 14 `-> return`, `main` lists `fallible call viaPattern ... -> return`, and the handler's
+`toInteger` is `-> return` (the function body's stays `-> trap`).
+
+Decisions: a default's fallibility is attributed to the OMITTING call (the doc's recommended option; the runtime
+trace in this doc locates the failure at the default's own line, run by the caller). `Callees` carries each overload's
+parameter names and the `(function, parameter)` pairs whose default can fail (a fixpoint beside the function verdicts,
+so a default that calls a fallible user function is covered); a call is fallible when it leaves such a parameter
+unsupplied (positional count, or a named argument) on any overload of the name. The declaring function is judged on its
+own body only. The label rule: the function-level handler covers the function BODY (`-> trap`) and never its own body
+(`-> return`), exactly `error-model` rule 3.
+
+Existing goldens expected to move: none. No file under `tests/` pins audit's Control-flow output (the audit is exercised by
+`tests/cli/cli_audit_*.rs`, which assert findings, not flow rows) and no golden carries an audit report.
+Spec: `tooling audit-format` Analysis Model.

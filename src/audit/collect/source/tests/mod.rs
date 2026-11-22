@@ -189,7 +189,7 @@ fn census_builtins_are_fallible_exactly_when_they_declare_an_error() {
                 .iter()
                 .any(|implementation| !implementation.errors.is_empty());
             assert_eq!(
-                is_fallible_call(&callee, &no_names, &[], &no_names, &no_names),
+                is_fallible_call(&callee, &Callees::default(), &[], &no_names, &no_names),
                 declares,
                 "{callee}: audit must call it fallible exactly when it declares an error",
             );
@@ -209,7 +209,7 @@ fn census_builtins_are_fallible_exactly_when_they_declare_an_error() {
         ("bits.sl", true),
     ] {
         assert_eq!(
-            is_fallible_call(callee, &no_names, &[], &no_names, &no_names),
+            is_fallible_call(callee, &Callees::default(), &[], &no_names, &no_names),
             fallible,
             "{callee}",
         );
@@ -241,7 +241,7 @@ fn every_declaring_builtin_is_fallible() {
             }
             measured += 1;
             assert!(
-                is_fallible_call(&callee, &no_names, &[], &no_names, &no_names),
+                is_fallible_call(&callee, &Callees::default(), &[], &no_names, &no_names),
                 "{callee} declares an error, so a call to it is fallible",
             );
         }
@@ -274,7 +274,8 @@ fn every_builtin_is_fallible_exactly_when_it_declares_an_error() {
                 .implementations
                 .iter()
                 .any(|implementation| !implementation.errors.is_empty());
-            if is_fallible_call(&callee, &no_names, &[], &no_names, &no_names) != declares {
+            if is_fallible_call(&callee, &Callees::default(), &[], &no_names, &no_names) != declares
+            {
                 wrong.push(format!("{callee} (declares an error: {declares})"));
             }
         }
