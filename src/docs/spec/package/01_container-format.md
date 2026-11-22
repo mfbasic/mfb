@@ -253,6 +253,8 @@ Package-name byte validation is defined by the path-component rule below; regist
 
 `name` is additionally constrained to a single safe path component — `[A-Za-z0-9_][A-Za-z0-9_.-]*` — because every consumer installs the package as `packages/<name>.mfp`. This is enforced both when a package is built and when its header is read, so a crafted `name` such as `../../x` cannot escape the project directory. [[wire/src/validation.rs:validate_path_component_name]] The same constraint applies to each **dependency** `name` recorded in the metadata's dependency list, since a consumer resolves those as `packages/<name>.mfp` too; a build refuses to produce a container carrying a traversing dependency name. [[src/target/package_mfp/mod.rs:validate_metadata]]
 
+Names that differ only in ASCII case (`geo`, `GEO`) are one install slot: APFS and NTFS fold case, so `packages/GEO.mfp` is `packages/geo.mfp`. `mfb pkg add` therefore refuses a package whose name case-folds onto a different declared package, on every host, before anything is written; re-adding the same name reports that `project.json` already declares it. [[src/manifest/json_edit.rs:project_json_with_package]]
+
 An installed package is written by staging the untrusted blob under an exclusively created name inside `packages/`, verifying it there, and only then renaming it onto `packages/<name>.mfp`. Nothing attacker-controlled is ever written to the final path before it verifies, and a symlink planted at that path is replaced by the rename rather than written through. [[src/cli/mod.rs:install_verified_package]]
 
 ## See Also

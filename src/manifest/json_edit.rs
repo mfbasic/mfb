@@ -12,19 +12,33 @@ pub(crate) fn project_json_with_package(
         .get("packages")
         .and_then(|value| value.get::<Vec<JsonValue>>());
 
-    if packages.is_some_and(|packages| {
-        packages.iter().any(|package| {
-            package
-                .get::<HashMap<String, JsonValue>>()
-                .and_then(|package| package.get("name"))
-                .and_then(|name| name.get::<String>())
-                == Some(&dependency.name)
-        })
-    }) {
-        return Err(format!(
-            "project.json already declares package `{}`",
-            dependency.name
-        ));
+    // Every declared name, exactly as written. A package installs as
+    // `packages/<name>.mfp`, and APFS and NTFS fold case, so two names that differ
+    // only in ASCII case (`geo` / `GEO`; package names are `[A-Za-z0-9_.-]`, see
+    // `validate_package_name`) are ONE install slot: the second add would replace
+    // the first package's bytes (bug-1712). The fold is applied on every host so a
+    // project does not become unbuildable when it moves to a case-folding one.
+    let declared_names = packages.into_iter().flatten().filter_map(|package| {
+        package
+            .get::<HashMap<String, JsonValue>>()
+            .and_then(|package| package.get("name"))
+            .and_then(|name| name.get::<String>())
+    });
+    for declared in declared_names {
+        if *declared == dependency.name {
+            return Err(format!(
+                "project.json already declares package `{}`",
+                dependency.name
+            ));
+        }
+        if declared.eq_ignore_ascii_case(&dependency.name) {
+            return Err(format!(
+                "package name `{}` collides with the declared package `{declared}`: packages \
+                 install as packages/<name>.mfp, which is the same file on a case-insensitive \
+                 file system, so the two names differ only in case",
+                dependency.name
+            ));
+        }
     }
 
     let entry = package_dependency_json(dependency, 4);

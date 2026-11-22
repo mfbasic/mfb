@@ -128,6 +128,22 @@ fn project_json_with_package_rejects_duplicate() {
     assert!(err.contains("already declares package"));
 }
 
+/// bug-1712: names that differ only in ASCII case are one `packages/<name>.mfp` slot on
+/// APFS/NTFS, so a case variant of a declared name is refused on every host.
+#[test]
+fn project_json_with_package_rejects_a_case_variant_of_a_declared_name() {
+    let contents = "{\n  \"packages\": [\n    { \"name\": \"geo\" }\n  ]\n}\n";
+    let value = json(contents);
+    let manifest = value.get::<HashMap<String, JsonValue>>().unwrap();
+    let err = project_json_with_package(contents, manifest, &dependency("GEO", "")).unwrap_err();
+    assert!(
+        err.contains("`GEO` collides with the declared package `geo`"),
+        "{err}"
+    );
+    // A different name that merely shares a prefix is not a collision.
+    assert!(project_json_with_package(contents, manifest, &dependency("geometry", "")).is_ok());
+}
+
 fn three_package_manifest() -> String {
     "{\n  \"name\": \"app\",\n  \"packages\": [\n    {\n      \"name\": \"a\",\n      \"ident\": \"o#a\",\n      \"version\": \"1.0.0\"\n    },\n    {\n      \"name\": \"b\",\n      \"ident\": \"o#b\",\n      \"version\": \"2.0.0\"\n    },\n    {\n      \"name\": \"c\",\n      \"ident\": \"o#c\",\n      \"version\": \"3.0.0\"\n    }\n  ]\n}\n".to_string()
 }

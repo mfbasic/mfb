@@ -282,6 +282,10 @@ name = "cli_repo_link"
 path = "tests/cli/cli_repo_link.rs"
 
 [[test]]
+name = "cli_pkg_add_case_collision"
+path = "tests/cli/cli_pkg_add_case_collision.rs"
+
+[[test]]
 name = "cli_repo_install"
 path = "tests/cli/cli_repo_install.rs"
 
