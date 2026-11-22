@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Other (performance: test-build time and driver code size grow about 5× faster than the code under test)
 
-Status: Open
-Regression Test: (proposed) a perf guard in `tests/cli/` (or `benchmark/`) that builds a generated 1000-case suite under `mfb test` and asserts the driver's lowered size per case (the `-vv` "largest lower_function" for a `__mfb_test_chunk_*`) stays below a small constant, e.g. ≤ 1500 units for an 8-case chunk instead of 9279 today
+Status: Fixed (bug-staging-64)
+Regression Test: `tests/cli/cli_test_driver_report_size.rs` (`a_chunk_of_cases_lowers_to_calls_not_to_reports`, `the_failure_report_text_is_unchanged`) and `src/testing/desugar/driver/tests.rs` (`the_failure_report_is_one_shared_helper_not_one_handler_per_case`); originally proposed as a perf guard in `tests/cli/` (or `benchmark/`) that builds a generated 1000-case suite under `mfb test` and asserts the driver's lowered size per case (the `-vv` "largest lower_function" for a `__mfb_test_chunk_*`) stays below a small constant, e.g. ≤ 1500 units for an 8-case chunk instead of 9279 today
 Found by: bug hunt 2026-11-11 (g5)
 
 Every case in the generated driver is a call wrapped in its **own** inline TRAP whose
@@ -138,3 +138,39 @@ literal) or also moves into a helper.
 
 - The perf guard above, plus the before/after table re-measured.
 - `scripts/test-accept.sh` in full and the `mfb test` goldens: byte-identical.
+
+## Fix (bug-staging-64)
+
+`case_call` now emits a constant-size handler (`#ok = FALSE`, `#failed = #failed + 1`,
+`__mfb_test_report(#e, "<pad>* [F] <desc>", "<pad>  ")`, `RECOVER`); the report
+formatting and, under `--coverage`, the `__mfb_cov_fail` record live once in
+`report_helper` (`src/testing/desugar/driver.rs`), pushed beside the driver in
+`src/testing.rs`. The helper is a separate generator rather than part of
+`build_driver`'s return value so the existing chunk-count tests (entry LAST) keep
+their meaning.
+
+Measured (500 passing cases + 1 failing, `mfb test -vv`, loaded host):
+
+| | before | after |
+| --- | --- | --- |
+| `binop:Concat` expansions (exclusive units) | 906099 (30003x at N=2000) | 1562 (520x) |
+| `__mfb_test_chunk_*` largest lower_function | 8469 | 3897 |
+| all lower_function items, total units | 593012 | 307368 |
+| `phase codegen+link` | 4095 ms | 2210 ms |
+| `mfb test` user time | 4.48 s | 2.49 s |
+
+stdout and exit status are byte-identical before/after on a mixed suite (passing case,
+assertion failure, runtime error, string failure, nested groups) with and without
+`--coverage`; `coverage.covdata`, `.covfail`, `.covmap.json` and `.html` are identical
+to the parent compiler's.
+
+Deviation from the proposed target: the doc's "at most 1500 units for an 8-case chunk"
+is not reachable by this fix. An eight-case chunk is now 3897 units, and 1344 of it is
+the eight `callres:__mfb_test_case_*` expansions (168 each, measured in the `-vv`
+"costliest expansion" trace), which are the cases' own calls and the trap result
+handling, not the report. What the goal asks for (a call plus constant-size dispatch,
+no per-case report) holds; the guard bounds a chunk at 5500 (between 3897 and 8444).
+
+Existing goldens expected to move: none. Report bytes are unchanged, and
+`grep -rln '__mfb_test_chunk\|__mfb_test_main' tests` finds no golden naming a driver
+function (only the new guard test), so no IR/asm dump of a driver exists to move.

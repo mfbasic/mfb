@@ -45,14 +45,19 @@ mod tests;
 
 const DRIVER_CHUNK_SIZE: usize = 8;
 
+/// The generated failure reporter every case's handler calls ([`report_helper`]).
+/// Plain `__mfb_` name like the coverage and render helpers.
+const TEST_REPORT: &str = "__mfb_test_report";
+
 /// Build the synthesized driver from the registration table (plan-18-B §3.5).
 ///
 /// Returns the entry function (`#mfb_test_main`) plus the chunk functions it
 /// calls. The entry is thin — it calls each `#mfb_test_chunk_N`, accumulating
 /// their failure counts, then prints the summary and returns the exit status —
 /// so its stack frame does not grow with the suite (bug-445 follow-up; see
-/// [`DRIVER_CHUNK_SIZE`]). With `coverage`, each case records its failed source
-/// line and the entry flushes the coverage counters before returning.
+/// [`DRIVER_CHUNK_SIZE`]). Each case's failure handler calls the shared
+/// [`report_helper`] (emitted separately). With `coverage`, the entry flushes the
+/// coverage counters before returning.
 pub(crate) fn build_driver(steps: &[DriverStep], coverage: bool) -> Vec<Function> {
     let total = steps
         .iter()
@@ -74,7 +79,7 @@ pub(crate) fn build_driver(steps: &[DriverStep], coverage: bool) -> Vec<Function
         }
         if cases_in_run == DRIVER_CHUNK_SIZE {
             let name = format!("__mfb_test_chunk_{}", chunk_names.len());
-            chunks.push(build_chunk(&name, &steps[start..=index], coverage));
+            chunks.push(build_chunk(&name, &steps[start..=index]));
             chunk_names.push(name);
             start = index + 1;
             cases_in_run = 0;
@@ -82,7 +87,7 @@ pub(crate) fn build_driver(steps: &[DriverStep], coverage: bool) -> Vec<Function
     }
     if start < steps.len() {
         let name = format!("__mfb_test_chunk_{}", chunk_names.len());
-        chunks.push(build_chunk(&name, &steps[start..], coverage));
+        chunks.push(build_chunk(&name, &steps[start..]));
         chunk_names.push(name);
     }
 
@@ -96,7 +101,7 @@ pub(crate) fn build_driver(steps: &[DriverStep], coverage: bool) -> Vec<Function
 /// driver body, minus the summary/coverage-flush/exit-status tail (the entry
 /// owns those). Kept small so its stack frame stays bounded (see
 /// [`DRIVER_CHUNK_SIZE`]).
-fn build_chunk(name: &str, steps: &[DriverStep], coverage: bool) -> Function {
+fn build_chunk(name: &str, steps: &[DriverStep]) -> Function {
     let mut body: Vec<Statement> = Vec::new();
     body.push(let_mut("#failed", "Integer", num(0)));
     body.push(let_mut("#ok", "Boolean", boolean(true)));
@@ -116,7 +121,7 @@ fn build_chunk(name: &str, steps: &[DriverStep], coverage: bool) -> Function {
             } => {
                 let pad = " ".repeat(*indent);
                 body.push(assign("#ok", boolean(true)));
-                body.push(case_call(sub_name, description, *indent, coverage));
+                body.push(case_call(sub_name, description, *indent));
                 body.push(if_then(
                     ident("#ok"),
                     vec![print_line(str_lit(format!("{pad}* [P] {description}")))],
@@ -184,41 +189,33 @@ fn driver_function(name: String, body: Vec<Statement>) -> Function {
 /// `<sub>() TRAP(#e) …handler… END TRAP` — run one case under trap isolation.
 /// `indent` is the leading-space width of the `* [F]` line; the failure detail
 /// sits two columns deeper.
-fn case_call(sub_name: &str, description: &str, indent: usize, coverage: bool) -> Statement {
+///
+/// The handler is constant-size: it marks the case failed and calls the ONE
+/// shared reporter ([`report_helper`]) with the `[F]` header line and the detail
+/// indentation. Formatting the report here instead lowered about fifteen
+/// concatenations and four prints per case (bug-1695).
+fn case_call(sub_name: &str, description: &str, indent: usize) -> Statement {
     let pad = " ".repeat(indent);
-    let detail_indent = indent + 2;
-    let mut handler = vec![
+    let detail_pad = " ".repeat(indent + 2);
+    let handler = vec![
         assign("#ok", boolean(false)),
         assign("#failed", binary(ident("#failed"), BinaryOp::Add, num(1))),
-        print_line(str_lit(format!("{pad}* [F] {description}"))),
-        if_else(
-            binary(
-                member(ident("#e"), "code"),
-                BinaryOp::Equal,
-                num(TEST_ABORT_CODE),
+        Statement::Expression {
+            expression: call(
+                TEST_REPORT,
+                vec![
+                    ident("#e"),
+                    str_lit(format!("{pad}* [F] {description}")),
+                    str_lit(detail_pad),
+                ],
             ),
-            vec![print_line(assertion_detail(detail_indent))],
-            vec![print_line(runtime_detail(detail_indent))],
-            0,
-        ),
-    ];
-    // Record the failed source line for the coverage report's annotation.
-    if coverage {
-        let source = member(ident("#e"), "source");
-        let loc = concat(vec![
-            member(source.clone(), "filename"),
-            str_lit(":".to_string()),
-            to_string(member(source, "line")),
-        ]);
-        handler.push(Statement::Expression {
-            expression: call(COV_FAIL, vec![loc]),
             line: 0,
-        });
-    }
-    handler.push(Statement::Recover {
-        value: None,
-        line: 0,
-    });
+        },
+        Statement::Recover {
+            value: None,
+            line: 0,
+        },
+    ];
     Statement::Expression {
         expression: Expression::Trapped {
             expression: Box::new(call(sub_name, Vec::new())),
@@ -230,20 +227,79 @@ fn case_call(sub_name: &str, description: &str, indent: usize, coverage: bool) -
     }
 }
 
+/// The one failure reporter every case's handler calls (bug-1695):
+///
+/// ```text
+/// FUNC __mfb_test_report(#e AS Error, #header AS String, #indent AS String) AS Nothing
+///   io::print(#header)
+///   IF #e.code = <TEST_ABORT_CODE> THEN
+///     io::print(#indent & "X " & #e.message & "  (" & file & ":" & line & ")")
+///   ELSE
+///     io::print(#indent & "X runtime error [" & toString(#e.code) & "] " & #e.message & …)
+///   END IF
+///   [with coverage: __mfb_cov_fail(file & ":" & line)]
+/// END FUNC
+/// ```
+///
+/// An assertion failure carries the reserved code and prints its baked-in message;
+/// anything else is a genuine runtime error and prints its code. Public, like the
+/// driver, so `scope_privates` leaves the name alone; the `#`-sigil parameters
+/// cannot collide with a user name. With `coverage` it also records the failed
+/// source line for the coverage report's annotation.
+pub(crate) fn report_helper(coverage: bool) -> Function {
+    let mut body = vec![
+        print_line(ident("#header")),
+        if_else(
+            binary(
+                member(ident("#e"), "code"),
+                BinaryOp::Equal,
+                num(TEST_ABORT_CODE),
+            ),
+            vec![print_line(assertion_detail())],
+            vec![print_line(runtime_detail())],
+            0,
+        ),
+    ];
+    if coverage {
+        let source = member(ident("#e"), "source");
+        let loc = concat(vec![
+            member(source.clone(), "filename"),
+            str_lit(":".to_string()),
+            to_string(member(source, "line")),
+        ]);
+        body.push(Statement::Expression {
+            expression: call(COV_FAIL, vec![loc]),
+            line: 0,
+        });
+    }
+    func(
+        TEST_REPORT,
+        vec![
+            param("#e", "Error"),
+            param("#header", "String"),
+            param("#indent", "String"),
+        ],
+        Some("Nothing"),
+        body,
+    )
+}
+
 /// `<indent>X <message>  (<file>:<line>)` for an assertion failure — the message
 /// the assertion baked into the reserved-code error, plus its stamped origin.
-fn assertion_detail(indent: usize) -> Expression {
+fn assertion_detail() -> Expression {
     concat(vec![
-        str_lit(format!("{}X ", " ".repeat(indent))),
+        ident("#indent"),
+        str_lit("X ".to_string()),
         member(ident("#e"), "message"),
         error_location(),
     ])
 }
 
 /// `<indent>X runtime error [<code>] <message>  (<file>:<line>)` for a genuine trap.
-fn runtime_detail(indent: usize) -> Expression {
+fn runtime_detail() -> Expression {
     concat(vec![
-        str_lit(format!("{}X runtime error [", " ".repeat(indent))),
+        ident("#indent"),
+        str_lit("X runtime error [".to_string()),
         to_string(member(ident("#e"), "code")),
         str_lit("] ".to_string()),
         member(ident("#e"), "message"),

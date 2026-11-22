@@ -32,7 +32,7 @@ mod expect;
 mod placement;
 
 pub(crate) use coverage::instrument_coverage;
-pub(crate) use driver::{build_driver, DriverStep};
+pub(crate) use driver::{build_driver, report_helper, DriverStep};
 pub(crate) use expect::{desugar_case_body, expand_expect, expect_render_helpers};
 pub(crate) use placement::validate_expect_placement;
 
