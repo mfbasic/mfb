@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: MED
 Class: Correctness (super-linear performance; effectively a hang near the 64 MiB cap)
 
-Status: Open
-Regression Test: tests/runtime/rt_res_state_inplace_mutation.rs (suggested: assert `__http_pump`'s `s.state.raw` append takes `append_inplace_realloc`), plus a timing pin in tests/rt_http_* for a 32 MiB body
+Status: Fixed (bug-staging-68)
+Regression Test: tests/runtime/rt_res_state_inplace_mutation.rs `http_pump_accumulates_raw_in_place` (`__http_pump`'s `raw` append takes `append_inplace_realloc`, no `state_assign_value`); tests/net/rt_http_client_accumulation_scaling.rs `chunked_response_accumulation_is_linear` (1 MiB vs 4 MiB of 8-byte chunks over loopback, run time ratio at most x9, linear x4, quadratic x16)
 Found by: bug hunt 2026-11-11 (I)
 
 Every `http::pump` appends the bytes it read to `s.state.raw`. bug-430 made that append
@@ -97,3 +97,36 @@ last one stopped, like `__http_FrameState.cursor`.
 - Whether bug-430's restriction to the last inlined field should be lifted in the compiler
   instead (would also fix user STATE records like `Mid` above). Recommended: fix the http field
   order now; the general case is a separate codegen ticket.
+
+## Fix (bug-staging-68)
+
+`http::PendingState` is now `sentAll, closed, err, method, scanAt, raw`: `raw` is the LAST inlined field, so
+`__http_pump`'s `collections::append(s.state.raw, ...)` takes bug-430's in-place grow
+(`field_realloc_admitted`; the compiler's condition is the documented one, not changed). A comment on the
+record in `src/codegen/builtins/http/mod.rs` says why the order matters.
+
+The chunked walk keeps a resume cursor, as the server's `__http_FrameState.cursor` does: `PendingState.scanAt`
+(a new field, the one change to the record's field set: the registry has no private fields, so the description
+says it is internal) holds the chunk boundary the last call reached. `__http_frameComplete` now takes the
+stream (`frameComplete(s, closed)`, reading `s.state.raw` / `s.state.method`), resumes
+`__http_chunkedScan` at `scanAt` (restarting at the body's first chunk when it lies outside the body, since
+a program may write the STATE record) and stores the new boundary; `__http_chunkedComplete` (its only
+caller was `frameComplete`) is deleted. `done` therefore advances `scanAt`: its man text no longer says it
+"mutates nothing", it says it changes no field a program reads for the reply. `finish` asks the same
+predicate once, from the stored cursor. Spec `stdlib/05_http.md` (completion predicate, the STATE literal,
+the `done`/`finish` lines) and `.ai/collections.md` (the field-order rule) are updated.
+
+Re-measured first (the Cause note's numbers are stale): on `main` a 32 MiB Content-Length response took
+2.19 s (not 13 s), and 16 MiB 0.56 s (x3.9 per doubling), because the memcpy per read is cheap; the 8-byte
+chunk form was the quadratic one the cursor fixes (loopback, `/usr/bin/time`, python peer): 2 / 4 / 8 MiB
+0.89 / 3.08 / 12.64 s before. After the fix: Content-Length 16 / 32 MiB 0.07 / 0.15 s; 64 KiB chunks 16 / 32
+MiB 0.13 / 0.26 s (before 0.61 / 2.30 s); 8-byte chunks 2 / 4 / 8 MiB 0.31 / 0.31 / 0.63 s.
+
+Existing goldens expected to move (every program that imports `http` re-emits the package's IR, because the
+record's field order and `__http_frameComplete`'s parameters changed): the `.ir` goldens of
+`tests/rt-behavior/http/func_http_response_valid`, `tests/rt-behavior/http/http-tcp-transport-rt`,
+`tests/rt-behavior/packages/http-process-coexist-rt`, `tests/syntax/http/http_async_stream_valid`,
+`tests/syntax/resources/resource-state-qualified-import-valid`,
+`tests/syntax/threads/func_thread_start_self_http_fanout`, and `tests/byte-identity/http/http_codegen_cover_rt`
+(its `.ir` and the five `.ncode` hashes, `scripts/artifact-gate.sh <mfb> http`: 6 of 7 goldens differ).
+No program that does not import `http` is affected.

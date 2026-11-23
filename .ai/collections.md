@@ -308,6 +308,8 @@ easy to get wrong:
   | `Realloc` / a growing route | `union symmetricDifference merge`; `append insert prepend add`, Map `set`, `splice`; the variable-width kinds of the `NoRealloc` list/map arms (their repack or reserve) | grow the **record** block and repoint it (`InlineGrow`), only at the owner's **last** inlined field and with no pointer operand read from the owner (`field_realloc_admitted`; the variable-width list `set` admits an item that reads the owner only through a `Binary`/`Unary` node, which always builds a new value — bug-759) |
   | `None` | the `String` concat (plan-145-A Open Decision 1) | no field site; `FIELD_NEVER` and a `deferred:` line say so |
 
+  **GOTCHA — a registry record's field ORDER is a performance contract when a growing arm accumulates into it** (bug-1662). `http::PendingState.raw` is grown by `__http_pump` on every read; adding `method AS String` AFTER it (bug-986) made `raw` no longer the last inlined field, the grow declined, and every 64 KiB read copied the whole response (O(n²)). Nothing fails: the output is identical, only slower, and no golden sees it. `raw` is last again, with a comment on the record, and `rt_res_state_inplace_mutation::http_pump_accumulates_raw_in_place` pins `append_inplace_realloc` in `__http_pump`. A new field on such a record goes BEFORE the accumulating collection.
+
   Read the lowering, do not assume: `lower_map_remove_key_in_place` touches its
   slot four times and **every one is a load**, so it can be handed a sub-block
   address and never learns it is not looking at a plain local.

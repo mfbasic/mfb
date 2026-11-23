@@ -18,9 +18,11 @@ or `304` status — is complete as soon as its head has arrived, whatever its
 but `101`, such as `100 Continue` or `103 Early Hints`) is never the end:
 `done` stays `FALSE` until the final response that follows it is complete.
 
-`done` is a pure predicate over `stream.state`: it neither reads the socket nor
-mutates STATE. Call it at the top of the drive loop; once it is `TRUE`, call
-`http::finish` to obtain the `http::Response`.
+`done` never reads the socket and changes no field a program reads for the reply
+(`raw`, `closed`, `err`, `method`); it only advances `state.scanAt`, the point where
+its walk over a chunked body stopped, so each call resumes there instead of walking
+the body again from its first chunk. Call it at the top of the drive loop; once it
+is `TRUE`, call `http::finish` to obtain the `http::Response`.
 
 Checking whether the accumulated bytes already frame a complete response reads
 the `Content-Length`/`Transfer-Encoding` header values: a malformed header map
@@ -66,6 +68,7 @@ END FUNC
 const BODY: &str =
 r#"' `TRUE` iff the response is complete: a failure, clean EOF, or a fully-framed
 ' response (Content-Length satisfied / final chunk — an early-out before EOF).
+' It advances `state.scanAt`, the chunk walk's resume point (bug-1662).
 FUNC __http_done(s AS Stream STATE PendingState) AS Boolean
   IF s.state.err <> 0 THEN
     RETURN TRUE
@@ -73,7 +76,7 @@ FUNC __http_done(s AS Stream STATE PendingState) AS Boolean
   IF s.state.closed THEN
     RETURN TRUE
   END IF
-  RETURN __http_frameComplete(s.state.raw, s.state.method, FALSE)
+  RETURN __http_frameComplete(s, FALSE)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

@@ -109,12 +109,15 @@ separator) uses it.
 ## Response Parsing
 
 A response is parsed only once it is complete (RFC 9112 §8). The client has one
-completion predicate, `frameComplete(raw, method, closed)`: the final head must be
+completion predicate, `frameComplete(stream, closed)` over `STATE.raw` and `STATE.method`: the final head must be
 terminated by `CRLF CRLF`, and then the response is complete when it is
 bodyless, when a `chunked` body has reached its last chunk, when a
 `Content-Length: N` body has `N` bytes, or — for a close-delimited body, which
 has no frame of its own — when the peer has closed the stream. `done` asks it to
-end the drive early; `finish` asks it again when the stream has ended. A stream
+end the drive early; `finish` asks it again when the stream has ended. A `chunked`
+body is walked once, not once per call: `STATE.scanAt` holds the chunk boundary the
+last call reached, the next call resumes there (the server's `FrameState.cursor`),
+and a `scanAt` outside the body restarts at its first chunk. A stream
 the peer ended (FIN, or a reset (RST), which the drive records as a close) while
 the predicate still says incomplete — a body short of its `Content-Length`, a
 `chunked` body before its last chunk, a head with no blank line, or no byte at
@@ -278,12 +281,12 @@ calling thread:
 ```text
 startRead(url, headers, method) -> RES Stream STATE PendingState
   connect per url.scheme, write the whole request,
-  STATE = {sentAll:TRUE, closed:FALSE, raw:[], err:0, method:normalize(method)}
+  STATE = {sentAll:TRUE, closed:FALSE, err:0, method:normalize(method), scanAt:0, raw:[]}
 ready(stream)  -> Boolean   ' non-blocking poll(0): would a read return bytes/EOF now?
 pump(stream)               ' one readiness-gated 64 KiB read; grows STATE.raw; sets closed/err
-done(stream)   -> Boolean   ' STATE.err<>0  OR  STATE.closed  OR  frameComplete(STATE.raw, STATE.method, FALSE)
+done(stream)   -> Boolean   ' STATE.err<>0  OR  STATE.closed  OR  frameComplete(stream, FALSE); advances STATE.scanAt
 finish(stream) -> Response   ' FAIL on STATE.err; FAIL ErrConnectionClosed if STATE.closed AND NOT
-                             ' frameComplete(STATE.raw, STATE.method, TRUE); else parseResponse(STATE.raw, STATE.method)
+                             ' frameComplete(stream, TRUE); else parseResponse(STATE.raw, STATE.method)
 ```
 
 `finish` re-raises `STATE.err` only when it is a code a drive records — `tcp::read`/

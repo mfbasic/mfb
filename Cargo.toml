@@ -1004,6 +1004,10 @@ name = "rt_http_async_stream"
 path = "tests/net/rt_http_async_stream.rs"
 
 [[test]]
+name = "rt_http_client_accumulation_scaling"
+path = "tests/net/rt_http_client_accumulation_scaling.rs"
+
+[[test]]
 name = "rt_http_close_delimited_body"
 path = "tests/net/rt_http_close_delimited_body.rs"
 

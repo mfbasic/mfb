@@ -50,7 +50,6 @@ mod helper_bytes_match_at;
 mod helper_bytes_to_text;
 mod helper_char_at;
 mod helper_check_response;
-mod helper_chunked_complete;
 mod helper_chunked_scan;
 mod helper_dec_to_int;
 mod helper_dechunk_bytes;
@@ -267,6 +266,10 @@ pub(crate) fn register(r: &mut Registry) {
     });
     // plan-76-D non-blocking client state (plan-74 union STATE, relocated to a
     // record slot free in every backend by plan-80).
+    // bug-1662: `raw` MUST stay the LAST inlined field. `__http_pump` grows it with
+    // `collections::append`, and bug-430's in-place grow of a STATE collection only
+    // fires at the owner's last inlined field (`field_realloc_admitted`); with an
+    // inlined `String` after it every read copies the whole response (O(n²)).
     pkg.add_record(RegistryRecord {
         name: "PendingState",
         export: true,
@@ -286,11 +289,6 @@ pub(crate) fn register(r: &mut Registry) {
                 description: "Peer EOF observed (the Connection: close terminator).",
             },
             RecordProp {
-                name: "raw",
-                ty: ParameterType::list_of(ParameterType::Byte),
-                description: "Accumulated response bytes.",
-            },
-            RecordProp {
                 name: "err",
                 ty: ParameterType::Integer,
                 description: "0 = ok; else a captured transport failure code.",
@@ -299,6 +297,16 @@ pub(crate) fn register(r: &mut Registry) {
                 name: "method",
                 ty: ParameterType::String,
                 description: "The request method as sent, uppercased (e.g. `\"GET\"`, `\"HEAD\"`); `http::startRead` sets it. A response to `\"HEAD\"` has no body, so `http::done` reports it complete at the end of its head and `http::finish` returns an empty `body`, whatever its `Content-Length`/`Transfer-Encoding` say.",
+            },
+            RecordProp {
+                name: "scanAt",
+                ty: ParameterType::Integer,
+                description: "Internal: the chunk boundary `http::done`'s framing walk has reached in `raw`, so a chunked reply is walked once rather than once per call. Leave it alone; `0` (the default) starts at the first chunk.",
+            },
+            RecordProp {
+                name: "raw",
+                ty: ParameterType::list_of(ParameterType::Byte),
+                description: "Accumulated response bytes.",
             },
         ],
     });
@@ -615,7 +623,6 @@ pub(crate) fn register(r: &mut Registry) {
     helper_final_head_start::register(&mut pkg);
     helper_frame_complete::register(&mut pkg);
     helper_chunked_scan::register(&mut pkg);
-    helper_chunked_complete::register(&mut pkg);
     helper_frame_start::register(&mut pkg);
     helper_frame_advance::register(&mut pkg);
     helper_read_request_net::register(&mut pkg);

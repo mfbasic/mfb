@@ -208,6 +208,38 @@ fn string_state_field_still_rebuilds() {
     );
 }
 
+/// bug-1662: `http::pump` accumulates the response with
+/// `s.state.raw = collections::append(s.state.raw, r.bytes)`. bug-430's in-place
+/// grow only fires for the STATE record's **last inlined field**, and
+/// `http::PendingState` declared `method` (an inlined `String`) after `raw`, so
+/// every 64 KiB read copied the whole accumulated response (O(n²)). The registry
+/// layout must keep `raw` last; `__http_pump`'s append then takes the in-place
+/// grow (`append_inplace_realloc`) and never rebuilds the STATE record.
+#[test]
+fn http_pump_accumulates_raw_in_place() {
+    let plan = ncode(
+        "b1662_pump",
+        "IMPORT http\n\
+         IMPORT net\n\
+         FUNC main AS Integer\n\
+        \x20 RES s AS http::Stream STATE http::PendingState = http::startRead(net::toUrl(\"http://127.0.0.1:1/\"))\n\
+        \x20 http::pump(s)\n\
+        \x20 RETURN 0\n\
+         END FUNC\n",
+    );
+    assert_eq!(
+        stack_slot_count(&plan, "_mfb_ifn_http_5Fpump", "state_assign_value"),
+        0,
+        "bug-1662: `__http_pump` must grow `s.state.raw` inside the existing STATE \
+         block, not rebuild the whole `PendingState` per read."
+    );
+    assert!(
+        label_count(&plan, "_mfb_ifn_http_5Fpump", "append_inplace_realloc") >= 1,
+        "bug-1662: `__http_pump`'s `raw` append must take the in-place grow path; \
+         `raw` has to be the LAST inlined field of `http::PendingState` (bug-430)."
+    );
+}
+
 /// bug-430 case B: the idiomatic MUT-record update
 /// `rec = WITH rec { coll := collections::append(rec.coll, x) }`, when `coll` is
 /// the last inlined field, grows the field's buffer in place (amortized O(1))

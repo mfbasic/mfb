@@ -94,7 +94,7 @@ FUNC __http_finish(s AS Stream STATE PendingState) AS Response
   LET code AS Integer = s.state.err
   IF code = 0 THEN
     IF s.state.closed THEN
-      IF __http_frameComplete(s.state.raw, s.state.method, TRUE) = FALSE THEN
+      IF __http_frameComplete(s, TRUE) = FALSE THEN
         FAIL error(77070004, "connection closed before the response was complete")
       END IF
     END IF
