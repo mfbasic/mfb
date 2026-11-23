@@ -156,33 +156,46 @@ fn relax_function(
             return Ok(());
         }
 
-        // Rewrite back-to-front so each splice leaves the still-to-process
-        // (smaller) indices valid.
-        for &index in out_of_range.iter().rev() {
-            let far_target = instructions[index]
+        // Rebuild the list once: copy forward, and swap each out-of-range branch for its
+        // veneer as it is reached (`out_of_range` is ascending). A `Vec::splice` per
+        // branch would shift the whole tail each time, O(branches x instructions) a
+        // round (bug-1649). The labels are numbered as the old back-to-front rewrite
+        // numbered them (the last branch takes `counter + 1`), so the names are
+        // unchanged.
+        let first_label = *counter;
+        *counter += out_of_range.len();
+        let mut rebuilt: Vec<CodeInstruction> =
+            Vec::with_capacity(instructions.len() + 4 * out_of_range.len());
+        let mut pending = out_of_range.iter().copied().peekable();
+        let mut rewritten = 0usize;
+        for (index, instruction) in std::mem::take(instructions).into_iter().enumerate() {
+            if pending.next_if_eq(&index).is_none() {
+                rebuilt.push(instruction);
+                continue;
+            }
+            let number = first_label + out_of_range.len() - rewritten;
+            rewritten += 1;
+            let far_target = instruction
                 .get("target")
                 .expect("checked above that the branch has a target");
-            *counter += 1;
-            let trampoline = format!("__mfb_relax_tramp_{counter}");
-            let continuation = format!("__mfb_relax_cont_{counter}");
+            let trampoline = format!("__mfb_relax_tramp_{number}");
+            let continuation = format!("__mfb_relax_cont_{number}");
             // Taken: hop to the nearby trampoline (well within any reach). The
             // branch keeps its condition and every other operand — a `cbz`'s
             // register, a `tbz`'s register and bit (plan-171-B).
-            let mut hop = instructions[index].clone();
+            let mut hop = instruction;
             if let Some((_, value)) = hop.fields.iter_mut().find(|(key, _)| *key == "target") {
                 *value = crate::codegen::engine::operand::Operand::from(trampoline.as_str());
             }
-            let veneer = vec![
-                hop,
-                // Not taken: skip past the trampoline.
-                CodeInstruction::new("b").field("target", continuation.clone()),
-                CodeInstruction::new("label").field("name", trampoline),
-                // The far jump, now unconditional (imm26, ±128 MiB).
-                CodeInstruction::new("b").field("target", far_target),
-                CodeInstruction::new("label").field("name", continuation),
-            ];
-            instructions.splice(index..index + 1, veneer);
+            rebuilt.push(hop);
+            // Not taken: skip past the trampoline.
+            rebuilt.push(CodeInstruction::new("b").field("target", continuation.clone()));
+            rebuilt.push(CodeInstruction::new("label").field("name", trampoline));
+            // The far jump, now unconditional (imm26, ±128 MiB).
+            rebuilt.push(CodeInstruction::new("b").field("target", far_target));
+            rebuilt.push(CodeInstruction::new("label").field("name", continuation));
         }
+        *instructions = rebuilt;
         // Loop: the inserted bytes may have pushed other branches out of range.
     }
 }
@@ -274,6 +287,62 @@ mod tests {
         // displacement in imm26 and must be in range (top opcode bits `000101`).
         let third = u32::from_le_bytes(image.text[8..12].try_into().unwrap());
         assert_eq!(third >> 26, 0b000101, "trampoline holds an unconditional b");
+    }
+
+    /// bug-1649: a function of `PAD` one-word instructions with `branches` far
+    /// conditional branches spread through its first eighth, all targeting a label at its
+    /// end (the shape of a shared cleanup tail). Returns the best-of-three wall time of
+    /// `relax_conditional_branches` over it, and the relaxed instruction count.
+    fn time_relax_of_far_branches(branches: usize) -> (std::time::Duration, usize) {
+        const PAD: usize = (IMM19_LIMIT as usize / 4) * 5 / 4;
+        let build = || {
+            let mut instructions = Vec::with_capacity(PAD + branches + 2);
+            let stride = (PAD / 8) / branches;
+            for index in 0..PAD {
+                if index % stride == 0 && index / stride < branches {
+                    instructions.push(CodeInstruction::new("b.eq").field("target", "far"));
+                } else {
+                    instructions.push(CodeInstruction::new("ret"));
+                }
+            }
+            instructions.push(CodeInstruction::new("label").field("name", "far"));
+            instructions.push(CodeInstruction::new("ret"));
+            plan_of(instructions)
+        };
+        let mut best = std::time::Duration::MAX;
+        let mut len = 0;
+        for _ in 0..3 {
+            let mut plan = build();
+            let start = std::time::Instant::now();
+            relax_conditional_branches(&mut plan).expect("relaxation");
+            best = best.min(start.elapsed());
+            len = plan.functions[0].instructions.len();
+        }
+        (best, len)
+    }
+
+    #[test]
+    fn relaxation_time_is_linear_in_the_branches_it_rewrites() {
+        // bug-1649: one `Vec::splice` per far branch moved the whole tail each time, so a
+        // round cost O(branches x instructions). The function is fixed at ~1.25x the
+        // reach; the far-branch count grows 64x. A single rebuild pass costs the same walk
+        // plus a few veneer instructions per branch (ratio ~1); the splice loop costs
+        // ~branches x tail (ratio >> 3).
+        let (small, small_len) = time_relax_of_far_branches(16);
+        let (large, large_len) = time_relax_of_far_branches(1024);
+        assert_eq!(
+            large_len - small_len,
+            (1024 - 16) * 4,
+            "four veneer words per branch"
+        );
+        let ratio = large.as_secs_f64() / small.as_secs_f64();
+        eprintln!("16 branches: {small:?}; 1024 branches: {large:?}; x{ratio:.1}");
+        assert!(
+            ratio < 3.0,
+            "16 far branches took {small:?}, 1024 took {large:?}: x{ratio:.1} for x64 the \
+             branches in a function of fixed size (linear work gives ~x1; per-branch splicing \
+             gives ~x64)"
+        );
     }
 
     #[test]

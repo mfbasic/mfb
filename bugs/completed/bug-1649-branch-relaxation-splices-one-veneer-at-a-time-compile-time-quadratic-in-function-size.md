@@ -8,8 +8,8 @@ Severity: MED
 Class: Other (compile-time performance)
 Found by: bug hunt 2026-11-11 (h5)
 
-Status: Open
-Regression Test: tests/codegen/relax_branches_linear.rs (proposed; build a `main` of N statements `io::print(f("a") & "|" & f("b") & "|" & f("c") & "|" & f("d") & "|" & f("e"))` for N = 1000 and 2000 with `mfb build -vv`, assert the `relax branches` row grows ≤ ~2.5× for the 2× step)
+Status: Fixed (bug-staging-67, agent B) — awaiting the coordinator's review; no golden is expected to move
+Regression Test: `src/arch/aarch64/encode/relax.rs` unit test `relaxation_time_is_linear_in_the_branches_it_rewrites` (a fixed ~1.25x-reach function, 16 vs 1024 far branches, ratio must stay under 3; RED against the splice loop at x8.7, GREEN after). Run: `cargo test --release --bin mfb -- relaxation_time_is_linear`
 
 A function whose machine code exceeds the ±1 MiB reach of an AArch64 conditional branch
 (`imm19`) gets its far conditional branches rewritten into veneers by
@@ -168,3 +168,25 @@ Commit: —
 Each relaxation round splices veneers one at a time into a `Vec`, O(k·n) with k ∝ n once a
 function outgrows the conditional-branch reach, so big functions compile quadratically while
 their code stays linear. Rebuild the vector in one pass per round.
+
+## Fix (bug-staging-67, agent B)
+
+`relax_function` (aarch64) now rebuilds the instruction `Vec` once per round: it moves each
+instruction forward into a new `Vec` with capacity `n + 4k` and swaps each out-of-range
+branch (the ascending `out_of_range` list) for its five-instruction veneer as it is reached.
+The label counters keep the numbering the old back-to-front loop assigned (the last branch
+takes `counter + 1`), so every trampoline/continuation name is unchanged.
+
+Measured (`mfb build -vv`, `relax branches` row, the doc's `main` shape, loaded machine):
+N=1000 2366 ms -> 921 ms, N=2000 13,274 ms -> 654 ms (N=1000 takes more fixpoint rounds than
+N=2000; each round is one linear walk). Byte-identity: the N=1000 executables from `main`'s
+compiler and this tree `cmp` equal for macos-aarch64, linux-aarch64 (glibc, musl),
+linux-x86_64 (glibc, musl) and windows-x86_64, and the `--ncode` dumps `cmp` equal.
+
+**The x86_64 half of this bug is not a splice and was not changed.** `x86_64/encode/relax.rs`
+never inserts instructions: it grows each short branch's `form` field in place (a grow-only
+fixpoint), so there is no `Vec::splice` there (the doc's "line 184" no longer exists). It is
+linear: `relax x86 branches` at N=500/1000/2000/4000 is 78/165/351/1105 ms, and an
+instrumented build showed exactly 2 rounds at every size (n=368k, 736k, 1.47M instructions).
+
+Existing goldens expected to move: none (output byte-identical).
