@@ -1504,6 +1504,11 @@ pub(crate) struct TypeModel {
     /// the resulting union's tag).
     pub(crate) union_variants: HashMap<ParameterType, ParameterType>,
     pub(crate) union_variant_unions: HashMap<ParameterType, HashSet<ParameterType>>,
+    /// Each union's variants in canonical order (tag, then rendered name), derived from
+    /// [`Self::union_variant_unions`] and [`Self::union_variant_tags`] by
+    /// `TypeModel::index_union_variants`; read through `TypeModel::variants_for_union`
+    /// (bug-1724). Never edit the two source tables without re-deriving it.
+    pub(crate) union_variant_order: HashMap<ParameterType, Vec<ParameterType>>,
     pub(crate) union_variant_tags: HashMap<ParameterType, usize>,
     pub(crate) union_variant_fields: HashMap<ParameterType, Vec<(String, ParameterType)>>,
     /// Names of the module's user-declared `RESOURCE` types. Built-in resources

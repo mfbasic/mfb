@@ -327,6 +327,7 @@ impl TypeModel {
             union_names: HashSet::new(),
             union_variants: HashMap::new(),
             union_variant_unions: HashMap::new(),
+            union_variant_order: HashMap::new(),
             union_variant_tags: HashMap::new(),
             union_variant_fields: HashMap::new(),
             resource_names: HashSet::new(),
@@ -584,6 +585,8 @@ impl TypeModel {
             union_names,
             union_variants,
             union_variant_unions,
+            // Derived by `finish`, once the tags it orders by exist.
+            union_variant_order: HashMap::new(),
             union_variant_tags,
             union_variant_fields,
             resource_names,
@@ -816,6 +819,7 @@ impl TypeModel {
     fn finish(&mut self) -> Result<(), String> {
         self.recompute_canonical_variant_tags();
         self.alias_bare_builtin_type_names();
+        self.index_union_variants();
         self.register_builtin_record_layouts();
         self.assert_type_keys_are_bijective();
         // After the bare aliases above, so a bare built-in enum spelling resolves.
@@ -1028,26 +1032,46 @@ impl TypeModel {
         &'a self,
         union: &'a ParameterType,
     ) -> impl Iterator<Item = &'a ParameterType> + 'a {
-        let mut variants: Vec<&'a ParameterType> = self
-            .union_variant_unions
+        self.union_variant_order
+            .get(union)
+            .map_or(&[][..], Vec::as_slice)
             .iter()
-            .filter(move |(_, unions)| unions.contains(union))
-            .map(|(variant, _)| variant)
-            .collect();
+    }
+
+    /// Derive [`Self::union_variant_order`]: each union's variants in the canonical order
+    /// [`Self::variants_for_union`] documents, computed once for the whole model. The order is
+    /// a pure function of `union_variant_unions` and `union_variant_tags`, so it is fixed the
+    /// moment [`Self::finish`] has assigned the tags (bug-1724: it used to be re-derived, with a
+    /// `String` allocated per comparison key, on every query -- one per bind, arm and exit).
+    ///
+    /// Call it again after editing either table by hand (a test model does; nothing else
+    /// mutates them once the model is finished).
+    pub(crate) fn index_union_variants(&mut self) {
+        let mut order: HashMap<ParameterType, Vec<ParameterType>> = HashMap::new();
+        for (variant, unions) in &self.union_variant_unions {
+            for union in unions {
+                order
+                    .entry(union.clone())
+                    .or_default()
+                    .push(variant.clone());
+            }
+        }
         // plan-111-C: the tiebreak is still the rendered NAME. `ParameterType`
         // is not `Ord`, and more to the point an ordering over a type tree would
-        // be arbitrary where this one is observable — the emitted per-variant
+        // be arbitrary where this one is observable -- the emitted per-variant
         // tag checks are in this order (bug-01).
-        variants.sort_by_key(|variant| {
-            (
-                self.union_variant_tags
-                    .get(*variant)
-                    .copied()
-                    .unwrap_or(usize::MAX),
-                variant.name().into_owned(),
-            )
-        });
-        variants.into_iter()
+        for variants in order.values_mut() {
+            variants.sort_by_cached_key(|variant| {
+                (
+                    self.union_variant_tags
+                        .get(variant)
+                        .copied()
+                        .unwrap_or(usize::MAX),
+                    variant.name().into_owned(),
+                )
+            });
+        }
+        self.union_variant_order = order;
     }
 }
 

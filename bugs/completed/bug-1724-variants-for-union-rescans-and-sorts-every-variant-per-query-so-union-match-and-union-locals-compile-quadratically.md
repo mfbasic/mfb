@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Other (compile-time performance)
 
-Status: Open
-Regression Test: (proposed) tests/codegen/union_variants_query_linear.rs — build (a) a `MATCH` with one arm per variant over an N-member `UNION` and (b) a `main` that binds N locals of the N-member union type, for N = 200 and 800; assert `user` time grows ≤ ~5× for the 4× step (today ~15×)
+Status: Fixed (bug-staging-67)
+Regression Test: tests/codegen/codegen_union_variants_query_linear.rs (`cargo test --release --test codegen_union_variants_query_linear`) — builds (a) a `MATCH` with one arm per variant over an N-member `UNION` and (b) a `main` binding N locals of the union type, at N = 100 and 400, via `tests/common/scaling.rs:assert_build_linear` (build wall-time ratio for the 4x step capped at 8; linear is at most 4, quadratic 16)
 
 Found by: bug hunt 2026-11-11 (d6)
 
@@ -181,3 +181,23 @@ Commit: —
 
 A pure-function query recomputed per call; the fix is a precomputed table. Risk is only
 in preserving the observable variant order, which the goldens guard.
+
+## Fix (bug-staging-67)
+
+The Cause note's rule, restored where it lives. The per-union variant list is a pure function of
+`union_variant_unions` and `union_variant_tags`, so `TypeModel::finish` now derives it once
+(`TypeModel::index_union_variants`, right after the tags and bare aliases are settled) into
+`TypeModel::union_variant_order`, and `variants_for_union` returns a slice iterator over the stored list. The order is exactly the old one
+(tag, `usize::MAX` when untagged, then rendered name); the name key is computed once per variant (`sort_by_cached_key`)
+at build instead of once per comparison per query. The one test model that hand-edits the two source tables
+(`builder_collection_compare` `model()`) calls `index_union_variants()` after its edits; no other model does.
+
+Measured (`cargo test --release --test codegen_union_variants_query_linear`, N = 100 -> 400): before, x10.7 (MATCH) and x15.5
+(locals); after, both pass the x8 cap. Probe builds (`/usr/bin/time -p mfb build`, `user`): (a) N = 800 0.74 s (was 7.7 s, N = 400 0.26 s);
+(b) N = 800 2.72 s (was 29.8 s). The remaining superlinearity of (b) is bug-1725 (constant folding) and bug-1726 (liveness), per the doc above.
+
+Byte-identity: for the two probes (N = 100, 200) and 53 union-bearing fixtures under `tests/rt-behavior`, the host executable and the
+`--ir --ncode` dumps for macos-aarch64, linux-x86_64 and windows-x86_64 are `cmp`-identical against the pre-change compiler.
+`scripts/test-fast.sh --test codegen_union_variants_query_linear --artifact json` is green (it also runs the unit-test binary).
+
+Existing goldens expected to move: none.

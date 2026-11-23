@@ -455,6 +455,7 @@ mod tests {
                 .union_variant_fields
                 .insert(named(variant), variant_fields);
         }
+        model.index_union_variants();
         model.record_fields.insert(
             named("Lookup"),
             fields(&[("by", "Map OF String TO Integer")]),
