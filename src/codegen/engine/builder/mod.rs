@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use crate::codegen::app::hook as app;
 use crate::codegen::builtins::perf;
 use crate::codegen::builtins::vector::builder_simd_float_math;
+use crate::codegen::engine::control::builder_exit_temp_pads::StatementTempPads;
 use crate::codegen::engine::mir;
 use crate::codegen::link::locator as link_locator;
 use crate::codegen::link::thunk as link_thunk;
@@ -357,6 +358,9 @@ pub(crate) struct CodeBuilder<'a> {
     /// backward one reads as a loop to the live-range analyses
     /// (`v128_live_ranges` stretched every vector value across it).
     pub(crate) error_return_pad_code: Vec<ErrorReturnPad>,
+    /// bug-1907: the drops of a statement's pending temporaries that its call error
+    /// exits share (`control::builder_exit_temp_pads`).
+    pub(crate) statement_temp_pads: StatementTempPads,
     /// When set, an inline built-in error return (`emit_error_register_return`)
     /// branches to this label instead of returning, leaving the raw `Result` in
     /// the standard tag/value/message registers. Used to make inline conversions
@@ -826,6 +830,7 @@ impl<'a> CodeBuilder<'a> {
             escaping_value_slot: None,
             error_return_pads: HashMap::new(),
             error_return_pad_code: Vec::new(),
+            statement_temp_pads: StatementTempPads::default(),
             raw_result_capture: None,
             trap_discard_error_results: HashSet::new(),
             raw_result_discard_error: false,

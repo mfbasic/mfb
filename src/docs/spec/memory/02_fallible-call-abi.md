@@ -98,9 +98,20 @@ order, innermost first, as a walk at the site would. A `RETURN` keeps its own
 walk: it is the exit a call takes when it succeeds, and a branch there would
 be taken on every call. [[src/codegen/engine/control/builder_exits.rs:emit_error_return_through_pad]]
 [[src/codegen/engine/control/builder_exits.rs:emit_call_error_exit]]
+The temporaries of the failing statement are shared the same way. A failing call
+(or an inline raise) with temporaries pending branches into a pad that frees
+them, newest first, and then does what the exit does after its frees: leave
+through the cleanup pad, return, or route to the `TRAP` handler. The pad for
+the first `j` temporaries drops temporary `j` and continues into the pad for the
+first `j-1`, so every exit of one statement enters one chain and a statement
+with `m` temporaries emits `m` drops, not `m` per exit. The order of the frees
+on every exit is unchanged. [[src/codegen/engine/control/builder_exit_temp_pads.rs:emit_call_error_exit_sharing_temps]]
 The pads are placed after the function body, deepest prefix first, so every
 branch into a pad and between pads is forward. A backward branch would read as
 a loop to the live-range analyses. [[src/codegen/engine/control/builder_exits.rs:append_error_return_pads]]
+The statement-temporary pads come first and carry the same label stem, so the
+layout rows and the cold-exit placement see them as landing pads too.
+[[src/codegen/engine/control/builder_exit_temp_pads.rs:append_statement_temp_pads]]
 A check's own raise block (a bounds, overflow or shift-count check in a compiled
 function) that leaves by `ret` or by a branch to a pad is placed out of line too,
 between the body and the pads, so the passing path falls through a check that is
