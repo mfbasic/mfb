@@ -2073,3 +2073,11 @@ path = "tests/codegen/codegen_lambda_count_compile_linear.rs"
 [[test]]
 name = "codegen_linear_scan_scaling"
 path = "tests/codegen/codegen_linear_scan_scaling.rs"
+
+[[test]]
+name = "codegen_statement_temp_error_exit_budget"
+path = "tests/codegen/codegen_statement_temp_error_exit_budget.rs"
+
+[[test]]
+name = "rt_statement_temp_error_exit_frees"
+path = "tests/runtime/rt_statement_temp_error_exit_frees.rs"

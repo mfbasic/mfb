@@ -854,16 +854,13 @@ impl CodeBuilder<'_> {
         Ok(())
     }
 
-    /// Free every pending temporary on the path being emitted WITHOUT forgetting them: a
-    /// failing call's error exit leaves the statement, so the statement-end drop the
+    /// Free the pending temporaries above `depth` on the path being emitted WITHOUT
+    /// forgetting them: an exit leaves the statements, so the statement-end drop the
     /// success path still reaches never runs on it. Each free nulls its slot, and every
-    /// slot joins the prologue zero-init, so a temp that path never wrote is skipped.
-    pub(crate) fn emit_pending_temp_frees_in_place(&mut self) -> Result<(), String> {
-        self.emit_pending_temp_frees_in_place_from(0)
-    }
-
-    /// [`Self::emit_pending_temp_frees_in_place`] for the temps above `depth` only: an
-    /// `EXIT`/`CONTINUE` leaves the statements inside its loop's body, not the loop (bug-620).
+    /// slot joins the prologue zero-init, so a temp that path never wrote is skipped. An
+    /// `EXIT`/`CONTINUE` leaves the statements inside its loop's body, not the loop
+    /// (bug-620). A failing call's error exit shares its frees instead
+    /// (`builder_exit_temp_pads`, bug-1907).
     pub(crate) fn emit_pending_temp_frees_in_place_from(
         &mut self,
         depth: usize,
@@ -876,7 +873,7 @@ impl CodeBuilder<'_> {
         Ok(())
     }
 
-    /// [`Self::emit_pending_temp_frees_in_place`] for the temps below `depth` only:
+    /// [`Self::emit_pending_temp_frees_in_place_from`] for the temps below `depth` only:
     /// the enclosing statements' temps, which a `FAIL` jumps past (bug-780). The
     /// `FAIL`'s own temps sit above `depth` and are the catcher's to adopt.
     pub(crate) fn emit_pending_temp_frees_in_place_below(
@@ -891,7 +888,7 @@ impl CodeBuilder<'_> {
         Ok(())
     }
 
-    fn emit_pending_temp_free(&mut self, temp: &PendingTemp) -> Result<(), String> {
+    pub(crate) fn emit_pending_temp_free(&mut self, temp: &PendingTemp) -> Result<(), String> {
         // bug-842: a resource temporary closes its resource when nobody took it —
         // unless this path's `RETURN` already did — and owns no block to free. The
         // slot is nulled so a loop that re-reaches this drop without the producer

@@ -4,6 +4,7 @@ use crate::codegen::builtins::vector::vector_call_is_inlined;
 use crate::codegen::builtins::vector::vector_field_count;
 use crate::codegen::compiler::opt::fma_fusion;
 use crate::codegen::engine::builder::*;
+use crate::codegen::engine::control::builder_exit_temp_pads::StatementTempPads;
 use crate::codegen::engine::mir;
 use crate::codegen::engine::operand::*;
 use crate::codegen::engine::types::*;
@@ -196,6 +197,7 @@ pub(crate) fn lower_function<'f>(
         escaping_value_slot: None,
         error_return_pads: HashMap::new(),
         error_return_pad_code: Vec::new(),
+        statement_temp_pads: StatementTempPads::default(),
         raw_result_capture: None,
         trap_discard_error_results: HashSet::new(),
         raw_result_discard_error: false,

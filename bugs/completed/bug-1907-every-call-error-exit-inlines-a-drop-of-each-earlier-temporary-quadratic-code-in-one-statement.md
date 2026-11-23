@@ -2,13 +2,13 @@
 
 > **Cause (coordinator, phase 49).** `emit_call_error_exit` calls `emit_pending_temp_frees_in_place`, which inlines a fresh drop (`emit_owned_value_drop`) for every pending statement temporary at every call's error exit, so a statement with M record temporaries emits O(M²) code. Fix: the error exits of one statement share one drop sequence for the temporaries pending at that point (a shared pad per pending-set prefix, like the cleanup stack's pads), so code and compile time are linear; emitted code WILL change for such statements: list the goldens that move and prove each by differential revert. STOP and report if it needs more than ~600 non-test lines.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-22
 Effort: large (3h–1d)
 Severity: MED
 Class: Other (compile-time and code-size performance)
 
-Status: Open
-Regression Test: (proposed) tests/codegen/statement_temp_error_exit_budget.rs — build `RETURN [f(k + 0), …, f(k + M-1)]` (`f` returns a record with a `String` field) and `RETURN g(f(k + 0)) + … + g(f(k + M-1))` for M = 16 and 64; assert the `big` instruction count (`mfb build -vv`, "largest lower_function") grows at most ~4.5× for the 4× step (linear), not ~12×
+Status: Fixed (bug-staging-68, agent B) — awaiting the coordinator's review; the goldens listed under Fix are expected to move
+Regression Test: `tests/codegen/codegen_statement_temp_error_exit_budget.rs` (`big`'s instruction count at M = 16 and 64 for `RETURN [f(k + 0), …]` and `RETURN g(f(k + 0)) + …`, cap x4.5: x12.4 and x14.5 before, x4.0 after) and `tests/runtime/rt_statement_temp_error_exit_frees.rs` (every temporary still freed on each of the exit's ways out; `alloc_calls = free_calls`, `live_bytes 0`; green on `main`'s compiler too)
 
 Found by: bug hunt 2026-11-11 (d4)
 
@@ -147,6 +147,54 @@ type predicates are recomputed from scratch. `sample` of the canvas-demo build (
 
 In the minimal `List OF P` case the build time is then mostly `run_register_allocation`
 (5,330 of 5,949 samples at M = 256) — linear passes over a quadratic instruction stream.
+
+## Fix
+
+Cause note re-measured, not stale: `emit_call_error_exit` inlined `emit_pending_temp_frees_in_place`.
+It now branches into a chain of pads shared by every exit of the statement
+(`src/codegen/engine/control/builder_exit_temp_pads.rs`, `emit_call_error_exit_sharing_temps`).
+The pad for the first `j` pending temporaries drops temporary `j` and continues into the pad for the first
+`j - 1`; the chain ends in a tail pad holding what the exit did after its frees (the through-the-cleanup-pad
+branch with the thread-exit mark, a bare `ret`, or the trap route with its inner cleanups). A pad is keyed by
+`(successor, temporary slot, shallow, resources-closed-on-path, escaping slot)`: a temporary's slot is a fresh frame
+slot, so it identifies the temporary and its registration-time state (`statement_temps.drops`/`leaf_depths`),
+and the two path flags are the only other builder state a drop reads. A chain memo (validated by slot and
+`shallow`, never by cloning the temporaries) makes an exit resolve only the temporaries pushed since the last one.
+Pads are emitted into a side buffer on first use, like the error-return pads, and placed before them
+(`append_statement_temp_pads`, deepest first, so every branch is forward); they carry the `error_return_pad` label
+stem, which the cold-exit placement (`optimizer::opt2::layout`), `optimizer::order::cold_blocks` and the
+owner-count helper `common::outside_inline_error_exits` all key on. `emit_pending_temp_frees_in_place` (no
+depth) lost its last caller and is deleted; `_from` (EXIT/CONTINUE) and `_below` (FAIL) are unchanged: they run
+once per statement, not per call.
+
+Measured (`target/release/mfb build -vv`, host macOS aarch64, loaded machine; instruction counts are exact):
+
+| `big` | M | before | after |
+| --- | --- | --- | --- |
+| `RETURN [f(k+0), …]`, `List OF P` | 16 / 64 | 9,859 / 122,419 (x12.4) | 2,976 / 11,856 (x4.0) |
+| `RETURN g(f(k+0)) + …` | 16 / 64 | 15,783 / 229,191 (x14.5) | 1,686 / 6,678 (x4.0) |
+| `examples/canvas-demo --app` | `dawnDraw` instructions | 252,163 | 102,730 |
+| | `emit ops` | 37.7 s | 12.1 s |
+| | user time / max RSS | 84.17 s / 2.71 GB | 40.4 s / 1.33 GB |
+
+canvas-demo is not linear-and-small yet: `op:Assign` is still 1.49 M instructions (386 per assignment, 965 before)
+and `emit ops` 12 s. What remains is the per-statement cost of the producers themselves (each `DrawItem` temporary
+adopts its resources at registration, `adopt_statement_temp`), not the error exits.
+
+## Goldens expected to move
+
+Every function with a call or inline-raise error exit while at least one statement temporary is pending now ends
+that exit in `b error_return_pad_N` instead of inlining the frees (and, for a function-level `TRAP`, the trap
+route's three `trap_error_*` stack slots are allocated once per pad, not once per exit, so frames shrink). That is
+most programs: `cmp` of `build -q` executables of `tests/byte-identity/*` (28 projects), 22 of `examples/*` and the
+literal probes against `main`'s compiler, host: 45 of 50 differ, 5 are byte-identical (2 more fail on both sides); linux-x86_64,
+linux-aarch64, linux-riscv64: 26 of 30 differ (the 30 are `tests/byte-identity/*` and two probes), windows-x86_64: 25 of
+29 (one fails on both sides). Executable bytes over the 43 host projects that produce a `.out`: 15,634,000 -> 15,287,248,
+and no project grows. So the `.ncode` goldens of `tests/byte-identity/*`, `tests/rt-behavior/*` and the
+`tests/acceptance` programs with such a statement are expected to move, every target; the coordinator regenerates
+them. No existing test needed an edit: `codegen_return_interior_temp_drop`, `codegen_string_return_freshness`,
+`codegen_for_each_item_drop`, `codegen_stack_slot_promotion`, `rt_scope_drop_leaks` (156), `rt_fail_frees_enclosing_temps`,
+`rt_domain_error_frees_locals`, `rt_resource_*`, `rt_native_resource_scope_drop`, `rt_debug_soak` pass unchanged.
 
 ## Goal
 

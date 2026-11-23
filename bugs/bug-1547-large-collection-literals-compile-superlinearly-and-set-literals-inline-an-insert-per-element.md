@@ -1,6 +1,6 @@
 # bug-1547: large collection literals compile superlinearly (register-allocation coloring), and a `Set` literal inlines a full hash insert per element (~3 KB of code each)
 
-Last updated: 2026-11-11
+Last updated: 2026-11-22
 Effort: large (3h–1d)
 Severity: MED
 Class: Other (compile-time and code-size performance)
@@ -33,6 +33,15 @@ References:
   String = [ "AED", "AFN", … ]`): long literals are an advertised use.
 - `src/docs/spec/language/12_collections.md` — the packed one-allocation layout for constant
   map literals (`lower_map_literal`), which a constant `Set` literal does not get.
+
+> **Update (bug-staging-68, bug-2470).** Cause 1 (List/Map literal coloring) is fixed: the term was
+> `regalloc::analysis::analyze` noting every live value at every instruction (bug-2470, now
+> `bugs/completed/`). Re-measured with that fix, `coloring` of a `List OF Integer` literal at N = 1,000 /
+> 2,000 / 4,000 / 8,000 / 16,000 / 32,000 is 14.8 / 33.8 / 74.2 / 165 / 425 / 814 ms (was 74 / 265 / 1,072 ms at the first
+> three), and `Map OF Integer TO Integer` N = 250 / 500 / 1,000 is 9 / 21 / 43 ms; a `Set OF Integer`
+> literal's `coloring` is now linear too (154 / 300 / 661 ms at N = 250 / 500 / 1,000). Cause 2 stays open:
+> the `Set` literal still inlines one hash insert per element (executable 727,476 / 1,536,564 / 3,171,252
+> bytes at N = 250 / 500 / 1,000, about 3.1 KB per element; `lower_function` 689 / 1,327 / 2,770 ms).
 
 ## Failing Reproduction
 

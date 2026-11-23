@@ -172,18 +172,19 @@ impl CodeBuilder<'_> {
     /// its statement's temporaries (they differ per statement) and branches to the
     /// function's shared error-return pad for the live cleanup stack
     /// ([`Self::emit_error_return_through_pad`]).
+    ///
+    /// bug-1907: with temporaries pending, the exit enters the drop sequence shared by
+    /// every exit that has the same temporaries pending
+    /// ([`Self::emit_call_error_exit_sharing_temps`]).
     pub(crate) fn emit_call_error_exit(&mut self) -> Result<(), String> {
         let destination = self.error_exit_destination();
+        if !self.pending_temp_frees.is_empty() {
+            return self.emit_call_error_exit_sharing_temps(destination);
+        }
         if matches!(destination, ExitDestination::Return) && !self.active_cleanups.is_empty() {
             self.store_pending_current_result();
-            self.emit_pending_temp_frees_in_place()?;
             self.emit_thread_exit_mark(false);
             return self.emit_error_return_through_pad();
-        }
-        if !self.pending_temp_frees.is_empty() {
-            self.store_pending_current_result();
-            self.emit_pending_temp_frees_in_place()?;
-            self.load_pending_result_registers();
         }
         self.emit_current_result_exit(destination)
     }
@@ -264,22 +265,22 @@ impl CodeBuilder<'_> {
     /// A `RETURN` keeps its own walk: it is the hot exit, and a branch there is taken on
     /// every call (plan-171-H Correction 11). The trap route keeps its per-site walk.
     fn emit_error_return_through_pad(&mut self) -> Result<(), String> {
+        let label = self.error_return_pad_target()?;
+        self.emit(abi::branch(&label));
+        Ok(())
+    }
+
+    /// The label of the error-return landing pad for the active cleanup stack,
+    /// creating it (and any missing pad down its prefix chain) on first use. Entry
+    /// contract: the error `Result` is in the pending result slots.
+    pub(crate) fn error_return_pad_target(&mut self) -> Result<String, String> {
         let previous_escaping = self.escaping_value_slot;
         // The same identity skip as a `RETURN`'s walk (plan-59-D): the pending value
         // slot is the one value this exit carries out of the scope.
         self.escaping_value_slot = self.pending_result_slots.map(|slots| slots.value);
-        let result = self.emit_error_return_pad();
+        let label = self.error_return_pad_label();
         self.escaping_value_slot = previous_escaping;
-        result
-    }
-
-    /// Branch to the error-return landing pad for the active cleanup stack, creating
-    /// it (and any missing pad down its prefix chain) on first use. Entry contract:
-    /// the error `Result` is in the pending result slots.
-    fn emit_error_return_pad(&mut self) -> Result<(), String> {
-        let label = self.error_return_pad_label()?;
-        self.emit(abi::branch(&label));
-        Ok(())
+        label
     }
 
     /// The label of the pad for the active cleanup stack. A new pad's code is emitted
@@ -369,6 +370,7 @@ impl CodeBuilder<'_> {
     /// the reclaim list of every such owned-list of the function; a list the
     /// error's path never reached, or already reclaimed, has an empty one.
     pub(crate) fn append_error_return_pads(&mut self) -> Result<(), String> {
+        self.append_statement_temp_pads();
         let mut pads = std::mem::take(&mut self.error_return_pad_code);
         let reclaiming = self.reclaiming_owned_lists.clone();
         let reclaiming_resources = self.reclaiming_resources.clone();
@@ -405,7 +407,7 @@ impl CodeBuilder<'_> {
     }
 
     /// The key element for one cleanup a pad drops.
-    fn error_return_pad_entry(&self, cleanup: &ActiveCleanup) -> ErrorReturnPadEntry {
+    pub(crate) fn error_return_pad_entry(&self, cleanup: &ActiveCleanup) -> ErrorReturnPadEntry {
         let name = match cleanup {
             ActiveCleanup::Resource(cleanup) => Some(&cleanup.name),
             ActiveCleanup::ResourceUnion(cleanup) => Some(&cleanup.name),
