@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub mod canvas_image;
+pub mod compile_scaling;
 pub mod debug_report;
 pub mod link_probe;
 pub mod loopback_peer;

@@ -1197,7 +1197,13 @@ fn held_mask(active: &[(usize, u32, u32)]) -> u64 {
         .fold(0u64, |mask, &(_, _, pi)| mask | (1u64 << pi))
 }
 
-/// Whether two ascending, disjoint run lists share an instruction.
+/// Whether two ascending, disjoint run lists share an instruction. Past a run the
+/// other list has not reached, the walk jumps to the first run that could meet it
+/// (a binary search) rather than stepping over every run in between, so a short
+/// list against a long one costs the short list's length times a logarithm, not the
+/// long list's length (bug-1730: a value redefined by every statement of a
+/// function has a run per statement, and every value allocated beside it asks
+/// whether the two meet).
 fn overlaps(a: &[(usize, usize)], b: &[(usize, usize)]) -> bool {
     let (mut x, mut y) = (0, 0);
     while x < a.len() && y < b.len() {
@@ -1206,10 +1212,10 @@ fn overlaps(a: &[(usize, usize)], b: &[(usize, usize)]) -> bool {
         if a0 <= b1 && b0 <= a1 {
             return true;
         }
-        if a1 < b1 {
-            x += 1;
+        if a1 < b0 {
+            x += a[x..].partition_point(|&(_, end)| end < b0);
         } else {
-            y += 1;
+            y += b[y..].partition_point(|&(_, end)| end < a0);
         }
     }
     false
@@ -1573,5 +1579,45 @@ mod tests {
         let masks = colored_mask_sweep(&phys_busy_at, &vreg_interval, &assigned_index);
         let bit = 1u64 << 3;
         assert_eq!(masks, vec![bit, bit, bit, bit, bit, 0]);
+    }
+
+    /// bug-1730: `overlaps` skips runs by binary search; it must still say what the
+    /// step-by-step walk of every pair says, on lists of every shape (empty, one-run,
+    /// touching ends, long against short).
+    #[test]
+    fn overlaps_equals_the_pairwise_walk_over_randomized_run_lists() {
+        let mut state: u64 = 0xD1B5_4A32_D192_ED03;
+        let mut next = || {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (state >> 33) as usize
+        };
+        let runs = |next: &mut dyn FnMut() -> usize, count: usize, span: usize| {
+            let mut at = next() % span;
+            let mut list = Vec::new();
+            for _ in 0..count {
+                let end = at + next() % 4;
+                list.push((at, end));
+                at = end + 1 + next() % span;
+            }
+            list
+        };
+        for trial in 0..2000 {
+            let a_count = next() % 40;
+            let b_count = if trial % 3 == 0 {
+                next() % 3
+            } else {
+                next() % 40
+            };
+            let (a_span, b_span) = (1 + next() % 6, 1 + next() % 40);
+            let a = runs(&mut next, a_count, a_span);
+            let b = runs(&mut next, b_count, b_span);
+            let expected = a
+                .iter()
+                .any(|&(a0, a1)| b.iter().any(|&(b0, b1)| a0 <= b1 && b0 <= a1));
+            assert_eq!(overlaps(&a, &b), expected, "trial {trial}: {a:?} vs {b:?}");
+            assert_eq!(overlaps(&b, &a), expected, "trial {trial}: {b:?} vs {a:?}");
+        }
     }
 }

@@ -2045,3 +2045,7 @@ path = "tests/runtime/rt_astrings_markdown_replace_scaling.rs"
 [[test]]
 name = "rt_worker_stdin_reader_past_log_cap"
 path = "tests/runtime/rt_worker_stdin_reader_past_log_cap.rs"
+
+[[test]]
+name = "codegen_linear_scan_scaling"
+path = "tests/codegen/codegen_linear_scan_scaling.rs"

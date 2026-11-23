@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Other (compile-time and memory performance)
 
-Status: Open
-Regression Test: (proposed) tests/codegen/linear_scan_linear_in_statements.rs — build a `main` of N `x = x + i` statements for N = 4,000 and 16,000; assert the `coloring` span grows ≤ ~5× for the 4× step (today 9.3×, 495 → 4,604 ms) and peak RSS ≤ ~1.5 KB per machine instruction
+Status: Fixed (bug-staging-67, agent B) — awaiting the coordinator's review; no golden is expected to move
+Regression Test: `tests/codegen/codegen_linear_scan_scaling.rs` `coloring_is_linear_in_the_statements_of_one_function` (N = 4,000 vs 16,000 `x = x + i`, the `-vv` `coloring` row via `tests/common/compile_scaling.rs`, ratio must stay under 8; RED x11.4, GREEN x5.2-x5.6 on a loaded host, x2.0-x2.2 per doubling when measured alone) and the unit test `src/codegen/engine/regalloc/linear_scan.rs` `overlaps_equals_the_pairwise_walk_over_randomized_run_lists`. Run: `cargo test --release --test codegen_linear_scan_scaling`
 
 Found by: bug hunt 2026-11-11 (d6)
 
@@ -173,3 +173,40 @@ Commit: —
 
 The pass has a quadratic term that the profiler cannot localise below `run`; Phase 1's
 counters are the real work, the fix is an index. Allocation results must not change.
+
+## Fix (bug-staging-67, agent B)
+
+Profile first. `sample` attributes the whole pass to `run` (everything inlined), so the term was
+chosen by reading the loop against the shape of the probe and then proved by the measurement. The
+probe's `x` is redefined by every statement, so `Liveness::vreg_ranges` gives it a busy run per
+statement (N runs) and it stays `active` for the whole scan. Every other value the scan allocates
+asks `register_free` -> `entry_overlaps` -> `overlaps(ranges_of(x), its own runs)` whether `x`'s runs
+meet its own, and `overlaps` stepped over `x`'s runs one at a time from the start: O(N) per value,
+O(N^2) in all. The Cause note's other candidates (`spill_costs.occurrences`, `phys_busy_in`,
+`call_clobber_in`, `flow_breaks`) are indexed or linear already (`occurrences` is a precomputed list,
+`phys_busy_in` a binary search, `call_clobber_in` a `partition_point`, `flow_breaks` a prefix count).
+
+Fix: `overlaps` (`src/codegen/engine/regalloc/linear_scan.rs`) jumps past the runs the other list has
+not reached with a binary search (`partition_point`) instead of stepping; the answer is the same
+boolean (the unit test checks it against the pairwise walk over 2,000 random list pairs, both
+argument orders), the cost is the short list's length times a logarithm.
+
+Measured (`mfb build -vv`, `coloring` row, the doc's `x = x + i` probe): N = 4,000 / 8,000 / 16,000:
+119 / 421 / 1,385 ms before; 37 / 79 / 158 ms after. Peak RSS at 16,000: 260 MB before, 270 MB
+after (82 / 168 / 260 MB at 4,000 / 8,000 / 16,000: linear in N, ~2 KB per instruction; the doc's
+"~1 KB per instruction" is a constant-factor goal this fix does not touch and the doc's Goal bullet
+on `< 150 MB` is not met by this change: the memory is not the superlinear term).
+Byte-identity: `cmp -r` of `build/` between `main`'s compiler and this tree over the 28
+`tests/byte-identity/*` projects and the two probes (host, linux-x86_64, linux-aarch64,
+linux-riscv64, windows-x86_64), over the 25 `examples/*` (host: 50 projects build, 2 fail under
+both compilers), and over the `x = x + i` probe at N = 4,000, a 1,000-element `List` literal and the
+`strings`/`collections`/`thread`/`math` fixtures at -O0, -O1, -O2 and -O3 (host): 0 differences.
+
+**bug-1547's literal case, re-measured** (`LET xs AS List OF Integer = [0, 1, ..., N-1]`,
+`coloring` row, N = 1,000 / 2,000 / 4,000): 83 / 338 / 1,279 ms before this fix, 74 / 265 / 1,072 ms
+after: still x3.6-x4 per doubling. Its dominant leaf is not `linear_scan::run` at all: a `sample` of
+the N = 8,000 build is 1,503 of 1,527 samples in `regalloc::analysis::analyze` (the liveness pass),
+17 in `linear_scan::run`. That is a different pass and a different cause; it is filed as bug-2470
+and left open under bug-1547.
+
+Existing goldens expected to move: none (output byte-identical).
