@@ -355,8 +355,9 @@ pub(crate) struct RegistryHelper {
     // helper declares an ordering edge, so nothing reads it yet.
     #[allow(dead_code)]
     pub(crate) import_name: Option<&'static str>,
-    /// Whether a native lowering branches to this helper by its bare reserved
-    /// symbol (`_mfb_ifn_<name>`) rather than through an IR call.
+    /// The qualified builtin members (`crypto.hash`) whose native lowering branches
+    /// to this helper by its bare reserved symbol (`_mfb_ifn_<name>`) rather than
+    /// through an IR call; empty for a helper no lowering names.
     ///
     /// Several `crypto` members dispatch on an enum ordinal at run time and hand
     /// the chosen branch to an MFBASIC helper: `hash` to a SHA core, `seal`/`open`
@@ -364,15 +365,18 @@ pub(crate) struct RegistryHelper {
     /// Each of those lowerings is emitted once per unit as a standalone
     /// `abi_function` body with no calling function in scope, so the symbol it
     /// branches to is fixed — it cannot be the identity-prefixed name a merged
-    /// package's copy carries. Marking the helper here is what tells
+    /// package's copy carries. A non-empty list is what tells
     /// `ir::merge_packages` to make sure the bare name is defined even when the
-    /// program itself never imported the package (bug-557).
+    /// program itself never imported the package (bug-557), and what tells
+    /// call-graph DCE the helper is a root exactly when a surviving function calls
+    /// one of these members (bug-1728): a lowering is emitted for a call, so an
+    /// import the program never calls keeps none of it.
     ///
-    /// Forgetting the mark on a NEW natively-called helper is not silent: the
-    /// build of an executable importing a package that reaches it fails with
-    /// `internal relocation target '_mfb_ifn_<name>' is not defined`. That is the
-    /// symptom bug-557 was found by, and the fix is to add the mark here.
-    pub(crate) natively_called: bool,
+    /// Forgetting the declaration on a NEW natively-called helper, or a member on
+    /// an existing one, is not silent: the build of an executable that reaches it
+    /// fails with `internal relocation target '_mfb_ifn_<name>' is not defined`.
+    /// That is the symptom bug-557 was found by, and the fix is to add it here.
+    pub(crate) natively_called_by: &'static [&'static str],
 }
 
 impl RegistryHelper {
@@ -385,19 +389,23 @@ impl RegistryHelper {
             gate: HelperGate::Always,
             body: Some(body),
             import_name: None,
-            natively_called: false,
+            natively_called_by: &[],
         }
     }
 
-    /// An [`Always`](HelperGate::Always) source chunk that a native lowering also
-    /// branches to by its bare reserved symbol — see
-    /// [`natively_called`](RegistryHelper::natively_called). Declared on the helper
-    /// rather than beside the lowering so the two cannot drift: the `func_*.rs`
+    /// An [`Always`](HelperGate::Always) source chunk that the native lowerings of
+    /// `members` also branch to by its bare reserved symbol — see
+    /// [`natively_called_by`](RegistryHelper::natively_called_by). Declared on the
+    /// helper rather than beside the lowering so the two cannot drift: the `func_*.rs`
     /// that emits the branch and the `helper_*.rs` that carries the body sit in
     /// the same package directory.
-    pub(crate) fn always_natively_called(name: &'static str, body: &'static str) -> Self {
+    pub(crate) fn called_natively_by(
+        name: &'static str,
+        body: &'static str,
+        members: &'static [&'static str],
+    ) -> Self {
         RegistryHelper {
-            natively_called: true,
+            natively_called_by: members,
             ..Self::always(name, body)
         }
     }

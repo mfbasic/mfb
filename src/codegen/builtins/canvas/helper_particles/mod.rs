@@ -100,14 +100,14 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         gate: HelperGate::WhenUsedOrConstructed(&[], CONSTRUCTED),
         body: Some(BODY.as_str()),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
     pkg.add_helper(RegistryHelper {
         name: "canvas_particles_absent",
         gate: HelperGate::WhenNotConstructed(CONSTRUCTED),
         body: Some(ABSENT),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
 }
 

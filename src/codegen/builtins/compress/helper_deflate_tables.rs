@@ -90,6 +90,6 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         ]),
         body: Some(BODY),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
 }

@@ -13,8 +13,9 @@ r#"FUNC __crypto_sha224_bytes(data AS List OF Byte) AS List OF Byte
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {
-    pkg.add_helper(RegistryHelper::always_natively_called(
+    pkg.add_helper(RegistryHelper::called_natively_by(
         "crypto_sha224_bytes",
         BODY,
+        &["crypto.hash"],
     ));
 }

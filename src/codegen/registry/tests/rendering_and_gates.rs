@@ -663,14 +663,14 @@ fn a_named_type_opens_its_gate_and_closes_the_exact_complement() {
         gate: HelperGate::WhenCalledOrNamed(&["poke"], &["Widget"]),
         body: Some("FUNC __demo_step() AS Integer\n  RETURN 1\nEND FUNC"),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
     pkg.add_helper(RegistryHelper {
         name: "demo_absent",
         gate: HelperGate::WhenNeitherCalledNorNamed(&["poke"], &["Widget"]),
         body: Some("FUNC __demo_step() AS Integer\n  RETURN 0\nEND FUNC"),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
     let mut r = Registry::new();
     r.add_package(pkg);
@@ -775,14 +775,14 @@ fn a_constructed_record_opens_its_gate_and_closes_the_complement() {
         gate: HelperGate::WhenUsedOrConstructed(&["poke"], &["Widget"]),
         body: Some("FUNC __demo_step() AS Integer\n  RETURN 1\nEND FUNC"),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
     pkg.add_helper(RegistryHelper {
         name: "demo_absent",
         gate: HelperGate::WhenNotConstructed(&["Widget"]),
         body: Some("FUNC __demo_step() AS Integer\n  RETURN 0\nEND FUNC"),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
     let mut r = Registry::new();
     r.add_package(pkg);

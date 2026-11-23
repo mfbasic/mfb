@@ -27,8 +27,9 @@ r#"FUNC __crypto_generateX25519() AS KeyPair
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {
-    pkg.add_helper(RegistryHelper::always_natively_called(
+    pkg.add_helper(RegistryHelper::called_natively_by(
         "crypto_generateX25519",
         BODY,
+        &["crypto.generate"],
     ));
 }

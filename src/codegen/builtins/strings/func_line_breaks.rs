@@ -599,6 +599,6 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         gate: HelperGate::WhenUsed(&["lineBreaks"]),
         body: Some(LINE_BREAKS),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
 }

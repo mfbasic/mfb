@@ -28,8 +28,9 @@ r#"FUNC __crypto_aes256GcmSeal(key AS List OF Byte, nonce AS List OF Byte, plain
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {
-    pkg.add_helper(RegistryHelper::always_natively_called(
+    pkg.add_helper(RegistryHelper::called_natively_by(
         "crypto_aes256GcmSeal",
         BODY,
+        &["crypto.seal"],
     ));
 }

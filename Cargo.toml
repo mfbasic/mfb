@@ -2063,6 +2063,10 @@ name = "codegen_block_scope_compile_linear"
 path = "tests/codegen/codegen_block_scope_compile_linear.rs"
 
 [[test]]
+name = "unused_import_is_free"
+path = "tests/codegen/unused_import_is_free.rs"
+
+[[test]]
 name = "codegen_lambda_count_compile_linear"
 path = "tests/codegen/codegen_lambda_count_compile_linear.rs"
 

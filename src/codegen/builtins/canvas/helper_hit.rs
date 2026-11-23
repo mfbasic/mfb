@@ -498,14 +498,14 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         ),
         body: Some(REGION),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
     pkg.add_helper(RegistryHelper {
         name: "canvas_hit",
         gate: HelperGate::WhenUsed(&["pollMouse"]),
         body: Some(BODY),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
 }
 

@@ -963,3 +963,30 @@ fn generic_impl(params: Vec<ParameterType>, return_type: ParameterType) -> Imple
 fn th(worker: bool, msg: ParameterType, res: ParameterType, out: ParameterType) -> ParameterType {
     ParameterType::thread_handle(worker, msg, res, out)
 }
+
+/// **Every member a natively-called helper declares is a real builtin member.**
+///
+/// bug-1728: call-graph DCE roots a package's natively-called helpers only when a surviving
+/// function calls a member some helper's `natively_called_by` names. A misspelt member never
+/// matches, so the helpers would silently stop being rooted and the build of the program that
+/// does call the member would fail at link time on one target.
+#[test]
+fn natively_called_by_names_registered_members() {
+    let mut declared = 0usize;
+    for package in registry().packages() {
+        for helper in package.helpers() {
+            for member in helper.natively_called_by {
+                assert!(
+                    registry().resolve_func(member).is_some(),
+                    "helper `{}` declares `{member}`, which is not a registered builtin member",
+                    helper.name
+                );
+                declared += 1;
+            }
+        }
+    }
+    assert!(
+        declared > 0,
+        "the registry declares natively-called helpers"
+    );
+}

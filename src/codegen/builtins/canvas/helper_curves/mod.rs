@@ -289,7 +289,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         gate,
         body: Some(body),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     };
     // Needed by either gated chunk, so opened by either's condition; nothing
     // unconditional names it, so it has no stand-in.
@@ -313,14 +313,14 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         gate: HelperGate::WhenCalledOrNamed(&[], NAMED),
         body: Some(BODY.as_str()),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
     pkg.add_helper(RegistryHelper {
         name: "canvas_curves_absent",
         gate: HelperGate::WhenNeitherCalledNorNamed(&[], NAMED),
         body: Some(ABSENT),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
 }
 

@@ -19,8 +19,9 @@ r#"FUNC __crypto_generateEd448() AS KeyPair
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {
-    pkg.add_helper(RegistryHelper::always_natively_called(
+    pkg.add_helper(RegistryHelper::called_natively_by(
         "crypto_generateEd448",
         BODY,
+        &["crypto.generate"],
     ));
 }

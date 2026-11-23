@@ -13,8 +13,9 @@ r#"FUNC __crypto_sha256_text(data AS String) AS List OF Byte
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {
-    pkg.add_helper(RegistryHelper::always_natively_called(
+    pkg.add_helper(RegistryHelper::called_natively_by(
         "crypto_sha256_text",
         BODY,
+        &["crypto.hash"],
     ));
 }

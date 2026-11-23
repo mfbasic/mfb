@@ -436,6 +436,6 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         gate: HelperGate::WhenUsed(&["deflate", "zlibEncode", "gzipEncode"]),
         body: Some(BODY),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
 }

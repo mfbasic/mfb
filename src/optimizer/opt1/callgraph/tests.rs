@@ -147,16 +147,21 @@ fn the_initializer_and_global_values_are_roots() {
     );
 }
 
-/// Helpers codegen enters by symbol have no NIR caller and are kept anyway,
-/// with what they reach: a natively-called builtin helper, and the whole
-/// `canvas` package half (the render loop and the functions the app backends
-/// gate on), including a merged package's identity-prefixed copy.
+/// The natively-called helpers whose lowering a call of `member` emits.
+fn natives_of(member: &str) -> Vec<String> {
+    crate::codegen::registry::natively_called_helpers_for(&HashSet::from([member.to_string()]))
+}
+
+/// Helpers codegen enters by symbol have no NIR caller and are kept anyway, with what
+/// they reach: the natively-called builtin helpers of a member the program calls, and the
+/// whole `canvas` package half (the render loop and the functions the app backends gate
+/// on), including a merged package's identity-prefixed copy.
 #[test]
 fn by_symbol_callees_are_roots() {
-    let native = crate::codegen::registry::natively_called_helpers()
+    let native = natives_of("crypto.hash")
         .into_iter()
         .next()
-        .expect("the registry declares natively-called helpers");
+        .expect("the registry declares natively-called helpers of crypto.hash");
     let render_loop = crate::internal_name::internalize("__canvas_renderLoop");
     let canvas_unused = crate::internal_name::internalize("__canvas_neverCalled");
     let prefixed = format!(
@@ -170,7 +175,7 @@ fn by_symbol_callees_are_roots() {
         function(&canvas_unused, vec![]),
         function(&prefixed, vec![]),
         function("fromCanvas", vec![]),
-        function("main", vec![]),
+        function("main", vec![calls("crypto.hash")]),
         function("dead", vec![]),
         function("#vector_unused", vec![]),
     ]);
@@ -187,6 +192,70 @@ fn by_symbol_callees_are_roots() {
             "main",
         ]
     );
+}
+
+/// bug-1728: a package's natively-called helpers are roots only for a program that calls a member
+/// whose lowering branches to one of them. `IMPORT crypto` without a `crypto::` call keeps none of
+/// the package; one call of one member keeps the package's whole native set, as it always did.
+#[test]
+fn natively_called_helpers_are_roots_only_for_a_member_the_program_calls() {
+    let hash = natives_of("crypto.hash");
+    assert!(
+        hash.len() > 1 && hash == natives_of("crypto.sign"),
+        "a package's natively-called helpers are kept or dropped as a set"
+    );
+    let build = |main_calls: Option<&str>| {
+        let mut functions = vec![function(
+            "main",
+            main_calls.map(calls).into_iter().collect::<Vec<_>>(),
+        )];
+        for helper in &hash {
+            functions.push(function(helper, vec![calls("package.body")]));
+        }
+        functions.push(function("package.body", vec![]));
+        program(functions)
+    };
+
+    let mut never_called = build(None);
+    run(&mut never_called, 1);
+    assert_eq!(names(&never_called), vec!["main"]);
+
+    let mut unrelated = build(Some("io.print"));
+    run(&mut unrelated, 1);
+    assert_eq!(names(&unrelated), vec!["main"]);
+
+    let mut hashed = build(Some("crypto.hash"));
+    run(&mut hashed, 1);
+    let mut expected: Vec<&str> = vec!["main"];
+    expected.extend(hash.iter().map(String::as_str));
+    expected.push("package.body");
+    assert_eq!(names(&hashed), expected);
+}
+
+/// The call that decides the roots is one a SURVIVOR makes: a call in a function nothing reaches
+/// roots nothing, and a call in a function `main` reaches counts.
+#[test]
+fn only_a_surviving_call_roots_the_native_helpers() {
+    let native = natives_of("crypto.hash");
+    let first = native.first().expect("a natively-called helper").clone();
+    let mut unreached = program(vec![
+        function("main", vec![]),
+        function("unreached", vec![calls("crypto.verify")]),
+    ]);
+    for helper in &native {
+        unreached.functions.push(function(helper, vec![]));
+    }
+    run(&mut unreached, 1);
+    assert_eq!(names(&unreached), vec!["main"]);
+
+    // `main` calls a function of its own that calls the member: reachable, so it roots them.
+    let mut through = program(vec![
+        function("main", vec![calls("wrapper")]),
+        function("wrapper", vec![calls("crypto.seal")]),
+        function(&first, vec![]),
+    ]);
+    run(&mut through, 1);
+    assert_eq!(names(&through), vec!["main", "wrapper", first.as_str()]);
 }
 
 /// A reached function's parameter default names its hidden default function

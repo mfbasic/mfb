@@ -91,6 +91,6 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         gate: HelperGate::WhenUsed(&["exit"]),
         body: Some(EXIT_HELPER),
         import_name: None,
-        natively_called: false,
+        natively_called_by: &[],
     });
 }

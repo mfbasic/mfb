@@ -12,10 +12,16 @@
 //! - the global initializer function (`#mfb_init_globals_*`, every package's
 //!   bindings merged into it) — it runs at startup and is never removed — and
 //!   every function any global's initializer value mentions;
-//! - every natively-called builtin helper
-//!   ([`natively_called_helpers`](crate::codegen::registry::natively_called_helpers)):
+//! - every natively-called builtin helper whose lowering the program emits
+//!   ([`natively_called_helpers_for`](crate::codegen::registry::natively_called_helpers_for)):
 //!   a `crypto` lowering branches to its bare `_mfb_ifn_crypto_…` symbol, not
-//!   through a NIR call;
+//!   through a NIR call. A lowering is emitted for a CALL of its builtin member
+//!   (`crypto.hash`), so a helper is a root exactly when a surviving function (or a
+//!   global's initializer value) calls a member that declares it
+//!   ([`RegistryHelper::natively_called_by`](crate::codegen::registry::RegistryHelper)),
+//!   found by iterating the reachability walk until no new helper is named — a
+//!   helper's own body may call another member. An `IMPORT crypto` the program never
+//!   calls therefore keeps none of the package (bug-1728);
 //! - every function of the `canvas` package (`#canvas_*`, or a merged
 //!   package's `<id>.<pkg>.#canvas_*` copy) the program carries. The
 //!   graphics-thread trampoline enters `#canvas_renderLoop` by symbol
@@ -54,7 +60,10 @@
 //! package builds never reach NIR at all (`.mfp` carries IR), so a package's
 //! exports are never candidates.
 
-use crate::target::shared::nir::NirModule;
+use std::collections::HashSet;
+
+use crate::target::shared::nir::visit::{walk_value, NirVisitor};
+use crate::target::shared::nir::{NirModule, NirValue};
 
 use super::plans;
 
@@ -64,14 +73,30 @@ pub(crate) fn eliminate(module: &mut NirModule) {
     if !crate::optimizer::level_enabled(1) {
         return;
     }
-    let Some(roots) = roots(module) else {
+    let Some(mut roots) = roots(module) else {
         return;
     };
-    let seeds = module
+    let seeds: Vec<&NirValue> = module
         .globals
         .iter()
-        .filter_map(|global| global.value.as_ref());
-    let live = plans::globals::reachable_from(module, roots, seeds);
+        .filter_map(|global| global.value.as_ref())
+        .collect();
+    // The natively-called helpers are roots only for the members the survivors call, and a
+    // helper's own body can call another member, so the walk repeats until it names no new one
+    // (each pass adds at least one of the registry's finitely many helpers).
+    let mut rooted: HashSet<String> = HashSet::new();
+    let live = loop {
+        let live = plans::globals::reachable_from(module, roots.clone(), seeds.iter().copied());
+        let called = called_targets(module, &live, &seeds);
+        let new: Vec<String> = crate::codegen::registry::natively_called_helpers_for(&called)
+            .into_iter()
+            .filter(|helper| rooted.insert(helper.clone()))
+            .collect();
+        if new.is_empty() {
+            break live;
+        }
+        roots.extend(new);
+    };
     let before = module.functions.len();
     // `retain` keeps the survivors in their original order, so emission order
     // (visible in `.ncode`) stays a function of the module alone.
@@ -104,6 +129,53 @@ fn prune_runtime_helpers(module: &mut NirModule) {
     }
 }
 
+/// Every call target and function mention in the functions `live` names (their bodies and
+/// parameter defaults) and in `seeds` (a global's initializer value): the builtin members the
+/// program calls, which is what decides the natively-called helper roots. A superset is safe: a
+/// helper kept for a mention that emits no lowering costs size, never correctness.
+fn called_targets(
+    module: &NirModule,
+    live: &HashSet<String>,
+    seeds: &[&NirValue],
+) -> HashSet<String> {
+    struct Targets(HashSet<String>);
+    impl NirVisitor for Targets {
+        fn visit_value(&mut self, value: &NirValue) {
+            match value {
+                NirValue::Call { target, .. }
+                | NirValue::CallResult { target, .. }
+                | NirValue::RuntimeCall { target, .. } => {
+                    self.0.insert(target.clone());
+                }
+                NirValue::FunctionRef { name, .. } | NirValue::Closure { name, .. } => {
+                    self.0.insert(name.clone());
+                }
+                _ => {}
+            }
+            walk_value(self, value);
+        }
+    }
+    let mut targets = Targets(HashSet::new());
+    for seed in seeds {
+        targets.visit_value(seed);
+    }
+    for function in module
+        .functions
+        .iter()
+        .filter(|function| live.contains(&function.name))
+    {
+        for default in function
+            .params
+            .iter()
+            .filter_map(|param| param.default.as_ref())
+        {
+            targets.visit_value(default);
+        }
+        targets.visit_ops(&function.body);
+    }
+    targets.0
+}
+
 /// The names reachability starts from, or `None` for a module with no entry —
 /// or one whose entry names no function, which `validate_nir` rejects anyway
 /// ("NIR entry point … does not resolve to a function"): with no program root there is nothing to measure
@@ -117,7 +189,6 @@ fn roots(module: &NirModule) -> Option<Vec<String>> {
         entry.name.clone(),
         crate::target::shared::nir::global_initializer_name(&module.project),
     ];
-    roots.extend(crate::codegen::registry::natively_called_helpers());
     // The whole `canvas` package half, whenever the program carries it.
     let canvas = crate::internal_name::internalize("__canvas_");
     let qualified_canvas = format!(".{canvas}");

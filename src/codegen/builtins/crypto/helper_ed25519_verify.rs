@@ -43,8 +43,9 @@ r#"FUNC __crypto_ed25519Verify(publicKey AS List OF Byte, message AS List OF Byt
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {
-    pkg.add_helper(RegistryHelper::always_natively_called(
+    pkg.add_helper(RegistryHelper::called_natively_by(
         "crypto_ed25519Verify",
         BODY,
+        &["crypto.verify"],
     ));
 }

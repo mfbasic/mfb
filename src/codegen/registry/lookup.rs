@@ -421,7 +421,7 @@ pub(crate) fn abi_inline_lower(qualified: &str) -> Option<AbiInline> {
 /// Every helper a native lowering branches to by its bare reserved name, as the
 /// sigil name the IR knows it by (`#crypto_ed25519Sign`).
 ///
-/// Collected from the [`RegistryHelper::always_natively_called`] declarations so
+/// Collected from the [`RegistryHelper::called_natively_by`] declarations so
 /// the list cannot drift from the bodies. `ir::merge_packages` is the one
 /// consumer: a lowering emitted for a package's call still branches to the bare
 /// symbol, so the bare name has to be defined even in a program that never
@@ -431,7 +431,44 @@ pub(crate) fn natively_called_helpers() -> Vec<String> {
         .packages()
         .iter()
         .flat_map(|package| package.helpers())
-        .filter(|helper| helper.natively_called)
+        .filter(|helper| !helper.natively_called_by.is_empty())
+        .map(|helper| format!("{}{}", crate::internal_name::INTERNAL_SIGIL, helper.name))
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// The natively-called helpers (see [`natively_called_helpers`]) of every package some member in
+/// `called` — qualified builtin names such as `crypto.hash`, every call a surviving function
+/// makes — emits a native lowering for: all of that package's natively-called helpers, not only
+/// the ones that member's own lowering names. Call-graph DCE roots these, so an import the
+/// program never calls adds no code (bug-1728), while a program that does call the member keeps
+/// exactly the set it always had.
+///
+/// The lowerings dispatch on a run-time ordinal (`hash` on the algorithm), so which helper runs
+/// is not known at compile time; a package's helpers are kept or dropped as a set.
+pub(crate) fn natively_called_helpers_for(
+    called: &std::collections::HashSet<String>,
+) -> Vec<String> {
+    let mut names: Vec<String> = registry()
+        .packages()
+        .iter()
+        .filter_map(|package| {
+            let native: Vec<&RegistryHelper> = package
+                .helpers()
+                .into_iter()
+                .filter(|helper| !helper.natively_called_by.is_empty())
+                .collect();
+            let emitted = native.iter().any(|helper| {
+                helper
+                    .natively_called_by
+                    .iter()
+                    .any(|member| called.contains(*member))
+            });
+            emitted.then_some(native)
+        })
+        .flatten()
         .map(|helper| format!("{}{}", crate::internal_name::INTERNAL_SIGIL, helper.name))
         .collect();
     names.sort();
