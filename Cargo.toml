@@ -2057,3 +2057,7 @@ path = "tests/codegen/codegen_nested_generic_depth_linear.rs"
 [[test]]
 name = "codegen_lambda_count_compile_linear"
 path = "tests/codegen/codegen_lambda_count_compile_linear.rs"
+
+[[test]]
+name = "codegen_linear_scan_scaling"
+path = "tests/codegen/codegen_linear_scan_scaling.rs"

@@ -577,22 +577,29 @@ impl CodeBuilder<'_> {
                                 // parameter) keeps the STATE for the caller's owner.
                                 if let Some(state) = type_.state() {
                                     let root = self.resource_alias_root(src);
-                                    let owner_state =
-                                        self.active_cleanups.iter_mut().rev().find_map(|cleanup| {
-                                            match cleanup {
+                                    let owner_index =
+                                        self.active_cleanups.iter().rposition(|cleanup| {
+                                            matches!(
+                                                cleanup,
                                                 ActiveCleanup::Resource(owner)
-                                                    if owner.name == root =>
-                                                {
-                                                    Some(&mut owner.state_type)
-                                                }
+                                                    if owner.name == root
+                                            ) || matches!(
+                                                cleanup,
                                                 ActiveCleanup::ResourceUnion(owner)
-                                                    if owner.name == root =>
-                                                {
-                                                    Some(&mut owner.state_type)
-                                                }
-                                                _ => None,
-                                            }
+                                                    if owner.name == root
+                                            )
                                         });
+                                    let owner_state = owner_index.and_then(|index| {
+                                        match self.active_cleanups.get_mut(index) {
+                                            Some(ActiveCleanup::Resource(owner)) => {
+                                                Some(&mut owner.state_type)
+                                            }
+                                            Some(ActiveCleanup::ResourceUnion(owner)) => {
+                                                Some(&mut owner.state_type)
+                                            }
+                                            _ => None,
+                                        }
+                                    });
                                     if let Some(owner_state) = owner_state {
                                         if owner_state.is_none() {
                                             *owner_state = Some(state);
@@ -669,11 +676,11 @@ impl CodeBuilder<'_> {
                                 // keeps the STATE for the caller's owner.
                                 if let Some(state) = type_.state() {
                                     let root = self.resource_alias_root(src);
-                                    if let Some(ActiveCleanup::Resource(owner)) = self
-                                        .active_cleanups
-                                        .iter_mut()
-                                        .rev()
-                                        .find(|c| matches!(c, ActiveCleanup::Resource(r) if r.name == root))
+                                    let owner_index = self.active_cleanups.iter().rposition(
+                                        |c| matches!(c, ActiveCleanup::Resource(r) if r.name == root),
+                                    );
+                                    if let Some(ActiveCleanup::Resource(owner)) =
+                                        owner_index.and_then(|i| self.active_cleanups.get_mut(i))
                                     {
                                         if owner.state_type.is_none() {
                                             owner.state_type = Some(state);

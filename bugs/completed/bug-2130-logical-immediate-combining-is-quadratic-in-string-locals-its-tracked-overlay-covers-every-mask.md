@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Other (compile-time performance)
 
-Status: Open
-Regression Test: (proposed) a count-based test in `src/optimizer/opt2/logimm` tests: the phis `ssa::build_tracking` builds for `combine`'s tracked set on the probe below at N = 250 and 500 grow ≤ 2.5× for the 2× step
+Status: Fixed (bug-staging-67, agent B) — awaiting the coordinator's review; no golden is expected to move
+Regression Test: `src/optimizer/opt2/logimm/tests/scaling.rs` `combining_costs_the_same_per_mask_whatever_the_joins` (500 vs 2000 inlined-`len`-loop masks, each with an error exit to a shared pad chain, ratio must stay under 8; RED x20.4, GREEN after). Run: `cargo test --release --bin mfb -- combining_costs_the_same`
 Found by: bs49 agent A while measuring bug-1726 (2026-11-15)
 
 The `String` probe of bug-1726 (N `LET vi AS String = "si"`, then N `x = x + len(vi)`) still
@@ -63,3 +63,38 @@ leaves `RawVec::finish_grow`).
 ## Validation Plan
 
 - The count test above; `-ncode` of `tests/byte-identity/*` unchanged.
+
+## Fix (bug-staging-67, agent B)
+
+Cause re-measured, and the Cause note's guess about the tracked set was wrong on one point. With
+a temporary print, the probe's tracked set is 3 per `String` local (1,500 at N = 500, 3,000 at
+N = 1000), but not because non-constant operands are tracked: each `len(vi)` is inlined as a
+`len_string_loop` whose `and %v58, %v58, %v59` reads a `mov_imm 192` mask (`%v59`) defined before
+the loop (upward-exposed in the loop block), and whose counter `%v58` (also given `mov_imm 0`) is a
+copy source. So the tracked variables are legitimately the ones `combine` rewrites. The cost is
+in `ssa::build_tracking`'s phi PLACEMENT: a semi-pruned placement puts a phi for each of them at
+every join of its iterated dominance frontier, and the frontier of the block holding the mask's
+definition reaches the whole chain of shared error-return pads (bug-1035) after it, so N masks x
+~N pads = N^2 phis (the `BTreeMap::insert` / `RawVec::finish_grow` leaves of the doc's sample).
+A restriction of `mask_variables` to constant-capable operands (tried first) tracked the same
+1,500 and was dropped.
+
+Fix, where the rule lives (bug-860: sparse in blocks AND values): `build_tracking` places phis
+pruned. For each variable it computes the blocks the variable is live into (backward from its
+upward-exposed uses, stopping at a defining block: work is the live region) and places a phi only
+at those joins, iterating the frontier only through placed phis. A phi at a join the variable is
+not live into is read by nothing, so every use and definition resolves to the same value as before.
+`build` (the full overlay the other rows read) keeps semi-pruned placement. A pruned overlay carries
+no copy-forwarding facts (`forwarded_source` is `None`): those are why every copy source got full
+placement, and `logimm` and `stranded` (the only `build_tracking` callers) never read them; the
+copy-source `%v58` was the second N^2 term.
+
+Measured (`mfb build -vv`, the bug-2131 probe, `logical-immediate combining`): before, N = 500 /
+1000 / 2000 = 324 / 1,315 / 5,939 ms (the doc's numbers) and N = 8000 = 140,229 ms (measured on this
+tree with bug-2131 fixed); after, N = 500 / 1000 / 2000 / 4000 = 12 / 34 / 58 / 139 ms. Byte-identity (`cmp -r` of `build/` between `main`'s compiler and this tree): the 28
+`tests/byte-identity/*` projects, the 25 `examples/*` (50 build, 2 fail under both) and the two
+probes on host; `tests/byte-identity/*` and both probes on linux-x86_64, linux-aarch64,
+linux-riscv64 and windows-x86_64; `strings`, `collections`, `thread` and the probe at -O0, -O2 and
+-O3 on host: 0 differences.
+
+Existing goldens expected to move: none (output byte-identical).

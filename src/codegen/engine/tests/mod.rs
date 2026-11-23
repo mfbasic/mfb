@@ -41,6 +41,8 @@ mod entry_refusals;
 #[cfg(test)]
 mod error_exit_refusals;
 #[cfg(test)]
+mod error_return_pad_scaling;
+#[cfg(test)]
 mod field_owner_refusals;
 #[cfg(test)]
 mod field_with_declines;

@@ -191,7 +191,7 @@ fn a_box_cleanup_is_registered_only_for_a_resource_union() {
             "a concrete resource or a non-resource gets no union box drop"
         );
         builder.register_union_box_cleanup("u", &stream());
-        match builder.active_cleanups.as_slice() {
+        match &builder.active_cleanups[..] {
             [ActiveCleanup::ResourceUnion(union)] => {
                 assert_eq!(union.name, "u");
                 assert!(!union.closes_variant, "the box drop closes nothing");
@@ -209,7 +209,8 @@ fn a_floated_source_gives_up_its_close() {
     with_builder(|builder| {
         builder.active_cleanups.push(resource_cleanup("f", true));
         builder.register_union_box_cleanup("u", &stream());
-        if let Some(ActiveCleanup::ResourceUnion(union)) = builder.active_cleanups.last_mut() {
+        let last = builder.active_cleanups.len() - 1;
+        if let Some(ActiveCleanup::ResourceUnion(union)) = builder.active_cleanups.get_mut(last) {
             union.closes_variant = true;
             union.record_free_tags = vec![1];
             union.io_buffer_tags = vec![1];

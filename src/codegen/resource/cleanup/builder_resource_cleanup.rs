@@ -471,7 +471,11 @@ impl CodeBuilder<'_> {
         }) else {
             return;
         };
-        match &mut self.active_cleanups[index] {
+        match self
+            .active_cleanups
+            .get_mut(index)
+            .expect("the index came from this stack")
+        {
             ActiveCleanup::ResourceUnion(union) => {
                 union.closes_variant = false;
                 union.record_free_tags.clear();

@@ -38,6 +38,9 @@
 //!   a phi — invalidates the forward). Copy propagation is then a pure field
 //!   substitution.
 //!
+//! [`build_tracking`] (the rows that ask about a few variables) places phis pruned
+//! instead, and carries no copy-forwarding facts; see its docs (bug-2130).
+//!
 //! Instructions in blocks unreachable from the entry are never visited: their
 //! uses have no facts (`value_of_use` returns `None`) and consumers fall back
 //! to their conservative non-SSA behavior for them.
@@ -165,7 +168,7 @@ pub(crate) fn build(
     blocks: &[Block],
     models: &(ClassModel, ClassModel),
 ) -> Ssa {
-    build_tracking(instructions, blocks, models, &|_| true)
+    build_placing(instructions, blocks, models, &|_| true, false)
 }
 
 /// [`build`] over only the variables `tracked` accepts: an untracked variable
@@ -180,11 +183,37 @@ pub(crate) fn build(
 /// a function with many of them is `variables × joins`: logical-immediate
 /// combining (Level 1, which asks only about masks and their copies) took 589 s
 /// and most of a 1.8 GB peak on one `main` of 176,000 instructions.
+///
+/// bug-2130: a tracked overlay places its phis **pruned**: a phi for a variable only at a
+/// join the variable is live into (a join it is redefined before every read of is
+/// not one — nothing reads that phi). Semi-pruned placement gave a mask defined before
+/// a loop and read inside it a phi at every join of its iterated dominance frontier,
+/// the whole chain of shared error-return pads after it, so `n` masks over `n` pads
+/// were `n^2` phis for a function whose masks are each live in a handful of blocks.
+/// The values a variable's uses and definitions resolve to are the same as the
+/// semi-pruned overlay's; only phis that no use can reach are absent.
+///
+/// A pruned overlay makes no copy-forwarding claim ([`Ssa::forwarded_source`] is `None`
+/// everywhere): those facts need the full placement of every copy source (module docs),
+/// which is exactly the `n^2` it exists to avoid. [`build`] keeps semi-pruned placement
+/// and the forwarding facts for the rows that read the whole overlay.
 pub(crate) fn build_tracking(
     instructions: &[CodeInstruction],
     blocks: &[Block],
     models: &(ClassModel, ClassModel),
     tracked: &dyn Fn(Var) -> bool,
+) -> Ssa {
+    build_placing(instructions, blocks, models, tracked, true)
+}
+
+/// [`build_tracking`] with the placement chosen: `pruned` places a phi only where its
+/// variable is live-in, and records no copy-forwarding facts.
+fn build_placing(
+    instructions: &[CodeInstruction],
+    blocks: &[Block],
+    models: &(ClassModel, ClassModel),
+    tracked: &dyn Fn(Var) -> bool,
+    pruned: bool,
 ) -> Ssa {
     let empty = Ssa {
         values: Vec::new(),
@@ -321,6 +350,9 @@ pub(crate) fn build_tracking(
     // Variables needing phis (semi-pruned + copy sources; module docs), and
     // each one's def blocks.
     let mut needs_phis: HashMap<Var, Vec<usize>> = HashMap::new();
+    // The blocks each variable has an upward-exposed use in (pruned placement's
+    // liveness seeds).
+    let mut exposed: HashMap<Var, Vec<usize>> = HashMap::new();
     let mut defined: HashSet<Var> = HashSet::new();
     for &b in &order {
         defined.clear();
@@ -328,6 +360,12 @@ pub(crate) fn build_tracking(
             for &var in &inst_uses[i] {
                 if !defined.contains(&var) {
                     needs_phis.entry(var).or_default(); // upward-exposed use
+                    if pruned {
+                        let seeds = exposed.entry(var).or_default();
+                        if seeds.last() != Some(&b) {
+                            seeds.push(b);
+                        }
+                    }
                 }
             }
             for &var in &inst_defs[i] {
@@ -339,10 +377,12 @@ pub(crate) fn build_tracking(
     // the forwarding validity check reads its stack at non-use points).
     // Scanning all instructions (including unreachable ones) only widens the
     // phi set — conservative in the right direction.
-    for instruction in instructions {
-        if let Some((_, src, _)) = copy_parts(instruction, models) {
-            if tracked(src) {
-                needs_phis.entry(src).or_default();
+    if !pruned {
+        for instruction in instructions {
+            if let Some((_, src, _)) = copy_parts(instruction, models) {
+                if tracked(src) {
+                    needs_phis.entry(src).or_default();
+                }
             }
         }
     }
@@ -367,6 +407,10 @@ pub(crate) fn build_tracking(
     // scans are quadratic on huge functions with many cross-block variables).
     let mut placed_stamp: Vec<usize> = vec![0; nb];
     let mut queued_stamp: Vec<usize> = vec![0; nb];
+    // Pruned placement: the blocks that define the variable, and those it is live into.
+    let mut def_stamp: Vec<usize> = vec![0; nb];
+    let mut live_stamp: Vec<usize> = vec![0; nb];
+    let mut live_work: Vec<usize> = Vec::new();
     // Sorted, so value ids are assigned deterministically: `needs_phis` is a
     // HashMap, and iterating it directly made phi numbering vary run to run —
     // which consumers that pick "the first" of several equal candidates
@@ -374,7 +418,29 @@ pub(crate) fn build_tracking(
     let mut phi_vars: Vec<(&Var, &Vec<usize>)> = needs_phis.iter().collect();
     phi_vars.sort_by_key(|(var, _)| **var);
     for (epoch, (&var, def_blocks)) in phi_vars.into_iter().enumerate() {
-        let epoch = epoch + 1; // 0 = never stamped
+        // 0 = never stamped
+        let epoch = epoch + 1;
+        // Live-in blocks, phi-free (a phi's operands are reads at its predecessors, and
+        // a phi is placed only where the variable is live-in anyway): from each
+        // upward-exposed use back through predecessors, stopping at a block that
+        // defines the variable. Work is the size of the live region, not the function.
+        if pruned {
+            for &b in def_blocks {
+                def_stamp[b] = epoch;
+            }
+            for &b in exposed.get(&var).map_or(&[][..], Vec::as_slice) {
+                live_stamp[b] = epoch;
+                live_work.push(b);
+            }
+            while let Some(b) = live_work.pop() {
+                for &p in &preds[b] {
+                    if def_stamp[p] != epoch && live_stamp[p] != epoch {
+                        live_stamp[p] = epoch;
+                        live_work.push(p);
+                    }
+                }
+            }
+        }
         let mut worklist: Vec<usize> = Vec::with_capacity(def_blocks.len());
         for &b in def_blocks {
             if queued_stamp[b] != epoch {
@@ -384,7 +450,7 @@ pub(crate) fn build_tracking(
         }
         while let Some(b) = worklist.pop() {
             for &f in &frontier[b] {
-                if placed_stamp[f] == epoch {
+                if placed_stamp[f] == epoch || (pruned && live_stamp[f] != epoch) {
                     continue;
                 }
                 placed_stamp[f] = epoch;
@@ -459,7 +525,7 @@ pub(crate) fn build_tracking(
                         // Copy forwarding: valid only while the source still
                         // holds the same value here.
                         if let Some((src, at_copy, spelling)) = copy_source.get(&v) {
-                            if stacks.get(src).and_then(|s| s.last()) == Some(at_copy) {
+                            if !pruned && stacks.get(src).and_then(|s| s.last()) == Some(at_copy) {
                                 copy_forward.insert((i, var), spelling.clone());
                             }
                         }

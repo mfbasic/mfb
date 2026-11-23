@@ -16,10 +16,10 @@ impl CodeBuilder<'_> {
     pub(super) fn retire_moved_resource_cleanup(&mut self, name: &str) {
         let retired = self
             .active_cleanups
-            .iter_mut()
-            .rev()
-            .find_map(|cleanup| match cleanup {
-                ActiveCleanup::Resource(resource) if resource.name == name => Some(resource),
+            .iter()
+            .rposition(|cleanup| matches!(cleanup, ActiveCleanup::Resource(r) if r.name == name))
+            .and_then(|index| match self.active_cleanups.get_mut(index) {
+                Some(ActiveCleanup::Resource(resource)) => Some(resource),
                 _ => None,
             });
         match retired {
