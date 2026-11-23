@@ -1,5 +1,7 @@
 # bug-1907: every call's error exit inlines a drop of each earlier temporary of its statement, so one statement with M record temporaries emits O(M²) code (a 32-item `List OF canvas::DrawItem` literal: 646k instructions, 11 s)
 
+> **Cause (coordinator, phase 49).** `emit_call_error_exit` calls `emit_pending_temp_frees_in_place`, which inlines a fresh drop (`emit_owned_value_drop`) for every pending statement temporary at every call's error exit, so a statement with M record temporaries emits O(M²) code. Fix: the error exits of one statement share one drop sequence for the temporaries pending at that point (a shared pad per pending-set prefix, like the cleanup stack's pads), so code and compile time are linear; emitted code WILL change for such statements: list the goldens that move and prove each by differential revert. STOP and report if it needs more than ~600 non-test lines.
+
 Last updated: 2026-11-11
 Effort: large (3h–1d)
 Severity: MED

@@ -1,5 +1,7 @@
 # bug-2470: `regalloc::analysis::analyze` is superlinear in the number of simultaneously live values — a 4,000-element `List OF Integer` literal spends 1.07 s of its build in `coloring`, nearly all of it in the liveness pass, not in `linear_scan::run`
 
+> **Cause (coordinator, phase 49).** `regalloc::analysis::analyze` (`src/codegen/engine/regalloc/analysis.rs`) is superlinear in the number of simultaneously live values (a 4,000-element literal: 1.07 s in liveness), and bug-1547's literal case is the same term. Fix: profile first to isolate the per-instruction structure sized by live values, then make it sparse per `.ai/codegen-invariants.md` (bug-860); one fix closes 1547's coloring row too if re-measured. Pure performance fix: the compiler's output must stay byte-identical (artifact gate 0 diffs) EXCEPT where the Cause note says a golden is expected to move; measure scaling by doubling N (not absolute seconds) with a RED test that fails before and passes after; no size cut-offs.
+
 Last updated: 2026-11-22
 Effort: medium (1h–2h)
 Severity: MED

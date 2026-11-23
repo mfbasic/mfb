@@ -1,5 +1,7 @@
 # bug-2461: N `IF` blocks in one function compile quadratically: each block scope clones the enclosing locals map in the resolver, the monomorphizer, IR lowering, the shape walker and the verifier
 
+> **Cause (coordinator, phase 49).** Every block scope (`IF`/loop body) clones the enclosing locals map in the resolver, the monomorphizer, IR lowering, the shape walker and the verifier, so N blocks cost O(N × locals). Fix: use the layered scope type bug-1789 introduced (`src/scope.rs`) for block scopes in all five walkers, not a per-walker workaround. Pure performance fix: the compiler's output must stay byte-identical (artifact gate 0 diffs) EXCEPT where the Cause note says a golden is expected to move; measure scaling by doubling N (not absolute seconds) with a RED test that fails before and passes after; no size cut-offs.
+
 Last updated: 2026-11-22
 Effort: medium (1h–2h)
 Severity: LOW

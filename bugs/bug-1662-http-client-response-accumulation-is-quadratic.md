@@ -1,5 +1,7 @@
 # bug-1662: the http client's response accumulation is O(n²) — a 32 MiB download takes ~13 s on loopback (curl: 0.04 s); `PendingState.method` sits after `raw`
 
+> **Cause (coordinator, phase 49).** `PendingState` (`src/codegen/builtins/http/mod.rs`) declares `method` after `raw`, which turns off bug-430's in-place `collections::append` of `raw` in `__http_pump`, so each read copies the whole response (O(n²)); chunked completion also rescans the framing from the start (`__http_chunkedComplete`) where the server keeps a resume cursor. Fix: restore the layout condition for the in-place append (the field order or the condition itself, as bug-430 documents) and give the client's chunked scan the server's resume cursor. Pure performance fix: the compiler's output must stay byte-identical (artifact gate 0 diffs) EXCEPT where the Cause note says a golden is expected to move; measure scaling by doubling N (not absolute seconds) with a RED test that fails before and passes after; no size cut-offs.
+
 Last updated: 2026-11-11
 Effort: small (<1h)
 Severity: MED

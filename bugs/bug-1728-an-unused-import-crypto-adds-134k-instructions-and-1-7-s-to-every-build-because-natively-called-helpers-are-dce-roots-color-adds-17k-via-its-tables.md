@@ -1,5 +1,7 @@
 # bug-1728: an unused `IMPORT crypto` adds 134,338 machine instructions and 1.65 s to a hello-world build because every `always_natively_called` crypto helper is a call-graph DCE root; an unused `IMPORT color` adds 17,508 (its `nameTable`/`srgbTable` global initialisers)
 
+> **Cause (coordinator, phase 49).** `callgraph.rs:roots` includes `natively_called_helpers()` unconditionally, so every `always_natively_called` crypto helper (30, each the entry of a large MFBASIC implementation) and the `color`/`astrings` global initialisers' tables survive DCE in a program that never uses them. Fix: include a natively-called helper as a root only when the module actually emits a lowering that branches to its symbol (derive the condition from the lowering's own use, the way the gated data objects do), keeping the by-symbol link contract; goldens of programs that import but never use these packages WILL move: list them and prove each move by differential revert.
+
 Last updated: 2026-11-11
 Effort: medium (1h–2h)
 Severity: MED
