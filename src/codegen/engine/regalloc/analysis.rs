@@ -1101,6 +1101,14 @@ pub(crate) fn analyze(
     // Expand to virtual-register intervals: busy(i) = live-in(i) ∪ def(i).
     // At a call, `live` (before stepping over it) is the call's live-out: the
     // values the call must preserve.
+    //
+    // Per-value runs, not per-instruction sets (bug-2470): walking a block
+    // backwards, a value that becomes live opens a run at its use (or at the
+    // block's end if it is live out) and the run closes at its definition or the
+    // block's start, so a block costs its instructions plus the values live
+    // across its edges. Noting every live value at every instruction was
+    // instructions x live values, quadratic for a literal whose N elements are
+    // all live at once.
     let clobber_at: U32Map<PhysMask> = call_clobber
         .iter()
         .map(|&(index, mask)| (index as u32, mask))
@@ -1108,11 +1116,23 @@ pub(crate) fn analyze(
     let mut vreg_live_across_clobber: U32Map<PhysMask> = U32Map::default();
     let mut vreg_interval: U32Map<(usize, usize)> = U32Map::default();
     let mut vreg_ranges: U32Map<Vec<(usize, usize)>> = U32Map::default();
+    // Dense id -> end index of the run currently open in this block, or `NONE`.
+    const NONE: usize = usize::MAX;
+    let mut open_end: Vec<usize> = vec![NONE; vreg_of.len()];
+    let mut note_run = |id: u32, start: usize, end: usize| {
+        let v = vreg_of[id as usize];
+        let entry = vreg_interval.entry(v).or_insert((start, end));
+        entry.0 = entry.0.min(start);
+        entry.1 = entry.1.max(end);
+        vreg_ranges.entry(v).or_default().push((start, end));
+    };
     for block in &blocks {
         let mut live: U32Set = U32Set::default();
         for &s in &block.succ {
             for &id in &vin[s] {
-                live.insert(id);
+                if live.insert(id) {
+                    open_end[id as usize] = block.end - 1;
+                }
             }
         }
         for i in (block.start..block.end).rev() {
@@ -1126,31 +1146,23 @@ pub(crate) fn analyze(
                 }
             }
             for &d in &vdef[i] {
-                live.remove(&d);
+                if live.remove(&d) {
+                    note_run(d, i, open_end[d as usize]);
+                    open_end[d as usize] = NONE;
+                } else {
+                    // A definition nothing reads is still busy at its own index.
+                    note_run(d, i, i);
+                }
             }
             for &u in &vuse[i] {
-                live.insert(u);
-            }
-            let mut note = |id: u32| {
-                let v = vreg_of[id as usize];
-                let entry = vreg_interval.entry(v).or_insert((i, i));
-                entry.0 = entry.0.min(i);
-                entry.1 = entry.1.max(i);
-                // Instructions are walked backwards within a block, so a run
-                // grows downward; a new block starts a new run (merged below).
-                let runs = vreg_ranges.entry(v).or_default();
-                match runs.last_mut() {
-                    Some(run) if run.0 == i => {}
-                    Some(run) if run.0 == i + 1 => run.0 = i,
-                    _ => runs.push((i, i)),
+                if live.insert(u) {
+                    open_end[u as usize] = i;
                 }
-            };
-            for &id in &live {
-                note(id);
             }
-            for &d in &vdef[i] {
-                note(d);
-            }
+        }
+        for &id in &live {
+            note_run(id, block.start, open_end[id as usize]);
+            open_end[id as usize] = NONE;
         }
     }
 
