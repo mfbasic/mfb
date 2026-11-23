@@ -59,7 +59,7 @@ impl<'a> Walker<'a> {
         callee: &str,
         arguments: &[HirCallArg],
         line: usize,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         if crate::codegen::builtins_testing::is_testing_call(callee) {
             // The assertions bind their named arguments through the binder every
@@ -387,7 +387,7 @@ impl<'a> Walker<'a> {
         &mut self,
         name: &str,
         value: &HirExpression,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
         line: usize,
     ) {
         if self.checker_types_unknown(value, locals) {
@@ -412,7 +412,7 @@ impl<'a> Walker<'a> {
         name: &str,
         inferred: &ParameterType,
         value: &HirExpression,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
         line: usize,
     ) {
         if matches!(inferred, ParameterType::Unknown)
@@ -442,7 +442,7 @@ impl<'a> Walker<'a> {
     pub(super) fn checker_types_unknown(
         &self,
         value: &HirExpression,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> bool {
         // A built-in named as a value is reported at the identifier
         // (`check_builtin_value`); a value it leaves untyped is not reported
@@ -594,7 +594,7 @@ impl<'a> Walker<'a> {
     pub(super) fn types_from_builtin_non_value(
         &self,
         value: &HirExpression,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> bool {
         match value {
             HirExpression::Identifier(_) => {
@@ -682,7 +682,7 @@ impl<'a> Walker<'a> {
     fn with_update_typed(
         &self,
         target: &HirExpression,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> bool {
         let target_type = self.type_of(target, locals);
         if matches!(target_type, ParameterType::MapEntryOf(..))

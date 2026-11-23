@@ -514,7 +514,7 @@ impl<'a> Walker<'a> {
         &mut self,
         target: &HirExpression,
         member: &str,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         if self.current_file_internal || member == "state" {
             return;
@@ -549,11 +549,13 @@ impl<'a> Walker<'a> {
         &mut self,
         binding: &str,
         handler: &[HirStatement],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
         trapped_type: ParameterType,
         trap_line: usize,
     ) {
-        let mut handler_locals = locals.clone();
+        // The handler's statements declare names of their own, so it works on a map of its
+        // own (the statement walker's scopes are maps).
+        let mut handler_locals = locals.to_map();
         handler_locals.insert(binding.to_string(), ParameterType::named("Error"));
         self.inline_trap_types.push(trapped_type);
         self.handler_depth += 1;

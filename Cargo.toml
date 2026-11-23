@@ -2053,3 +2053,7 @@ path = "tests/codegen/codegen_union_variants_query_linear.rs"
 [[test]]
 name = "codegen_nested_generic_depth_linear"
 path = "tests/codegen/codegen_nested_generic_depth_linear.rs"
+
+[[test]]
+name = "codegen_lambda_count_compile_linear"
+path = "tests/codegen/codegen_lambda_count_compile_linear.rs"

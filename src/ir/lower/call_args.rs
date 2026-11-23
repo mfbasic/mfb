@@ -20,7 +20,7 @@ fn resolved_generic_argument_type(
     arguments: &[HirCallArg],
     callee: &str,
     expected_return: Option<&ParameterType>,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
     let normalized = normalize_builtin_call_arguments(callee, arguments);
@@ -63,7 +63,7 @@ fn selected_builtin_argument_type(
     index: usize,
     arguments: &[HirCallArg],
     callee: &str,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
     let arg_types: Vec<ParameterType> = normalize_builtin_call_arguments(callee, arguments)
@@ -80,7 +80,7 @@ pub(super) fn call_argument_expected_type(
     index: usize,
     arguments: &[HirCallArg],
     expected_return: Option<&ParameterType>,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
     let canonical_callee = canonical_import_name(callee, context);
@@ -275,7 +275,7 @@ fn normalize_local_call_arguments<'a>(
 pub(super) fn lower_local_call_arguments(
     callee: &str,
     arguments: &[HirCallArg],
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &mut LowerContext<'_>,
 ) -> Vec<IrValue> {
     let params = local_call_params(callee, context)
@@ -317,7 +317,7 @@ pub(super) fn call_arg_value(argument: &HirCallArg) -> &HirExpression {
 pub(super) fn builtin_callback_predicate_type<'h>(
     canonical_callee: &str,
     normalized: &[&'h HirExpression],
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &LowerContext<'_>,
 ) -> Option<(&'h str, ParameterType)> {
     if !crate::codegen::registry::callback_member(canonical_callee) || normalized.len() != 2 {
@@ -341,7 +341,7 @@ pub(in crate::ir) fn call_argument_expectations(
     callee: &str,
     arguments: &[HirCallArg],
     expected: Option<&ParameterType>,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &LowerContext<'_>,
 ) -> HashMap<usize, Option<ParameterType>> {
     let address = |argument: &HirExpression| argument as *const HirExpression as usize;

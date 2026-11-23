@@ -414,6 +414,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2420   | LOW      | `strings::lineBreaks` is quadratic in a run of regional indicators: LB30a's parity count walks the whole run back from every position (80,000 RI scalars 10.7 s) |
 | [ ]  | 2421   | LOW      | `astrings::addAttribute` costs time proportional to the spans already on the value: attaching `k` spans is quadratic in `k` (8,000 spans 0.7 s, x4 per doubling), independent of the text length |
 | [ ]  | 2460   | LOW      | a deep generic instantiation chain (`wrap(wrap(...)))`, D = 200: 2.8 s, x5.5 per doubling) still compiles about cubically in `verify rules`, `lower to IR`, `shape`, `merge packages` and `emit ops` after bug-1727's cycle and flatness fix: each does O(D) by-value work on O(D)-sized types per level and temporary |
+| [ ]  | 2461   | LOW      | N `IF` blocks in one function compile quadratically: each block scope clones the enclosing locals map in the resolver, monomorphizer, IR lowering, shape walker and verifier (4,000 blocks: `monomorphize`/`lower to IR`/`resolve` 1.5–1.8 s, `verify rules` 3.4 s, x4 per doubling); the block-scope twin of bug-1789 |
 
 ## Numbers (Float, Fixed, Byte, Money)
 
@@ -589,7 +590,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1730   | MED      | `regalloc::linear_scan::run` is superlinear in the statements of one function: 16,000 `x = x + i` → `coloring` ×2.4 per doubling, 3.4 s, 382 MB; 4,000 `s = s & "lit"` → 7.9 s / 793 MB |
 | [ ]  | 2130   | MED      | `opt2::logimm::combine` (logical-immediate combining) is quadratic in one function's `String` locals: its tracked `ssa::build_tracking` overlay grows with them, 2,000 `LET vi AS String` → 5.9 s of a 7.7 s build, ×4.1–×4.5 per doubling |
 | [ ]  | 2131   | MED      | `emit ops` is quadratic in one function's `String` locals: each owned bind's error exit (`emit_error_return_through_pad`) costs time growing with the owned locals before it, 74 / 275 / 1,030 ms at 500 / 1000 / 2000 |
-| [ ]  | 1789   | MED      | N lambdas in one function compile in O(N²): each Lambda arm clones the enclosing function's whole locals map (`ir/shape` walk_expecting, `ir/lower/typing`, monomorph body lowering); 4,000 lambdas take 51 s / 665 MB against 2 s for 4,000 locals |
 | [ ]  | 1907   | MED      | in one statement every call's error exit inlines a drop of each earlier record/`DrawItem` temporary, so code and compile time grow quadratically (a 32-item `List OF canvas::DrawItem` literal: 646k instructions, 11 s); this makes `examples/canvas-demo` take 84 s and 2.7 GB (`emit_call_error_exit` → `emit_pending_temp_free`) |
 | [ ]  | 930    | LOW      | the `.mir` dump documented as "target-neutral" contains the runtime helpers, which are hand-written per architecture with physical register names |
 | [ ]  | 1080   | LOW      | a defaulted record updated with `WITH` costs about 27 KB of machine code a statement (the program is right; the executable is large and slower to build) |

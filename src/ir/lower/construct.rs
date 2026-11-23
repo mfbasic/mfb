@@ -51,7 +51,7 @@ pub(super) fn wrap_union_value(
     base: IrValue,
     expression: &HirExpression,
     expected: Option<&ParameterType>,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &mut LowerContext<'_>,
 ) -> IrValue {
     let Some(expected) = expected else {
@@ -321,7 +321,7 @@ pub(super) fn lower_constructor_args(
     record_type: &ParameterType,
     arguments: &[HirConstructorArg],
     fields: Option<&Vec<IrField>>,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &mut LowerContext<'_>,
 ) -> (Vec<IrValue>, Vec<u32>) {
     let Some(fields) = fields else {

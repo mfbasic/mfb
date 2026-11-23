@@ -9,7 +9,7 @@ impl<'a> Walker<'a> {
     pub(super) fn walk_expression(
         &mut self,
         expression: &HirExpression,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         self.walk_expecting(expression, None, locals);
     }
@@ -23,7 +23,7 @@ impl<'a> Walker<'a> {
         &mut self,
         expression: &HirExpression,
         expected: Option<&ParameterType>,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         match expression {
             HirExpression::String(_)
@@ -135,14 +135,14 @@ impl<'a> Walker<'a> {
             } => {
                 // Lambda parameters shadow the enclosing scope for the body
                 // (`expression_type`'s Lambda arm).
-                let mut nested = locals.clone();
+                let mut nested = lower::ScopeLayer::over(locals);
                 for param in params {
                     self.check_stray_param_state(param, self.current_line);
                     nested.insert(param.name.clone(), lower::lambda_param_type(param));
                 }
                 // TYPE_UNKNOWN_VALUE, the assignment-bodied lambda's target form.
                 if let Some(target) = assign_target {
-                    if !nested.contains_key(target) {
+                    if !crate::scope::Scope::contains_key(&nested, target) {
                         self.emit(
                             "TYPE_UNKNOWN_VALUE",
                             format!("Assignment target `{target}` is not a local binding."),
@@ -307,7 +307,7 @@ impl<'a> Walker<'a> {
     pub(super) fn callee_params(
         &self,
         callee: &str,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> Option<CalleeParams> {
         if crate::codegen::builtins_testing::is_testing_call(callee) {
             return None;
@@ -451,7 +451,7 @@ impl<'a> Walker<'a> {
         canonical: &str,
         normalized: &[&HirExpression],
         line: usize,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         // An argument that is a built-in named as a value is reported at the
         // identifier (`check_builtin_value`) — a non-predicate anywhere, a
@@ -681,7 +681,7 @@ impl<'a> Walker<'a> {
         &mut self,
         expression: &HirExpression,
         expected: Option<&ParameterType>,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let Some(name) = self.builtin_named_as_value(expression, locals) else {
             return;
@@ -733,7 +733,7 @@ impl<'a> Walker<'a> {
     fn refused_predicate_argument(
         &self,
         argument: &HirExpression,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> bool {
         self.bare_builtin_predicate(argument, locals)
             .is_some_and(|name| {
@@ -749,7 +749,7 @@ impl<'a> Walker<'a> {
     pub(super) fn builtin_named_as_value<'e>(
         &self,
         expression: &'e HirExpression,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> Option<&'e str> {
         let HirExpression::Identifier(name) = expression else {
             return None;
@@ -773,7 +773,7 @@ impl<'a> Walker<'a> {
     pub(super) fn bare_builtin_predicate<'e>(
         &self,
         expression: &'e HirExpression,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> Option<&'e str> {
         self.builtin_named_as_value(expression, locals)
             .filter(|name| crate::codegen::builtins::general::builtin_function_id(name).is_some())
@@ -815,7 +815,7 @@ impl<'a> Walker<'a> {
     pub(super) fn type_of(
         &self,
         expression: &HirExpression,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> ParameterType {
         lower::expression_type(expression, locals, &self.context).unwrap_or(ParameterType::Unknown)
     }
@@ -833,7 +833,7 @@ impl<'a> Walker<'a> {
         callee: &str,
         values: &[&HirExpression],
         line: usize,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         use crate::codegen::builtins_testing::{
             expect_arity, expect_operand_type, is_equality_assert, is_inequality_assert,

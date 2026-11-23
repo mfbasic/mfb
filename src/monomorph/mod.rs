@@ -243,6 +243,25 @@ struct FunctionContext {
     /// to it may be rewritten to a member of that function's overload set
     /// (bug-822).
     bound: HashSet<String>,
+    /// The parameters of the lambdas `Monomorphizer::expression_type` is typing the body of,
+    /// innermost last, so a parameter shadows an enclosing local of its name for exactly that
+    /// query (bug-1789). Layered here instead of inserted into a copy of the whole context per
+    /// lambda; the query pushes its parameters and pops them before it returns, so it is empty
+    /// outside one.
+    lambda_params: std::cell::RefCell<Vec<(String, ParameterType)>>,
+}
+
+impl FunctionContext {
+    /// The recorded type of local `name`: a lambda parameter being typed, else a local.
+    fn local_type(&self, name: &str) -> Option<ParameterType> {
+        self.lambda_params
+            .borrow()
+            .iter()
+            .rev()
+            .find(|(bound, _)| bound == name)
+            .map(|(_, type_)| type_.clone())
+            .or_else(|| self.locals.get(name).cloned())
+    }
 }
 
 mod helpers;

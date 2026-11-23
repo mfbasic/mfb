@@ -3,6 +3,45 @@
 
 use super::*;
 
+/// A set of local names: what [`lambda_captured_names`] asks of "every local and parameter name
+/// the lambda can see". A trait, not a `HashSet`, so the resource escape analysis can answer from
+/// its own tables per lambda instead of copying them into a set per lambda (bug-1789).
+pub(crate) trait NameSet {
+    fn contains_name(&self, name: &str) -> bool;
+
+    /// Every name in the set (only a scope flattened to a map asks).
+    fn names(&self) -> Vec<String>;
+}
+
+impl NameSet for HashSet<String> {
+    fn contains_name(&self, name: &str) -> bool {
+        self.contains(name)
+    }
+
+    fn names(&self) -> Vec<String> {
+        self.iter().cloned().collect()
+    }
+}
+
+/// A [`NameSet`] read as a scope whose every name is of unknown type: the shape
+/// [`captured_locals`] reads, which here only needs to know whether a name is visible.
+struct UntypedNames<'a>(&'a dyn NameSet);
+
+impl crate::scope::Scope<ParameterType> for UntypedNames<'_> {
+    fn get(&self, name: &str) -> Option<&ParameterType> {
+        static UNKNOWN: ParameterType = ParameterType::Unknown;
+        self.0.contains_name(name).then_some(&UNKNOWN)
+    }
+
+    fn to_map(&self) -> HashMap<String, ParameterType> {
+        self.0
+            .names()
+            .into_iter()
+            .map(|name| (name, ParameterType::Unknown))
+            .collect()
+    }
+}
+
 /// bug-843: the names a `LAMBDA` captures from the enclosing function, in the order
 /// lowering lays out its environment (`captured_locals`, then the assignment
 /// target). `outer` is every local and parameter name the lambda can see.
@@ -14,12 +53,9 @@ pub(crate) fn lambda_captured_names(
     params: &[crate::hir::HirParam],
     body: &HirExpression,
     assign_target: Option<&str>,
-    outer: &HashSet<String>,
+    outer: &dyn NameSet,
 ) -> Vec<String> {
-    let outer_locals = outer
-        .iter()
-        .map(|name| (name.clone(), ParameterType::Unknown))
-        .collect::<HashMap<_, _>>();
+    let outer_locals = UntypedNames(outer);
     let param_names = params
         .iter()
         .map(|param| param.name.clone())
@@ -30,7 +66,7 @@ pub(crate) fn lambda_captured_names(
         .collect::<Vec<_>>();
     if let Some(target) = assign_target {
         if !param_names.contains(target)
-            && outer.contains(target)
+            && outer.contains_name(target)
             && !names.iter().any(|name| name == target)
         {
             names.push(target.to_string());
@@ -41,7 +77,7 @@ pub(crate) fn lambda_captured_names(
 
 pub(super) fn captured_locals(
     expression: &HirExpression,
-    outer_locals: &HashMap<String, ParameterType>,
+    outer_locals: &dyn crate::scope::Scope<ParameterType>,
     local_names: &HashSet<String>,
 ) -> Vec<CapturedLocal> {
     let mut captures = Vec::new();
@@ -58,7 +94,7 @@ pub(super) fn captured_locals(
 
 fn collect_captured_locals(
     expression: &HirExpression,
-    outer_locals: &HashMap<String, ParameterType>,
+    outer_locals: &dyn crate::scope::Scope<ParameterType>,
     local_names: &HashSet<String>,
     seen: &mut HashSet<String>,
     captures: &mut Vec<CapturedLocal>,

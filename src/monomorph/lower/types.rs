@@ -541,9 +541,7 @@ impl<'a> Monomorphizer<'a> {
             HirExpression::Boolean(_) => Some(ParameterType::Boolean),
             HirExpression::Identifier(value) if value == "NOTHING" => Some(ParameterType::Nothing),
             HirExpression::Identifier(value) => context
-                .locals
-                .get(value)
-                .cloned()
+                .local_type(value)
                 .or_else(|| {
                     self.concrete_functions
                         .get(value)
@@ -609,8 +607,8 @@ impl<'a> Monomorphizer<'a> {
                 // type that value's `FUNC(...) AS R` declares, `R` — whether the
                 // binding is a local, a parameter or a top-level `LET`. A binding
                 // with no recorded type is untyped, never the same-named function.
-                if let Some(local) = context.locals.get(callee) {
-                    return Self::func_value_result(local);
+                if let Some(local) = context.local_type(callee) {
+                    return Self::func_value_result(&local);
                 }
                 if context.bound.contains(callee.as_str()) {
                     return None;
@@ -627,23 +625,29 @@ impl<'a> Monomorphizer<'a> {
                 body,
                 assign_target,
             } => {
-                let mut nested = context.clone();
+                // The parameters shadow the enclosing locals while the body is typed: pushed
+                // onto the context's overlay and popped again, not inserted into a copy of the
+                // whole context (bug-1789).
+                let overlay_floor = context.lambda_params.borrow().len();
                 let param_types = params
                     .iter()
                     .map(|param| {
-                        nested
-                            .locals
-                            .insert(param.name.clone(), param.type_.clone());
+                        context
+                            .lambda_params
+                            .borrow_mut()
+                            .push((param.name.clone(), param.type_.clone()));
                         param.type_.clone()
                     })
                     .collect::<Vec<_>>();
                 // An assignment-bodied lambda yields `Nothing`; otherwise its
                 // result type is the body expression's type.
                 let returns = if assign_target.is_some() {
-                    ParameterType::Nothing
+                    Some(ParameterType::Nothing)
                 } else {
-                    self.expression_type(body, &nested)?
+                    self.expression_type(body, context)
                 };
+                context.lambda_params.borrow_mut().truncate(overlay_floor);
+                let returns = returns?;
                 // A lambda is never `ISOLATED` (that marker is only written on a
                 // declared FUNC), reproducing the un-prefixed `FUNC(…) AS …`
                 // spelling this arm used to `format!`.

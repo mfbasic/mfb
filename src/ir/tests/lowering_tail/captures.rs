@@ -171,7 +171,7 @@ fn a_trapped_body_captures_what_its_inner_expression_reads() {
         handler: vec![],
         line: 1,
     };
-    let outer = ["total".to_string(), "unused".to_string()]
+    let outer: std::collections::HashSet<String> = ["total".to_string(), "unused".to_string()]
         .into_iter()
         .collect();
     assert_eq!(

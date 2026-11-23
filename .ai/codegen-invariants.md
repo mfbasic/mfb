@@ -771,6 +771,20 @@ render or hash the whole subtree per level: a collection or `Result` is a shape,
 answer the nominal-only questions (`is_resource_nominal`, `registered_closer`, a union lookup) with
 `is_structural_type` first, and walk structural types by reference (`type_component_refs`).
 
+## A nested scope layers over its parent; it never copies the locals map (bug-1789)
+
+The resolver, `ir::lower::expression_type`, the shape walker and the monomorphizer each carry "the
+locals visible here". A scope that adds names (a lambda's parameters) must not clone the enclosing map to
+do it: a function holding N lambdas then costs O(N * locals) in every walker (4,000 lambdas: 51 s against
+2 s for 4,000 plain locals). The expression-level walkers read their scope through `crate::scope::Scope`
+(`&dyn Scope<V>`; a `HashMap` is one) and a lambda binds its parameters in a `ScopeLayer` over it; the
+monomorphizer's statement-level context inserts the parameters and removes them again, and its type query
+pushes them on `FunctionContext::lambda_params`, which `FunctionContext::local_type` reads before `locals`
+(read a local's type through that method inside `expression_type`, never `context.locals.get`: a lambda
+parameter lives only in the overlay, and missing one turns an error into a silently different diagnostic).
+Statement-level block scopes (`IF`/`FOR`/`CASE` bodies, inline `TRAP` handlers) still clone per block
+(`Scope::to_map`): the same cost for N blocks in one function (bug-2461).
+
 ## A classifier's fall-through default is a decision nobody made (bug-546, bug-479)
 
 `ParameterType` has 24 variants. A classifier written as an `if`/`else if` chain

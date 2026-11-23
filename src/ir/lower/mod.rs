@@ -27,8 +27,8 @@ mod trap_hoist;
 mod typing;
 pub(super) use call_args::call_argument_expectations;
 use call_args::*;
-pub(crate) use captures::lambda_captured_names;
 use captures::*;
+pub(crate) use captures::{lambda_captured_names, NameSet};
 use concat_fold::*;
 use construct::*;
 pub(super) use construct::{constructor_fields, is_by_field};
@@ -40,6 +40,7 @@ use statement::*;
 use trap_hoist::*;
 use typing::*;
 // `ir::tests` (`type_inference_and_named_arguments.rs`) reaches `default_kind` as `lower::default_kind`.
+pub(super) use crate::scope::ScopeLayer;
 #[cfg(test)]
 pub(super) use decls::default_kind;
 pub(super) use expression::{

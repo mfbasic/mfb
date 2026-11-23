@@ -28,6 +28,7 @@ mod optimizer;
 mod os;
 mod resolver;
 mod rules;
+mod scope;
 mod target;
 mod terminal_safe;
 mod testing;

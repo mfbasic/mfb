@@ -508,12 +508,20 @@ impl Analyzer {
                 body,
                 assign_target,
             } => {
-                let visible = self
-                    .decl_depth
-                    .keys()
-                    .chain(self.params.iter())
-                    .cloned()
-                    .collect::<HashSet<_>>();
+                // Every local and parameter name in scope, answered from the tables themselves:
+                // a set built per lambda made N lambdas in one function cost O(N * locals)
+                // (bug-1789).
+                struct Visible<'a>(&'a HashMap<String, isize>, &'a HashSet<String>);
+                impl super::lower::NameSet for Visible<'_> {
+                    fn contains_name(&self, name: &str) -> bool {
+                        self.0.contains_key(name) || self.1.contains(name)
+                    }
+
+                    fn names(&self) -> Vec<String> {
+                        self.0.keys().chain(self.1.iter()).cloned().collect()
+                    }
+                }
+                let visible = Visible(&self.decl_depth, &self.params);
                 for name in super::lower::lambda_captured_names(
                     params,
                     body,

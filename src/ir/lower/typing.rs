@@ -307,7 +307,7 @@ pub(super) fn infer_binding_types(hir: &HirProject, context: &mut LowerContext<'
 
 pub(in crate::ir) fn expression_type(
     expression: &HirExpression,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
     match expression {
@@ -562,7 +562,9 @@ pub(in crate::ir) fn expression_type(
             body,
             assign_target,
         } => {
-            let mut nested = locals.clone();
+            // The parameters shadow the enclosing scope for the body, as a layer over it
+            // (bug-1789: not a copy of it).
+            let mut nested = ScopeLayer::over(locals);
             let param_types = params
                 .iter()
                 .map(|param| {

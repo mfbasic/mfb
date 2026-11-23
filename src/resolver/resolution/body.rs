@@ -271,7 +271,7 @@ impl Resolver<'_> {
         pattern: &HirExpression,
         line: usize,
         imports: &HashMap<String, String>,
-        locals: &HashMap<String, Symbol>,
+        locals: &dyn crate::scope::Scope<Symbol>,
     ) {
         if let HirExpression::Identifier(name) = pattern {
             if !locals.contains_key(name) && self.visible_type_kind(file, name, imports).is_some() {
@@ -287,7 +287,7 @@ impl Resolver<'_> {
         expression: &HirExpression,
         line: usize,
         imports: &HashMap<String, String>,
-        locals: &HashMap<String, Symbol>,
+        locals: &dyn crate::scope::Scope<Symbol>,
     ) {
         match expression {
             HirExpression::String(_)
@@ -310,7 +310,9 @@ impl Resolver<'_> {
                 }
             }
             HirExpression::Lambda { params, body, .. } => {
-                let mut lambda_locals = locals.clone();
+                // The parameters are bound in a layer over the enclosing scope, not in a copy of
+                // it (bug-1789).
+                let mut lambda_locals = crate::scope::ScopeLayer::over(locals);
                 for param in params {
                     self.resolve_type(file, &param.type_, param.line, imports);
                     // bug-595: a lambda's `RES p AS T STATE S` carries `S` apart.
@@ -430,7 +432,7 @@ impl Resolver<'_> {
                     locals,
                     format!("Local binding `{binding}` is already declared in this function."),
                 );
-                let mut handler_locals = locals.clone();
+                let mut handler_locals = locals.to_map();
                 handler_locals.insert(
                     binding.clone(),
                     Symbol {
@@ -454,7 +456,7 @@ impl Resolver<'_> {
         callee: &str,
         line: usize,
         imports: &HashMap<String, String>,
-        locals: &HashMap<String, Symbol>,
+        locals: &dyn crate::scope::Scope<Symbol>,
     ) {
         if callee.contains('.') {
             self.resolve_package_qualified_name(file, callee, line, imports);
@@ -544,7 +546,7 @@ impl Resolver<'_> {
         file: &HirFile,
         name: &str,
         line: usize,
-        locals: &HashMap<String, Symbol>,
+        locals: &dyn crate::scope::Scope<Symbol>,
         duplicate: String,
     ) {
         if name.starts_with(crate::internal_name::INTERNAL_SIGIL) || name.starts_with('$') {
@@ -611,7 +613,7 @@ impl Resolver<'_> {
         name: &str,
         line: usize,
         imports: &HashMap<String, String>,
-        locals: &HashMap<String, Symbol>,
+        locals: &dyn crate::scope::Scope<Symbol>,
     ) {
         if name.contains('.') {
             // bug-1842: a builtin value type named in an expression (`CASE j::JsonNull`

@@ -187,7 +187,7 @@ struct FoldSite {
 fn take_concat_fold(
     value: &mut IrValue,
     tmp: &str,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &LowerContext<'_>,
 ) -> Option<FoldSite> {
     // Effect-free operands cannot contain a call at all, so nothing to find and

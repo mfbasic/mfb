@@ -803,29 +803,45 @@ impl<'a> Monomorphizer<'a> {
                 body,
                 assign_target,
             } => {
-                let mut nested = context.clone();
+                // The parameters are in scope for the body only, so they are added to this
+                // scope and taken out again afterwards, not added to a copy of it: cloning the
+                // whole enclosing `locals`/`bound` per lambda made N lambdas in one function
+                // cost O(N * locals) (bug-1789). Lowering an expression never leaves a name
+                // behind in the context it was given (a handler or lambda inside it works in
+                // its own scope), so what the body added is exactly what is removed here.
+                let mut shadowed_locals: Vec<(String, Option<ParameterType>)> = Vec::new();
+                let mut newly_bound: Vec<String> = Vec::new();
                 let lowered_params = params
                     .iter()
                     .map(|param| {
-                        nested.bound.insert(param.name.clone());
+                        if context.bound.insert(param.name.clone()) {
+                            newly_bound.push(param.name.clone());
+                        }
                         let mut lowered = param.clone();
                         if !matches!(param.type_, ParameterType::Unknown) {
                             let concrete = self.concrete_type(&param.type_, substitutions);
-                            nested.locals.insert(param.name.clone(), concrete.clone());
+                            let previous =
+                                context.locals.insert(param.name.clone(), concrete.clone());
+                            shadowed_locals.push((param.name.clone(), previous));
                             lowered.type_ = concrete;
                         }
                         lowered
                     })
                     .collect::<Vec<_>>();
+                let lowered_body = self.lower_expression(body, substitutions, context, None, line);
+                // Newest first, so a name that repeats among the parameters ends as it began.
+                for (name, previous) in shadowed_locals.into_iter().rev() {
+                    match previous {
+                        Some(type_) => context.locals.insert(name, type_),
+                        None => context.locals.remove(&name),
+                    };
+                }
+                for name in newly_bound {
+                    context.bound.remove(&name);
+                }
                 HirExpression::Lambda {
                     params: lowered_params,
-                    body: Box::new(self.lower_expression(
-                        body,
-                        substitutions,
-                        &mut nested,
-                        None,
-                        line,
-                    )),
+                    body: Box::new(lowered_body),
                     assign_target: assign_target.clone(),
                 }
             }

@@ -5,7 +5,7 @@ use super::*;
 
 pub(super) fn lower_expression(
     expression: &HirExpression,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &mut LowerContext<'_>,
 ) -> IrValue {
     lower_expression_with_expected(expression, None, locals, context)
@@ -124,7 +124,7 @@ pub(in crate::ir) fn builtin_predicate_ref_type(
 pub(super) fn lower_expression_with_expected(
     expression: &HirExpression,
     expected: Option<&ParameterType>,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &mut LowerContext<'_>,
 ) -> IrValue {
     let base = lower_expression_unwrapped(expression, expected, locals, context);
@@ -136,7 +136,7 @@ pub(super) fn lower_expression_with_expected(
 fn lower_expression_unwrapped(
     expression: &HirExpression,
     expected: Option<&ParameterType>,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &mut LowerContext<'_>,
 ) -> IrValue {
     match expression {

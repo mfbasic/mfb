@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Other (compile-time and memory performance)
 
-Status: Open
-Regression Test: (proposed) tests/codegen/lambda_count_compile_linear.rs — build a `main` holding N `LET fI = LAMBDA(x AS Integer) -> x + k + I` / `t = t + fI(I)` pairs for N = 1,000 and 4,000; with `mfb build -vv`, assert the `monomorphize`, `lower to IR`, `shape` and `emit ops` spans each grow at most ~5× for the 4× step (today 22×, 18×, 14× and 15×)
+Status: Fixed (bug-staging-67); the `emit ops` share is bug-2131, block scopes are bug-2461
+Regression Test: tests/codegen/codegen_lambda_count_compile_linear.rs (`cargo test --release --test codegen_lambda_count_compile_linear`) — a `main` holding N `LET fI = LAMBDA(x AS Integer) -> x + k + I` / `t = t + fI(I)` pairs for N = 500 and 2,000; via `tests/common/scaling.rs:assert_spans_linear` the `monomorphize`, `lower to IR` and `shape` spans (`mfb build -vv`) are capped at x8 for the 4x step (before: `monomorphize` x15.2 at 500 -> 2,000; `lower to IR` x14.6 and `shape` x14 measured at 250 -> 1,000; after, at 500 -> 2,000: x4.3 / x4.2 / x3.7). `emit ops` is not asserted: see below
 
 Found by: bug hunt 2026-11-11 (e8)
 
@@ -127,3 +127,39 @@ Its cause is not identified. Hypotheses, most likely first:
   when fixing.
 - The cause in codegen `emit ops` is unknown (see Root Cause). It must be found and fixed
   here, because the Goal covers that span.
+
+## Fix (bug-staging-67)
+
+The Cause note's rule, restored where it lives: a lambda's parameters are bound in a layer over the enclosing scope, not in a copy of it.
+
+- `src/scope.rs` (new): `Scope<V>` (`get`, `contains_key`, `to_map`; a `HashMap` is one) and `ScopeLayer`, a few names over a parent scope.
+- `ir::lower::expression_type` and every function it reaches that reads locals (`ir/lower/{call_args,captures,concat_fold,construct,expression}.rs`) and the shape
+  walker's expression-level functions (`ir/shape/{expressions,calls}.rs`, `check_foreign_record_field`, `walk_handler`) take `&dyn Scope<ParameterType>`; the two
+  Lambda arms layer. An inline `TRAP` handler inside an expression flattens the scope once (`Scope::to_map`), as it copied before.
+- The resolver's expression walk takes `&dyn Scope<Symbol>`; its Lambda arm layers.
+- The monomorphizer's body lowerer inserts the lambda's parameters into the context it was given and removes them again after the body
+  (lowering an expression never leaves a name in the context it is handed: nested handlers and lambdas work in their own scope);
+  its type query (`Monomorphizer::expression_type`, `&FunctionContext`) pushes them on `FunctionContext::lambda_params`, which
+  `FunctionContext::local_type` reads before `locals`.
+- The resource escape analysis (`resource_escape.rs`) built a `HashSet` of every visible name per lambda (O(locals) each);
+  `lambda_captured_names` now takes a `NameSet` and the analysis answers from its own tables.
+
+The Cause note named three arms; the profile of the fixed build showed four more per-lambda O(locals) costs of the same class (the resolver's
+Lambda arm, the monomorphizer's `expression_type` Lambda arm, `lambda_captured_names`' map built from a set, the escape analysis's visible-name set), fixed here.
+
+Measured (`mfb build -vv`, ms, `main` holding N lambdas), before the fix at N = 500 / 1,000: `monomorphize` 55 / 215, `lower to IR` 82 / 317, `shape` 60 / 229 (x3.8 to x3.9
+per doubling; x15.2 for the 4x step 500 -> 2,000 in the test). After, N = 500 / 1,000 / 2,000 / 4,000: `monomorphize` 4.1 / 6.0 / 12.5 / 26.8, `lower to IR` 5.3 / 8.2 / 16.8 / 39.7,
+`shape` 2.4 / 2.9 / 5.3 / 10.6, `resolve_project` 8.7 / 11.9 / 26.8 / 54.7: about x2.1 per doubling. (The original report: `shape` 352 / 1,365 / 4,862 ms at 1,000 / 2,000 / 4,000.)
+
+**Not in this fix.** The Goal also names `emit ops` (x3.7 per doubling, 3.3 s at N = 2,000, 13.4 s at 4,000). Its cause is not in the front end: a `sample` of the
+N = 2,000 build puts its largest single self time (1,110 samples, next 262) in `CodeBuilder::emit_error_return_through_pad` (`codegen/engine/control/builder_exits.rs`), the function
+bug-2131 names for the same growth in a function's owned locals (each lambda is an owned closure local with its own error exit). It is that bug's cause and
+that bug's fix, so it is not fixed here. `verify rules` grows about x2.3 to x2.7 per doubling on this probe (70 / 136 / 322 / 865 ms for the whole verify phase).
+
+Byte-identity: the host executable and the `--ir --ncode` dumps for macos-aarch64, linux-x86_64 and windows-x86_64, and the build's stdout/stderr (diagnostics), are
+identical against the pre-change compiler for 161 fixtures (`/tmp` sweep: every fixture mentioning `LAMBDA`, `tests/syntax/{monomorph,functions,scope}`,
+`tests/rt-behavior/{functions,scope,generics}`, `tests/acceptance`, `examples/{canvas-demo,audio}`). One mistake of this fix was caught by that comparison:
+the monomorphizer's `Identifier` arm read `context.locals` directly, so a lambda parameter vanished from the type query and `generic-hof-lambda-body-error-invalid` lost one
+diagnostic; it reads `local_type` now.
+
+Existing goldens expected to move: none.

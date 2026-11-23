@@ -131,3 +131,95 @@ pub fn assert_build_linear(
         scale * scale
     );
 }
+
+/// The `total` of the first `-vv` span-tree row named `span`, in milliseconds.
+///
+/// The row is `<indent><name><2+ spaces><total>ms <self>ms <count> <share>%`, printed under
+/// `--- trace: span tree ---`.
+fn span_total_ms(vv_output: &str, span: &str) -> Option<f64> {
+    let tree = vv_output.split("--- trace: span tree ---").nth(1)?;
+    tree.lines().find_map(|line| {
+        let row = line.trim_start();
+        let rest = row.strip_prefix(span)?;
+        if !rest.starts_with("  ") {
+            return None;
+        }
+        rest.split_whitespace()
+            .next()?
+            .strip_suffix("ms")?
+            .parse()
+            .ok()
+    })
+}
+
+/// One `mfb build -vv` of `source(size)`: the executable's compile spans, by name.
+fn build_spans(name: &str, size: u64, source: &dyn Fn(u64) -> String, spans: &[&str]) -> Vec<f64> {
+    let project = temp_project(&format!("{name}_{size}"), &source(size));
+    let output = Command::new(super::mfb_exe())
+        .args(["build", "-vv"])
+        .arg(&project)
+        .output()
+        .expect("run mfb build -vv");
+    assert!(
+        output.status.success(),
+        "build failed:\n{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    // The profile goes to stderr, the artifact line to stdout.
+    let stdout = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    spans
+        .iter()
+        .map(|span| {
+            span_total_ms(&stdout, span)
+                .unwrap_or_else(|| panic!("no `{span}` row in the -vv span tree:\n{stdout}"))
+        })
+        .collect()
+}
+
+/// Assert that each named compile span of `source(n)` grows linearly in `n`, for the compiler
+/// bugs where one phase is quadratic and the phases after it are not yet fixed (so the whole
+/// build's time cannot be the measure, [`assert_build_linear`]). Each span is the best of two
+/// builds at `n` and at `scale * n`; its ratio must stay at or under `max_ratio` (linear is
+/// `scale`, quadratic `scale^2`), unless the large span finished inside `floor_ms`.
+#[allow(clippy::too_many_arguments)] // a measurement's parameters, all named at the call
+pub fn assert_spans_linear(
+    bug: &str,
+    name: &str,
+    n: u64,
+    scale: u64,
+    max_ratio: f64,
+    floor_ms: f64,
+    spans: &[&str],
+    source: &dyn Fn(u64) -> String,
+) {
+    let best = |size: u64| {
+        let first = build_spans(name, size, source, spans);
+        let second = build_spans(name, size, source, spans);
+        first
+            .into_iter()
+            .zip(second)
+            .map(|(a, b)| a.min(b))
+            .collect::<Vec<f64>>()
+    };
+    let small = best(n);
+    let large = best(n * scale);
+    for ((span, small), large) in spans.iter().zip(&small).zip(&large) {
+        let ratio = large / small.max(0.1);
+        eprintln!(
+            "{span}: n={n}: {small:.1}ms; n={}: {large:.1}ms; x{ratio:.1}",
+            n * scale
+        );
+        assert!(
+            *large <= floor_ms || ratio <= max_ratio,
+            "{bug}: the `{span}` span took {small:.1}ms at n={n} and {large:.1}ms at n={}: \
+             x{ratio:.1} for x{scale} the input. Linear is at most x{scale}; x{} is quadratic.",
+            n * scale,
+            scale * scale
+        );
+    }
+}
