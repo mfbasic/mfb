@@ -264,27 +264,26 @@ impl CodeBuilder<'_> {
     /// A `RETURN` keeps its own walk: it is the hot exit, and a branch there is taken on
     /// every call (plan-171-H Correction 11). The trap route keeps its per-site walk.
     fn emit_error_return_through_pad(&mut self) -> Result<(), String> {
-        let cleanups = self.active_cleanups.clone();
         let previous_escaping = self.escaping_value_slot;
         // The same identity skip as a `RETURN`'s walk (plan-59-D): the pending value
         // slot is the one value this exit carries out of the scope.
         self.escaping_value_slot = self.pending_result_slots.map(|slots| slots.value);
-        let result = self.emit_error_return_pad(&cleanups);
+        let result = self.emit_error_return_pad();
         self.escaping_value_slot = previous_escaping;
         result
     }
 
-    /// Branch to the error-return landing pad for `cleanups`, creating it (and any
-    /// missing pad down its prefix chain) on first use. Entry contract: the error
-    /// `Result` is in the pending result slots.
-    fn emit_error_return_pad(&mut self, cleanups: &[ActiveCleanup]) -> Result<(), String> {
-        let label = self.error_return_pad_label(cleanups)?;
+    /// Branch to the error-return landing pad for the active cleanup stack, creating
+    /// it (and any missing pad down its prefix chain) on first use. Entry contract:
+    /// the error `Result` is in the pending result slots.
+    fn emit_error_return_pad(&mut self) -> Result<(), String> {
+        let label = self.error_return_pad_label()?;
         self.emit(abi::branch(&label));
         Ok(())
     }
 
-    /// The label of the pad for `cleanups`. A new pad's code is emitted NOW — the
-    /// drop reads this point's locals — into a side buffer, and held for
+    /// The label of the pad for the active cleanup stack. A new pad's code is emitted
+    /// NOW — the drop reads this point's locals — into a side buffer, and held for
     /// [`Self::append_error_return_pads`] to place after the body. The pad for
     /// `[c0..ck]` drops `ck` and continues into the pad for `[c0..ck-1]`; the empty
     /// prefix's pad reloads the parked `Result` and returns.
@@ -295,36 +294,54 @@ impl CodeBuilder<'_> {
     /// held `k` cleanup copies for the pad of depth `k`, quadratic memory in the
     /// function's cleanups (906 MB of the lowering state of a `main` with 600
     /// inline-`TRAP` binds).
-    fn error_return_pad_label(&mut self, cleanups: &[ActiveCleanup]) -> Result<String, String> {
-        let mut successor: Option<String> = None;
-        for depth in 0..=cleanups.len() {
-            let dropped = depth
-                .checked_sub(1)
-                .map(|last| self.error_return_pad_entry(&cleanups[last]));
-            let key = (successor.clone(), dropped);
+    ///
+    /// bug-2131: the walk down the chain was quadratic TIME the same way — every exit
+    /// cloned the stack and hashed each prefix's key, `n` owned binds paying `n`
+    /// lookups at each of their `n` fallible statements. The stack
+    /// ([`CleanupStack`]) remembers the label of each prefix it has resolved and
+    /// forgets those a change reaches, so an exit resolves only the cleanups pushed
+    /// since the last one. A resolved prefix's label is exactly what the walk's key
+    /// lookup returned for it: the key is the successor's label and the one cleanup
+    /// (with its slot), none of which change while the cleanup is on the stack.
+    fn error_return_pad_label(&mut self) -> Result<String, String> {
+        loop {
+            let depth = self.active_cleanups.resolved_pad_prefixes();
+            if depth > self.active_cleanups.len() {
+                break;
+            }
+            let (successor, dropped) = match depth.checked_sub(1) {
+                Some(last) => (
+                    Some(self.active_cleanups.pad_label(last).to_string()),
+                    Some(self.error_return_pad_entry(&self.active_cleanups[last])),
+                ),
+                None => (None, None),
+            };
+            let key = (successor, dropped);
             let label = match self.error_return_pads.get(&key) {
                 Some(label) => label.clone(),
-                None => self.new_error_return_pad(key, &cleanups[..depth])?,
+                None => self.new_error_return_pad(key, depth)?,
             };
-            successor = Some(label);
+            self.active_cleanups.push_pad_label(label);
         }
-        Ok(successor.expect("the empty prefix always has a pad"))
+        let depth = self.active_cleanups.len();
+        Ok(self.active_cleanups.pad_label(depth).to_string())
     }
 
-    /// Emit the pad for `cleanups` under `key` (its successor's label and the
-    /// cleanup it drops; [`Self::error_return_pad_label`]).
+    /// Emit the pad for the cleanup-stack prefix of length `depth` under `key` (its
+    /// successor's label and the cleanup it drops; [`Self::error_return_pad_label`]).
     fn new_error_return_pad(
         &mut self,
         key: ErrorReturnPadKey,
-        cleanups: &[ActiveCleanup],
+        depth: usize,
     ) -> Result<String, String> {
         let successor = key.0.clone();
+        let dropped = key.1.as_ref().map(|entry| entry.cleanup.clone());
         let label = self.label("error_return_pad");
         self.error_return_pads.insert(key, label.clone());
         let body = std::mem::take(&mut self.instructions);
         self.emit(abi::label(&label));
-        let emitted = if successor.is_some() {
-            self.emit_cleanup_drops(&cleanups[cleanups.len() - 1..])
+        let emitted = if let Some(dropped) = dropped {
+            self.emit_cleanup_drops(&[dropped])
         } else {
             self.load_pending_result_registers();
             self.emit(abi::return_());
@@ -333,7 +350,7 @@ impl CodeBuilder<'_> {
         let code = std::mem::replace(&mut self.instructions, body);
         emitted?;
         self.error_return_pad_code.push(ErrorReturnPad {
-            depth: cleanups.len(),
+            depth,
             label: label.clone(),
             successor,
             code,
@@ -449,7 +466,7 @@ impl CodeBuilder<'_> {
         // See `emit_current_result_exit`: a trap route keeps the function-level
         // locals' owned arena values live for the handler, freeing only the rest.
         let cleanups = match destination {
-            ExitDestination::Return => self.active_cleanups.clone(),
+            ExitDestination::Return => self.active_cleanups.to_vec(),
             ExitDestination::Trap => self.trap_route_cleanups(),
         };
         if cleanups.is_empty() {
@@ -872,10 +889,7 @@ impl CodeBuilder<'_> {
         self.try_inplace_self_update(&site, value)
     }
 
-    pub(crate) fn plan_returned_move(
-        &mut self,
-        value: Option<&NirValue>,
-    ) -> Option<Vec<ActiveCleanup>> {
+    pub(crate) fn plan_returned_move(&mut self, value: Option<&NirValue>) -> Option<CleanupStack> {
         let value = value?;
         let NirValue::Local(name) = value else {
             return None;

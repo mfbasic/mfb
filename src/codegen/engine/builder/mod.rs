@@ -67,6 +67,8 @@ use crate::codegen::collection::layout::{recursive_transfer_types, thread_copy_s
 // code layer; re-exported so the migrated `term` package's `abi_function` body
 // (`codegen::builtins::term::gen_shared`) can fence its app-mode helpers.
 pub(crate) mod builder_emit_helpers;
+mod cleanup_stack;
+pub(crate) use cleanup_stack::CleanupStack;
 
 use crate::codegen::engine::function::*;
 use crate::codegen::engine::mir::MirPlan;
@@ -318,7 +320,7 @@ pub(crate) struct CodeBuilder<'a> {
     pub(crate) next_label: usize,
     pub(crate) trap: Option<TrapState>,
     pub(crate) loop_stack: Vec<LoopLabels>,
-    pub(crate) active_cleanups: Vec<ActiveCleanup>,
+    pub(crate) active_cleanups: CleanupStack,
     /// One entry per open `lower_ops` scope, holding the `active_cleanups` length
     /// at that scope's entry. Index 0 is the function body (the scope the trap
     /// handler shares). Used to compute which cleanups an error routed to a trap
@@ -817,7 +819,7 @@ impl<'a> CodeBuilder<'a> {
             next_label: 0,
             trap: None,
             loop_stack: Vec::new(),
-            active_cleanups: Vec::new(),
+            active_cleanups: CleanupStack::default(),
             cleanup_scope_starts: Vec::new(),
             scope_token_slot: None,
             pending_result_slots: None,
