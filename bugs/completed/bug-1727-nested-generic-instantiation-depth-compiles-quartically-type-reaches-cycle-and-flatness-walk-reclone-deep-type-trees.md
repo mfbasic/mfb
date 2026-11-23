@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Other (compile-time performance)
 
-Status: Open
-Regression Test: (proposed) tests/codegen/nested_generic_depth_budget.rs — build `FUNC wrap OF T(x AS T) AS List OF T` applied D times to `1` for D = 50 and D = 100; assert `user` grows ≤ ~4× for the 2× step (today 9.4×)
+Status: Fixed (bug-staging-67); residual cubic phases filed as bug-2460
+Regression Test: tests/codegen/codegen_nested_generic_depth_linear.rs (`cargo test --release --test codegen_nested_generic_depth_linear`) — builds `FUNC wrap OF T(x AS T) AS List OF T` applied D times to `1` for D = 50 and D = 100 via `tests/common/scaling.rs:assert_build_linear` (build wall-time ratio capped at 6 for the 2x step; before the fix x9.8, after x3.4). Unit tests: `builder_collection_layout/tests/type_cycles.rs` (the index against the old value search as an oracle)
 
 Found by: bug hunt 2026-11-11 (d6)
 
@@ -165,3 +165,42 @@ Commit: —
 
 Pure predicates recomputed by value over deep trees; memoisation removes two polynomial
 factors. Risk: none to semantics if the cache key is the full type.
+
+## Fix (bug-staging-67)
+
+The Cause note's rule, restored where it lives, in three parts.
+
+1. **Cycles are decided once per model on the nominal graph.** `type_cycles.rs:TypeCycles` (new) runs one strongly-connected-component
+   pass over the graph the model's nominals span (records, union variants, unions, and the structural types inside their fields) when
+   `TypeModel::finish` runs (`TypeModel::reindex`, after the tags, bare aliases and builtin record layouts are final), and stores two
+   sets in `TypeModel::type_cycles` (an `Arc`, because each function's builder holds a clone of the model): the nodes on a cycle and
+   the nodes from which a cycle is reachable. `type_participates_in_cycle` is a set lookup; `type_reaches_cycle` walks the queried type
+   BY REFERENCE and stops at its nominal leaves, so a chain type with no nominal in it costs O(depth), no clone and no hash. This is exact
+   because a cycle must pass through a nominal (a structural type's components are strictly smaller subtrees), so every node on a
+   cycle is in the graph the nominals span; `the_index_answers_what_the_value_search_answered` runs the old value search as an oracle.
+2. **Flatness no longer re-proves every nesting level.** `flatness_walk`'s cycle guard (a `HashSet<ParameterType>` of the current path,
+   one clone and one whole-type hash per level) only ever fires on a cycle, and the walk's edges are a subset of the component edges, so a
+   type that `reaches_type_cycle` is false for is walked with no guard at all (`flatness_of`). The per-level helpers it used also stopped
+   cloning (`collection_payload_types` returns references, the record and variant arms borrow the model's tables), and the nominal-only
+   questions (`is_resource_nominal`, `is_resource_alias_payload`, `builtin_resource_close_function`, `registered_closer`,
+   `resource_union_cleanup`) answer `false` for a collection or `Result` without rendering and hashing its whole spelling
+   (`is_structural_type`).
+3. **`type_contains_resource` / `type_contains_func`** (called per seed by `graph_drop_kind_names`, each was a clone-and-hash DFS, O(D^2) per call)
+   share `reachable_type_any`: the same reachability, remembering only non-structural nodes.
+
+Measured (`/usr/bin/time -p mfb build`, `user`): D = 50 / 100 / 200 was 0.58 / 4.96 / 78.3 s (x8.6, x15.8), now 0.14 / 0.52 / 2.84 s (x3.7, x5.5).
+`mfb build -vv`, D = 100: `type model` 607 ms -> 3.5 ms (D = 200: 12.8 ms). The ratio test: x9.8 before, x3.4 after.
+
+**Not met.** The Goal asks for D = 200 under a second and at most x4 per doubling. The cycle and flatness costs the Cause note names are gone,
+but five other phases (`verify rules`, `lower to IR`, `shape`, `merge packages`, `emit ops`) are each x6.5 to x7.2 per doubling and
+make up the 2.8 s: filed as bug-2460 (same by-value-type class, different call sites). The regression test's cap (x6) therefore guards
+the removed O(D^4) shape, not the residual O(D^3) one.
+
+Hand-built test models that edit the nominal tables must call `TypeModel::reindex` (the cyclic-record flatness test now does; a model
+from `from_module` has it). Everything else reads `finish`'s result.
+
+Byte-identity: the host executable and the `--ir --ncode` dumps for macos-aarch64, linux-x86_64 and windows-x86_64 are `cmp`-identical against
+the pre-change compiler for the probe (D = 40) and 262 fixtures (`tests/rt-behavior/{arena,memory,json,types,generics,collections,resources,threads,thread}`, plus
+`examples/{browser,dungeon,sorts,swat,brogue,ai_chat,network-client}` and `tests/byte-identity/{json,collections,thread,http}`).
+
+Existing goldens expected to move: none.

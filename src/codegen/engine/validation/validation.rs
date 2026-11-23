@@ -328,6 +328,7 @@ impl TypeModel {
             union_variants: HashMap::new(),
             union_variant_unions: HashMap::new(),
             union_variant_order: HashMap::new(),
+            type_cycles: Default::default(),
             union_variant_tags: HashMap::new(),
             union_variant_fields: HashMap::new(),
             resource_names: HashSet::new(),
@@ -587,6 +588,7 @@ impl TypeModel {
             union_variant_unions,
             // Derived by `finish`, once the tags it orders by exist.
             union_variant_order: HashMap::new(),
+            type_cycles: Default::default(),
             union_variant_tags,
             union_variant_fields,
             resource_names,
@@ -819,8 +821,8 @@ impl TypeModel {
     fn finish(&mut self) -> Result<(), String> {
         self.recompute_canonical_variant_tags();
         self.alias_bare_builtin_type_names();
-        self.index_union_variants();
         self.register_builtin_record_layouts();
+        self.reindex();
         self.assert_type_keys_are_bijective();
         // After the bare aliases above, so a bare built-in enum spelling resolves.
         self.compute_enum_names()
@@ -843,6 +845,7 @@ impl TypeModel {
         MODEL.get_or_init(|| {
             let mut model = TypeModel::empty();
             model.register_builtin_record_layouts();
+            model.reindex();
             model
         })
     }
@@ -1038,15 +1041,23 @@ impl TypeModel {
             .iter()
     }
 
+    /// Re-derive every table computed FROM the others, in dependency order: the union variant
+    /// order (needs the tags), then the type-graph cycle index (needs the variant order and the
+    /// record and union tables). `finish` calls it once the tables are final.
+    pub(crate) fn reindex(&mut self) {
+        self.index_union_variants();
+        self.index_type_cycles();
+    }
+
     /// Derive [`Self::union_variant_order`]: each union's variants in the canonical order
     /// [`Self::variants_for_union`] documents, computed once for the whole model. The order is
     /// a pure function of `union_variant_unions` and `union_variant_tags`, so it is fixed the
     /// moment [`Self::finish`] has assigned the tags (bug-1724: it used to be re-derived, with a
     /// `String` allocated per comparison key, on every query -- one per bind, arm and exit).
     ///
-    /// Call it again after editing either table by hand (a test model does; nothing else
-    /// mutates them once the model is finished).
-    pub(crate) fn index_union_variants(&mut self) {
+    /// Call [`Self::reindex`] after editing either table by hand (a test model does; nothing
+    /// else mutates them once the model is finished).
+    fn index_union_variants(&mut self) {
         let mut order: HashMap<ParameterType, Vec<ParameterType>> = HashMap::new();
         for (variant, unions) in &self.union_variant_unions {
             for union in unions {

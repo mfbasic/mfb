@@ -753,6 +753,24 @@ is memcpy-copyable and not arena-transferable.
 are in-arena (the `Result` wrap is reached by any `TRAP`), and asking the arena
 question there changed codegen for a fixture containing no threads at all.
 
+## `TypeModel` derives tables from tables; a hand-edited model must `reindex()` (bug-1724, bug-1727)
+
+Two `TypeModel` fields are not declared facts but functions of others, built once by `TypeModel::finish`
+(`reindex`): `union_variant_order` (each union's variants, tag then rendered name; what
+`variants_for_union` reads) and `type_cycles` (which type-graph nodes lie on, or reach, a cycle; what
+`type_participates_in_cycle` / `type_reaches_cycle` read, and what lets `flatness_walk` skip its path
+set for a type that reaches no cycle). A model from `from_module` has both. A test that builds one with
+`TypeModel::empty()` and edits `record_fields`, `union_names`, `union_variant_unions`,
+`union_variant_fields` or the tags MUST call `model.reindex()` before asking a predicate: a stale cycle
+index says "no cycle" for a recursive record, and the unguarded flatness walk then recurses until the
+stack overflows (the test aborts; it does not return a wrong answer). Production never edits the tables
+after `finish`.
+
+A type predicate that is asked at every level of a nested type (`List OF List OF ... T`) must not clone,
+render or hash the whole subtree per level: a collection or `Result` is a shape, never a nominal, so
+answer the nominal-only questions (`is_resource_nominal`, `registered_closer`, a union lookup) with
+`is_structural_type` first, and walk structural types by reference (`type_component_refs`).
+
 ## A classifier's fall-through default is a decision nobody made (bug-546, bug-479)
 
 `ParameterType` has 24 variants. A classifier written as an `if`/`else if` chain

@@ -2049,3 +2049,7 @@ path = "tests/runtime/rt_worker_stdin_reader_past_log_cap.rs"
 [[test]]
 name = "codegen_union_variants_query_linear"
 path = "tests/codegen/codegen_union_variants_query_linear.rs"
+
+[[test]]
+name = "codegen_nested_generic_depth_linear"
+path = "tests/codegen/codegen_nested_generic_depth_linear.rs"

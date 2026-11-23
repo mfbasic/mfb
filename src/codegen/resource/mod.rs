@@ -122,6 +122,11 @@ pub(crate) fn is_builtin_resource(type_: &ParameterType) -> bool {
 /// still answers `false` for it: the codegen paths that ask that question (layouts,
 /// copies, transfers) keep their own thread arms.
 pub(crate) fn builtin_resource_close_function(type_: &ParameterType) -> Option<&'static str> {
+    // A collection or `Result` is a shape, never a resource: skip rendering its whole spelling
+    // for the registry (bug-1727: once per nesting level of a deep instantiation chain).
+    if crate::codegen::collection::layout::is_structural_type(type_) {
+        return None;
+    }
     if let ParameterType::ThreadHandle { worker, .. } = type_.without_state() {
         return (!worker).then_some(crate::codegen::builtins::thread::DROP);
     }

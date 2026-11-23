@@ -110,6 +110,10 @@ impl CodeBuilder<'_> {
     /// The close op a user `RESOURCE T CLOSE BY op` registered for `type_` (its
     /// `STATE` stripped), if any: always a `LINK` function.
     fn registered_closer(&self, type_: &ParameterType) -> Option<&String> {
+        // A collection or `Result` is a shape, never a declared resource (bug-1727).
+        if crate::codegen::collection::layout::is_structural_type(type_) {
+            return None;
+        }
         self.type_model
             .resource_closers
             .get(&ParameterType::declared(&type_.without_state().name()))
@@ -267,6 +271,11 @@ impl CodeBuilder<'_> {
         &self,
         type_: &ParameterType,
     ) -> Option<Vec<(usize, String)>> {
+        // A collection or `Result` is a shape, never a union (bug-1727: the resource walk asks
+        // this of every nesting level of a deep value).
+        if crate::codegen::collection::layout::is_structural_type(type_) {
+            return None;
+        }
         // The STATE clause is stripped structurally; the union set is keyed on
         // the bare base (plan-75 gap 3).
         let type_ = type_.without_state();

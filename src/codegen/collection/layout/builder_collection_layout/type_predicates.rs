@@ -144,12 +144,14 @@ fn named_field_is_pointer(model: &TypeModel, field_type: &ParameterType) -> bool
 }
 
 /// The payload value types a collection stores: the element type for a `List`,
-/// the key and value types for a `Map`.
-fn collection_payload_types(type_: &ParameterType) -> Vec<ParameterType> {
+/// the key and value types for a `Map`. Borrowed from `type_`: the flatness walk
+/// visits one per nesting level, and a clone of a deep type per level was one of
+/// the O(D^4) factors of bug-1727.
+fn collection_payload_types(type_: &ParameterType) -> Vec<&ParameterType> {
     if let Some(element) = typed_list_element_type(type_) {
-        vec![element.clone()]
+        vec![element]
     } else if let Some((key, value)) = typed_map_type_parts(type_) {
-        vec![key.clone(), value.clone()]
+        vec![key, value]
     } else {
         Vec::new()
     }
@@ -179,6 +181,12 @@ fn collection_payload_types(type_: &ParameterType) -> Vec<ParameterType> {
 /// structurally; a `ThreadWorker` is not (the runtime owns it, and it is never
 /// stored or sent).
 pub(crate) fn is_resource_nominal(model: &TypeModel, type_: &ParameterType) -> bool {
+    // A collection or `Result` is a shape, never a nominal: nothing below could name it, and
+    // asking renders (`is_resource_type`) and hashes the whole type, which for a deep
+    // instantiation chain is paid once per nesting level (bug-1727).
+    if is_structural_type(type_) {
+        return false;
+    }
     crate::codegen::builtins::is_resource_type(type_)
         || matches!(
             base_resource_type(type_),
@@ -192,6 +200,9 @@ pub(crate) fn is_resource_nominal(model: &TypeModel, type_: &ParameterType) -> b
 /// `{tag, record-ptr}` box held inline). The element accessors strip the `RES`
 /// marker, so this is asked of the bare payload type.
 fn is_resource_alias_payload(model: &TypeModel, type_: &ParameterType) -> bool {
+    if is_structural_type(type_) {
+        return false;
+    }
     if is_resource_nominal(model, type_) {
         return true;
     }
@@ -238,15 +249,28 @@ enum Flatness {
 /// True when a `memcpy` of this value's block is a correct copy within one
 /// thread. See [`CodeBuilder::type_is_memcpy_copyable`] for the rule set.
 pub(crate) fn type_is_memcpy_copyable(model: &TypeModel, type_: &ParameterType) -> bool {
-    let mut visited = std::collections::HashSet::new();
-    flatness_walk(model, type_, Flatness::MemcpyCopyable, &mut visited)
+    flatness_of(model, type_, Flatness::MemcpyCopyable)
 }
 
 /// True when this value's block may be relocated into another thread's arena.
 /// See [`CodeBuilder::type_is_arena_transferable`] for the rule set.
 pub(crate) fn type_is_arena_transferable(model: &TypeModel, type_: &ParameterType) -> bool {
-    let mut visited = std::collections::HashSet::new();
-    flatness_walk(model, type_, Flatness::ArenaTransferable, &mut visited)
+    flatness_of(model, type_, Flatness::ArenaTransferable)
+}
+
+/// The path set [`flatness_walk`] guards cycles with, or `None` when no guard is needed.
+type FlatnessPath = Option<std::collections::HashSet<ParameterType>>;
+
+/// Run [`flatness_walk`] over `type_`.
+///
+/// bug-1727: the walk's edges are a subset of the type graph's component edges, and it meets a
+/// type twice on one path only along a cycle. A type that reaches no cycle
+/// ([`reaches_type_cycle`]) therefore cannot trip the guard, so it is walked with none: the
+/// guard clones and hashes every type it visits, which for a `List OF List OF ... Integer`
+/// chain is O(D) per level.
+fn flatness_of(model: &TypeModel, type_: &ParameterType, mode: Flatness) -> bool {
+    let mut path: FlatnessPath = reaches_type_cycle(model, type_).then(Default::default);
+    flatness_walk(model, type_, mode, &mut path)
 }
 
 /// The one walk behind both predicates. The structural arms (collection payloads,
@@ -281,12 +305,14 @@ fn flatness_walk(
     model: &TypeModel,
     type_: &ParameterType,
     mode: Flatness,
-    visited: &mut std::collections::HashSet<ParameterType>,
+    visited: &mut FlatnessPath,
 ) -> bool {
-    if !visited.insert(type_.clone()) {
-        // Already on the current path: a type cycle. Cyclic values cannot be
-        // a single finite flat block, so treat them as pointers.
-        return false;
+    if let Some(path) = visited {
+        if !path.insert(type_.clone()) {
+            // Already on the current path: a type cycle. Cyclic values cannot be
+            // a single finite flat block, so treat them as pointers.
+            return false;
+        }
     }
     let result = match type_ {
         ParameterType::String => true,
@@ -353,8 +379,8 @@ fn flatness_walk(
             // nothing"). So a collection of aliases is plain data within a thread,
             // and, like the `Res(_)` arm, never relocatable into another arena.
             collection_payload_types(type_).into_iter().all(|p| {
-                (mode == Flatness::MemcpyCopyable && is_resource_alias_payload(model, &p))
-                    || flatness_walk(model, &p, mode, visited)
+                (mode == Flatness::MemcpyCopyable && is_resource_alias_payload(model, p))
+                    || flatness_walk(model, p, mode, visited)
             })
         }
         // Every remaining variant is either a NOMINAL, whose answer only the
@@ -377,7 +403,9 @@ fn flatness_walk(
         | ParameterType::Money
         | ParameterType::Nothing => flatness_of_model_type(model, type_, mode, visited),
     };
-    visited.remove(type_);
+    if let Some(path) = visited {
+        path.remove(type_);
+    }
     result
 }
 
@@ -394,22 +422,15 @@ fn flatness_of_model_type(
     model: &TypeModel,
     type_: &ParameterType,
     mode: Flatness,
-    visited: &mut std::collections::HashSet<ParameterType>,
+    visited: &mut FlatnessPath,
 ) -> bool {
-    if model.record_fields.contains_key(type_) {
-        model
-            .record_fields
-            .get(type_)
-            .cloned()
-            .unwrap_or_default()
+    if let Some(fields) = model.record_fields.get(type_) {
+        fields
             .iter()
             .all(|(_, ft)| flatness_walk(model, ft, mode, visited))
     } else if union_is_data(model, type_) {
         model
             .variants_for_union(type_)
-            .cloned()
-            .collect::<Vec<_>>()
-            .iter()
             .all(|variant| flatness_walk(model, variant, mode, visited))
     } else if is_resource_nominal(model, type_) {
         // NOT a divergence — `false` for both modes, unchanged from `type_is_flat`.
@@ -547,44 +568,21 @@ pub(crate) fn union_is_data(model: &TypeModel, type_: &ParameterType) -> bool {
 /// (bug-391): a recursive value is a pointer-linked graph that inline copy
 /// codegen cannot reproduce without unbounded compile-time recursion.
 pub(crate) fn type_components(model: &TypeModel, type_: &ParameterType) -> Vec<ParameterType> {
-    if let Some(fields) = model.record_fields.get(type_) {
-        return fields.iter().map(|(_, ft)| ft.clone()).collect();
-    }
-    if let Some(fields) = model.union_variant_fields.get(type_) {
-        return fields.iter().map(|(_, ft)| ft.clone()).collect();
-    }
-    if model.union_names.contains(type_) {
-        return model.variants_for_union(type_).cloned().collect();
-    }
-    if let Some(element) = typed_list_element_type(type_) {
-        return vec![element.clone()];
-    }
-    if let Some((key, value)) = typed_map_type_parts(type_) {
-        return vec![key.clone(), value.clone()];
-    }
-    if let ParameterType::ResultOf(payload) = type_ {
-        return vec![(**payload).clone()];
-    }
-    Vec::new()
+    type_component_refs(model, type_)
+        .into_iter()
+        .cloned()
+        .collect()
 }
 
 /// True when copying `type_` can transitively re-encounter `type_` itself — it
 /// participates in a recursive type definition (e.g. `dom::Node`, whose
 /// `ElementNode.children` is `List OF Node`). Such a value needs a per-type
 /// runtime copy function rather than inline copy codegen.
+///
+/// Answered from the model's cycle index (`TypeCycles`), built once when the model is
+/// finished (bug-1727).
 pub(crate) fn type_participates_in_cycle(model: &TypeModel, type_: &ParameterType) -> bool {
-    let mut stack = type_components(model, type_);
-    let mut visited: std::collections::HashSet<ParameterType> = std::collections::HashSet::new();
-    while let Some(current) = stack.pop() {
-        if current == *type_ {
-            return true;
-        }
-        if !visited.insert(current.clone()) {
-            continue;
-        }
-        stack.extend(type_components(model, &current));
-    }
-    false
+    on_type_cycle(model, type_)
 }
 
 /// True when a value of `type_` is a **pointer-linked graph because of a type
@@ -609,18 +607,7 @@ pub(crate) fn type_participates_in_cycle(model: &TypeModel, type_: &ParameterTyp
 /// all of them. It is used ONLY to widen that owning copy; the cycle-member
 /// predicate still decides which types get a runtime copy function emitted.
 pub(crate) fn type_reaches_cycle(model: &TypeModel, type_: &ParameterType) -> bool {
-    let mut stack = vec![type_.clone()];
-    let mut visited: std::collections::HashSet<ParameterType> = std::collections::HashSet::new();
-    while let Some(current) = stack.pop() {
-        if !visited.insert(current.clone()) {
-            continue;
-        }
-        if type_participates_in_cycle(model, &current) {
-            return true;
-        }
-        stack.extend(type_components(model, &current));
-    }
-    false
+    reaches_type_cycle(model, type_)
 }
 
 /// True when a resource is reachable from `type_` — the type itself, a `RES`
@@ -632,26 +619,21 @@ pub(crate) fn type_reaches_cycle(model: &TypeModel, type_: &ParameterType) -> bo
 /// such a value — an alias is the correct and existing behaviour there — so the
 /// widened gate excludes this set explicitly rather than by accident.
 pub(crate) fn type_contains_resource(model: &TypeModel, type_: &ParameterType) -> bool {
-    let mut stack = vec![type_.clone()];
-    let mut visited: std::collections::HashSet<ParameterType> = std::collections::HashSet::new();
-    while let Some(current) = stack.pop() {
-        if !visited.insert(current.clone()) {
-            continue;
-        }
-        // bug-851: a `RESOURCE`-declared nominal (a resource-union variant) too.
-        if matches!(
-            current,
-            ParameterType::Res(_) | ParameterType::ThreadHandle { .. }
-        ) || is_resource_nominal(model, &current)
-        {
-            return true;
-        }
-        if let ParameterType::Res(inner) = &current {
-            stack.push((**inner).clone());
-        }
-        stack.extend(type_components(model, &current));
-    }
-    false
+    reachable_type_any(
+        model,
+        type_,
+        |current| {
+            // bug-851: a `RESOURCE`-declared nominal (a resource-union variant) too.
+            matches!(
+                current,
+                ParameterType::Res(_) | ParameterType::ThreadHandle { .. }
+            ) || is_resource_nominal(model, current)
+        },
+        |current| match current {
+            ParameterType::Res(inner) => Some(&**inner),
+            _ => None,
+        },
+    )
 }
 
 /// bug-781: true when a function value is reachable from `type_` — the type itself, a
@@ -661,18 +643,12 @@ pub(crate) fn type_contains_resource(model: &TypeModel, type_: &ParameterType) -
 /// whose type reaches a cycle. A function's own parameter and return types are not
 /// components: a function value holds code and an environment, never a value of them.
 pub(crate) fn type_contains_func(model: &TypeModel, type_: &ParameterType) -> bool {
-    let mut stack = vec![type_.clone()];
-    let mut visited: std::collections::HashSet<ParameterType> = std::collections::HashSet::new();
-    while let Some(current) = stack.pop() {
-        if !visited.insert(current.clone()) {
-            continue;
-        }
-        if matches!(current, ParameterType::Func(..)) {
-            return true;
-        }
-        stack.extend(type_components(model, &current));
-    }
-    false
+    reachable_type_any(
+        model,
+        type_,
+        |current| matches!(current, ParameterType::Func(..)),
+        |_| None,
+    )
 }
 
 /// plan-134-H: the recursive-value drop walker's kinds (`TypeModel::graph_drop_kinds`), as

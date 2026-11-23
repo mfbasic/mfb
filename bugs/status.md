@@ -413,6 +413,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1898   | LOW      | a UTF-8 BOM at the start of a `.mfb` file is `MFB_LEX_UNEXPECTED_CHARACTER \u{feff}`, so a BOM'd hello-world does not build, yet `mfb fmt --check` calls the same file formatted |
 | [ ]  | 2420   | LOW      | `strings::lineBreaks` is quadratic in a run of regional indicators: LB30a's parity count walks the whole run back from every position (80,000 RI scalars 10.7 s) |
 | [ ]  | 2421   | LOW      | `astrings::addAttribute` costs time proportional to the spans already on the value: attaching `k` spans is quadratic in `k` (8,000 spans 0.7 s, x4 per doubling), independent of the text length |
+| [ ]  | 2460   | LOW      | a deep generic instantiation chain (`wrap(wrap(...)))`, D = 200: 2.8 s, x5.5 per doubling) still compiles about cubically in `verify rules`, `lower to IR`, `shape`, `merge packages` and `emit ops` after bug-1727's cycle and flatness fix: each does O(D) by-value work on O(D)-sized types per level and temporary |
 
 ## Numbers (Float, Fixed, Byte, Money)
 
@@ -491,7 +492,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 2270   | MED      | a template parameter cannot be bound through a MEMBER of a template union: `d(Some[1])` for `FUNC d OF T(o AS Opt OF T)` and `Cell[Some[1]]` for a field `slot AS Opt OF T` are rejected without an annotation (binder `unify_at` UserOf arm; owner question on the bug-1022 rule) |
-| [ ]  | 1727   | MED      | compile time is about quartic in nested generic instantiation depth: `type_reaches_cycle`/`type_participates_in_cycle` and `flatness_walk` clone and hash deep `List OF List OF …` trees per query (depth 100: 5.8 s, 200: 78 s) |
 | [ ]  | 1761   | MED      | a thread entry declared `AS Nothing` (`ThreadWorker OF Msg TO Nothing`) is rejected by `thread::start`/`waitFor` with a `TYPE_CALL_ARGUMENT_MISMATCH` whose printed signature matches (`unify.rs` refuses `Nothing` at the result slots; owner decision: templates spec vs threads spec) |
 | [ ]  | 1882   | MED      | a bare `[]` at a parameter-overloaded builtin (`math::abs/sqrt/…/clamp/max/min/pow`, `collections::sum`, `append`'s item-vs-list forms) matches every overload, is never `TYPE_OVERLOAD_AMBIGUOUS`, and dies with an unlocated native error; user overload sets get a mislabeled `TYPE_OVERLOAD_NO_MATCH` |
 | [ ]  | 1460   | LOW      | a template's `AS RES T` return gets `TYPE_RES_REQUIRES_RESOURCE` once per instantiation, naming each concrete type, never `T` |

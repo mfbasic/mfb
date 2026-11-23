@@ -13,7 +13,9 @@ mod construct;
 mod map_literal;
 mod payload_copy;
 mod records;
+mod type_cycles;
 mod type_predicates;
+pub(crate) use type_cycles::*;
 pub(crate) use type_predicates::*;
 
 /// The payload size, in bytes, of a list element type whose payloads are

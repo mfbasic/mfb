@@ -1,5 +1,7 @@
 use super::*;
 
+mod type_cycles;
+
 #[cfg(test)]
 mod kind2_layout_tests {
     use super::*;
@@ -329,6 +331,8 @@ mod flatness_split_tests {
             ParameterType::declared("Node"),
             vec![("next".to_string(), ParameterType::declared("Node"))],
         );
+        // A hand-built model derives its cycle index explicitly (a finished model has it).
+        model.reindex();
         let node = ParameterType::declared("Node");
         assert!(!type_is_memcpy_copyable(&model, &node));
         assert!(!type_is_arena_transferable(&model, &node));

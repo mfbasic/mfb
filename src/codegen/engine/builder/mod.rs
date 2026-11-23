@@ -1506,9 +1506,13 @@ pub(crate) struct TypeModel {
     pub(crate) union_variant_unions: HashMap<ParameterType, HashSet<ParameterType>>,
     /// Each union's variants in canonical order (tag, then rendered name), derived from
     /// [`Self::union_variant_unions`] and [`Self::union_variant_tags`] by
-    /// `TypeModel::index_union_variants`; read through `TypeModel::variants_for_union`
-    /// (bug-1724). Never edit the two source tables without re-deriving it.
+    /// `TypeModel::reindex`; read through `TypeModel::variants_for_union`
+    /// (bug-1724). Never edit the two source tables without calling `TypeModel::reindex`.
     pub(crate) union_variant_order: HashMap<ParameterType, Vec<ParameterType>>,
+    /// Which nodes of the type graph lie on, or reach, a cycle, derived from the nominal tables
+    /// by `TypeModel::index_type_cycles` (bug-1727). Shared, not copied, when the model is
+    /// cloned into each function's builder. Never edit the tables without re-deriving it.
+    pub(crate) type_cycles: std::sync::Arc<crate::codegen::collection::layout::TypeCycles>,
     pub(crate) union_variant_tags: HashMap<ParameterType, usize>,
     pub(crate) union_variant_fields: HashMap<ParameterType, Vec<(String, ParameterType)>>,
     /// Names of the module's user-declared `RESOURCE` types. Built-in resources
