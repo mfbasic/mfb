@@ -217,7 +217,7 @@ impl CodeBuilder<'_> {
     pub(crate) fn append_statement_temp_pads(&mut self) {
         let mut pads = std::mem::take(&mut self.statement_temp_pads.code);
         // Stable: pads of equal depth keep their creation order (determinism).
-        pads.sort_by(|a, b| b.depth.cmp(&a.depth));
+        pads.sort_by_key(|pad| std::cmp::Reverse(pad.depth));
         let next_labels: Vec<Option<String>> = pads
             .iter()
             .skip(1)
