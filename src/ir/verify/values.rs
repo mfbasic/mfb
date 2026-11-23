@@ -8,7 +8,11 @@ impl TypeEnv {
     /// Enforce the semantic rules on a value expression and recurse into its
     /// sub-values. Argument and sub-expression checks run before the node's own
     /// rule so the innermost violation surfaces first.
-    pub(super) fn check_value(&self, value: &IrValue, locals: &HashMap<String, ParameterType>) {
+    pub(super) fn check_value(
+        &self,
+        value: &IrValue,
+        locals: &dyn crate::scope::Scope<ParameterType>,
+    ) {
         self.check_value_depth(value, locals, 0);
         self.judged_literals.borrow_mut().clear();
     }
@@ -21,7 +25,7 @@ impl TypeEnv {
     pub(super) fn check_value_depth(
         &self,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
         depth: usize,
     ) {
         if depth > MAX_DEPTH {
@@ -489,7 +493,7 @@ impl TypeEnv {
         &self,
         type_: &ParameterType,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let annotated = resource_base_type(type_);
         if annotated.name().is_empty() || matches!(annotated, ParameterType::Unknown) {
@@ -539,7 +543,7 @@ impl TypeEnv {
         &self,
         type_: &ParameterType,
         target: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let annotated = resource_base_type(type_);
         if annotated.name().is_empty() || matches!(annotated, ParameterType::Unknown) {

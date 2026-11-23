@@ -249,9 +249,66 @@ struct FunctionContext {
     /// lambda; the query pushes its parameters and pops them before it returns, so it is empty
     /// outside one.
     lambda_params: std::cell::RefCell<Vec<(String, ParameterType)>>,
+    /// What the blocks now open declared into `locals`/`bound`, newest last, so closing a block
+    /// takes its names out again instead of the block having worked on a copy of the whole
+    /// context (bug-2461: N blocks in one function cost O(N * locals) as copies).
+    block_journal: Vec<BlockUndo>,
+    /// How many blocks are open: a declaration is journaled only inside one.
+    open_blocks: usize,
+}
+
+/// One declaration to take back when its block closes.
+#[derive(Clone)]
+enum BlockUndo {
+    /// `locals[name]` held `previous` before the block (`None`: it held nothing).
+    Local(String, Option<ParameterType>),
+    /// `bound` did not hold `name` before the block.
+    Bound(String),
 }
 
 impl FunctionContext {
+    /// Declare local `name` at `type_` in the scope being lowered.
+    fn declare_local(&mut self, name: String, type_: ParameterType) {
+        let previous = self.locals.insert(name.clone(), type_);
+        if self.open_blocks > 0 {
+            self.block_journal.push(BlockUndo::Local(name, previous));
+        }
+    }
+
+    /// Record that `name` is a local binding of the scope being lowered (it shadows a top-level
+    /// function of the same name whether or not `locals` could type it).
+    fn declare_bound(&mut self, name: String) {
+        if self.bound.insert(name.clone()) && self.open_blocks > 0 {
+            self.block_journal.push(BlockUndo::Bound(name));
+        }
+    }
+
+    /// Open a block scope; hand the result to [`Self::leave_block`].
+    fn enter_block(&mut self) -> usize {
+        self.open_blocks += 1;
+        self.block_journal.len()
+    }
+
+    /// Close the block `mark` opened: every name it declared goes back as it was, newest first so
+    /// a name declared twice ends as it began.
+    fn leave_block(&mut self, mark: usize) {
+        while self.block_journal.len() > mark {
+            match self.block_journal.pop() {
+                Some(BlockUndo::Local(name, Some(previous))) => {
+                    self.locals.insert(name, previous);
+                }
+                Some(BlockUndo::Local(name, None)) => {
+                    self.locals.remove(&name);
+                }
+                Some(BlockUndo::Bound(name)) => {
+                    self.bound.remove(&name);
+                }
+                None => break,
+            }
+        }
+        self.open_blocks -= 1;
+    }
+
     /// The recorded type of local `name`: a lambda parameter being typed, else a local.
     fn local_type(&self, name: &str) -> Option<ParameterType> {
         self.lambda_params

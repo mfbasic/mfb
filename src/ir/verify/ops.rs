@@ -26,13 +26,14 @@ impl TypeEnv {
     fn check_ops_in_branch(
         &self,
         body: &[IrOp],
-        locals: &HashMap<String, ParameterType>,
-        muts: &HashMap<String, bool>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
+        muts: &dyn crate::scope::Scope<bool>,
         closure_slots: Option<usize>,
         depth: usize,
     ) {
-        let mut branch = locals.clone();
-        let mut branch_muts = muts.clone();
+        // The block's own bindings layer over the enclosing scope (bug-2461).
+        let mut branch = crate::scope::ScopeLayer::over(locals);
+        let mut branch_muts = crate::scope::ScopeLayer::over(muts);
         self.check_ops(
             body,
             &mut branch,
@@ -50,7 +51,7 @@ impl TypeEnv {
         &self,
         name: &str,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
         is_mut: Option<bool>,
         declared: Option<ParameterType>,
     ) {
@@ -71,8 +72,8 @@ impl TypeEnv {
     pub(super) fn check_ops(
         &self,
         ops: &[IrOp],
-        locals: &mut HashMap<String, ParameterType>,
-        muts: &mut HashMap<String, bool>,
+        locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
+        muts: &mut dyn crate::scope::ScopeMut<bool>,
         closure_slots: Option<usize>,
         depth: usize,
     ) {
@@ -92,7 +93,7 @@ impl TypeEnv {
             let line = op.loc().line;
             self.current_line.set(line);
             if super::op_carries_closure(op) {
-                self.current_muts.replace(muts.clone());
+                self.current_muts.replace(muts.to_map());
             }
             // Anything after an EXIT/CONTINUE in the same block is unreachable
             // (the former source checker reports each following statement, then stops).
@@ -284,7 +285,7 @@ impl TypeEnv {
                             );
                         }
                     }
-                    locals.insert(name.clone(), type_.clone());
+                    locals.bind(name.clone(), type_.clone());
                     // A capture bind's `mutable` is its source binding's (bug-877),
                     // so an environment-slot binding is entered with its origin's
                     // mutability. A captured `LET` is immutable here, so assigning
@@ -294,7 +295,7 @@ impl TypeEnv {
                     // TYPE_LAMBDA_CAPTURE_UNSUPPORTED (`check_closure_captures`)
                     // it is outside, and a directly nested forEach action's
                     // by-reference capture of it stays legal.
-                    muts.insert(name.clone(), *mutable);
+                    muts.bind(name.clone(), *mutable);
                     if name.starts_with('$') {
                         if let Some(value) = value {
                             temp_consts.insert(name.as_str(), value);
@@ -577,8 +578,8 @@ impl TypeEnv {
                             }
                         }
                         self.current_line.set(line);
-                        let mut case_locals = locals.clone();
-                        let mut case_muts = muts.clone();
+                        let mut case_locals = crate::scope::ScopeLayer::over(&*locals);
+                        let mut case_muts = crate::scope::ScopeLayer::over(&*muts);
                         if let Some(guard) = &case.guard {
                             // A guard may reference the leading union-extract
                             // binds; register those first (mirrors validate.rs).
@@ -597,7 +598,7 @@ impl TypeEnv {
                             self.check_value(guard, &case_locals);
                             self.check_condition_boolean("WHEN guard", guard, &case_locals);
                             self.current_line.set(line);
-                            case_locals = locals.clone();
+                            case_locals = crate::scope::ScopeLayer::over(&*locals);
                         }
                         self.check_ops(
                             &case.body,
@@ -688,8 +689,8 @@ impl TypeEnv {
                             "FOR loop STEP must not be zero.".to_string(),
                         );
                     }
-                    let mut branch = locals.clone();
-                    let mut branch_muts = muts.clone();
+                    let mut branch = crate::scope::ScopeLayer::over(&*locals);
+                    let mut branch_muts = crate::scope::ScopeLayer::over(&*muts);
                     branch.insert(name.clone(), type_.clone());
                     // The loop counter is immutable inside the body (the former source checker
                     // registers it `mutable: false`).
@@ -709,8 +710,8 @@ impl TypeEnv {
                 IrOp::DoUntil {
                     body, condition, ..
                 } => {
-                    let mut branch = locals.clone();
-                    let mut branch_muts = muts.clone();
+                    let mut branch = crate::scope::ScopeLayer::over(&*locals);
+                    let mut branch_muts = crate::scope::ScopeLayer::over(&*muts);
                     self.loop_stack
                         .borrow_mut()
                         .push((crate::ast::LoopKind::Do, None));
@@ -759,8 +760,8 @@ impl TypeEnv {
                             );
                         }
                     }
-                    let mut branch = locals.clone();
-                    let mut branch_muts = muts.clone();
+                    let mut branch = crate::scope::ScopeLayer::over(&*locals);
+                    let mut branch_muts = crate::scope::ScopeLayer::over(&*muts);
                     branch.insert(name.clone(), type_.clone());
                     // The element binding is an immutable, non-owning view.
                     branch_muts.insert(name.clone(), false);
@@ -777,8 +778,8 @@ impl TypeEnv {
                     self.loop_stack.borrow_mut().pop();
                 }
                 IrOp::Trap { name, body, .. } => {
-                    let mut branch = locals.clone();
-                    let mut branch_muts = muts.clone();
+                    let mut branch = crate::scope::ScopeLayer::over(&*locals);
+                    let mut branch_muts = crate::scope::ScopeLayer::over(&*muts);
                     branch.insert(name.clone(), ParameterType::named("Error"));
                     branch_muts.insert(name.clone(), false);
                     self.check_ops(

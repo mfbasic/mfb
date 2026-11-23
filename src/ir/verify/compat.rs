@@ -31,7 +31,7 @@ pub(super) fn builtin_call_target(target: &str) -> Option<String> {
 /// it left when it could not (no such local exists — the name is the builtin's).
 fn builtin_predicate_name<'a>(
     value: &'a IrValue,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
 ) -> Option<&'a str> {
     match value {
         IrValue::FunctionRef { name, .. } | IrValue::Local(name)
@@ -83,7 +83,7 @@ impl TypeEnv {
         target: &IrValue,
         member: &str,
         node: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let Some(annotated) = usable_type(node.annotated_parameter_type()) else {
             return;
@@ -158,7 +158,7 @@ impl TypeEnv {
         target: &str,
         node: &IrValue,
         args: &[IrValue],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         if locals.contains_key(target) {
             return; // indirect call — no named signature
@@ -245,7 +245,7 @@ impl TypeEnv {
         &self,
         target: &str,
         args: &[IrValue],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         // plan-54: a `thread::transfer` moves a resource to a re-typing thread, so
         // the transferred resource's STATE must agree with the plane's declared
@@ -719,7 +719,7 @@ impl TypeEnv {
     pub(super) fn check_return_type(
         &self,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         // plan-136-A: a hidden default function returns its parameter's default,
         // which is checked against the parameter as `TYPE_DEFAULT_VALUE_MISMATCH`
@@ -759,7 +759,7 @@ impl TypeEnv {
         name: &str,
         declared: &ParameterType,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let expected = resource_base_type(declared);
         if matches!(expected, ParameterType::Nothing | ParameterType::Unknown)
@@ -797,7 +797,7 @@ impl TypeEnv {
         &self,
         what: &str,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let Some(actual) = self.infer_type(value, locals) else {
             return;
@@ -821,7 +821,7 @@ impl TypeEnv {
         name: &str,
         declared: &ParameterType,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let expected = resource_base_type(declared);
         if matches!(expected, ParameterType::Nothing | ParameterType::Unknown)
@@ -857,7 +857,7 @@ impl TypeEnv {
         type_: &ParameterType,
         args: &[IrValue],
         omitted: &[u32],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         // plan-111-B: `IrValue::Constructor` already carries a `ParameterType`
         // (`src/ir/value.rs:72`), so the caller was rendering it only to hand a
@@ -1008,7 +1008,7 @@ impl TypeEnv {
         union_type: &ParameterType,
         member_type: &ParameterType,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         // plan-111-B: both arrive typed on `IrValue::UnionWrap`
         // (`src/ir/value.rs:76`). The names below are `union_variants` map keys
@@ -1054,7 +1054,7 @@ impl TypeEnv {
         &self,
         type_: &ParameterType,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         // plan-111-B: typed on `IrValue::UnionExtract` (`src/ir/value.rs:81`).
         // The name is a `union_variants` membership key and diagnostic text.
@@ -1100,7 +1100,7 @@ impl TypeEnv {
     pub(super) fn check_closure_captures(
         &self,
         captures: &[IrValue],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let muts = self.current_muts.borrow();
         for capture in captures {

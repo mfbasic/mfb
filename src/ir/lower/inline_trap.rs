@@ -173,7 +173,7 @@ pub(super) fn lower_inline_trap(
     binding: &str,
     handler: &[HirStatement],
     target: InlineTrapTarget,
-    locals: &mut HashMap<String, ParameterType>,
+    locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
     context: &mut LowerContext<'_>,
 ) -> Vec<IrOp> {
     // The inline-TRAP statement's span: the handler block below re-sets
@@ -262,7 +262,7 @@ pub(super) fn lower_inline_trap(
     // historical temp numbering.
     let res_name = make_temp_local_name(context, "trap_res");
     let (root_result, root_plain) = if check_root {
-        locals.insert(res_name.clone(), result_type.clone());
+        locals.bind(res_name.clone(), result_type.clone());
         let checked = match root {
             IrValue::Call {
                 target, args, loc, ..
@@ -294,13 +294,14 @@ pub(super) fn lower_inline_trap(
         | InlineTrapTarget::Assign { .. }
         | InlineTrapTarget::StateAssign { .. } => {
             let val_name = make_temp_local_name(context, "trap_val");
-            locals.insert(val_name.clone(), success_type.clone());
+            locals.bind(val_name.clone(), success_type.clone());
             Some(val_name)
         }
         InlineTrapTarget::Discard => None,
     };
 
-    let mut handler_locals = locals.clone();
+    // The handler's own bindings layer over the enclosing scope (bug-2461).
+    let mut handler_locals = crate::scope::ScopeLayer::over(&*locals);
     handler_locals.insert(binding.to_string(), ParameterType::named("Error"));
     context.recover_targets.push(RecoverTarget {
         slot: slot.clone(),
@@ -416,10 +417,10 @@ pub(super) fn lower_inline_trap(
     } else {
         // The shared failure flag and error slot the whole chain reports through.
         let failed_name = make_temp_local_name(context, "trap_failed");
-        locals.insert(failed_name.clone(), ParameterType::Boolean);
+        locals.bind(failed_name.clone(), ParameterType::Boolean);
         let err_name = handler_reads_err.then(|| {
             let name = make_temp_local_name(context, "trap_err");
-            locals.insert(name.clone(), ParameterType::named("Error"));
+            locals.bind(name.clone(), ParameterType::named("Error"));
             name
         });
         // The `else` arm every check shares: record the failure and the error,
@@ -566,7 +567,7 @@ pub(super) fn lower_inline_trap(
                 resource,
             });
             context.note_binding_mutability(&name, mutable);
-            locals.insert(name, type_);
+            locals.bind(name, type_);
         }
         InlineTrapTarget::Assign { name } => {
             // The ordinary assign path resolves its target's declared type the

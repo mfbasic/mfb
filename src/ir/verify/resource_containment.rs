@@ -174,7 +174,7 @@ impl TypeEnv {
     pub(super) fn consumed_contained(
         &self,
         op: &IrOp,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
         contains: &HashMap<String, HashSet<String>>,
     ) -> Vec<String> {
         let consuming_args = |value: &IrValue| -> Vec<String> {
@@ -235,7 +235,7 @@ impl TypeEnv {
     pub(super) fn held_resources(
         &self,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
         contains: &HashMap<String, HashSet<String>>,
     ) -> HashSet<String> {
         let mut out = HashSet::new();
@@ -246,7 +246,7 @@ impl TypeEnv {
     fn collect_held(
         &self,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
         contains: &HashMap<String, HashSet<String>>,
         out: &mut HashSet<String>,
     ) {
@@ -323,7 +323,7 @@ impl TypeEnv {
     pub(super) fn transferred_resource(
         &self,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> Option<String> {
         let (IrValue::Call { target, args, .. } | IrValue::CallResult { target, args, .. }) = value
         else {
@@ -347,7 +347,7 @@ impl TypeEnv {
     pub(super) fn consumed_resource(
         &self,
         op: &IrOp,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> Option<String> {
         let close_consumes = |value: &IrValue| -> Option<String> {
             let (target, args) = match value {

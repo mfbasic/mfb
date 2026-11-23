@@ -73,7 +73,7 @@ impl TypeEnv {
     pub(super) fn check_resource_moves(
         &self,
         ops: &[IrOp],
-        locals: &mut HashMap<String, ParameterType>,
+        locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
         moved: &mut HashSet<String>,
         owners: &HashMap<String, crate::ir::resource_escape::ResOwner>,
         non_owning: &HashSet<String>,
@@ -156,7 +156,7 @@ impl TypeEnv {
             |body: &[IrOp],
              entry: &Entry,
              start: Option<HashSet<String>>,
-             locals: &HashMap<String, ParameterType>,
+             locals: &dyn crate::scope::Scope<ParameterType>,
              moved: &mut HashSet<String>,
              aliases: &mut HashMap<String, HashSet<String>>,
              contains: &mut HashMap<String, HashSet<String>>| {
@@ -173,7 +173,7 @@ impl TypeEnv {
                 let mut branch_contains = entry.2.clone();
                 self.check_resource_moves(
                     body,
-                    &mut locals.clone(),
+                    &mut crate::scope::ScopeLayer::over(locals),
                     &mut branch_moved,
                     owners,
                     non_owning,
@@ -422,7 +422,7 @@ impl TypeEnv {
                             contains.insert(name.clone(), held);
                         }
                     }
-                    locals.insert(name.clone(), type_.clone());
+                    locals.bind(name.clone(), type_.clone());
                 }
                 // bug-1092: a reassignment records what the new value holds, exactly as
                 // the `Bind` above does — `items = collections::append(items, x)` is how
@@ -521,7 +521,7 @@ impl TypeEnv {
                     name, type_, body, ..
                 } => {
                     // The element binding is a non-owning pointer copied from the collection's slot.
-                    let mut fe_locals = locals.clone();
+                    let mut fe_locals = crate::scope::ScopeLayer::over(&*locals);
                     fe_locals.insert(name.clone(), type_.clone());
                     let mut fe_non_owning = non_owning.clone();
                     fe_non_owning.insert(name.clone());
@@ -626,6 +626,7 @@ impl TypeEnv {
                 // not resource-ness.
                 IrOp::Trap { body, .. } => {
                     let closed: HashSet<String> = locals
+                        .to_map()
                         .iter()
                         .filter(|(name, type_)| {
                             !non_owning.contains(*name)
@@ -638,7 +639,7 @@ impl TypeEnv {
                     let previous = self.trap_closed.replace(closed);
                     self.check_resource_moves(
                         body,
-                        &mut locals.clone(),
+                        &mut crate::scope::ScopeLayer::over(&*locals),
                         &mut handler_moved,
                         owners,
                         non_owning,
@@ -687,7 +688,7 @@ impl TypeEnv {
     pub(super) fn value_type_poisoned(
         &self,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> bool {
         if !self.poisoned.get() {
             return false;

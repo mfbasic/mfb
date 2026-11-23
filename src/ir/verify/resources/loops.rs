@@ -53,7 +53,7 @@ pub(super) fn diverges(ops: &[IrOp]) -> bool {
 /// "Moved, aliased or held on *some* path" stays so after the paths meet.
 pub(super) fn merge_known(
     state: MoveState,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     moved: &mut HashSet<String>,
     aliases: &mut HashMap<String, HashSet<String>>,
     contains: &mut HashMap<String, HashSet<String>>,
@@ -167,8 +167,8 @@ impl TypeEnv {
         entry: LoopEntry,
         body: &[IrOp],
         moved: &HashSet<String>,
-        body_locals: &HashMap<String, ParameterType>,
-        outer_locals: &HashMap<String, ParameterType>,
+        body_locals: &dyn crate::scope::Scope<ParameterType>,
+        outer_locals: &dyn crate::scope::Scope<ParameterType>,
         owners: &HashMap<String, crate::ir::resource_escape::ResOwner>,
         non_owning: &HashSet<String>,
         aliases: &HashMap<String, HashSet<String>>,
@@ -188,7 +188,7 @@ impl TypeEnv {
         let frame = self.in_move_loop(entry, || {
             self.check_resource_moves(
                 body,
-                &mut body_locals.clone(),
+                &mut crate::scope::ScopeLayer::over(body_locals),
                 &mut scanned,
                 owners,
                 non_owning,

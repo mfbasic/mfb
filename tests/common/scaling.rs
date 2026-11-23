@@ -175,8 +175,15 @@ fn build_spans(name: &str, size: u64, source: &dyn Fn(u64) -> String, spans: &[&
     spans
         .iter()
         .map(|span| {
-            span_total_ms(&stdout, span)
-                .unwrap_or_else(|| panic!("no `{span}` row in the -vv span tree:\n{stdout}"))
+            // The tree folds every row under 1.0 ms into one `(N rows under 1.0ms)` line, so a
+            // span that is absent there took under a millisecond (a fixed span at a small size).
+            span_total_ms(&stdout, span).unwrap_or_else(|| {
+                assert!(
+                    stdout.contains("rows under 1.0ms"),
+                    "no `{span}` row in the -vv span tree:\n{stdout}"
+                );
+                0.5
+            })
         })
         .collect()
 }

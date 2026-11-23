@@ -96,7 +96,7 @@ impl TypeEnv {
         &self,
         target: &IrValue,
         member: &str,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
         sound_hash_selector: bool,
     ) {
         // `Enum.Member` selection: the target is the bare enum TYPE name (no

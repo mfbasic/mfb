@@ -368,6 +368,8 @@ fn an_imported_value_reference_matching_two_members_is_ambiguous() {
         recover_expected: None,
         bound: std::collections::HashSet::new(),
         lambda_params: Default::default(),
+        block_journal: Vec::new(),
+        open_blocks: 0,
     };
     let no_substitutions = std::collections::HashMap::new();
     let concrete = ParameterType::parse("FUNC(List OF Integer) AS Integer");

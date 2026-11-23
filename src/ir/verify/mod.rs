@@ -384,7 +384,7 @@ fn collect_diagnostics_with(
                     .params
                     .iter()
                     .map(|p| (p.name.clone(), p.type_.clone()))
-                    .collect(),
+                    .collect::<HashMap<String, ParameterType>>(),
             )
         {
             env.current_line.set(function.loc.line);

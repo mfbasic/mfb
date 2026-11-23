@@ -526,7 +526,7 @@ impl TypeEnv {
     pub(super) fn infer_type(
         &self,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> Option<ParameterType> {
         self.infer_type_depth(value, locals, 0)
     }
@@ -539,7 +539,7 @@ impl TypeEnv {
     pub(super) fn infer_type_depth(
         &self,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
         depth: usize,
     ) -> Option<ParameterType> {
         if depth > MAX_DEPTH {

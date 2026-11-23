@@ -80,7 +80,7 @@ pub(super) fn total_functions(
 /// declarations); a call's argument types are read from it.
 pub(super) fn locals_unbound_on_some_failure(
     body: &[IrOp],
-    types: &HashMap<String, ParameterType>,
+    types: &dyn crate::scope::Scope<ParameterType>,
     declared: &HashSet<String>,
     total: &HashSet<String>,
     globals: &HashMap<String, ParameterType>,
@@ -90,7 +90,7 @@ pub(super) fn locals_unbound_on_some_failure(
         declared,
         globals,
     };
-    let mut types = types.clone();
+    let mut types = types.to_map();
     let mut failed_already = false;
     let mut unbound = HashSet::new();
     for op in body {
@@ -138,7 +138,11 @@ struct Census<'a> {
 }
 
 impl Census<'_> {
-    fn ops_may_fail(&self, ops: &[IrOp], types: &mut HashMap<String, ParameterType>) -> bool {
+    fn ops_may_fail(
+        &self,
+        ops: &[IrOp],
+        types: &mut dyn crate::scope::ScopeMut<ParameterType>,
+    ) -> bool {
         // Not short-circuited: a later op's binds still need their types.
         let mut any = false;
         for op in ops {
@@ -147,7 +151,11 @@ impl Census<'_> {
         any
     }
 
-    fn op_may_fail(&self, op: &IrOp, types: &mut HashMap<String, ParameterType>) -> bool {
+    fn op_may_fail(
+        &self,
+        op: &IrOp,
+        types: &mut dyn crate::scope::ScopeMut<ParameterType>,
+    ) -> bool {
         match op {
             IrOp::Fail { .. } => true,
             IrOp::Bind {
@@ -156,7 +164,7 @@ impl Census<'_> {
                 let fails = value
                     .as_ref()
                     .is_some_and(|v| self.value_may_fail(v, types));
-                types.insert(name.clone(), type_.clone());
+                types.bind(name.clone(), type_.clone());
                 fails
             }
             IrOp::Assign { value, .. }
@@ -175,8 +183,10 @@ impl Census<'_> {
                 ..
             } => {
                 let condition = self.value_may_fail(condition, types);
-                let then_fails = self.ops_may_fail(then_body, &mut types.clone());
-                let else_fails = self.ops_may_fail(else_body, &mut types.clone());
+                let then_fails =
+                    self.ops_may_fail(then_body, &mut crate::scope::ScopeLayer::over(&*types));
+                let else_fails =
+                    self.ops_may_fail(else_body, &mut crate::scope::ScopeLayer::over(&*types));
                 condition || then_fails || else_fails
             }
             IrOp::Match { value, cases, .. } => {
@@ -196,7 +206,8 @@ impl Census<'_> {
                     if let Some(guard) = &case.guard {
                         fails |= self.value_may_fail(guard, types);
                     }
-                    fails |= self.ops_may_fail(&case.body, &mut types.clone());
+                    fails |=
+                        self.ops_may_fail(&case.body, &mut crate::scope::ScopeLayer::over(&*types));
                 }
                 fails
             }
@@ -207,7 +218,7 @@ impl Census<'_> {
                 condition, body, ..
             } => {
                 let condition = self.value_may_fail(condition, types);
-                condition || self.ops_may_fail(body, &mut types.clone())
+                condition || self.ops_may_fail(body, &mut crate::scope::ScopeLayer::over(&*types))
             }
             // The counter's increment is checked arithmetic and can overflow.
             IrOp::For { .. } => true,
@@ -219,17 +230,23 @@ impl Census<'_> {
                 ..
             } => {
                 let iterable = self.value_may_fail(iterable, types);
-                let mut inner = types.clone();
+                let mut inner = crate::scope::ScopeLayer::over(&*types);
                 inner.insert(name.clone(), type_.clone());
                 iterable || self.ops_may_fail(body, &mut inner)
             }
             // A nested function-level TRAP does not occur; a handler's own
             // failures leave the function, which is what the census asks.
-            IrOp::Trap { body, .. } => self.ops_may_fail(body, &mut types.clone()),
+            IrOp::Trap { body, .. } => {
+                self.ops_may_fail(body, &mut crate::scope::ScopeLayer::over(&*types))
+            }
         }
     }
 
-    fn value_may_fail(&self, value: &IrValue, types: &HashMap<String, ParameterType>) -> bool {
+    fn value_may_fail(
+        &self,
+        value: &IrValue,
+        types: &dyn crate::scope::Scope<ParameterType>,
+    ) -> bool {
         let any = |values: &mut dyn Iterator<Item = &IrValue>| {
             values.fold(false, |acc, v| acc | self.value_may_fail(v, types))
         };
@@ -302,7 +319,7 @@ impl Census<'_> {
     fn operand_type(
         &self,
         value: &IrValue,
-        types: &HashMap<String, ParameterType>,
+        types: &dyn crate::scope::Scope<ParameterType>,
     ) -> ParameterType {
         match value {
             IrValue::Local(name) => types.get(name).cloned(),
@@ -316,7 +333,7 @@ impl Census<'_> {
         &self,
         target: &str,
         args: &[IrValue],
-        types: &HashMap<String, ParameterType>,
+        types: &dyn crate::scope::Scope<ParameterType>,
     ) -> bool {
         if builtins::is_package_constant(target) {
             return false;

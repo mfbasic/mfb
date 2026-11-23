@@ -16,7 +16,7 @@ impl TypeEnv {
         &self,
         value: &IrValue,
         cases: &[super::super::IrMatchCase],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let Some(ty) = self.infer_type(value, locals) else {
             return;
@@ -134,7 +134,7 @@ impl TypeEnv {
         &self,
         value: &IrValue,
         cases: &[super::super::IrMatchCase],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let Some(scrutinee) = self.infer_type(value, locals) else {
             return;

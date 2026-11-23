@@ -10,7 +10,7 @@ impl<'a> Walker<'a> {
     pub(super) fn walk_block(
         &mut self,
         body: &[HirStatement],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         self.walk_block_flow(body, locals);
     }
@@ -26,9 +26,10 @@ impl<'a> Walker<'a> {
     fn walk_block_flow(
         &mut self,
         body: &[HirStatement],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> Flow {
-        let mut nested = locals.clone();
+        // The block's own bindings layer over the enclosing scope (bug-2461).
+        let mut nested = crate::scope::ScopeLayer::over(locals);
         self.walk_statements_flow(body, &mut nested)
     }
 
@@ -37,7 +38,7 @@ impl<'a> Walker<'a> {
     pub(super) fn walk_statements_flow(
         &mut self,
         body: &[HirStatement],
-        locals: &mut HashMap<String, ParameterType>,
+        locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
     ) -> Flow {
         for (index, statement) in body.iter().enumerate() {
             let flow = self.walk_statement(statement, locals);
@@ -177,7 +178,7 @@ impl<'a> Walker<'a> {
     fn walk_statement(
         &mut self,
         statement: &HirStatement,
-        locals: &mut HashMap<String, ParameterType>,
+        locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
     ) -> Flow {
         self.current_line = statement_line(statement);
         let flow = self.statement_flow(statement);
@@ -418,7 +419,7 @@ impl<'a> Walker<'a> {
                 if let Some(step) = step {
                     self.walk_expression(step, locals);
                 }
-                let mut nested = locals.clone();
+                let mut nested = crate::scope::ScopeLayer::over(&*locals);
                 self.bind(name, loop_type, &mut nested);
                 self.walk_block(body, &nested);
             }
@@ -433,7 +434,7 @@ impl<'a> Walker<'a> {
                 let element_type = lower::collection_iteration_type(&iterable_type)
                     .unwrap_or(ParameterType::Unknown);
                 self.walk_expression(iterable, locals);
-                let mut nested = locals.clone();
+                let mut nested = crate::scope::ScopeLayer::over(&*locals);
                 self.bind(name, element_type, &mut nested);
                 self.walk_block(body, &nested);
             }
@@ -461,7 +462,7 @@ impl<'a> Walker<'a> {
         &mut self,
         value: &HirExpression,
         expected: Option<&ParameterType>,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         if let HirExpression::Trapped {
             expression,
@@ -553,9 +554,9 @@ impl<'a> Walker<'a> {
         trapped_type: ParameterType,
         trap_line: usize,
     ) {
-        // The handler's statements declare names of their own, so it works on a map of its
-        // own (the statement walker's scopes are maps).
-        let mut handler_locals = locals.to_map();
+        // The handler's statements declare names of their own: a layer over the enclosing
+        // scope holds them (bug-2461).
+        let mut handler_locals = crate::scope::ScopeLayer::over(locals);
         handler_locals.insert(binding.to_string(), ParameterType::named("Error"));
         self.inline_trap_types.push(trapped_type);
         self.handler_depth += 1;
@@ -579,7 +580,7 @@ impl<'a> Walker<'a> {
         &mut self,
         case: &HirMatchCase,
         matched_type: &ParameterType,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         use crate::hir::HirMatchPattern;
         match &case.pattern {
@@ -591,7 +592,7 @@ impl<'a> Walker<'a> {
                 }
             }
         }
-        let mut case_locals = locals.clone();
+        let mut case_locals = crate::scope::ScopeLayer::over(locals);
         // The matched local's name is irrelevant to the binding's TYPE (it only
         // names the extract's source); the pattern and scrutinee type decide it.
         // The checker bound a variant pattern only when the scrutinee is a

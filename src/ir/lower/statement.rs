@@ -2,6 +2,7 @@
 //! The lowering context and entry points live in `ir/lower/mod.rs`.
 
 use super::*;
+use crate::scope::Scope;
 
 /// plan-121-G: lower the statement, then rewrite any `collections::reduce` /
 /// `reduceRight` with a **String accumulator and a recognized self-concat
@@ -26,7 +27,7 @@ use super::*;
 /// lowering path.
 pub(super) fn lower_statement(
     statement: &HirStatement,
-    locals: &mut HashMap<String, ParameterType>,
+    locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
     context: &mut LowerContext<'_>,
     trap_name: Option<&str>,
 ) -> Vec<IrOp> {
@@ -36,7 +37,7 @@ pub(super) fn lower_statement(
 
 fn lower_statement_inner(
     statement: &HirStatement,
-    locals: &mut HashMap<String, ParameterType>,
+    locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
     context: &mut LowerContext<'_>,
     trap_name: Option<&str>,
 ) -> Vec<IrOp> {
@@ -116,7 +117,7 @@ fn lower_statement_inner(
                 Some(state) => lowered_type.with_state(state),
                 None => lowered_type,
             };
-            locals.insert(name.clone(), lowered_type.clone());
+            locals.bind(name.clone(), lowered_type.clone());
             // Track `MUT` bindings so a non-escaping callback can capture them by
             // slot rather than copy them by value.
             context.note_binding_mutability(name, *mutable);
@@ -440,13 +441,16 @@ fn lower_statement_inner(
                 explicit_type: false,
                 resource: false,
             }];
-            let mut match_locals = locals.clone();
+            let mut match_locals = crate::scope::ScopeLayer::over(&*locals);
             match_locals.insert(matched_name.clone(), matched_type);
             // coverage:off -- a call scrutinee auto-unwraps to its value and no
             // user spelling names the internal `#Result OF ...` (bug-945), so this
             // Result-flag branch is unreachable from source; kept for plan-20 total
             // lowering.
-            let match_value = if matches!(match_locals[&matched_name], ParameterType::ResultOf(_)) {
+            let match_value = if matches!(
+                match_locals.get(&matched_name),
+                Some(ParameterType::ResultOf(_))
+            ) {
                 let match_flag_name = make_temp_local_name(context, "match_ok");
                 ops.push(IrOp::Bind {
                     mutable: false,
@@ -528,15 +532,15 @@ fn lower_statement_inner(
                 None => loop_type.clone(),
             };
 
-            locals.insert(iter_name.clone(), loop_type.clone());
-            locals.insert(end_name.clone(), end_bind_type.clone());
-            locals.insert(step_name.clone(), step_bind_type.clone());
+            locals.bind(iter_name.clone(), loop_type.clone());
+            locals.bind(end_name.clone(), end_bind_type.clone());
+            locals.bind(step_name.clone(), step_bind_type.clone());
 
             let step_local = IrValue::Local(step_name.clone());
             let iter_local = IrValue::Local(iter_name.clone());
             let end_local = IrValue::Local(end_name.clone());
 
-            let mut nested = locals.clone();
+            let mut nested = crate::scope::ScopeLayer::over(&*locals);
             nested.insert(name.clone(), loop_type.clone());
             let mut loop_body = vec![IrOp::Bind {
                 mutable: false,
@@ -594,7 +598,7 @@ fn lower_statement_inner(
                 expression_type(iterable, locals, context).unwrap_or(ParameterType::Unknown);
             let element_type =
                 collection_iteration_type(&iterable_type).unwrap_or(ParameterType::Unknown);
-            let mut nested = locals.clone();
+            let mut nested = crate::scope::ScopeLayer::over(&*locals);
             nested.insert(name.clone(), element_type.clone());
             // The iterable is lowered before the body, as the struct literal did, so the
             // temporaries it allocates keep their names.
@@ -655,11 +659,12 @@ fn resolve_loop_target(target: &Option<String>, context: &LowerContext<'_>) -> O
 
 pub(super) fn lower_statement_block(
     body: &[HirStatement],
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &mut LowerContext<'_>,
     trap_name: Option<&str>,
 ) -> Vec<IrOp> {
-    let mut nested = locals.clone();
+    // The block's own bindings layer over the enclosing scope (bug-2461).
+    let mut nested = crate::scope::ScopeLayer::over(locals);
     body.iter()
         .flat_map(|statement| lower_statement(statement, &mut nested, context, trap_name))
         .collect()
@@ -746,7 +751,7 @@ fn numeric_constant_for_type(type_: &ParameterType, value: &str) -> IrValue {
 fn lower_match_case(
     case: &HirMatchCase,
     matched_local: &str,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &mut LowerContext<'_>,
     trap_name: Option<&str>,
 ) -> IrMatchCase {
@@ -817,7 +822,7 @@ fn lower_match_case(
                 .collect(),
         ),
     };
-    let mut case_locals = locals.clone();
+    let mut case_locals = crate::scope::ScopeLayer::over(locals);
     let mut body = Vec::new();
     if let Some((binding, binding_type, value)) =
         match_case_binding(&case.pattern, matched_local, &matched_type)
@@ -917,7 +922,7 @@ pub(in crate::ir) fn match_case_binding(
 fn lower_match_expression(
     expression: &HirExpression,
     matched_type: &ParameterType,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &mut LowerContext<'_>,
 ) -> IrValue {
     // A `MATCH` scrutinee that is a call auto-unwraps like any other call site
@@ -929,7 +934,7 @@ fn lower_match_expression(
 
 pub(in crate::ir) fn match_expression_type(
     expression: &HirExpression,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
     // Call scrutinees auto-unwrap, so the scrutinee has its value's type.
@@ -942,7 +947,7 @@ pub(in crate::ir) fn match_expression_type(
 /// merged definition, so an aliased import resolves before emitting.
 fn assignment_target(
     name: &str,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &LowerContext<'_>,
 ) -> String {
     let canonical_name = canonical_import_name(name, context);
@@ -960,7 +965,7 @@ fn assignment_target(
 /// value by it (bug-1270).
 pub(in crate::ir) fn assignment_expected_type(
     name: &str,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
     let target = assignment_target(name, locals, context);
@@ -975,7 +980,7 @@ pub(in crate::ir) fn assignment_expected_type(
 /// structurally, so this does not render the type to read it back.
 pub(in crate::ir) fn state_assign_expected_type(
     resource: &str,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
     locals

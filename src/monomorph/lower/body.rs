@@ -16,6 +16,20 @@ impl<'a> Monomorphizer<'a> {
             .collect()
     }
 
+    /// A nested block: what its statements declare is taken out of `context` when it ends
+    /// (bug-2461), as a copy of the context used to be discarded.
+    fn lower_block(
+        &mut self,
+        statements: &[HirStatement],
+        substitutions: &HashMap<crate::intern::Symbol, crate::types::ParameterType>,
+        context: &mut FunctionContext,
+    ) -> Vec<HirStatement> {
+        let block = context.enter_block();
+        let lowered = self.lower_statements(statements, substitutions, context);
+        context.leave_block(block);
+        lowered
+    }
+
     fn lower_statement(
         &mut self,
         statement: &HirStatement,
@@ -72,9 +86,9 @@ impl<'a> Monomorphizer<'a> {
                     (binding_type, _) => binding_type,
                 };
                 if let Some(binding_type) = binding_type {
-                    context.locals.insert(name.clone(), binding_type);
+                    context.declare_local(name.clone(), binding_type);
                 }
-                context.bound.insert(name.clone());
+                context.declare_bound(name.clone());
                 HirStatement::Let {
                     mutable: *mutable,
                     resource: *resource,
@@ -170,22 +184,12 @@ impl<'a> Monomorphizer<'a> {
                 then_body,
                 else_body,
                 line,
-            } => {
-                let mut then_context = context.clone();
-                let mut else_context = context.clone();
-                HirStatement::If {
-                    condition: self.lower_expression(
-                        condition,
-                        substitutions,
-                        context,
-                        None,
-                        *line,
-                    ),
-                    then_body: self.lower_statements(then_body, substitutions, &mut then_context),
-                    else_body: self.lower_statements(else_body, substitutions, &mut else_context),
-                    line: *line,
-                }
-            }
+            } => HirStatement::If {
+                condition: self.lower_expression(condition, substitutions, context, None, *line),
+                then_body: self.lower_block(then_body, substitutions, context),
+                else_body: self.lower_block(else_body, substitutions, context),
+                line: *line,
+            },
             HirStatement::Match {
                 expression,
                 cases,
@@ -199,9 +203,11 @@ impl<'a> Monomorphizer<'a> {
                     cases: cases
                         .iter()
                         .map(|case| {
-                            let mut case_context = context.clone();
+                            // The case's own bindings are declared in a block of their own and
+                            // taken out again (bug-2461).
+                            let case_block = context.enter_block();
                             if let HirMatchPattern::Union { binding, .. } = &case.pattern {
-                                case_context.bound.insert(binding.clone());
+                                context.declare_bound(binding.clone());
                             }
                             // bug-680: a CASE names a template-instantiated variant by
                             // its template's name (`CASE Some(s)` over `Opt OF Integer`),
@@ -221,16 +227,16 @@ impl<'a> Monomorphizer<'a> {
                             if let (HirMatchPattern::Union { binding, .. }, Some(type_)) =
                                 (&case.pattern, &union_pattern_type)
                             {
-                                case_context.locals.insert(binding.clone(), type_.clone());
+                                context.declare_local(binding.clone(), type_.clone());
                             }
-                            HirMatchCase {
+                            let lowered = HirMatchCase {
                                 pattern: match &case.pattern {
                                     HirMatchPattern::Else => HirMatchPattern::Else,
                                     HirMatchPattern::Literal(expression) => {
                                         HirMatchPattern::Literal(self.lower_expression(
                                             expression,
                                             substitutions,
-                                            &mut case_context,
+                                            &mut *context,
                                             None,
                                             case.line,
                                         ))
@@ -250,7 +256,7 @@ impl<'a> Monomorphizer<'a> {
                                                 self.lower_expression(
                                                     expression,
                                                     substitutions,
-                                                    &mut case_context,
+                                                    &mut *context,
                                                     None,
                                                     case.line,
                                                 )
@@ -262,7 +268,7 @@ impl<'a> Monomorphizer<'a> {
                                     self.lower_expression(
                                         guard,
                                         substitutions,
-                                        &mut case_context,
+                                        &mut *context,
                                         None,
                                         case.line,
                                     )
@@ -270,10 +276,12 @@ impl<'a> Monomorphizer<'a> {
                                 body: self.lower_statements(
                                     &case.body,
                                     substitutions,
-                                    &mut case_context,
+                                    &mut *context,
                                 ),
                                 line: case.line,
-                            }
+                            };
+                            context.leave_block(case_block);
+                            lowered
                         })
                         .collect(),
                     line: *line,
@@ -293,8 +301,7 @@ impl<'a> Monomorphizer<'a> {
                 let lowered_step = step
                     .as_ref()
                     .map(|value| self.lower_expression(value, substitutions, context, None, *line));
-                let mut nested = context.clone();
-                if let Some(loop_type) = self
+                let loop_type = self
                     .expression_type(&lowered_start, context)
                     .zip(self.expression_type(&lowered_end, context))
                     .map(|(start_type, end_type)| {
@@ -307,17 +314,22 @@ impl<'a> Monomorphizer<'a> {
                             &end_type,
                             &step_type,
                         )
-                    })
-                {
-                    nested.locals.insert(name.clone(), loop_type);
+                    });
+                // The loop variable is declared in a block of its own and taken out again
+                // (bug-2461).
+                let loop_block = context.enter_block();
+                if let Some(loop_type) = loop_type {
+                    context.declare_local(name.clone(), loop_type);
                 }
-                nested.bound.insert(name.clone());
+                context.declare_bound(name.clone());
+                let lowered_body = self.lower_statements(body, substitutions, context);
+                context.leave_block(loop_block);
                 HirStatement::For {
                     name: name.clone(),
                     start: lowered_start,
                     end: lowered_end,
                     step: lowered_step,
-                    body: self.lower_statements(body, substitutions, &mut nested),
+                    body: lowered_body,
                     line: *line,
                 }
             }
@@ -329,27 +341,39 @@ impl<'a> Monomorphizer<'a> {
             } => {
                 let lowered_iterable =
                     self.lower_expression(iterable, substitutions, context, None, *line);
-                let mut nested = context.clone();
-                if let Some(iterable_type) = self.expression_type(&lowered_iterable, context) {
-                    // plan-105-B: the iterable's element type, off the canonical
-                    // grammar. Iterating a `Map` yields a `MapEntry` over the same
-                    // key/value pair, which is now built structurally instead of by
-                    // splicing the raw `K TO V` text behind a `MapEntry OF ` prefix.
-                    // plan-106-A: the iterable's type arrives already typed, so the
-                    // match is on the value itself rather than on a re-parse of its
-                    // rendered name.
-                    let loop_type = match iterable_type {
-                        ParameterType::ListOf(element) | ParameterType::SetOf(element) => *element,
-                        ParameterType::MapOf(key, value) => ParameterType::MapEntryOf(key, value),
-                        _ => ParameterType::Unknown,
-                    };
-                    nested.locals.insert(name.clone(), loop_type);
+                let loop_type =
+                    self.expression_type(&lowered_iterable, context)
+                        .map(|iterable_type| {
+                            // plan-105-B: the iterable's element type, off the canonical
+                            // grammar. Iterating a `Map` yields a `MapEntry` over the same
+                            // key/value pair, which is now built structurally instead of by
+                            // splicing the raw `K TO V` text behind a `MapEntry OF ` prefix.
+                            // plan-106-A: the iterable's type arrives already typed, so the
+                            // match is on the value itself rather than on a re-parse of its
+                            // rendered name.
+                            match iterable_type {
+                                ParameterType::ListOf(element) | ParameterType::SetOf(element) => {
+                                    *element
+                                }
+                                ParameterType::MapOf(key, value) => {
+                                    ParameterType::MapEntryOf(key, value)
+                                }
+                                _ => ParameterType::Unknown,
+                            }
+                        });
+                // The loop variable is declared in a block of its own and taken out again
+                // (bug-2461).
+                let loop_block = context.enter_block();
+                if let Some(loop_type) = loop_type {
+                    context.declare_local(name.clone(), loop_type);
                 }
-                nested.bound.insert(name.clone());
+                context.declare_bound(name.clone());
+                let lowered_body = self.lower_statements(body, substitutions, context);
+                context.leave_block(loop_block);
                 HirStatement::ForEach {
                     name: name.clone(),
                     iterable: lowered_iterable,
-                    body: self.lower_statements(body, substitutions, &mut nested),
+                    body: lowered_body,
                     line: *line,
                 }
             }
@@ -361,7 +385,7 @@ impl<'a> Monomorphizer<'a> {
             } => HirStatement::While {
                 kind: *kind,
                 condition: self.lower_expression(condition, substitutions, context, None, *line),
-                body: self.lower_statements(body, substitutions, &mut context.clone()),
+                body: self.lower_block(body, substitutions, context),
                 line: *line,
             },
             HirStatement::DoUntil {
@@ -369,7 +393,7 @@ impl<'a> Monomorphizer<'a> {
                 condition,
                 line,
             } => HirStatement::DoUntil {
-                body: self.lower_statements(body, substitutions, &mut context.clone()),
+                body: self.lower_block(body, substitutions, context),
                 condition: self.lower_expression(condition, substitutions, context, None, *line),
                 line: *line,
             },
@@ -861,14 +885,16 @@ impl<'a> Monomorphizer<'a> {
                     expected_type,
                     line,
                 ));
-                let mut handler_context = context.clone();
-                handler_context.recover_expected = expected_type.cloned();
-                handler_context.bound.insert(binding.clone());
-                handler_context
-                    .locals
-                    .insert(binding.clone(), ParameterType::named("Error"));
-                let lowered_handler =
-                    self.lower_statements(handler, substitutions, &mut handler_context);
+                // The handler's own bindings are declared in a block of their own and taken
+                // out again (bug-2461); `recover_expected` is put back with them.
+                let handler_block = context.enter_block();
+                let outer_recover =
+                    std::mem::replace(&mut context.recover_expected, expected_type.cloned());
+                context.declare_bound(binding.clone());
+                context.declare_local(binding.clone(), ParameterType::named("Error"));
+                let lowered_handler = self.lower_statements(handler, substitutions, context);
+                context.recover_expected = outer_recover;
+                context.leave_block(handler_block);
                 HirExpression::Trapped {
                     expression: lowered_expression,
                     binding: binding.clone(),

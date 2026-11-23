@@ -782,8 +782,19 @@ monomorphizer's statement-level context inserts the parameters and removes them 
 pushes them on `FunctionContext::lambda_params`, which `FunctionContext::local_type` reads before `locals`
 (read a local's type through that method inside `expression_type`, never `context.locals.get`: a lambda
 parameter lives only in the overlay, and missing one turns an error into a silently different diagnostic).
-Statement-level block scopes (`IF`/`FOR`/`CASE` bodies, inline `TRAP` handlers) still clone per block
-(`Scope::to_map`): the same cost for N blocks in one function (bug-2461).
+Statement-level block scopes (`IF`/`FOR`/`CASE` bodies, inline `TRAP` handlers) layer the same way
+(bug-2461): a walker that also DECLARES names takes `&mut dyn crate::scope::ScopeMut<V>` (the function's
+top-level `HashMap` is one, a block's `ScopeLayer` is one) and a nested block is `ScopeLayer::over(&*locals)`,
+so a `LET` in a block vanishes with its layer and nothing of the enclosing scope is copied. Done in the
+resolver (`resolve_block`), the shape walker (`walk_block_flow`/`walk_statements_flow`), IR lowering
+(`lower_statement`/`lower_statement_block`, `lower_inline_trap`'s handler, `resource_hoist::hoist_block`),
+the verifier (`check_ops` for `locals` AND `muts`, the resource-move walk, `block_always_returns`, the
+`trap_init` census) and the monomorphizer. The monomorphizer's context is a struct, not a map, so it
+journals instead: `FunctionContext::declare_local`/`declare_bound` inside an open block
+(`enter_block`/`leave_block`) record what to take back, and `lower_block` brackets every nested body. A
+new walker over nested blocks must do one of the two; `Scope::to_map` is for a once-per-function use only.
+Still copying per block (separate bugs): `codegen::memory::data::data_objects::string_values`
+(`collect_string_values_from_function`) and `target::shared::validate::body::validate_ops`.
 
 ## A classifier's fall-through default is a decision nobody made (bug-546, bug-479)
 

@@ -20,7 +20,7 @@ impl TypeEnv {
         op: BinaryOp,
         left: &IrValue,
         right: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let (Some(lt), Some(rt)) = (
             self.infer_type(left, locals),

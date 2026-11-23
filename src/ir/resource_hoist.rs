@@ -79,7 +79,7 @@ pub(super) fn hoist_resource_temporaries(
 
 fn hoist_block(
     body: Vec<HirStatement>,
-    locals: &mut HashMap<String, ParameterType>,
+    locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
     context: &mut LowerContext<'_>,
     temporaries: &mut HashSet<String>,
 ) -> Vec<HirStatement> {
@@ -106,14 +106,14 @@ fn hoist_block(
         for block in crate::hir::blocks::nested_blocks_mut(&mut statement) {
             *block = hoist_block(
                 std::mem::take(block),
-                &mut locals.clone(),
+                &mut crate::scope::ScopeLayer::over(&*locals),
                 context,
                 temporaries,
             );
         }
         for binding in &hoisted {
             if let HirStatement::Let { name, type_, .. } = binding {
-                locals.insert(name.clone(), type_.clone());
+                locals.bind(name.clone(), type_.clone());
                 temporaries.insert(name.clone());
             }
         }
@@ -133,7 +133,7 @@ fn hoist_block(
                     .and_then(|value| expression_type(value, locals, context))
             };
             if let Some(known) = known {
-                locals.insert(name.clone(), known);
+                locals.bind(name.clone(), known);
             }
         }
         out.extend(hoisted);
@@ -149,7 +149,7 @@ fn hoist_container(
     expr: &mut HirExpression,
     hoisted: &mut Vec<HirStatement>,
     ordered: &mut bool,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &mut LowerContext<'_>,
     line: usize,
 ) {
@@ -202,7 +202,7 @@ fn hoist_element(
     expr: &mut HirExpression,
     hoisted: &mut Vec<HirStatement>,
     ordered: &mut bool,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     context: &mut LowerContext<'_>,
     line: usize,
 ) {

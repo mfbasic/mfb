@@ -21,7 +21,7 @@ mod tests;
 /// which may hold no call, where every indexed node is lifted.
 pub(super) fn hoist_trap_calls(
     root: &mut IrValue,
-    locals: &mut HashMap<String, ParameterType>,
+    locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
     context: &mut LowerContext<'_>,
 ) -> Vec<TrapHoist> {
     // The scrutinee's own outermost node is handled by the caller, so only its
@@ -132,7 +132,7 @@ pub(super) fn hoist_trap_calls(
 fn scan_trap_operands(
     value: &IrValue,
     fallible: &Fallibility,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     globals: &HashMap<String, ParameterType>,
     // bug-679: the declared-kind oracle, so `toInteger(<enum>)` is seen as the
     // infallible overload it is and stays a plain `Call`.
@@ -229,7 +229,7 @@ pub(super) fn trap_hoist_kind(
     // the tree it belongs to (which also keeps `a * b ± c` whole for contraction).
     under_operator: bool,
     fallible: &Fallibility,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     globals: &HashMap<String, ParameterType>,
     // bug-679: the declared-kind oracle, so `toInteger(<enum>)` is seen as the
     // infallible overload it is and stays a plain `Call`.
@@ -299,7 +299,7 @@ fn scan_trap_call(
     value: &IrValue,
     under_operator: bool,
     fallible: &Fallibility,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     globals: &HashMap<String, ParameterType>,
     // bug-679: the declared-kind oracle, so `toInteger(<enum>)` is seen as the
     // infallible overload it is and stays a plain `Call`.
@@ -334,7 +334,7 @@ fn scan_trap_call(
 pub(super) fn ir_call_arg_types(
     target: &str,
     args: &[IrValue],
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     globals: &HashMap<String, ParameterType>,
 ) -> Vec<ParameterType> {
     if !builtins::inline_builtin_fallibility_depends_on_args(target) {
@@ -355,7 +355,7 @@ pub(super) fn ir_call_arg_types(
 /// `toString(resp.body)`.
 fn ir_operand_type(
     value: &IrValue,
-    locals: &HashMap<String, ParameterType>,
+    locals: &dyn crate::scope::Scope<ParameterType>,
     globals: &HashMap<String, ParameterType>,
 ) -> ParameterType {
     match value {
@@ -377,7 +377,7 @@ fn rewrite_trap_operands(
     index: &mut usize,
     depth: usize,
     hoists: &mut Vec<TrapHoist>,
-    locals: &mut HashMap<String, ParameterType>,
+    locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
     context: &mut LowerContext<'_>,
 ) {
     let next = depth + 1;
@@ -480,7 +480,7 @@ fn rewrite_trap_call(
     index: &mut usize,
     depth: usize,
     hoists: &mut Vec<TrapHoist>,
-    locals: &mut HashMap<String, ParameterType>,
+    locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
     context: &mut LowerContext<'_>,
 ) {
     if depth > TRAP_SCRUTINEE_MAX_DEPTH {
@@ -563,7 +563,7 @@ fn rewrite_trap_call(
                 context,
             );
             let name = make_temp_local_name(context, "trap_cond");
-            locals.insert(name.clone(), ParameterType::Boolean);
+            locals.bind(name.clone(), ParameterType::Boolean);
             hoists.push(TrapHoist {
                 name: name.clone(),
                 type_: ParameterType::Boolean,
@@ -638,10 +638,10 @@ fn rewrite_trap_call(
         }
     };
     let name = make_temp_local_name(context, "trap_arg");
-    locals.insert(name.clone(), type_.clone());
+    locals.bind(name.clone(), type_.clone());
     let res = if checked {
         let res = make_temp_local_name(context, "trap_res");
-        locals.insert(res.clone(), ParameterType::result_of(type_.clone()));
+        locals.bind(res.clone(), ParameterType::result_of(type_.clone()));
         Some(res)
     } else {
         None

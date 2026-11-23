@@ -24,7 +24,7 @@ impl TypeEnv {
         condition: &IrValue,
         handler: &[IrOp],
         temp_consts: &HashMap<&str, &IrValue>,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let IrValue::ResultIsOk { value } = condition else {
             return;
@@ -121,7 +121,7 @@ impl TypeEnv {
     fn checked_value_can_raise(
         &self,
         value: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> bool {
         use crate::ir::fallible::{
             comparison_can_raise, is_total_literal_negation, operator_can_raise,
@@ -169,9 +169,10 @@ impl TypeEnv {
     pub(in crate::ir::verify) fn block_always_returns(
         &self,
         ops: &[IrOp],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> bool {
-        let mut locals = locals.clone();
+        // The block's own bindings layer over the enclosing scope (bug-2461).
+        let mut locals = crate::scope::ScopeLayer::over(locals);
         for op in ops {
             match op {
                 IrOp::Return { .. } | IrOp::Fail { .. } | IrOp::ExitProgram { .. } => return true,
@@ -230,7 +231,7 @@ impl TypeEnv {
         &self,
         value: &IrValue,
         cases: &[super::super::super::IrMatchCase],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> bool {
         let Some(ty) = self.infer_type(value, locals) else {
             return false;

@@ -291,7 +291,7 @@ fn take_concat_fold(
 /// rewritten there.
 pub(super) fn rewrite_concat_folds(
     ops: Vec<IrOp>,
-    locals: &mut HashMap<String, ParameterType>,
+    locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
     context: &mut LowerContext<'_>,
 ) -> Vec<IrOp> {
     if context.concat_reducers.is_empty() {
@@ -334,8 +334,8 @@ pub(super) fn rewrite_concat_folds(
             loc,
             resource: false,
         });
-        locals.insert(tmp.clone(), ParameterType::String);
-        locals.insert(item.clone(), element_type.clone());
+        locals.bind(tmp.clone(), ParameterType::String);
+        locals.bind(item.clone(), element_type.clone());
 
         // The reducer's right-hand side, with its element parameter renamed to
         // the generated loop variable, lowered in the caller's scope.
@@ -363,7 +363,7 @@ pub(super) fn rewrite_concat_folds(
             // iteration direction differs. `ForEach` is forward-only, so this is
             // a counted loop with a negative step over `collections::get`.
             let idx = context.next_temp_name("foldidx");
-            locals.insert(idx.clone(), ParameterType::Integer);
+            locals.bind(idx.clone(), ParameterType::Integer);
             let mut body_rhs = site.reducer.rhs.clone();
             hir_rename(&mut body_rhs, &site.reducer.item_param, &item);
             let get = IrValue::Call {

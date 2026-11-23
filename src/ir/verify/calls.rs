@@ -14,7 +14,7 @@ impl TypeEnv {
         &self,
         op: UnaryOp,
         operand: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let Some(t) = self.infer_type(operand, locals) else {
             return;
@@ -72,7 +72,7 @@ impl TypeEnv {
         &self,
         target: &str,
         argc: usize,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         // Calling something that is not a function — the former source checker's
         // SYMBOL_NOT_CALLABLE: a package constant (`math.pi()`), or a local
@@ -166,7 +166,7 @@ impl TypeEnv {
         &self,
         target: &str,
         args: &[IrValue],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         // A function value (a local or global of FUNC type) has no named
         // signature; its callable type gives the per-position parameter types
@@ -269,7 +269,7 @@ impl TypeEnv {
         &self,
         target: &str,
         args: &[IrValue],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         if target != crate::codegen::builtins::thread::TRANSFER_RESOURCE {
             return;
@@ -407,7 +407,7 @@ impl TypeEnv {
         &self,
         target: &str,
         args: &[IrValue],
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let Some(collection) = args.first().and_then(|arg| self.infer_type(arg, locals)) else {
             return;
@@ -555,7 +555,7 @@ impl TypeEnv {
         name: &str,
         type_: &ParameterType,
         value: &Option<IrValue>,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         let Some(value) = value else {
             return;

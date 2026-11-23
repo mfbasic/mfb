@@ -957,11 +957,11 @@ impl<'a> Walker<'a> {
         &mut self,
         name: &str,
         type_: ParameterType,
-        locals: &mut HashMap<String, ParameterType>,
+        locals: &mut dyn crate::scope::ScopeMut<ParameterType>,
     ) {
         #[cfg(test)]
         self.bound_types.push((name.to_string(), type_.clone()));
-        locals.insert(name.to_string(), type_);
+        locals.bind(name.to_string(), type_);
     }
 
     /// Record a diagnostic at `line` of the current file.

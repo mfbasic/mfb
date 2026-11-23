@@ -271,7 +271,7 @@ impl TypeEnv {
         target: &str,
         args: &[IrValue],
         call: &IrValue,
-        locals: &HashMap<String, ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
         use crate::codegen::builtins::thread::{ACCEPT_RESOURCE, TRANSFER_RESOURCE};
         let display = match target {

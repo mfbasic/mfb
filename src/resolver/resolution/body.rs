@@ -10,7 +10,7 @@ impl Resolver<'_> {
         file: &HirFile,
         body: &[HirStatement],
         imports: &HashMap<String, String>,
-        locals: &mut HashMap<String, Symbol>,
+        locals: &mut dyn crate::scope::ScopeMut<Symbol>,
     ) {
         for statement in body {
             self.resolve_statement(file, statement, imports, locals);
@@ -22,7 +22,7 @@ impl Resolver<'_> {
         file: &HirFile,
         statement: &HirStatement,
         imports: &HashMap<String, String>,
-        locals: &mut HashMap<String, Symbol>,
+        locals: &mut dyn crate::scope::ScopeMut<Symbol>,
     ) {
         match statement {
             HirStatement::Let {
@@ -51,7 +51,7 @@ impl Resolver<'_> {
                     locals,
                     format!("Local binding `{name}` is already declared in this function."),
                 );
-                locals.insert(
+                locals.bind(
                     name.clone(),
                     Symbol {
                         file_path: file.path.clone(),
@@ -123,7 +123,9 @@ impl Resolver<'_> {
                         );
                     }
                     if let Some(guard) = &case.guard {
-                        let mut guard_locals = locals.clone();
+                        // Block scopes layer over the enclosing one instead of copying it
+                        // (bug-2461).
+                        let mut guard_locals = crate::scope::ScopeLayer::over(&*locals);
                         if let HirMatchPattern::Union { binding, .. } = &case.pattern {
                             guard_locals.insert(
                                 binding.clone(),
@@ -136,7 +138,7 @@ impl Resolver<'_> {
                         }
                         self.resolve_expression(file, guard, case.line, imports, &guard_locals);
                     }
-                    let mut case_locals = locals.clone();
+                    let mut case_locals = crate::scope::ScopeLayer::over(&*locals);
                     if let HirMatchPattern::Union { binding, .. } = &case.pattern {
                         case_locals.insert(
                             binding.clone(),
@@ -170,7 +172,7 @@ impl Resolver<'_> {
                     locals,
                     format!("Local binding `{name}` is already declared in this function."),
                 );
-                let mut nested = locals.clone();
+                let mut nested = crate::scope::ScopeLayer::over(&*locals);
                 nested.insert(
                     name.clone(),
                     Symbol {
@@ -195,7 +197,7 @@ impl Resolver<'_> {
                     locals,
                     format!("Local binding `{name}` is already declared in this function."),
                 );
-                let mut nested = locals.clone();
+                let mut nested = crate::scope::ScopeLayer::over(&*locals);
                 nested.insert(
                     name.clone(),
                     Symbol {
@@ -231,9 +233,9 @@ impl Resolver<'_> {
         file: &HirFile,
         body: &[HirStatement],
         imports: &HashMap<String, String>,
-        locals: &HashMap<String, Symbol>,
+        locals: &dyn crate::scope::Scope<Symbol>,
     ) {
-        let mut nested = locals.clone();
+        let mut nested = crate::scope::ScopeLayer::over(locals);
         self.resolve_block(file, body, imports, &mut nested);
     }
 
@@ -243,7 +245,7 @@ impl Resolver<'_> {
         pattern: &HirMatchPattern,
         line: usize,
         imports: &HashMap<String, String>,
-        locals: &HashMap<String, Symbol>,
+        locals: &dyn crate::scope::Scope<Symbol>,
     ) {
         match pattern {
             HirMatchPattern::Else => {}
@@ -432,7 +434,7 @@ impl Resolver<'_> {
                     locals,
                     format!("Local binding `{binding}` is already declared in this function."),
                 );
-                let mut handler_locals = locals.to_map();
+                let mut handler_locals = crate::scope::ScopeLayer::over(locals);
                 handler_locals.insert(
                     binding.clone(),
                     Symbol {
