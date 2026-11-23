@@ -457,7 +457,7 @@ pub(crate) fn natively_called_helpers_for(
         .filter_map(|package| {
             let native: Vec<&RegistryHelper> = package
                 .helpers()
-                .into_iter()
+                .iter()
                 .filter(|helper| !helper.natively_called_by.is_empty())
                 .collect();
             let emitted = native.iter().any(|helper| {
