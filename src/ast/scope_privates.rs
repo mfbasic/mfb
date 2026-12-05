@@ -53,6 +53,7 @@ pub fn scope_privates(project: &mut AstProject, project_dir: &Path) -> Vec<Pendi
                     ),
                     path: project_dir.join(&file.path),
                     line: 1,
+                    column: 0,
                 }),
                 Some(_) => {}
                 None => {
@@ -104,6 +105,7 @@ pub fn scope_privates(project: &mut AstProject, project_dir: &Path) -> Vec<Pendi
                         ),
                         path: project_dir.join(&file.path),
                         line: item_line(item),
+                        column: 0,
                     });
                 }
                 if is_type {
@@ -583,6 +585,7 @@ fn rewrite_expr(
         Expression::Constructor {
             type_name,
             arguments,
+            ..
         } => {
             if !locals.contains(type_name.as_str()) {
                 *type_name = rewrite_type_str(type_name, types);
@@ -639,10 +642,10 @@ fn rewrite_expr(
             inner.insert(binding.clone());
             rewrite_block(handler, rename, types, &inner);
         }
-        Expression::Identifier(name) => {
+        Expression::Identifier(name, at) => {
             if !locals.contains(name.as_str()) {
                 if let Some(mangled) = rename.get(name) {
-                    *expr = Expression::Identifier(mangled.clone());
+                    *expr = Expression::Identifier(mangled.clone(), *at);
                 }
             }
         }

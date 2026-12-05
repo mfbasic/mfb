@@ -1,0 +1,15 @@
+' bug-1892: a monomorphization diagnostic carets the call it could not select.
+IMPORT io
+
+FUNC pick(value AS Integer) AS Integer
+  RETURN value
+END FUNC
+
+FUNC pick(value AS String) AS Integer
+  RETURN 0
+END FUNC
+
+FUNC main() AS Integer
+  io::print(toString(pick(TRUE)))
+  RETURN 0
+END FUNC

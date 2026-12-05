@@ -211,6 +211,6 @@ pub(crate) fn walk_expression<V: Visitor + ?Sized>(v: &mut V, expression: &HirEx
         | HirExpression::Number(_)
         | HirExpression::Scalar(_)
         | HirExpression::Boolean(_)
-        | HirExpression::Identifier(_) => {}
+        | HirExpression::Identifier(..) => {}
     }
 }

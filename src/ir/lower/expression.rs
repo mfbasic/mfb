@@ -194,11 +194,11 @@ fn lower_expression_unwrapped(
             type_: ParameterType::Boolean,
             value: value.to_string(),
         },
-        HirExpression::Identifier(value) if value == "NOTHING" => IrValue::Const {
+        HirExpression::Identifier(value, _) if value == "NOTHING" => IrValue::Const {
             type_: ParameterType::Nothing,
             value: "NOTHING".to_string(),
         },
-        HirExpression::Identifier(value) => {
+        HirExpression::Identifier(value, _) => {
             let canonical_value = canonical_import_name(value, context);
             // A record constant (`vector::upFloat3`) inlines a record constructor at
             // every use site, copying by value (plan-06-vector.md §4.19). The migrated
@@ -804,7 +804,10 @@ fn lower_expression_unwrapped(
                                 }
                             } else {
                                 lower_expression(
-                                    &HirExpression::Identifier(capture.name.clone()),
+                                    &HirExpression::Identifier(
+                                        capture.name.clone(),
+                                        Default::default(),
+                                    ),
                                     locals,
                                     context,
                                 )
@@ -817,6 +820,7 @@ fn lower_expression_unwrapped(
         HirExpression::Constructor {
             type_: constructor_type,
             arguments,
+            ..
         } => {
             let (canonical_type, fields) = constructor_fields(constructor_type, context);
             let (args, omitted) =
@@ -952,7 +956,7 @@ fn lower_expression_unwrapped(
                 loc: context.current_loc,
             }
         }
-        HirExpression::MemberAccess { target, member } => {
+        HirExpression::MemberAccess { target, member, .. } => {
             let member_type =
                 expression_type(expression, locals, context).unwrap_or(ParameterType::Unknown);
             // bug-554: a package-qualified enum-member read lowers to a member

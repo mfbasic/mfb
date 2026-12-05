@@ -21,7 +21,7 @@ pub(crate) fn boolean(value: bool) -> HirExpression {
 }
 
 pub(crate) fn ident(name: &str) -> HirExpression {
-    HirExpression::Identifier(name.to_string())
+    HirExpression::Identifier(name.to_string(), Default::default())
 }
 
 pub(crate) fn binary(
@@ -42,6 +42,7 @@ pub(crate) fn member(target: HirExpression, name: &str) -> HirExpression {
     HirExpression::MemberAccess {
         target: Box::new(target),
         member: name.to_string(),
+        at: Default::default(),
     }
 }
 

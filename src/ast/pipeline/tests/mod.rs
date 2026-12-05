@@ -3,7 +3,7 @@ use super::*;
 mod copies;
 
 fn placeholder() -> Expression {
-    Expression::Identifier("_".to_string())
+    Expression::Identifier("_".to_string(), Default::default())
 }
 
 // `SetLiteral` and `Trapped` are the two placeholder-walk arms not reached by

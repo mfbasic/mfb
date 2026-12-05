@@ -29,7 +29,7 @@ use crate::hir::{
     HirProject, HirStatement,
 };
 use crate::operators::{BinaryOp, UnaryOp};
-use crate::rules::PendingDiagnostic;
+use crate::rules::{PendingDiagnostic, SourcePos};
 use crate::types::{CAbiType, ParameterType};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -129,6 +129,9 @@ struct Walker<'a> {
     /// Source line of the statement (or declaration) being walked, for the
     /// expression-level rules that report at the statement.
     current_line: usize,
+    /// Where the innermost expression being walked starts: a diagnostic on its
+    /// line carets it (bug-1892). Default outside any expression.
+    current_node: SourcePos,
     /// Whether the call just checked is one the source checker typed
     /// `Unknown` — a builtin whose count or argument types failed, or a
     /// `thread.start` with a bad entry — so a binding of its value cascades
@@ -252,6 +255,7 @@ pub(crate) fn export_in_executable_diagnostics(
                         .to_string(),
                     path: project_dir.join(&file.path),
                     line,
+                    column: 0,
                 });
             }
         }
@@ -367,6 +371,7 @@ pub(crate) fn export_names_non_exported_type_diagnostics(
                         project_dir.join(file)
                     },
                     line: line as usize,
+                    column: 0,
                 });
             }
         };
@@ -675,12 +680,12 @@ fn link_const_foldable(expression: &crate::ast::Expression, cstructs: &[&str]) -
         // bug-1592: an integer literal only; `0.5` used to fold to `0`.
         Expression::Number(text) => crate::ir::link_const_bits(text).is_some(),
         Expression::Boolean(_) => true,
-        Expression::Identifier(name) => name == "NOTHING",
+        Expression::Identifier(name, _) => name == "NOTHING",
         Expression::Unary {
             operator, operand, ..
         } => match operator {
             UnaryOp::SizeOf => {
-                matches!(operand.as_ref(), Expression::Identifier(name) if cstructs.contains(&name.as_str()))
+                matches!(operand.as_ref(), Expression::Identifier(name, _) if cstructs.contains(&name.as_str()))
             }
             UnaryOp::Negate => link_const_foldable(operand, cstructs),
             // A boolean negation is not a foldable integer constant; it reached

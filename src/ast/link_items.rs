@@ -789,7 +789,7 @@ impl<'a> FileParser<'a> {
                 slot,
                 value: Expression::Unary {
                     operator: UnaryOp::SizeOf,
-                    operand: Box::new(Expression::Identifier(name)),
+                    operand: Box::new(Expression::Identifier(name, Default::default())),
                     line: line2,
                     column: col,
                 },

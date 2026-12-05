@@ -460,7 +460,7 @@ impl<'a> Walker<'a> {
             // lowering's seam has no expectation for; the identifier rule
             // judged it against that slot and refused it there if it does not
             // fit (bug-1270), so it is never the value it fails to be.
-            HirExpression::Identifier(_)
+            HirExpression::Identifier(..)
                 if self.bare_builtin_predicate(value, locals).is_some() =>
             {
                 return false;
@@ -542,8 +542,8 @@ impl<'a> Walker<'a> {
                     return true;
                 }
             }
-            HirExpression::MemberAccess { target, member } if member == "state" => {
-                if let HirExpression::Identifier(name) = target.as_ref() {
+            HirExpression::MemberAccess { target, member, .. } if member == "state" => {
+                if let HirExpression::Identifier(name, _) = target.as_ref() {
                     if self.state_dropped.contains(name) {
                         return true;
                     }
@@ -554,7 +554,7 @@ impl<'a> Walker<'a> {
             // `ir::verify` reports the read (`TYPE_FIELD_ACCESS_REQUIRES_RECORD`),
             // so a binding of it is not a second, `Unknown`-value report. The
             // classification is verify's own, `fieldless_class`.
-            HirExpression::MemberAccess { target, member } => {
+            HirExpression::MemberAccess { target, member, .. } => {
                 if let Some(target_type) = lower::expression_type(target, locals, &self.context) {
                     let kind_of = |t: &ParameterType, union: bool| {
                         self.types.get(t).is_some_and(|info| {
@@ -600,7 +600,7 @@ impl<'a> Walker<'a> {
         locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> bool {
         match value {
-            HirExpression::Identifier(_) => {
+            HirExpression::Identifier(..) => {
                 (self.builtin_named_as_value(value, locals).is_some()
                     && self.bare_builtin_predicate(value, locals).is_none())
                     || self
@@ -974,7 +974,8 @@ impl<'a> Walker<'a> {
             .any(|diagnostic| crate::rules::is_error(&diagnostic.rule))
     }
 
-    /// Record a diagnostic at `line` of the current file.
+    /// Record a diagnostic at `line` of the current file, about the expression
+    /// being walked when it starts on that line, else about the statement.
     pub(super) fn emit(&mut self, rule: &str, detail: String, line: usize) {
         if !self.sites.is_empty() {
             for site in &self.sites {
@@ -983,6 +984,7 @@ impl<'a> Walker<'a> {
                     detail: site.describe(&detail),
                     path: self.project_dir.join(&site.file),
                     line: site.line,
+                    column: 0,
                 });
             }
             return;
@@ -992,6 +994,7 @@ impl<'a> Walker<'a> {
             detail,
             path: self.project_dir.join(&self.file),
             line,
+            column: self.current_node.column_on(line),
         });
     }
 }

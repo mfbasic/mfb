@@ -1,0 +1,62 @@
+$ mfb build -ast -ir tests/syntax/diagnostics/semantic-caret-column-invalid
+  17 | 
+  18 | FUNC main() AS Integer
+  19 |   LET nested AS Integer = twice(twice("s")) + 1
+     |                                 ^^^^^
+tests/syntax/diagnostics/semantic-caret-column-invalid/src/main.mfb:19 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
+               Argument 1 for `twice` has type String, expected Integer.
+  20 |   LET tooMany = Point[1, 2]
+  21 |   LET point = Point[1]
+  22 |   io::print(toString(point.zz))
+     |             ^^^^^^^^
+tests/syntax/diagnostics/semantic-caret-column-invalid/src/main.mfb:22 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
+               Call to `toString` has argument type(s) (Unknown), expected Integer, Float[, Integer], Fixed[, Integer], Money[, Integer], Boolean, String, Byte, Scalar, AttributedString, List OF Byte, or an enum.
+  22 |   io::print(toString(point.zz))
+  23 |   io::print(toString(1 + TRUE))
+  24 |   io::print(toString(len(isEven)))
+     |             ^^^^^^^^
+tests/syntax/diagnostics/semantic-caret-column-invalid/src/main.mfb:24 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
+               Call to `toString` has argument type(s) (Unknown), expected Integer, Float[, Integer], Fixed[, Integer], Money[, Integer], Boolean, String, Byte, Scalar, AttributedString, List OF Byte, or an enum.
+  22 |   io::print(toString(point.zz))
+  23 |   io::print(toString(1 + TRUE))
+  24 |   io::print(toString(len(isEven)))
+     |                          ^^^^^^
+tests/syntax/diagnostics/semantic-caret-column-invalid/src/main.mfb:24 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
+               Built-in `isEven` is a value only as `FUNC(E) AS Boolean` over an element type `E` it accepts; no callable type is expected here.
+  27 |   END IF
+  28 |   LET spread AS Integer = 1 + _
+  29 |       twice("t")
+     |       ^^^^^
+tests/syntax/diagnostics/semantic-caret-column-invalid/src/main.mfb:29 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
+               Argument 1 for `twice` has type String, expected Integer.
+  13 | 
+  14 | FUNC wrongReturn() AS Integer
+  15 |   RETURN "s"
+     |   ^^^^^^
+tests/syntax/diagnostics/semantic-caret-column-invalid/src/main.mfb:15 error[2-203-0041 TYPE_RETURN_MISMATCH]: return value type does not match function success type
+               RETURN value has type String, expected Integer.
+  18 | FUNC main() AS Integer
+  19 |   LET nested AS Integer = twice(twice("s")) + 1
+  20 |   LET tooMany = Point[1, 2]
+     |   ^^^
+tests/syntax/diagnostics/semantic-caret-column-invalid/src/main.mfb:20 error[2-203-0024 TYPE_CONSTRUCTOR_ARITY_MISMATCH]: constructor has the wrong number of arguments
+               Constructor `Point` has 2 argument(s), expected 1.
+  20 |   LET tooMany = Point[1, 2]
+  21 |   LET point = Point[1]
+  22 |   io::print(toString(point.zz))
+     |             ^^^^^^^^
+tests/syntax/diagnostics/semantic-caret-column-invalid/src/main.mfb:22 error[2-203-0045 TYPE_UNKNOWN_FIELD]: record field does not exist
+               record `Point` has no member `zz`.
+  21 |   LET point = Point[1]
+  22 |   io::print(toString(point.zz))
+  23 |   io::print(toString(1 + TRUE))
+     |                        ^
+tests/syntax/diagnostics/semantic-caret-column-invalid/src/main.mfb:23 error[2-203-0001 TYPE_BINARY_OPERATOR_MISMATCH]: binary operator operands have incompatible types
+               Operator `+` requires numeric operands, got Integer and Boolean.
+  24 |   io::print(toString(len(isEven)))
+  25 |   IF nested > 0 THEN
+  26 |     LET deeper AS String = 7
+     |     ^^^
+tests/syntax/diagnostics/semantic-caret-column-invalid/src/main.mfb:26 error[2-203-0007 TYPE_BINDING_MISMATCH]: binding initializer type does not match declared type
+               Binding `deeper` has initializer type Integer, expected String.
+[exit 1]

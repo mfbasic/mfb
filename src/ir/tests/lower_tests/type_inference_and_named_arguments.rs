@@ -371,11 +371,11 @@ fn default_kind_is_literal_only_for_name_free_constants() {
         HirExpression::Number("1.5".to_string()),
         HirExpression::Scalar(65),
         HirExpression::Boolean(true),
-        HirExpression::Identifier("NOTHING".to_string()),
-        HirExpression::Identifier("math.pi".to_string()),
+        HirExpression::Identifier("NOTHING".to_string(), Default::default()),
+        HirExpression::Identifier("math.pi".to_string(), Default::default()),
         // A package constant through an import alias is canonicalized against
         // the declaring file's imports.
-        HirExpression::Identifier("m.pi".to_string()),
+        HirExpression::Identifier("m.pi".to_string(), Default::default()),
     ];
     for literal in &literals {
         assert_eq!(
@@ -384,12 +384,17 @@ fn default_kind_is_literal_only_for_name_free_constants() {
             "{literal:?}"
         );
     }
-    let name = |text: &str| Box::new(HirExpression::Identifier(text.to_string()));
+    let name = |text: &str| {
+        Box::new(HirExpression::Identifier(
+            text.to_string(),
+            Default::default(),
+        ))
+    };
     let computed = [
         // A global (bug-614's own shape).
-        HirExpression::Identifier("limit".to_string()),
+        HirExpression::Identifier("limit".to_string(), Default::default()),
         // A record constant inlines a constructor, not a `Const`.
-        HirExpression::Identifier("vec.zeroFloat3".to_string()),
+        HirExpression::Identifier("vec.zeroFloat3".to_string(), Default::default()),
         // `-5` lowers as a unary, not a constant (Open Decisions).
         HirExpression::Unary {
             operator: crate::operators::UnaryOp::Negate,
@@ -407,6 +412,7 @@ fn default_kind_is_literal_only_for_name_free_constants() {
         HirExpression::MemberAccess {
             target: name("point"),
             member: "x".to_string(),
+            at: Default::default(),
         },
     ];
     for value in &computed {

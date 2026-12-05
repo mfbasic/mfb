@@ -35,7 +35,7 @@ pub(super) fn consults_expected(value: &HirExpression) -> bool {
     matches!(
         value,
         HirExpression::Call { .. }
-            | HirExpression::Identifier(_)
+            | HirExpression::Identifier(..)
             | HirExpression::Constructor { .. }
     )
 }

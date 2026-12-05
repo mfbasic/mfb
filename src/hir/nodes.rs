@@ -583,6 +583,7 @@ pub(crate) enum HirExpression {
         /// The bare record/union type being constructed.
         type_: ParameterType,
         arguments: Vec<HirConstructorArg>,
+        at: SourcePos,
     },
     WithUpdate {
         target: Box<HirExpression>,
@@ -604,6 +605,7 @@ pub(crate) enum HirExpression {
     MemberAccess {
         target: Box<HirExpression>,
         member: String,
+        at: SourcePos,
     },
     Trapped {
         expression: Box<HirExpression>,
@@ -611,5 +613,32 @@ pub(crate) enum HirExpression {
         handler: Vec<HirStatement>,
         line: usize,
     },
-    Identifier(String),
+    Identifier(String, SourcePos),
+}
+
+impl HirExpression {
+    /// Where this node starts, for the nodes that carry a position: what a
+    /// diagnostic judging it underlines (bug-1892). `None` for a literal, a
+    /// lambda, a collection literal, a `WITH` update and an inline `TRAP`, whose
+    /// own rules (its binding, its handler) are not about the value it guards.
+    pub(crate) fn position(&self) -> Option<SourcePos> {
+        match self {
+            HirExpression::Binary { line, column, .. }
+            | HirExpression::Unary { line, column, .. }
+            | HirExpression::Call { line, column, .. } => Some(SourcePos::new(*line, *column)),
+            HirExpression::Identifier(_, at)
+            | HirExpression::Constructor { at, .. }
+            | HirExpression::MemberAccess { at, .. } => Some(*at),
+            HirExpression::Trapped { .. }
+            | HirExpression::String(_)
+            | HirExpression::Number(_)
+            | HirExpression::Scalar(_)
+            | HirExpression::Boolean(_)
+            | HirExpression::Lambda { .. }
+            | HirExpression::WithUpdate { .. }
+            | HirExpression::ListLiteral(_)
+            | HirExpression::SetLiteral { .. }
+            | HirExpression::MapLiteral { .. } => None,
+        }
+    }
 }

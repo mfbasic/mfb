@@ -52,7 +52,7 @@ fn string_concat_has_lower_precedence_than_addition() {
         panic!("expected binary expression");
     };
     assert_eq!(*operator, BinaryOp::Concat);
-    assert!(matches!(&**left, Expression::Identifier(name) if name == "a"));
+    assert!(matches!(&**left, Expression::Identifier(name, _) if name == "a"));
 
     let Expression::Binary {
         left: add_left,
@@ -64,8 +64,8 @@ fn string_concat_has_lower_precedence_than_addition() {
         panic!("expected addition on concat right side");
     };
     assert_eq!(*add_operator, BinaryOp::Add);
-    assert!(matches!(&**add_left, Expression::Identifier(name) if name == "b"));
-    assert!(matches!(&**add_right, Expression::Identifier(name) if name == "c"));
+    assert!(matches!(&**add_left, Expression::Identifier(name, _) if name == "b"));
+    assert!(matches!(&**add_right, Expression::Identifier(name, _) if name == "c"));
 }
 
 #[test]
@@ -74,9 +74,9 @@ fn parses_primary_literal_forms() {
     assert!(matches!(expr_of("42"), Expression::Number(n) if n == "42"));
     assert!(matches!(expr_of("TRUE"), Expression::Boolean(true)));
     assert!(matches!(expr_of("FALSE"), Expression::Boolean(false)));
-    assert!(matches!(expr_of("NOTHING"), Expression::Identifier(n) if n == "NOTHING"));
+    assert!(matches!(expr_of("NOTHING"), Expression::Identifier(n, _) if n == "NOTHING"));
     assert!(matches!(expr_of("(1)"), Expression::Number(n) if n == "1"));
-    assert!(matches!(expr_of("x"), Expression::Identifier(n) if n == "x"));
+    assert!(matches!(expr_of("x"), Expression::Identifier(n, _) if n == "x"));
 }
 
 #[test]
@@ -263,6 +263,7 @@ fn parses_constructor_positional_and_named() {
     let Expression::Constructor {
         type_name,
         arguments,
+        ..
     } = expr_of("Point[1, y := 2]")
     else {
         panic!("expected constructor");
@@ -293,7 +294,7 @@ fn constructor_missing_closing_bracket_is_rejected() {
 
 #[test]
 fn parses_member_access_chain() {
-    let Expression::MemberAccess { target, member } = expr_of("a.b.c") else {
+    let Expression::MemberAccess { target, member, .. } = expr_of("a.b.c") else {
         panic!("expected member access");
     };
     assert_eq!(member, "c");
@@ -310,7 +311,7 @@ fn parses_with_update() {
     let Expression::WithUpdate { target, updates } = expr_of("WITH p { x := 1, y := 2 }") else {
         panic!("expected WITH update");
     };
-    assert!(matches!(&*target, Expression::Identifier(n) if n == "p"));
+    assert!(matches!(&*target, Expression::Identifier(n, _) if n == "p"));
     assert_eq!(updates.len(), 2);
     assert_eq!(updates[0].field, "x");
 }
@@ -566,7 +567,7 @@ fn qualified_names_must_have_two_parts() {
 #[test]
 fn parses_qualified_identifier() {
     // A two-part qualified name normalizes to a dotted identifier.
-    let Expression::Identifier(name) = expr_of("math::pi") else {
+    let Expression::Identifier(name, _) = expr_of("math::pi") else {
         panic!("expected identifier");
     };
     assert_eq!(name, "math.pi");

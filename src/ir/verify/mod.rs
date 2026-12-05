@@ -61,6 +61,8 @@ pub(crate) struct Diagnostic {
     pub(crate) detail: String,
     pub(crate) file: String,
     pub(crate) line: u32,
+    /// The column of the expression the rule judges, or 0 for the statement.
+    pub(crate) column: u32,
 }
 
 /// One imported package's `RESOURCE_TABLE` row as the source-path checker needs
@@ -326,7 +328,7 @@ fn collect_diagnostics_with(
         // half: `ISOLATED` is still meaningless on a lambda, a closure or a
         // local function, so `kind != "func"` is still rejected.
         if function.isolated && function.kind != "func" {
-            env.current_line.set(function.loc.line);
+            env.at_line(function.loc.line);
             env.emit(
                 "TYPE_ISOLATED_NOT_VISIBLE",
                 format!(
@@ -338,7 +340,7 @@ fn collect_diagnostics_with(
         // A declared return type is a type reference too (`AS List OF File`
         // needs the RES element marking like any collection declaration).
         if !function.name.starts_with('$') {
-            env.current_line.set(function.loc.line);
+            env.at_line(function.loc.line);
             env.check_declared_res_marker(
                 function.return_resource,
                 &function.returns,
@@ -365,7 +367,7 @@ fn collect_diagnostics_with(
             && function.returns == ParameterType::Unknown
             && !function.name.starts_with('$')
         {
-            env.current_line.set(function.loc.line);
+            env.at_line(function.loc.line);
             env.emit(
                 "TYPE_FUNC_REQUIRES_RETURN_TYPE",
                 format!("FUNC `{}` must declare an `AS` return type.", function.name),
@@ -387,7 +389,7 @@ fn collect_diagnostics_with(
                     .collect::<HashMap<String, ParameterType>>(),
             )
         {
-            env.current_line.set(function.loc.line);
+            env.at_line(function.loc.line);
             env.emit(
                 "TYPE_FUNC_MISSING_RETURN",
                 format!(
@@ -400,7 +402,7 @@ fn collect_diagnostics_with(
         let mut muts: HashMap<String, bool> = HashMap::new();
         let mut seen_default = false;
         for param in &function.params {
-            env.current_line.set(param.loc.line);
+            env.at_line(param.loc.line);
             locals.insert(param.name.clone(), param.type_.clone());
             env.check_map_key_comparable(&param.type_);
             env.check_collection_res_axis(&resource_base_type(&param.type_));
@@ -556,7 +558,7 @@ fn collect_diagnostics_with(
     for binding in &project.bindings {
         env.current_file.replace(binding.file.clone());
         env.current_package.replace(binding.package.clone());
-        env.current_line.set(binding.loc.line);
+        env.at_line(binding.loc.line);
         let binding_type = &binding.type_;
         env.check_declared_res_marker(
             binding.resource,
@@ -756,6 +758,7 @@ pub fn collect_source_diagnostics(
             project_dir.join(&d.file)
         },
         line: d.line as usize,
+        column: d.column as usize,
     })
     .collect()
 }
@@ -870,6 +873,9 @@ struct TypeEnv {
     /// diagnostic emitted from a nested value is attributed to (matching the AST
     /// checker, which reports at the enclosing statement line).
     current_line: Cell<u32>,
+    /// The column of the innermost value expression being judged on that line
+    /// (bug-1892); 0 outside one.
+    current_column: Cell<u32>,
     /// bug-676: the resources the error route into the function-level `TRAP` has
     /// already closed, while its handler is being checked — so a read of one is
     /// reported as that, not as an ordinary move.

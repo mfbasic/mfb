@@ -511,7 +511,7 @@ fn an_untyped_binding_initialized_from_a_private_is_rewritten() {
     };
     assert_eq!(derived.type_name, None);
     assert!(
-        matches!(&derived.value, Some(Expression::Identifier(name)) if *name == mangled("seed")),
+        matches!(&derived.value, Some(Expression::Identifier(name, _)) if *name == mangled("seed")),
         "{:?}",
         derived.value
     );

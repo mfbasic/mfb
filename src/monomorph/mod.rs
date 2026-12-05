@@ -160,6 +160,9 @@ struct Monomorphizer<'a> {
     /// body, the user call that caused it — inherited by every instantiation made
     /// from inside that body, so a nested helper is attributed to the same call.
     current_instantiation_site: Option<crate::hir::InstantiationSite>,
+    /// Where the innermost expression being lowered starts: a diagnostic on its
+    /// line carets it (bug-1892).
+    current_node: crate::rules::SourcePos,
     template_instantiation_depth: usize,
     /// Count of concrete generic instantiations (functions + user types) actually
     /// lowered so far. Bounds *wide* fan-out the per-path `template_instantiation_

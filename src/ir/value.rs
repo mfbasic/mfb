@@ -179,6 +179,35 @@ pub(crate) enum IrValue {
 }
 
 impl IrValue {
+    /// Where this node starts, for the nodes that carry a source location.
+    pub(crate) fn loc(&self) -> Option<IrSourceLoc> {
+        match self {
+            IrValue::Call { loc, .. }
+            | IrValue::CallResult { loc, .. }
+            | IrValue::Binary { loc, .. }
+            | IrValue::Unary { loc, .. }
+            | IrValue::MapLiteral { loc, .. } => Some(*loc),
+            IrValue::Const { .. }
+            | IrValue::Local(_)
+            | IrValue::Global(_)
+            | IrValue::LocalRef { .. }
+            | IrValue::FunctionRef { .. }
+            | IrValue::Closure { .. }
+            | IrValue::Capture { .. }
+            | IrValue::Checked { .. }
+            | IrValue::Constructor { .. }
+            | IrValue::UnionWrap { .. }
+            | IrValue::UnionExtract { .. }
+            | IrValue::ResultIsOk { .. }
+            | IrValue::ResultValue { .. }
+            | IrValue::ResultError { .. }
+            | IrValue::WithUpdate { .. }
+            | IrValue::ListLiteral { .. }
+            | IrValue::SetLiteral { .. }
+            | IrValue::MemberAccess { .. } => None,
+        }
+    }
+
     /// This node as a map-literal key, for `ir::map_keys` (bug-847): a `Const`
     /// is a literal, a `Negate` of a `Const` a negated literal, anything else
     /// computed.

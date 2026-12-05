@@ -1,0 +1,31 @@
+' bug-1892: a type diagnostic carets the node it judges (a call, an operator, a
+' member, a constructor, an identifier), or the statement where no narrower
+' node carries a position -- never column 1 of an indented line.
+IMPORT io
+
+TYPE Point
+  x AS Integer
+END TYPE
+
+FUNC twice(value AS Integer) AS Integer
+  RETURN value * 2
+END FUNC
+
+FUNC wrongReturn() AS Integer
+  RETURN "s"
+END FUNC
+
+FUNC main() AS Integer
+  LET nested AS Integer = twice(twice("s")) + 1
+  LET tooMany = Point[1, 2]
+  LET point = Point[1]
+  io::print(toString(point.zz))
+  io::print(toString(1 + TRUE))
+  io::print(toString(len(isEven)))
+  IF nested > 0 THEN
+    LET deeper AS String = 7
+  END IF
+  LET spread AS Integer = 1 + _
+      twice("t")
+  RETURN 0
+END FUNC

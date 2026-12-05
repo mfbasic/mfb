@@ -389,7 +389,7 @@ fn derive_in_expression(expression: &mut HirExpression, types: &ResourceTypes) {
         | HirExpression::Number(_)
         | HirExpression::Scalar(_)
         | HirExpression::Boolean(_)
-        | HirExpression::Identifier(_) => {}
+        | HirExpression::Identifier(..) => {}
         HirExpression::Binary { left, right, .. } => {
             derive_in_expression(left, types);
             derive_in_expression(right, types);

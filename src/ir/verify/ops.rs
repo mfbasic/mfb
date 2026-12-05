@@ -91,7 +91,7 @@ impl TypeEnv {
         let mut exited_at: Option<usize> = None;
         for (op_index, op) in ops.iter().enumerate() {
             let line = op.loc().line;
-            self.current_line.set(line);
+            self.at_line(line);
             if super::op_carries_closure(op) {
                 self.current_muts.replace(muts.to_map());
             }
@@ -551,13 +551,13 @@ impl TypeEnv {
                     self.check_value(value, locals);
                     self.check_match_exhaustive(value, cases, locals);
                     self.check_match_patterns(value, cases, locals);
-                    self.current_line.set(line);
+                    self.at_line(line);
                     for case in cases {
                         // A pattern value's own diagnostics (an enum advisory on
                         // `CASE Hash.SHA1`, plan-109-A) report at the case arm's
                         // line, as the source checker did; the arm's body ops
                         // carry their own lines below.
-                        self.current_line.set(case.loc.line);
+                        self.at_line(case.loc.line);
                         match &case.pattern {
                             super::super::IrMatchPattern::Else => {}
                             // bug-297: the scrutinee is capture-checked above, but
@@ -577,7 +577,7 @@ impl TypeEnv {
                                 }
                             }
                         }
-                        self.current_line.set(line);
+                        self.at_line(line);
                         let mut case_locals = crate::scope::ScopeLayer::over(&*locals);
                         let mut case_muts = crate::scope::ScopeLayer::over(&*muts);
                         if let Some(guard) = &case.guard {
@@ -593,11 +593,11 @@ impl TypeEnv {
                             // guard belongs to the case arm: its diagnostics (bug-1510's
                             // lambda capture among them) report at the arm's line, as the
                             // pattern values' and the guard's boolean check do.
-                            self.current_line.set(case.loc.line);
+                            self.at_line(case.loc.line);
                             self.check_value_captures(guard, closure_slots);
                             self.check_value(guard, &case_locals);
                             self.check_condition_boolean("WHEN guard", guard, &case_locals);
-                            self.current_line.set(line);
+                            self.at_line(line);
                             case_locals = crate::scope::ScopeLayer::over(&*locals);
                         }
                         self.check_ops(
@@ -607,7 +607,7 @@ impl TypeEnv {
                             closure_slots,
                             depth + 1,
                         );
-                        self.current_line.set(line);
+                        self.at_line(line);
                     }
                 }
                 IrOp::While {
@@ -724,7 +724,7 @@ impl TypeEnv {
                     );
                     self.loop_stack.borrow_mut().pop();
                     // The trailing condition is reported at the loop's own line.
-                    self.current_line.set(line);
+                    self.at_line(line);
                     self.check_value_captures(condition, closure_slots);
                     self.check_value(condition, locals);
                     self.check_condition_boolean("LOOP UNTIL condition", condition, locals);
@@ -791,7 +791,7 @@ impl TypeEnv {
                     );
                     // A function-level TRAP block must leave the function on
                     // every path (the former source checker's TYPE_TRAP_FALLTHROUGH).
-                    self.current_line.set(line);
+                    self.at_line(line);
                     // A bare `TRAP` synthesizes a `#`-sentinel name the user
                     // never wrote; keep it out of diagnostics.
                     let trap_label = if crate::ast::is_synthetic_trap_binding(name) {

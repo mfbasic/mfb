@@ -30,6 +30,7 @@
 
 use crate::ast::{LoopKind, TypeDeclKind, Visibility};
 use crate::operators::{BinaryOp, UnaryOp};
+use crate::rules::SourcePos;
 use crate::types::ParameterType;
 
 pub(crate) mod blocks;
@@ -651,7 +652,9 @@ fn elaborate_expression(
         Expression::Constructor {
             type_name,
             arguments,
+            at,
         } => HirExpression::Constructor {
+            at: *at,
             type_: parse_type(type_name, type_params),
             arguments: arguments
                 .iter()
@@ -698,7 +701,8 @@ fn elaborate_expression(
                 })
                 .collect(),
         },
-        Expression::MemberAccess { target, member } => HirExpression::MemberAccess {
+        Expression::MemberAccess { target, member, at } => HirExpression::MemberAccess {
+            at: *at,
             target: Box::new(elaborate_expression(target, type_params)),
             member: member.clone(),
         },
@@ -716,7 +720,7 @@ fn elaborate_expression(
                 .collect(),
             line: *line,
         },
-        Expression::Identifier(name) => HirExpression::Identifier(name.clone()),
+        Expression::Identifier(name, at) => HirExpression::Identifier(name.clone(), *at),
     }
 }
 

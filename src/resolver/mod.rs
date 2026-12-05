@@ -316,6 +316,9 @@ fn resource_base_type(type_: &crate::types::ParameterType) -> crate::types::Para
 
 struct Resolver<'a> {
     project_dir: &'a Path,
+    /// Where the innermost expression being resolved starts: a diagnostic on its
+    /// line carets it (bug-1892).
+    current_node: rules::SourcePos,
     hir: &'a HirProject,
     dependency_packages: HashMap<String, DependencyPackage>,
     top_levels: HashMap<String, Symbol>,
@@ -460,6 +463,7 @@ impl<'a> Resolver<'a> {
             top_level_bindings: HashMap::new(),
             top_level_enums: HashMap::new(),
             had_error: false,
+            current_node: Default::default(),
         };
         resolver.collect_top_level_symbols(hir);
         resolver
@@ -1001,9 +1005,17 @@ impl<'a> Resolver<'a> {
         }
     }
 
+    /// Report at `line`, about the expression being resolved when it starts on
+    /// that line, else about the statement or declaration there.
     fn report(&mut self, rule: &str, detail: &str, file: &HirFile, line: usize) {
         self.had_error = true;
-        rules::show_diagnostic(rule, detail, &self.project_dir.join(&file.path), line, 1, 1);
+        rules::show_node_diagnostic(
+            rule,
+            detail,
+            &self.project_dir.join(&file.path),
+            line,
+            self.current_node.column_on(line),
+        );
     }
 }
 

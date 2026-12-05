@@ -420,11 +420,11 @@ pub(in crate::ir) fn default_kind(
         | HirExpression::Number(_)
         | HirExpression::Scalar(_)
         | HirExpression::Boolean(_) => DefaultKind::Literal,
-        HirExpression::Identifier(name) if name == "NOTHING" => DefaultKind::Literal,
+        HirExpression::Identifier(name, _) if name == "NOTHING" => DefaultKind::Literal,
         // The identifier arm of `lower_expression_with_expected` folds a built-in
         // package constant to a `Const` — unless it is a record constant, which it
         // inlines as a constructor first.
-        HirExpression::Identifier(name) => {
+        HirExpression::Identifier(name, _) => {
             let canonical = canonical_import_name_in(name, imports);
             if registry_record_constant(&canonical).is_none()
                 && builtins::is_package_constant(&canonical)
@@ -458,8 +458,8 @@ pub(super) fn call_default(
 ) -> CallDefault {
     match default_kind(default, imports) {
         DefaultKind::Literal => CallDefault::Literal(match default {
-            HirExpression::Identifier(name) => {
-                HirExpression::Identifier(canonical_import_name_in(name, imports))
+            HirExpression::Identifier(name, at) => {
+                HirExpression::Identifier(canonical_import_name_in(name, imports), *at)
             }
             literal => literal.clone(),
         }),

@@ -441,7 +441,7 @@ impl Analyzer {
         src_collections: &mut Vec<String>,
     ) {
         match expr {
-            HirExpression::Identifier(name) => {
+            HirExpression::Identifier(name, _) => {
                 // A bare resource identifier in value position is not a
                 // collection (e.g. `RETURN f`, `LET g = f`); it only escapes when
                 // it appears as a collection *element* (see `scan_element`). A
@@ -528,7 +528,8 @@ impl Analyzer {
                     assign_target.as_deref(),
                     &visible,
                 ) {
-                    self.scan_element(&HirExpression::Identifier(name), res_elems, src_collections);
+                    let read = HirExpression::Identifier(name, Default::default());
+                    self.scan_element(&read, res_elems, src_collections);
                 }
             }
             // bug-933: a `collections` member that re-packages its arguments'
@@ -585,7 +586,7 @@ impl Analyzer {
         res_elems: &mut Vec<String>,
         src_collections: &mut Vec<String>,
     ) {
-        if let HirExpression::Identifier(name) = expr {
+        if let HirExpression::Identifier(name, _) = expr {
             if self.res_names.contains(name) {
                 res_elems.push(name.clone());
                 return;

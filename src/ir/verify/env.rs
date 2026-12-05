@@ -230,6 +230,7 @@ impl TypeEnv {
             enums,
             diags: RefCell::new(Vec::new()),
             current_line: Cell::new(0),
+            current_column: Cell::new(0),
             trap_closed: RefCell::new(HashSet::new()),
             back_edge_scan: Cell::new(false),
             move_loops: RefCell::new(Vec::new()),
@@ -273,6 +274,12 @@ impl TypeEnv {
         }
     }
 
+    /// Move the report position to the statement or declaration at `line`.
+    pub(super) fn at_line(&self, line: u32) {
+        self.current_line.set(line);
+        self.current_column.set(0);
+    }
+
     /// Record one diagnostic at the current line/file.
     pub(super) fn emit(&self, rule: &str, detail: String) {
         // IR names a file's PRIVATE declarations by their mangled form; the
@@ -290,6 +297,7 @@ impl TypeEnv {
                     detail: site.describe(&detail),
                     file: site.file.clone(),
                     line: site.line as u32,
+                    column: 0,
                 };
                 // One report per call site (bug-1546): a body's several
                 // declarations that fail the same rule for the same type argument
@@ -314,6 +322,7 @@ impl TypeEnv {
             detail,
             file: self.current_file.borrow().clone(),
             line: self.current_line.get(),
+            column: self.current_column.get(),
         });
     }
 

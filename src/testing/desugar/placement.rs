@@ -134,19 +134,19 @@ fn walk_expression(expression: &Expression, line: usize, path: &str, found: &mut
             callee,
             arguments,
             line: call_line,
+            column: call_column,
             ..
         } => {
             if is_testing_call(callee) {
                 *found = true;
-                crate::rules::show_diagnostic(
+                crate::rules::show_node_diagnostic(
                     "TESTING_EXPECT_OUTSIDE_TCASE",
                     &format!(
                         "`{callee}` is a test assertion and is valid only inside a TCASE body."
                     ),
                     std::path::Path::new(path),
                     *call_line,
-                    1,
-                    1,
+                    *call_column,
                 );
             }
             for argument in arguments {
@@ -199,6 +199,6 @@ fn walk_expression(expression: &Expression, line: usize, path: &str, found: &mut
         | Expression::Number(_)
         | Expression::Scalar(_)
         | Expression::Boolean(_)
-        | Expression::Identifier(_) => {}
+        | Expression::Identifier(..) => {}
     }
 }

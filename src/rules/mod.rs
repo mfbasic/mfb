@@ -292,6 +292,9 @@ pub struct PendingDiagnostic {
     pub detail: String,
     pub path: PathBuf,
     pub line: usize,
+    /// The column of the node the rule judges, or 0 for the statement
+    /// ([`show_node_diagnostic`]).
+    pub column: usize,
 }
 
 /// Render `diagnostics` in the order given. The caller concatenates
@@ -300,7 +303,7 @@ pub struct PendingDiagnostic {
 /// sort, which neither pass produces (plan-20-Z, plan-107).
 pub fn render_pending(diagnostics: Vec<PendingDiagnostic>) {
     for d in &diagnostics {
-        show_diagnostic(&d.rule, &d.detail, &d.path, d.line, 1, 1);
+        show_node_diagnostic(&d.rule, &d.detail, &d.path, d.line, d.column);
     }
 }
 
@@ -328,8 +331,31 @@ pub struct Rule {
     pub message: &'static str,
 }
 
+mod position;
 mod table;
 
+pub use position::SourcePos;
+
+/// Report `rule_name` about the node starting at `column` of `line`
+/// ([`SourcePos`]), underlining the token there, or about the statement when no node
+/// narrower than it carries a position (column 0, bug-1892).
+pub fn show_node_diagnostic(
+    rule_name: &str,
+    detailed_message: &str,
+    filename: &Path,
+    line: usize,
+    column: usize,
+) {
+    let (start, end) = cached_source(filename)
+        .and_then(|source| {
+            let text = source.line(line.checked_sub(1)?)?;
+            Some(position::caret(text, column))
+        })
+        .unwrap_or((1, 1));
+    show_diagnostic(rule_name, detailed_message, filename, line, start, end);
+}
+
+/// Report `rule_name` at the token range `start_pos..end_pos` of `line`.
 pub fn show_diagnostic(
     rule_name: &str,
     detailed_message: &str,
@@ -411,13 +437,17 @@ fn render_located(
             }
 
             if start_pos > 0 && display_line == line {
+                // A tab before the caret is echoed as a tab, so it is padded with
+                // one.
+                let mut before = source.line(line - 1).unwrap_or_default().chars();
+                let padding: String = (1..start_pos)
+                    .map(|_| match before.next() {
+                        Some('\t') => '\t',
+                        _ => ' ',
+                    })
+                    .collect();
                 let underline_width = end_pos.saturating_sub(start_pos).max(1);
-                let _ = writeln!(
-                    out,
-                    "     | {}{}",
-                    " ".repeat(start_pos.saturating_sub(1)),
-                    "^".repeat(underline_width)
-                );
+                let _ = writeln!(out, "     | {padding}{}", "^".repeat(underline_width));
             }
         }
     }

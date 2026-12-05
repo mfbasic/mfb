@@ -224,7 +224,8 @@ fn hoist_element(
             {
                 let name = make_temp_local_name(context, "res_tmp");
                 let (base, state) = resource.split_state();
-                let value = std::mem::replace(expr, HirExpression::Identifier(name.clone()));
+                let at = expr.position().unwrap_or_default();
+                let value = std::mem::replace(expr, HirExpression::Identifier(name.clone(), at));
                 hoisted.push(HirStatement::Let {
                     mutable: false,
                     resource: true,
@@ -276,7 +277,7 @@ fn is_effect_free(expr: &HirExpression) -> bool {
         | HirExpression::Number(_)
         | HirExpression::Scalar(_)
         | HirExpression::Boolean(_)
-        | HirExpression::Identifier(_) => true,
+        | HirExpression::Identifier(..) => true,
         HirExpression::MemberAccess { target, .. } => is_effect_free(target),
         HirExpression::ListLiteral(values) => values.iter().all(is_effect_free),
         _ => false,

@@ -1,0 +1,26 @@
+$ mfb build -ast -ir tests/syntax/diagnostics/resolver-caret-column-invalid
+   1 | ' bug-1892: a resolver diagnostic carets the identifier or call it names.
+   2 | FUNC main() AS Integer
+   3 |   LET first AS Integer = 1 + nope
+     |                              ^^^^
+tests/syntax/diagnostics/resolver-caret-column-invalid/src/main.mfb:3 error[2-201-0011 SYMBOL_UNKNOWN_IDENTIFIER]: identifier could not be resolved
+               Identifier `nope` is not declared in this scope.
+   2 | FUNC main() AS Integer
+   3 |   LET first AS Integer = 1 + nope
+   4 |   LET second AS Integer = 1 + missing(2)
+     |                               ^^^^^^^
+tests/syntax/diagnostics/resolver-caret-column-invalid/src/main.mfb:4 error[2-201-0011 SYMBOL_UNKNOWN_IDENTIFIER]: identifier could not be resolved
+               Callable `missing` is not a top-level function.
+   3 |   LET first AS Integer = 1 + nope
+   4 |   LET second AS Integer = 1 + missing(2)
+   5 |   LET third AS Missing = 0
+     |   ^^^
+tests/syntax/diagnostics/resolver-caret-column-invalid/src/main.mfb:5 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
+               Type `Missing` is not a built-in or top-level project type.
+   4 |   LET second AS Integer = 1 + missing(2)
+   5 |   LET third AS Missing = 0
+   6 |   LET fourth AS Integer = toInteger("7") TRAP(first)
+     |   ^^^
+tests/syntax/diagnostics/resolver-caret-column-invalid/src/main.mfb:6 error[2-201-0009 SYMBOL_DUPLICATE_LOCAL]: local symbol is declared more than once
+               Local binding `first` is already declared in this function.
+[exit 1]

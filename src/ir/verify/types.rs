@@ -28,7 +28,7 @@ impl TypeEnv {
             let declared = ParameterType::declared(&ty.name);
             self.current_file.replace(ty.file.clone());
             self.current_package.replace(ty.package.clone());
-            self.current_line.set(ty.loc.line);
+            self.at_line(ty.loc.line);
             match ty.kind.as_str() {
                 "type" | "record" => {
                     // bug-1546: a record the toolchain's own template was
@@ -37,7 +37,7 @@ impl TypeEnv {
                     // spelled), and no source line to locate a report at.
                     let toolchain_made = self.link_spans.toolchain_types.contains(&ty.name);
                     for field in ty.fields.iter().filter(|_| !toolchain_made) {
-                        self.current_line.set(field.loc.line);
+                        self.at_line(field.loc.line);
                         self.check_map_key_comparable(&field.type_);
                         self.check_thread_sendability(&field.type_);
                         // plan-114-D: a record field is governed by the same two
@@ -51,7 +51,7 @@ impl TypeEnv {
                         // It routes through the SAME emitter the element uses, so
                         // the two positions cannot drift; only the subject and the
                         // suggested spelling differ.
-                        self.current_line.set(field.loc.line);
+                        self.at_line(field.loc.line);
                         self.res_axis_slot(
                             &field.type_,
                             &format!("Record `{}` field `{}`", ty.name, field.name),
@@ -71,7 +71,7 @@ impl TypeEnv {
                             &field.type_,
                             &format!("Record `{}` field `{}`", ty.name, field.name),
                         );
-                        self.current_line.set(ty.loc.line);
+                        self.at_line(ty.loc.line);
                     }
                     if self.record_field_cycle(&declared, &declared, &mut HashSet::new()) {
                         self.emit(
@@ -126,7 +126,7 @@ impl TypeEnv {
                             || self.unions.contains_key(&variant_type)
                             || self.enums.contains_key(&variant_type)
                         {
-                            self.current_line.set(variant.loc.line);
+                            self.at_line(variant.loc.line);
                             self.emit(
                                 "TYPE_UNION_MEMBER_REQUIRES_TYPE",
                                 format!(
@@ -134,14 +134,14 @@ impl TypeEnv {
                                     ty.name, variant.name
                                 ),
                             );
-                            self.current_line.set(ty.loc.line);
+                            self.at_line(ty.loc.line);
                         }
                     }
                     // bug-1982: a cycle has no member set (spec §4.3), so it is
                     // the one defect: every expansion stops at the cycle, and the
                     // member it re-reaches is no duplicate.
                     if let Some(path) = self.expand_union(&declared).cycle {
-                        self.current_line.set(ty.loc.line);
+                        self.at_line(ty.loc.line);
                         if !cycle_reported.contains(&declared) {
                             let through: Vec<String> = path[1..path.len() - 1]
                                 .iter()
@@ -162,7 +162,7 @@ impl TypeEnv {
                     } else {
                         self.check_union_include_conflicts(ty);
                     }
-                    self.current_line.set(ty.loc.line);
+                    self.at_line(ty.loc.line);
                     let resource_variants = ty
                         .variants
                         .iter()
@@ -212,7 +212,7 @@ impl TypeEnv {
         for include in &info.includes {
             for name in self.expanded_union_variant_names(&ParameterType::declared(include)) {
                 if let Some(previous) = included_members.insert(name.clone(), include.clone()) {
-                    self.current_line.set(ty.loc.line);
+                    self.at_line(ty.loc.line);
                     self.emit(
                         "TYPE_DUPLICATE_VARIANT",
                         format!(
@@ -226,7 +226,7 @@ impl TypeEnv {
         // A local variant that collides with an included member.
         for variant in &ty.variants {
             if let Some(include) = included_members.get(&variant.name) {
-                self.current_line.set(variant.loc.line);
+                self.at_line(variant.loc.line);
                 self.emit(
                     "TYPE_DUPLICATE_VARIANT",
                     format!(

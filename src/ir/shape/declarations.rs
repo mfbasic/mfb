@@ -273,6 +273,7 @@ impl<'a> Walker<'a> {
             current_line: 0,
             call_typed_unknown: false,
             undecided_calls: HashSet::new(),
+            current_node: Default::default(),
             call_verdicts: HashMap::new(),
             argument_expectations: HashMap::new(),
             refused_predicates: HashSet::new(),
@@ -820,7 +821,7 @@ impl<'a> Walker<'a> {
             // value, and the deallocator takes one CPtr and returns CVoid.
             let returns_the_c_value = matches!(
                 &function.result,
-                Some(crate::ast::Expression::Identifier(name)) if *name == function.abi.return_name
+                Some(crate::ast::Expression::Identifier(name, _)) if *name == function.abi.return_name
             );
             let well_formed = free.slot == function.abi.return_name
                 && returns_the_c_value

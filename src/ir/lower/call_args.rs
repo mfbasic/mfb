@@ -323,7 +323,7 @@ pub(super) fn builtin_callback_predicate_type<'h>(
     if !crate::codegen::registry::callback_member(canonical_callee) || normalized.len() != 2 {
         return None;
     }
-    let HirExpression::Identifier(predicate) = normalized[1] else {
+    let HirExpression::Identifier(predicate, _) = normalized[1] else {
         return None;
     };
     let collection_type = expression_type(normalized[0], locals, context)?;

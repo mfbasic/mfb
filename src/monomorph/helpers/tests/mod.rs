@@ -516,7 +516,7 @@ fn reference_signature_defaults_a_missing_return_to_nothing() {
 #[test]
 fn arg_slot_expected_for_calls_and_bare_names() {
     let params = vec![param("f", Some("FUNC(Integer) AS Integer"))];
-    let reference = HirExpression::Identifier("pick".to_string());
+    let reference = HirExpression::Identifier("pick".to_string(), Default::default());
     assert_eq!(
         arg_slot_expected(&reference, Some(&params), |p| p.first()),
         Some(ParameterType::parse("FUNC(Integer) AS Integer"))

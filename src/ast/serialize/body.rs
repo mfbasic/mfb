@@ -447,6 +447,7 @@ impl ToJson for Expression {
             Expression::Constructor {
                 type_name,
                 arguments,
+                ..
             } => {
                 let args = arguments
                     .iter()
@@ -517,7 +518,7 @@ impl ToJson for Expression {
                     entries
                 )
             }
-            Expression::MemberAccess { target, member } => {
+            Expression::MemberAccess { target, member, .. } => {
                 format!(
                     "{{ \"kind\": \"memberAccess\", \"target\": {}, \"member\": {} }}",
                     target.to_json(0),
@@ -554,7 +555,7 @@ impl ToJson for Expression {
                     pad
                 )
             }
-            Expression::Identifier(value) => {
+            Expression::Identifier(value, _) => {
                 format!(
                     "{{ \"kind\": \"identifier\", \"value\": {} }}",
                     json_string(value)

@@ -291,8 +291,12 @@ impl<'a> FileParser<'a> {
                 let value = match field {
                     Some(field) => Expression::WithUpdate {
                         target: Box::new(Expression::MemberAccess {
-                            target: Box::new(Expression::Identifier(resource.clone())),
+                            target: Box::new(Expression::Identifier(
+                                resource.clone(),
+                                Default::default(),
+                            )),
                             member: "state".to_string(),
+                            at: Default::default(),
                         }),
                         updates: vec![RecordUpdate { field, value, line }],
                     },

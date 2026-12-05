@@ -42,7 +42,7 @@ impl TypeEnv {
     /// Point the next emissions at `line` of `file` (`""`/0 = unlocated).
     pub(super) fn locate(&self, file: &str, line: u32) {
         self.current_file.replace(file.to_string());
-        self.current_line.set(line);
+        self.at_line(line);
     }
 
     pub(super) fn check_link_blocks(&self, project: &IrProject) {
@@ -116,7 +116,7 @@ impl TypeEnv {
                     .position(|f| fault.message.contains(&format!("`{}`", f.name)))
                     .and_then(|i| spans.fields.get(i).copied())
                     .unwrap_or(spans.line);
-                self.current_line.set(line);
+                self.at_line(line);
                 self.emit(fault.rule, fault.message);
             }
         }

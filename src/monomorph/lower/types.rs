@@ -134,7 +134,7 @@ impl<'a> Monomorphizer<'a> {
     /// The enum type `target.member` names when `target` is a declared enum and
     /// `member` one of its members (`Color.Blue`), else `None`.
     fn enum_member_type(&self, target: &HirExpression, member: &str) -> Option<ParameterType> {
-        let HirExpression::Identifier(type_name) = target else {
+        let HirExpression::Identifier(type_name, _) = target else {
             return None;
         };
         let enum_type = ParameterType::declared(type_name);
@@ -539,8 +539,10 @@ impl<'a> Monomorphizer<'a> {
             }
             HirExpression::Scalar(_) => Some(ParameterType::named("Scalar")),
             HirExpression::Boolean(_) => Some(ParameterType::Boolean),
-            HirExpression::Identifier(value) if value == "NOTHING" => Some(ParameterType::Nothing),
-            HirExpression::Identifier(value) => context
+            HirExpression::Identifier(value, _) if value == "NOTHING" => {
+                Some(ParameterType::Nothing)
+            }
+            HirExpression::Identifier(value, _) => context
                 .local_type(value)
                 .or_else(|| {
                     self.concrete_functions
@@ -577,7 +579,7 @@ impl<'a> Monomorphizer<'a> {
                 Box::new(key_type.clone()),
                 Box::new(value_type.clone()),
             )),
-            HirExpression::MemberAccess { target, member } => {
+            HirExpression::MemberAccess { target, member, .. } => {
                 // `Color.Blue`: a member of a declared enum is a value of that enum,
                 // mirroring the IR's `expression_type`. Without this arm the member
                 // had no type, so an inferred `[Color.Blue, …]` bound a template's
