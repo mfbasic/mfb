@@ -2,19 +2,19 @@ $ mfb build -ast -ir tests/syntax/trap/inline-trap-infallible-builtin-invalid
    7 | FUNC main AS Integer
    8 |   ' 1. a non-call literal expression.
    9 |   LET a AS Integer = 5 TRAP(e)
-     | ^
+     |   ^^^
 tests/syntax/trap/inline-trap-infallible-builtin-invalid/src/main.mfb:9 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
   11 |   END TRAP
   12 |   ' 2. a package constant (not a runtime call).
   13 |   LET p AS Float = math::pi() TRAP(e)
-     | ^
+     |                    ^^^^^^^^
 tests/syntax/trap/inline-trap-infallible-builtin-invalid/src/main.mfb:13 error[2-201-0012 SYMBOL_NOT_CALLABLE]: symbol cannot be called
                Package constant `math.pi` is not callable.
   11 |   END TRAP
   12 |   ' 2. a package constant (not a runtime call).
   13 |   LET p AS Float = math::pi() TRAP(e)
-     | ^
+     |   ^^^
 tests/syntax/trap/inline-trap-infallible-builtin-invalid/src/main.mfb:13 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
 [exit 1]

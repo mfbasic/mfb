@@ -2,13 +2,13 @@ $ mfb build -ast -ir tests/syntax/packages/package-private-overload-export
    5 | END FUNC
    6 | 
    7 | PRIVATE FUNC r(x AS String) AS String
-     | ^
+     | ^^^^^^^
 tests/syntax/packages/package-private-overload-export/src/lib.mfb:7 warn[2-201-0017 PRIVATE_SHADOWS_PUBLIC]: PRIVATE declaration shadows a PUBLIC declaration of the same name within its file
                PRIVATE `r` shadows a PUBLIC declaration of the same name within this file.
   19 | END FUNC
   20 | 
   21 | PRIVATE FUNC pick(x AS String) AS Integer
-     | ^
+     | ^^^^^^^
 tests/syntax/packages/package-private-overload-export/src/lib.mfb:21 warn[2-201-0017 PRIVATE_SHADOWS_PUBLIC]: PRIVATE declaration shadows a PUBLIC declaration of the same name within its file
                PRIVATE `pick` shadows a PUBLIC declaration of the same name within this file.
 Wrote AST to tests/syntax/packages/package-private-overload-export/package_private_overload_export.ast
@@ -18,13 +18,13 @@ $ mfb build tests/syntax/packages/package-private-overload-export
    5 | END FUNC
    6 | 
    7 | PRIVATE FUNC r(x AS String) AS String
-     | ^
+     | ^^^^^^^
 tests/syntax/packages/package-private-overload-export/src/lib.mfb:7 warn[2-201-0017 PRIVATE_SHADOWS_PUBLIC]: PRIVATE declaration shadows a PUBLIC declaration of the same name within its file
                PRIVATE `r` shadows a PUBLIC declaration of the same name within this file.
   19 | END FUNC
   20 | 
   21 | PRIVATE FUNC pick(x AS String) AS Integer
-     | ^
+     | ^^^^^^^
 tests/syntax/packages/package-private-overload-export/src/lib.mfb:21 warn[2-201-0017 PRIVATE_SHADOWS_PUBLIC]: PRIVATE declaration shadows a PUBLIC declaration of the same name within its file
                PRIVATE `pick` shadows a PUBLIC declaration of the same name within this file.
 Wrote package to tests/syntax/packages/package-private-overload-export/package_private_overload_export.mfp

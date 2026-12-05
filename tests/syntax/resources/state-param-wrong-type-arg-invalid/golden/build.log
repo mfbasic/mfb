@@ -2,19 +2,19 @@ $ mfb build -ast -ir tests/syntax/resources/state-param-wrong-type-arg-invalid
   20 | FUNC main AS Integer
   21 |   LET f = wantsCur
   22 |   io::print(toString(wantsCur(1)))
-     | ^
+     |                      ^^^^^^^^
 tests/syntax/resources/state-param-wrong-type-arg-invalid/src/main.mfb:22 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Argument 1 for `wantsCur` has type Integer, expected fs.File.
   21 |   LET f = wantsCur
   22 |   io::print(toString(wantsCur(1)))
   23 |   io::print(toString(f(2)))
-     | ^
+     |                      ^
 tests/syntax/resources/state-param-wrong-type-arg-invalid/src/main.mfb:23 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Argument 1 for `f` has type Integer, expected fs.File.
   15 | 
   16 | FUNC passBare(x AS fs::File) AS Integer
   17 |   RETURN wantsCur(x)
-     | ^
+     |          ^^^^^^^^
 tests/syntax/resources/state-param-wrong-type-arg-invalid/src/main.mfb:17 error[2-203-0129 TYPE_STATE_MISMATCH]: a resource's STATE type is fixed at its owning binding and every other declaration of it must agree
                Argument 1 for `wantsCur` is declared `STATE Cur` but carries no STATE; a parameter cannot attach one — declare `STATE Cur` on the owning binding.
 [exit 1]

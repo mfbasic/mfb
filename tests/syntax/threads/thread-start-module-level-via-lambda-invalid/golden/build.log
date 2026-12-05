@@ -2,13 +2,13 @@ $ mfb build -ast -ir tests/syntax/threads/thread-start-module-level-via-lambda-i
   34 | END FUNC
   35 | 
   36 | LET A AS Integer = viaLambda(2)
-     | ^
+     | ^^^
 tests/syntax/threads/thread-start-module-level-via-lambda-invalid/src/main.mfb:36 error[2-203-0151 TYPE_MODULE_INIT_STARTS_THREAD]: a module-level initializer cannot start a thread
                Module-level binding `A` starts a thread in its initializer (through `viaLambda`). Every thread re-runs the module-level initializers, so each one would start another; start the thread from `main` (or any function) instead.
   36 | LET A AS Integer = viaLambda(2)
   37 | 
   38 | LET B AS Integer = viaList(4)
-     | ^
+     | ^^^
 tests/syntax/threads/thread-start-module-level-via-lambda-invalid/src/main.mfb:38 error[2-203-0151 TYPE_MODULE_INIT_STARTS_THREAD]: a module-level initializer cannot start a thread
                Module-level binding `B` starts a thread in its initializer (through `viaList`). Every thread re-runs the module-level initializers, so each one would start another; start the thread from `main` (or any function) instead.
 [exit 1]

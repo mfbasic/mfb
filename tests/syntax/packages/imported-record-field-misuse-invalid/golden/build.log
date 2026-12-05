@@ -4,49 +4,49 @@ uses shapes - [Unsigned]
    9 |   LET u = WITH t { secret := 9 }
   10 |   LET v = shapes::Tagged[name := "x", color := shapes::Color.Red, shape := shapes::Point[], secret := 1]
   11 |   io::print(toString(t.nope))
-     | ^
+     |             ^^^^^^^^
 tests/syntax/packages/imported-record-field-misuse-invalid/src/main.mfb:11 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `toString` has argument type(s) (Unknown), expected Integer, Float[, Integer], Fixed[, Integer], Money[, Integer], Boolean, String, Byte, Scalar, AttributedString, List OF Byte, or an enum.
   11 |   io::print(toString(t.nope))
   12 |   LET w AS shapes::Tagged = t
   13 |   io::print(toString(w.nope))
-     | ^
+     |             ^^^^^^^^
 tests/syntax/packages/imported-record-field-misuse-invalid/src/main.mfb:13 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `toString` has argument type(s) (Unknown), expected Integer, Float[, Integer], Fixed[, Integer], Money[, Integer], Boolean, String, Byte, Scalar, AttributedString, List OF Byte, or an enum.
    6 | FUNC main() AS Integer
    7 |   LET t = shapes::mkTagged("t", shapes::Color.Red, shapes::Point[])
    8 |   io::print(toString(t.secret))
-     | ^
+     |             ^^^^^^^^
 tests/syntax/packages/imported-record-field-misuse-invalid/src/main.mfb:8 error[2-203-0036 TYPE_MEMBER_NOT_VISIBLE]: type member is not visible from this scope
                Field `shapes.Tagged::secret` is not visible from this file.
    7 |   LET t = shapes::mkTagged("t", shapes::Color.Red, shapes::Point[])
    8 |   io::print(toString(t.secret))
    9 |   LET u = WITH t { secret := 9 }
-     | ^
+     |   ^^^
 tests/syntax/packages/imported-record-field-misuse-invalid/src/main.mfb:9 error[2-203-0036 TYPE_MEMBER_NOT_VISIBLE]: type member is not visible from this scope
                `WITH` cannot set hidden field `secret` of `shapes.Tagged` from this file.
    8 |   io::print(toString(t.secret))
    9 |   LET u = WITH t { secret := 9 }
   10 |   LET v = shapes::Tagged[name := "x", color := shapes::Color.Red, shape := shapes::Point[], secret := 1]
-     | ^
+     |   ^^^
 tests/syntax/packages/imported-record-field-misuse-invalid/src/main.mfb:10 error[2-203-0036 TYPE_MEMBER_NOT_VISIBLE]: type member is not visible from this scope
                Constructor `shapes.Tagged` cannot set hidden field `secret` from this file.
    9 |   LET u = WITH t { secret := 9 }
   10 |   LET v = shapes::Tagged[name := "x", color := shapes::Color.Red, shape := shapes::Point[], secret := 1]
   11 |   io::print(toString(t.nope))
-     | ^
+     |             ^^^^^^^^
 tests/syntax/packages/imported-record-field-misuse-invalid/src/main.mfb:11 error[2-203-0045 TYPE_UNKNOWN_FIELD]: record field does not exist
                record `shapes.Tagged` has no member `nope`.
   11 |   io::print(toString(t.nope))
   12 |   LET w AS shapes::Tagged = t
   13 |   io::print(toString(w.nope))
-     | ^
+     |             ^^^^^^^^
 tests/syntax/packages/imported-record-field-misuse-invalid/src/main.mfb:13 error[2-203-0045 TYPE_UNKNOWN_FIELD]: record field does not exist
                record `shapes.Tagged` has no member `nope`.
   12 |   LET w AS shapes::Tagged = t
   13 |   io::print(toString(w.nope))
   14 |   io::print(toString(w.secret))
-     | ^
+     |             ^^^^^^^^
 tests/syntax/packages/imported-record-field-misuse-invalid/src/main.mfb:14 error[2-203-0036 TYPE_MEMBER_NOT_VISIBLE]: type member is not visible from this scope
                Field `shapes.Tagged::secret` is not visible from this file.
 [exit 1]

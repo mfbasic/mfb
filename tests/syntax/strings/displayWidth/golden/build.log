@@ -2,7 +2,7 @@ $ mfb build -ast -ir tests/syntax/strings/displayWidth
    2 | 
    3 | FUNC main AS Integer
    4 |   LET removed AS Integer = strings::displayWidth("a")
-     | ^
+     |                            ^^^^^^^^^^^^^^^^^^^^^
 tests/syntax/strings/displayWidth/src/main.mfb:4 error[2-201-0011 SYMBOL_UNKNOWN_IDENTIFIER]: identifier could not be resolved
                Built-in package `strings` does not export `strings.displayWidth`.
 [exit 1]

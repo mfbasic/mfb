@@ -2,13 +2,13 @@ $ mfb build -ast -ir tests/syntax/functions/export-in-executable-path-invalid
    3 | ' snippet from it, whatever directory the build is run from.
    4 | IMPORT io
    5 | EXPORT FUNC add(a AS Integer, b AS Integer) AS Integer
-     | ^
+     | ^^^^^^
 tests/syntax/functions/export-in-executable-path-invalid/src/main.mfb:5 error[2-203-0103 EXPORT_IN_EXECUTABLE]: EXPORT is only valid in a package project; use PUBLIC (the default) in an executable
                EXPORT is only valid in a package project; use PUBLIC (the default) in an executable.
    6 |   RETURN a + b
    7 | END FUNC
    8 | PRIVATE FUNC dup() AS Integer
-     | ^
+     | ^^^^^^^
 tests/syntax/functions/export-in-executable-path-invalid/src/main.mfb:8 warn[2-201-0017 PRIVATE_SHADOWS_PUBLIC]: PRIVATE declaration shadows a PUBLIC declaration of the same name within its file
                PRIVATE `dup` shadows a PUBLIC declaration of the same name within this file.
 [exit 1]

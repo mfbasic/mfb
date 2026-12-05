@@ -2,31 +2,31 @@ $ mfb build -ast -ir tests/syntax/resources/use-after-close-in-guard-case-value-
   13 |   LET n = 1
   14 |   MATCH n
   15 |     CASE 1 WHEN fs::isBuffered(f) : io::print("buffered")
-     | ^
+     |     ^^^^
 tests/syntax/resources/use-after-close-in-guard-case-value-and-until-invalid/src/lib.mfb:15 error[2-203-0055 TYPE_USE_AFTER_MOVE]: binding is used after move
                Binding `f` was moved and cannot be used again.
   23 |   LET b = TRUE
   24 |   MATCH b
   25 |     CASE FALSE, fs::isBuffered(f) : io::print("x")
-     | ^
+     |     ^^^^
 tests/syntax/resources/use-after-close-in-guard-case-value-and-until-invalid/src/lib.mfb:25 error[2-203-0055 TYPE_USE_AFTER_MOVE]: binding is used after move
                Binding `f` was moved and cannot be used again.
   32 |   fs::close(f)
   33 |   MUT i = 0
   34 |   DO
-     | ^
+     |   ^^
 tests/syntax/resources/use-after-close-in-guard-case-value-and-until-invalid/src/lib.mfb:34 error[2-203-0055 TYPE_USE_AFTER_MOVE]: binding is used after move
                Binding `f` was moved and cannot be used again.
   43 |   DO
   44 |     i = i + 1
   45 |     fs::close(f)
-     | ^
+     |     ^^^^^^^^^
 tests/syntax/resources/use-after-close-in-guard-case-value-and-until-invalid/src/lib.mfb:45 error[2-203-0055 TYPE_USE_AFTER_MOVE]: binding is used after move
                Binding `f` was moved and cannot be used again.
   41 |   RES f = fs::open(path, "write")
   42 |   MUT i = 0
   43 |   DO
-     | ^
+     |   ^^
 tests/syntax/resources/use-after-close-in-guard-case-value-and-until-invalid/src/lib.mfb:43 error[2-203-0055 TYPE_USE_AFTER_MOVE]: binding is used after move
                Binding `f` was moved and cannot be used again.
 [exit 1]

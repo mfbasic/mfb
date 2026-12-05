@@ -9,6 +9,6 @@ $ tests/rt-error/encoding/func_encoding_codepageDecode_unmapped/build/func_encod
 Thread:   0x00000000
 Error:    7-705-0003
 Message:  byte not mapped in this codepage
-Location: builtins/encoding.mfb:1418:14
+Location: src/main.mfb:15:13
 
 [exit 255]

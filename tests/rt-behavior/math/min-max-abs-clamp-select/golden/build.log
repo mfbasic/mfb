@@ -2,7 +2,7 @@ $ mfb build -ast -ir tests/rt-behavior/math/min-max-abs-clamp-select
   56 |   io::print("clamp int: " & clampInt(-5, 0, 10) & " " & clampInt(15, 0, 10) & " " & clampInt(7, 0, 10) & " " & clampInt(0, 0, 10) & " " & clampInt(10, 0, 10) & " " & clampInt(4, 4, 4))
   57 |   io::print("clamp int extremes: " & clampInt(intMin, -1, 1) & " " & clampInt(intMax, -1, 1))
   58 |   io::print("clamp fixed: " & clampFixed(-0.5, 0.25, 0.75) & " " & clampFixed(0.9, 0.25, 0.75) & " " & clampFixed(0.5, 0.25, 0.75))
-     | ^
+     |                                                                    ^^^^^^^^^^
 tests/rt-behavior/math/min-max-abs-clamp-select/src/main.mfb:58 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `0.9` is not exactly representable; it is stored as 0.8999999999068677425384521484375.
 Wrote AST to tests/rt-behavior/math/min-max-abs-clamp-select/min_max_abs_clamp_select.ast
@@ -12,7 +12,7 @@ $ mfb build tests/rt-behavior/math/min-max-abs-clamp-select
   56 |   io::print("clamp int: " & clampInt(-5, 0, 10) & " " & clampInt(15, 0, 10) & " " & clampInt(7, 0, 10) & " " & clampInt(0, 0, 10) & " " & clampInt(10, 0, 10) & " " & clampInt(4, 4, 4))
   57 |   io::print("clamp int extremes: " & clampInt(intMin, -1, 1) & " " & clampInt(intMax, -1, 1))
   58 |   io::print("clamp fixed: " & clampFixed(-0.5, 0.25, 0.75) & " " & clampFixed(0.9, 0.25, 0.75) & " " & clampFixed(0.5, 0.25, 0.75))
-     | ^
+     |                                                                    ^^^^^^^^^^
 tests/rt-behavior/math/min-max-abs-clamp-select/src/main.mfb:58 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `0.9` is not exactly representable; it is stored as 0.8999999999068677425384521484375.
 Wrote executable to tests/rt-behavior/math/min-max-abs-clamp-select/build/min_max_abs_clamp_select.out

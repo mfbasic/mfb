@@ -2,43 +2,43 @@ $ mfb build -ast -ir tests/syntax/collections/bug1351-top-level-declared-key-com
   11 | 
   12 | FUNC makeMap() AS Map OF Box TO Integer
   13 |   RETURN Map OF Box TO Integer {}
-     | ^
+     |   ^^^^^^
 tests/syntax/collections/bug1351-top-level-declared-key-comparable-once-invalid/src/main.mfb:13 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
                Map key type requires a comparable type, got `Box`.
   19 | 
   20 | FUNC main AS Integer
   21 |   LET loc AS Map OF Box TO Integer = Map OF Box TO Integer {}
-     | ^
+     |   ^^^
 tests/syntax/collections/bug1351-top-level-declared-key-comparable-once-invalid/src/main.mfb:21 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
                Map key type requires a comparable type, got `Box`.
   20 | FUNC main AS Integer
   21 |   LET loc AS Map OF Box TO Integer = Map OF Box TO Integer {}
   22 |   LET locSet AS Set OF Box = Set OF Box {}
-     | ^
+     |   ^^^
 tests/syntax/collections/bug1351-top-level-declared-key-comparable-once-invalid/src/main.mfb:22 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
                Set element type requires a comparable type, got `Box`.
   21 |   LET loc AS Map OF Box TO Integer = Map OF Box TO Integer {}
   22 |   LET locSet AS Set OF Box = Set OF Box {}
   23 |   LET locCall AS Map OF Box TO Integer = makeMap()
-     | ^
+     |   ^^^
 tests/syntax/collections/bug1351-top-level-declared-key-comparable-once-invalid/src/main.mfb:23 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
                Map key type requires a comparable type, got `Box`.
   14 | END FUNC
   15 | 
   16 | LET top AS Map OF Box TO Integer = Map OF Box TO Integer {}
-     | ^
+     | ^^^
 tests/syntax/collections/bug1351-top-level-declared-key-comparable-once-invalid/src/main.mfb:16 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
                Map key type requires a comparable type, got `Box`.
   15 | 
   16 | LET top AS Map OF Box TO Integer = Map OF Box TO Integer {}
   17 | LET topSet AS Set OF Box = Set OF Box {}
-     | ^
+     | ^^^
 tests/syntax/collections/bug1351-top-level-declared-key-comparable-once-invalid/src/main.mfb:17 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
                Set element type requires a comparable type, got `Box`.
   16 | LET top AS Map OF Box TO Integer = Map OF Box TO Integer {}
   17 | LET topSet AS Set OF Box = Set OF Box {}
   18 | LET fromCall AS Map OF Box TO Integer = makeMap()
-     | ^
+     | ^^^
 tests/syntax/collections/bug1351-top-level-declared-key-comparable-once-invalid/src/main.mfb:18 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
                Map key type requires a comparable type, got `Box`.
 [exit 1]

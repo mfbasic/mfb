@@ -2,13 +2,13 @@ $ mfb build -ast -ir tests/syntax/threads/thread-start-module-level-invalid
   16 | END FUNC
   17 | 
   18 | RES g AS Thread OF Integer TO Integer = thread::start(work, 7)
-     | ^
+     | ^^^
 tests/syntax/threads/thread-start-module-level-invalid/src/main.mfb:18 error[2-203-0151 TYPE_MODULE_INIT_STARTS_THREAD]: a module-level initializer cannot start a thread
                Module-level binding `g` starts a thread in its initializer. Every thread re-runs the module-level initializers, so each one would start another; start the thread from `main` (or any function) instead.
   18 | RES g AS Thread OF Integer TO Integer = thread::start(work, 7)
   19 | 
   20 | LET answer AS Integer = startAndWait(7) + 1
-     | ^
+     | ^^^
 tests/syntax/threads/thread-start-module-level-invalid/src/main.mfb:20 error[2-203-0151 TYPE_MODULE_INIT_STARTS_THREAD]: a module-level initializer cannot start a thread
                Module-level binding `answer` starts a thread in its initializer (through `startAndWait`). Every thread re-runs the module-level initializers, so each one would start another; start the thread from `main` (or any function) instead.
 [exit 1]

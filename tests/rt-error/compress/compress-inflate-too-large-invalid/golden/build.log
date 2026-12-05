@@ -10,6 +10,6 @@ before
 Thread:   0x00000000
 Error:    7-705-0027
 Message:  compress: output exceeds maxBytes
-Location: builtins/compress_inflate_core.mfb:353:18
+Location: src/main.mfb:12:29
 
 [exit 255]

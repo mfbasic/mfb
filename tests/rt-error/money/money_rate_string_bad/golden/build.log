@@ -27,6 +27,6 @@ $ tests/rt-error/money/money_rate_string_bad/build/money_rate_string_bad.out
 Thread:   0x00000000
 Error:    7-705-0010
 Message:  a rate must be at most 9223372.036854775807: 9223372.036854775808
-Location: builtins/money.mfb:94:10
+Location: src/main.mfb:37:26
 
 [exit 255]

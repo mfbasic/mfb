@@ -9,6 +9,6 @@ $ tests/rt-error/vector/angle_zero_rt/build/func_vector_angle_zero_rt.out
 Thread:   0x00000000
 Error:    7-705-0002
 Message:  vector::angle with a zero-length vector
-Location: builtins/vector.mfb:721:10
+Location: src/main.mfb:5:22
 
 [exit 255]

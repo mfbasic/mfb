@@ -10,6 +10,6 @@ before
 Thread:   0x00000000
 Error:    7-705-0003
 Message:  compress::zlibDecode: preset dictionary is not supported
-Location: builtins/compress_zlib_frame.mfb:26:10
+Location: src/main.mfb:12:29
 
 [exit 255]

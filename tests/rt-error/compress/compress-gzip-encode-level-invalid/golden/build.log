@@ -10,6 +10,6 @@ before
 Thread:   0x00000000
 Error:    7-705-0002
 Message:  compress::gzipEncode: level must be from 0 to 9
-Location: builtins/compress_gzip_encode.mfb:8:10
+Location: src/main.mfb:8:32
 
 [exit 255]

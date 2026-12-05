@@ -2,67 +2,67 @@ $ mfb build -ast -ir tests/syntax/threads/bug1002_collection_ownership_reported_
   13 | 
   14 | ISOLATED FUNC spin(t AS ThreadWorker OF String TO Integer, n AS Integer) AS Integer
   15 |   LET a AS List OF RES ThreadWorker OF String TO Integer = []                    ' BAD: declared, literal initializer
-     | ^
+     |   ^^^
 tests/syntax/threads/bug1002_collection_ownership_reported_once_invalid/src/main.mfb:15 error[2-203-0056 TYPE_COLLECTION_OWNERSHIP_VIOLATION]: ordinary collections cannot store resource or thread ownership
                Ordinary collections cannot store element values of type `ThreadWorker OF String TO Integer` because they contain a `ThreadWorker`, which belongs to its worker's own run.
   14 | ISOLATED FUNC spin(t AS ThreadWorker OF String TO Integer, n AS Integer) AS Integer
   15 |   LET a AS List OF RES ThreadWorker OF String TO Integer = []                    ' BAD: declared, literal initializer
   16 |   LET b AS List OF List OF RES ThreadWorker OF String TO Integer = []            ' BAD: nested declared type
-     | ^
+     |   ^^^
 tests/syntax/threads/bug1002_collection_ownership_reported_once_invalid/src/main.mfb:16 error[2-203-0056 TYPE_COLLECTION_OWNERSHIP_VIOLATION]: ordinary collections cannot store resource or thread ownership
                Ordinary collections cannot store element values of type `ThreadWorker OF String TO Integer` because they contain a `ThreadWorker`, which belongs to its worker's own run.
   15 |   LET a AS List OF RES ThreadWorker OF String TO Integer = []                    ' BAD: declared, literal initializer
   16 |   LET b AS List OF List OF RES ThreadWorker OF String TO Integer = []            ' BAD: nested declared type
   17 |   LET c AS List OF List OF RES ThreadWorker OF String TO Integer = [[]]          ' BAD: nested literal initializer
-     | ^
+     |   ^^^
 tests/syntax/threads/bug1002_collection_ownership_reported_once_invalid/src/main.mfb:17 error[2-203-0056 TYPE_COLLECTION_OWNERSHIP_VIOLATION]: ordinary collections cannot store resource or thread ownership
                Ordinary collections cannot store element values of type `ThreadWorker OF String TO Integer` because they contain a `ThreadWorker`, which belongs to its worker's own run.
   16 |   LET b AS List OF List OF RES ThreadWorker OF String TO Integer = []            ' BAD: nested declared type
   17 |   LET c AS List OF List OF RES ThreadWorker OF String TO Integer = [[]]          ' BAD: nested literal initializer
   18 |   MUT d AS List OF RES ThreadWorker OF String TO Integer                         ' BAD: declared, no initializer
-     | ^
+     |   ^^^
 tests/syntax/threads/bug1002_collection_ownership_reported_once_invalid/src/main.mfb:18 error[2-203-0056 TYPE_COLLECTION_OWNERSHIP_VIOLATION]: ordinary collections cannot store resource or thread ownership
                Ordinary collections cannot store element values of type `ThreadWorker OF String TO Integer` because they contain a `ThreadWorker`, which belongs to its worker's own run.
   17 |   LET c AS List OF List OF RES ThreadWorker OF String TO Integer = [[]]          ' BAD: nested literal initializer
   18 |   MUT d AS List OF RES ThreadWorker OF String TO Integer                         ' BAD: declared, no initializer
   19 |   LET e = [t]                                                                    ' BAD: a literal no declaration types
-     | ^
+     |   ^^^
 tests/syntax/threads/bug1002_collection_ownership_reported_once_invalid/src/main.mfb:19 error[2-203-0056 TYPE_COLLECTION_OWNERSHIP_VIOLATION]: ordinary collections cannot store resource or thread ownership
                Ordinary collections cannot store element values of type `ThreadWorker OF String TO Integer` because they contain a `ThreadWorker`, which belongs to its worker's own run.
   18 |   MUT d AS List OF RES ThreadWorker OF String TO Integer                         ' BAD: declared, no initializer
   19 |   LET e = [t]                                                                    ' BAD: a literal no declaration types
   20 |   LET f AS Map OF String TO List OF RES ThreadWorker OF String TO Integer = Map OF String TO List OF RES ThreadWorker OF String TO Integer {}  ' BAD: a map value
-     | ^
+     |   ^^^
 tests/syntax/threads/bug1002_collection_ownership_reported_once_invalid/src/main.mfb:20 error[2-203-0056 TYPE_COLLECTION_OWNERSHIP_VIOLATION]: ordinary collections cannot store resource or thread ownership
                Ordinary collections cannot store element values of type `ThreadWorker OF String TO Integer` because they contain a `ThreadWorker`, which belongs to its worker's own run.
   19 |   LET e = [t]                                                                    ' BAD: a literal no declaration types
   20 |   LET f AS Map OF String TO List OF RES ThreadWorker OF String TO Integer = Map OF String TO List OF RES ThreadWorker OF String TO Integer {}  ' BAD: a map value
   21 |   LET g AS List OF WB = []                                                       ' BAD: a record holding a worker
-     | ^
+     |   ^^^
 tests/syntax/threads/bug1002_collection_ownership_reported_once_invalid/src/main.mfb:21 error[2-203-0056 TYPE_COLLECTION_OWNERSHIP_VIOLATION]: ordinary collections cannot store resource or thread ownership
                Ordinary collections cannot store element values of type `WB` because they contain a `ThreadWorker`, which belongs to its worker's own run.
   20 |   LET f AS Map OF String TO List OF RES ThreadWorker OF String TO Integer = Map OF String TO List OF RES ThreadWorker OF String TO Integer {}  ' BAD: a map value
   21 |   LET g AS List OF WB = []                                                       ' BAD: a record holding a worker
   22 |   LET h AS Integer = len([t])                                                    ' BAD: a literal argument
-     | ^
+     |                      ^^^
 tests/syntax/threads/bug1002_collection_ownership_reported_once_invalid/src/main.mfb:22 error[2-203-0056 TYPE_COLLECTION_OWNERSHIP_VIOLATION]: ordinary collections cannot store resource or thread ownership
                Ordinary collections cannot store element values of type `ThreadWorker OF String TO Integer` because they contain a `ThreadWorker`, which belongs to its worker's own run.
   21 |   LET g AS List OF WB = []                                                       ' BAD: a record holding a worker
   22 |   LET h AS Integer = len([t])                                                    ' BAD: a literal argument
   23 |   LET k AS Map OF fs::File TO Integer = Map OF fs::File TO Integer {}            ' BAD: a resource key (plus TYPE_REQUIRES_COMPARABLE)
-     | ^
+     |   ^^^
 tests/syntax/threads/bug1002_collection_ownership_reported_once_invalid/src/main.mfb:23 error[2-203-0061 TYPE_REQUIRES_COMPARABLE]: operation requires a comparable type
                Map key type requires a comparable type, got `fs::File`.
   21 |   LET g AS List OF WB = []                                                       ' BAD: a record holding a worker
   22 |   LET h AS Integer = len([t])                                                    ' BAD: a literal argument
   23 |   LET k AS Map OF fs::File TO Integer = Map OF fs::File TO Integer {}            ' BAD: a resource key (plus TYPE_REQUIRES_COMPARABLE)
-     | ^
+     |   ^^^
 tests/syntax/threads/bug1002_collection_ownership_reported_once_invalid/src/main.mfb:23 error[2-203-0056 TYPE_COLLECTION_OWNERSHIP_VIOLATION]: ordinary collections cannot store resource or thread ownership
                Ordinary collections cannot store key values of type `fs.File` because they contain a resource or thread handle.
   22 |   LET h AS Integer = len([t])                                                    ' BAD: a literal argument
   23 |   LET k AS Map OF fs::File TO Integer = Map OF fs::File TO Integer {}            ' BAD: a resource key (plus TYPE_REQUIRES_COMPARABLE)
   24 |   LET l = [[t]]                                                                  ' BAD: a nested literal no declaration types
-     | ^
+     |   ^^^
 tests/syntax/threads/bug1002_collection_ownership_reported_once_invalid/src/main.mfb:24 error[2-203-0056 TYPE_COLLECTION_OWNERSHIP_VIOLATION]: ordinary collections cannot store resource or thread ownership
                Ordinary collections cannot store element values of type `ThreadWorker OF String TO Integer` because they contain a `ThreadWorker`, which belongs to its worker's own run.
 [exit 1]

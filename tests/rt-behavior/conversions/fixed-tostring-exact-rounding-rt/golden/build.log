@@ -2,61 +2,61 @@ $ mfb build -ast -ir tests/rt-behavior/conversions/fixed-tostring-exact-rounding
   16 | FUNC main() AS Nothing
   17 |   ' 1.005F is stored as 1.004999999888241291046142578125: below the midpoint.
   18 |   io::print("1.005 default: " & dflt(1.005F) & " " & toString(1.005F))
-     | ^
+     |                                 ^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:18 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.005` is not exactly representable; it is stored as 1.004999999888241291046142578125.
   16 | FUNC main() AS Nothing
   17 |   ' 1.005F is stored as 1.004999999888241291046142578125: below the midpoint.
   18 |   io::print("1.005 default: " & dflt(1.005F) & " " & toString(1.005F))
-     | ^
+     |                                                      ^^^^^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:18 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.005` is not exactly representable; it is stored as 1.004999999888241291046142578125.
   17 |   ' 1.005F is stored as 1.004999999888241291046142578125: below the midpoint.
   18 |   io::print("1.005 default: " & dflt(1.005F) & " " & toString(1.005F))
   19 |   io::print("1.005 at 10: " & at(1.005F, 10))
-     | ^
+     |                               ^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:19 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.005` is not exactly representable; it is stored as 1.004999999888241291046142578125.
   18 |   io::print("1.005 default: " & dflt(1.005F) & " " & toString(1.005F))
   19 |   io::print("1.005 at 10: " & at(1.005F, 10))
   20 |   io::print("1.005 at 20: " & at(1.005F, 20))
-     | ^
+     |                               ^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:20 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.005` is not exactly representable; it is stored as 1.004999999888241291046142578125.
   19 |   io::print("1.005 at 10: " & at(1.005F, 10))
   20 |   io::print("1.005 at 20: " & at(1.005F, 20))
   21 |   io::print("1.005 at 32: " & at(1.005F, 32))
-     | ^
+     |                               ^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:21 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.005` is not exactly representable; it is stored as 1.004999999888241291046142578125.
   20 |   io::print("1.005 at 20: " & at(1.005F, 20))
   21 |   io::print("1.005 at 32: " & at(1.005F, 32))
   22 |   io::print("1.015 default: " & dflt(1.015F) & " " & toString(1.015F))
-     | ^
+     |                                 ^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:22 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.015` is not exactly representable; it is stored as 1.01499999989755451679229736328125.
   20 |   io::print("1.005 at 20: " & at(1.005F, 20))
   21 |   io::print("1.005 at 32: " & at(1.005F, 32))
   22 |   io::print("1.015 default: " & dflt(1.015F) & " " & toString(1.015F))
-     | ^
+     |                                                      ^^^^^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:22 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.015` is not exactly representable; it is stored as 1.01499999989755451679229736328125.
   21 |   io::print("1.005 at 32: " & at(1.005F, 32))
   22 |   io::print("1.015 default: " & dflt(1.015F) & " " & toString(1.015F))
   23 |   io::print("2.675 default: " & dflt(2.675F) & " " & toString(2.675F))
-     | ^
+     |                                 ^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:23 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `2.675` is not exactly representable; it is stored as 2.67500000004656612873077392578125.
   21 |   io::print("1.005 at 32: " & at(1.005F, 32))
   22 |   io::print("1.015 default: " & dflt(1.015F) & " " & toString(1.015F))
   23 |   io::print("2.675 default: " & dflt(2.675F) & " " & toString(2.675F))
-     | ^
+     |                                                      ^^^^^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:23 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `2.675` is not exactly representable; it is stored as 2.67500000004656612873077392578125.
   33 |   ' A round up over all 9s carries into the integer part.
   34 |   io::print("0.99999999976716935634613037109375 at 9: " & at(0.99999999976716935634613037109375F, 9))
   35 |   io::print("9.99 at 1: " & at(9.99F, 1))
-     | ^
+     |                             ^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:35 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `9.99` is not exactly representable; it is stored as 9.98999999999068677425384521484375.
 Wrote AST to tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/fixed_tostring_exact_rounding_rt.ast
@@ -66,61 +66,61 @@ $ mfb build tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt
   16 | FUNC main() AS Nothing
   17 |   ' 1.005F is stored as 1.004999999888241291046142578125: below the midpoint.
   18 |   io::print("1.005 default: " & dflt(1.005F) & " " & toString(1.005F))
-     | ^
+     |                                 ^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:18 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.005` is not exactly representable; it is stored as 1.004999999888241291046142578125.
   16 | FUNC main() AS Nothing
   17 |   ' 1.005F is stored as 1.004999999888241291046142578125: below the midpoint.
   18 |   io::print("1.005 default: " & dflt(1.005F) & " " & toString(1.005F))
-     | ^
+     |                                                      ^^^^^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:18 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.005` is not exactly representable; it is stored as 1.004999999888241291046142578125.
   17 |   ' 1.005F is stored as 1.004999999888241291046142578125: below the midpoint.
   18 |   io::print("1.005 default: " & dflt(1.005F) & " " & toString(1.005F))
   19 |   io::print("1.005 at 10: " & at(1.005F, 10))
-     | ^
+     |                               ^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:19 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.005` is not exactly representable; it is stored as 1.004999999888241291046142578125.
   18 |   io::print("1.005 default: " & dflt(1.005F) & " " & toString(1.005F))
   19 |   io::print("1.005 at 10: " & at(1.005F, 10))
   20 |   io::print("1.005 at 20: " & at(1.005F, 20))
-     | ^
+     |                               ^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:20 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.005` is not exactly representable; it is stored as 1.004999999888241291046142578125.
   19 |   io::print("1.005 at 10: " & at(1.005F, 10))
   20 |   io::print("1.005 at 20: " & at(1.005F, 20))
   21 |   io::print("1.005 at 32: " & at(1.005F, 32))
-     | ^
+     |                               ^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:21 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.005` is not exactly representable; it is stored as 1.004999999888241291046142578125.
   20 |   io::print("1.005 at 20: " & at(1.005F, 20))
   21 |   io::print("1.005 at 32: " & at(1.005F, 32))
   22 |   io::print("1.015 default: " & dflt(1.015F) & " " & toString(1.015F))
-     | ^
+     |                                 ^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:22 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.015` is not exactly representable; it is stored as 1.01499999989755451679229736328125.
   20 |   io::print("1.005 at 20: " & at(1.005F, 20))
   21 |   io::print("1.005 at 32: " & at(1.005F, 32))
   22 |   io::print("1.015 default: " & dflt(1.015F) & " " & toString(1.015F))
-     | ^
+     |                                                      ^^^^^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:22 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.015` is not exactly representable; it is stored as 1.01499999989755451679229736328125.
   21 |   io::print("1.005 at 32: " & at(1.005F, 32))
   22 |   io::print("1.015 default: " & dflt(1.015F) & " " & toString(1.015F))
   23 |   io::print("2.675 default: " & dflt(2.675F) & " " & toString(2.675F))
-     | ^
+     |                                 ^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:23 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `2.675` is not exactly representable; it is stored as 2.67500000004656612873077392578125.
   21 |   io::print("1.005 at 32: " & at(1.005F, 32))
   22 |   io::print("1.015 default: " & dflt(1.015F) & " " & toString(1.015F))
   23 |   io::print("2.675 default: " & dflt(2.675F) & " " & toString(2.675F))
-     | ^
+     |                                                      ^^^^^^^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:23 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `2.675` is not exactly representable; it is stored as 2.67500000004656612873077392578125.
   33 |   ' A round up over all 9s carries into the integer part.
   34 |   io::print("0.99999999976716935634613037109375 at 9: " & at(0.99999999976716935634613037109375F, 9))
   35 |   io::print("9.99 at 1: " & at(9.99F, 1))
-     | ^
+     |                             ^^
 tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/src/main.mfb:35 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `9.99` is not exactly representable; it is stored as 9.98999999999068677425384521484375.
 Wrote executable to tests/rt-behavior/conversions/fixed-tostring-exact-rounding-rt/build/fixed_tostring_exact_rounding_rt.out

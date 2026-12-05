@@ -2,37 +2,37 @@ $ mfb build -ast -ir tests/syntax/collections/builtin-callback-no-callable-type-
   11 | 
   12 | FUNC main AS Integer
   13 |   LET ys = collections::filter([1, 2], toString)
-     | ^
+     |                                        ^^^^^^^^
 tests/syntax/collections/builtin-callback-no-callable-type-invalid/src/main.mfb:13 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Built-in `toString` is not a value; only the `is*` predicates can be named as values. Wrap the call in a LAMBDA.
   12 | FUNC main AS Integer
   13 |   LET ys = collections::filter([1, 2], toString)
   14 |   collections::forEach([1, 2], toString)
-     | ^
+     |                                ^^^^^^^^
 tests/syntax/collections/builtin-callback-no-callable-type-invalid/src/main.mfb:14 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Built-in `toString` is not a value; only the `is*` predicates can be named as values. Wrap the call in a LAMBDA.
   13 |   LET ys = collections::filter([1, 2], toString)
   14 |   collections::forEach([1, 2], toString)
   15 |   LET r AS Integer = collections::reduce([1, 2], 0, len)
-     | ^
+     |                                                     ^^^
 tests/syntax/collections/builtin-callback-no-callable-type-invalid/src/main.mfb:15 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Built-in `len` is not a value; only the `is*` predicates can be named as values. Wrap the call in a LAMBDA.
   14 |   collections::forEach([1, 2], toString)
   15 |   LET r AS Integer = collections::reduce([1, 2], 0, len)
   16 |   LET a AS Integer = useP(toString)
-     | ^
+     |                           ^^^^^^^^
 tests/syntax/collections/builtin-callback-no-callable-type-invalid/src/main.mfb:16 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Built-in `toString` is not a value; only the `is*` predicates can be named as values. Wrap the call in a LAMBDA.
   15 |   LET r AS Integer = collections::reduce([1, 2], 0, len)
   16 |   LET a AS Integer = useP(toString)
   17 |   LET b AS Integer = useP(isEmpty)
-     | ^
+     |                           ^^^^^^^
 tests/syntax/collections/builtin-callback-no-callable-type-invalid/src/main.mfb:17 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Built-in `isEmpty` is a value only as `FUNC(E) AS Boolean` over an element type `E` it accepts; here a `FUNC(Integer) AS Boolean` is expected.
   17 |   LET b AS Integer = useP(isEmpty)
   18 |   MUT fns AS List OF FUNC(Integer) AS Boolean = []
   19 |   fns = collections::append(fns, isEven)
-     | ^
+     |                                  ^^^^^^
 tests/syntax/collections/builtin-callback-no-callable-type-invalid/src/main.mfb:19 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Built-in `isEven` is a value only as `FUNC(E) AS Boolean` over an element type `E` it accepts; no callable type is expected here.
 [exit 1]

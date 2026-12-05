@@ -2,67 +2,67 @@ $ mfb build -ast -ir tests/syntax/process/process_poll_invalid
    6 | FUNC main AS Integer
    7 |   RES p = process::spawn(["echo", "hi"])
    8 |   LET missing AS Boolean = process::poll()
-     | ^
+     |                            ^^^^^^^^^^^^^
 tests/syntax/process/process_poll_invalid/src/main.mfb:8 error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]: function call has the wrong number of arguments
                Call to `process.poll` has 0 argument(s), expected 1 to 3.
    6 | FUNC main AS Integer
    7 |   RES p = process::spawn(["echo", "hi"])
    8 |   LET missing AS Boolean = process::poll()
-     | ^
+     |   ^^^
 tests/syntax/process/process_poll_invalid/src/main.mfb:8 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `missing` does not have a known type.
    7 |   RES p = process::spawn(["echo", "hi"])
    8 |   LET missing AS Boolean = process::poll()
    9 |   LET wrongProcess AS Boolean = process::poll(1, 0)
-     | ^
+     |                                 ^^^^^^^^^^^^^
 tests/syntax/process/process_poll_invalid/src/main.mfb:9 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `process.poll` has argument type(s) (Integer, Integer), expected supported overload.
    7 |   RES p = process::spawn(["echo", "hi"])
    8 |   LET missing AS Boolean = process::poll()
    9 |   LET wrongProcess AS Boolean = process::poll(1, 0)
-     | ^
+     |   ^^^
 tests/syntax/process/process_poll_invalid/src/main.mfb:9 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `wrongProcess` does not have a known type.
    8 |   LET missing AS Boolean = process::poll()
    9 |   LET wrongProcess AS Boolean = process::poll(1, 0)
   10 |   LET wrongTimeout AS Boolean = process::poll(p, "bad")
-     | ^
+     |                                 ^^^^^^^^^^^^^
 tests/syntax/process/process_poll_invalid/src/main.mfb:10 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `process.poll` has argument type(s) (process.Process, String), expected supported overload.
    8 |   LET missing AS Boolean = process::poll()
    9 |   LET wrongProcess AS Boolean = process::poll(1, 0)
   10 |   LET wrongTimeout AS Boolean = process::poll(p, "bad")
-     | ^
+     |   ^^^
 tests/syntax/process/process_poll_invalid/src/main.mfb:10 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `wrongTimeout` does not have a known type.
    9 |   LET wrongProcess AS Boolean = process::poll(1, 0)
   10 |   LET wrongTimeout AS Boolean = process::poll(p, "bad")
   11 |   LET timeoutFirst AS Boolean = process::poll(p, 0, process::Stream.StdErr)
-     | ^
+     |                                 ^^^^^^^^^^^^^
 tests/syntax/process/process_poll_invalid/src/main.mfb:11 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `process.poll` has argument type(s) (process.Process, Integer, process.Stream), expected supported overload.
    9 |   LET wrongProcess AS Boolean = process::poll(1, 0)
   10 |   LET wrongTimeout AS Boolean = process::poll(p, "bad")
   11 |   LET timeoutFirst AS Boolean = process::poll(p, 0, process::Stream.StdErr)
-     | ^
+     |   ^^^
 tests/syntax/process/process_poll_invalid/src/main.mfb:11 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `timeoutFirst` does not have a known type.
   10 |   LET wrongTimeout AS Boolean = process::poll(p, "bad")
   11 |   LET timeoutFirst AS Boolean = process::poll(p, 0, process::Stream.StdErr)
   12 |   LET tooMany AS Boolean = process::poll(p, process::Stream.StdErr, 0, 1)
-     | ^
+     |                            ^^^^^^^^^^^^^
 tests/syntax/process/process_poll_invalid/src/main.mfb:12 error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]: function call has the wrong number of arguments
                Call to `process.poll` has 4 argument(s), expected 1 to 3.
   10 |   LET wrongTimeout AS Boolean = process::poll(p, "bad")
   11 |   LET timeoutFirst AS Boolean = process::poll(p, 0, process::Stream.StdErr)
   12 |   LET tooMany AS Boolean = process::poll(p, process::Stream.StdErr, 0, 1)
-     | ^
+     |   ^^^
 tests/syntax/process/process_poll_invalid/src/main.mfb:12 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `tooMany` does not have a known type.
   11 |   LET timeoutFirst AS Boolean = process::poll(p, 0, process::Stream.StdErr)
   12 |   LET tooMany AS Boolean = process::poll(p, process::Stream.StdErr, 0, 1)
   13 |   LET retiredName AS Boolean = process::poll(p, ms := 0)
-     | ^
+     |                                ^^^^^^^^^^^^^
 tests/syntax/process/process_poll_invalid/src/main.mfb:13 error[2-203-0059 TYPE_UNKNOWN_ARGUMENT_NAME]: call argument name does not match any parameter
                Call to `process.poll` does not have a parameter named `ms`.
 [exit 1]

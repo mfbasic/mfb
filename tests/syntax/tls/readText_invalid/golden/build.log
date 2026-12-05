@@ -2,13 +2,13 @@ $ mfb build -ast -ir tests/syntax/tls/readText_invalid
   10 | 
   11 | FUNC main AS Integer
   12 |   LET goneReadText = tls::readText(1, 2)
-     | ^
+     |                      ^^^^^^^^^^^^^
 tests/syntax/tls/readText_invalid/src/main.mfb:12 error[2-201-0011 SYMBOL_UNKNOWN_IDENTIFIER]: identifier could not be resolved
                Built-in package `tls` does not export `tls.readText`.
   11 | FUNC main AS Integer
   12 |   LET goneReadText = tls::readText(1, 2)
   13 |   tls::writeText(1, "x")
-     | ^
+     |   ^^^^^^^^^^^^^^
 tests/syntax/tls/readText_invalid/src/main.mfb:13 error[2-201-0011 SYMBOL_UNKNOWN_IDENTIFIER]: identifier could not be resolved
                Built-in package `tls` does not export `tls.writeText`.
 [exit 1]

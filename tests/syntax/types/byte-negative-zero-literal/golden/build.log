@@ -2,13 +2,13 @@ $ mfb build -ast -ir tests/syntax/types/byte-negative-zero-literal
    5 | ' TYPE_BYTE_LITERAL_UNDERFLOW exactly as `-1` is, never the Byte zero.
    6 | FUNC main() AS Nothing
    7 |   LET x AS Byte = -0
-     | ^
+     |   ^^^
 tests/syntax/types/byte-negative-zero-literal/src/main.mfb:7 error[2-203-0014 TYPE_BYTE_LITERAL_UNDERFLOW]: integer literal is outside the Byte range
                Integer literal `-0` is outside the Byte range 0..255.
    6 | FUNC main() AS Nothing
    7 |   LET x AS Byte = -0
    8 |   LET y AS Byte = -1
-     | ^
+     |   ^^^
 tests/syntax/types/byte-negative-zero-literal/src/main.mfb:8 error[2-203-0014 TYPE_BYTE_LITERAL_UNDERFLOW]: integer literal is outside the Byte range
                Integer literal `-1` is outside the Byte range 0..255.
 [exit 1]

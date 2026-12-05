@@ -2,7 +2,7 @@ $ mfb build -ast -ir tests/rt-behavior/conversions/float-suffixed-literal-into-f
   57 |   ' its decimal spelling, one Fixed quantum higher. The runtime conversion agrees.
   58 |   LET viaFloat AS Fixed = 2097152.0000000002f
   59 |   LET viaDecimal AS Fixed = 2097152.0000000002
-     | ^
+     |   ^^^
 tests/rt-behavior/conversions/float-suffixed-literal-into-fixed/src/main.mfb:59 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `2097152.0000000002` is not exactly representable; it is stored as 2097152.00000000023283064365386962890625.
 Wrote AST to tests/rt-behavior/conversions/float-suffixed-literal-into-fixed/float_suffixed_literal_into_fixed.ast
@@ -12,7 +12,7 @@ $ mfb build tests/rt-behavior/conversions/float-suffixed-literal-into-fixed
   57 |   ' its decimal spelling, one Fixed quantum higher. The runtime conversion agrees.
   58 |   LET viaFloat AS Fixed = 2097152.0000000002f
   59 |   LET viaDecimal AS Fixed = 2097152.0000000002
-     | ^
+     |   ^^^
 tests/rt-behavior/conversions/float-suffixed-literal-into-fixed/src/main.mfb:59 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `2097152.0000000002` is not exactly representable; it is stored as 2097152.00000000023283064365386962890625.
 Wrote executable to tests/rt-behavior/conversions/float-suffixed-literal-into-fixed/build/float_suffixed_literal_into_fixed.out

@@ -2,49 +2,49 @@ $ mfb build -ast -ir tests/syntax/scope/type-name-as-value-invalid
   37 | FUNC main() AS Integer
   38 |   ' Binding initializer, each kind, with and without an annotation.
   39 |   LET a = Color
-     | ^
+     |           ^^^^^
 tests/syntax/scope/type-name-as-value-invalid/src/main.mfb:39 error[2-201-0025 SYMBOL_TYPE_NAME_AS_VALUE]: type name used where a value is expected
                `Color` is an ENUM, not a value; write `Color.Member`.
   38 |   ' Binding initializer, each kind, with and without an annotation.
   39 |   LET a = Color
   40 |   LET b = Shape
-     | ^
+     |           ^^^^^
 tests/syntax/scope/type-name-as-value-invalid/src/main.mfb:40 error[2-201-0025 SYMBOL_TYPE_NAME_AS_VALUE]: type name used where a value is expected
                `Shape` is a UNION, not a value; construct one of its member types, `Member[...]`.
   39 |   LET a = Color
   40 |   LET b = Shape
   41 |   LET c = Circle
-     | ^
+     |           ^^^^^^
 tests/syntax/scope/type-name-as-value-invalid/src/main.mfb:41 error[2-201-0025 SYMBOL_TYPE_NAME_AS_VALUE]: type name used where a value is expected
                `Circle` is a TYPE, not a value; construct it with `Circle[...]`.
   40 |   LET b = Shape
   41 |   LET c = Circle
   42 |   LET d AS Color = Color
-     | ^
+     |                    ^^^^^
 tests/syntax/scope/type-name-as-value-invalid/src/main.mfb:42 error[2-201-0025 SYMBOL_TYPE_NAME_AS_VALUE]: type name used where a value is expected
                `Color` is an ENUM, not a value; write `Color.Member`.
   43 | 
   44 |   ' A bare expression statement.
   45 |   Color
-     | ^
+     |   ^^^^^
 tests/syntax/scope/type-name-as-value-invalid/src/main.mfb:45 error[2-201-0025 SYMBOL_TYPE_NAME_AS_VALUE]: type name used where a value is expected
                `Color` is an ENUM, not a value; write `Color.Member`.
   46 | 
   47 |   ' A call argument.
   48 |   io::print(toString(takes(Color)))
-     | ^
+     |                            ^^^^^
 tests/syntax/scope/type-name-as-value-invalid/src/main.mfb:48 error[2-201-0025 SYMBOL_TYPE_NAME_AS_VALUE]: type name used where a value is expected
                `Color` is an ENUM, not a value; write `Color.Member`.
   49 | 
   50 |   ' A MATCH scrutinee.
   51 |   MATCH Color
-     | ^
+     |         ^^^^^
 tests/syntax/scope/type-name-as-value-invalid/src/main.mfb:51 error[2-201-0025 SYMBOL_TYPE_NAME_AS_VALUE]: type name used where a value is expected
                `Color` is an ENUM, not a value; write `Color.Member`.
   57 | 
   58 |   ' A comparison operand.
   59 |   IF Color = Color.Red THEN
-     | ^
+     |      ^^^^^
 tests/syntax/scope/type-name-as-value-invalid/src/main.mfb:59 error[2-201-0025 SYMBOL_TYPE_NAME_AS_VALUE]: type name used where a value is expected
                `Color` is an ENUM, not a value; write `Color.Member`.
 [exit 1]

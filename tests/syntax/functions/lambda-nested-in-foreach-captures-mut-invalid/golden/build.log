@@ -2,13 +2,13 @@ $ mfb build -ast -ir tests/syntax/functions/lambda-nested-in-foreach-captures-mu
   11 |   MUT fs AS List OF FUNC() AS Integer = []
   12 |   ' Escapes into a list: rejected.
   13 |   collections::forEach([1, 2], LAMBDA(x AS Integer) -> fs = collections::append(fs, LAMBDA() -> m + x))
-     | ^
+     |                                                             ^^^^^^^^^^^^^^^^^^^
 tests/syntax/functions/lambda-nested-in-foreach-captures-mut-invalid/src/main.mfb:13 error[2-203-0019 TYPE_LAMBDA_CAPTURE_UNSUPPORTED]: lambda capture is invalid
                Lambda captures mutable local `m`; mutable captures are invalid.
   13 |   collections::forEach([1, 2], LAMBDA(x AS Integer) -> fs = collections::append(fs, LAMBDA() -> m + x))
   14 |   ' A `reduce` callback is not a non-escaping position: rejected.
   15 |   collections::forEach([1, 2], LAMBDA(x AS Integer) -> m = m + collections::reduce([x], 0, LAMBDA(a AS Integer, b AS Integer) -> a + b + m))
-     | ^
+     |                                                                ^^^^^^^^^^^^^^^^^^^
 tests/syntax/functions/lambda-nested-in-foreach-captures-mut-invalid/src/main.mfb:15 error[2-203-0019 TYPE_LAMBDA_CAPTURE_UNSUPPORTED]: lambda capture is invalid
                Lambda captures mutable local `m`; mutable captures are invalid.
 [exit 1]

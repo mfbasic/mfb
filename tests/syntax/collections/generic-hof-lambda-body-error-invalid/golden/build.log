@@ -2,145 +2,145 @@ $ mfb build -ast -ir tests/syntax/collections/generic-hof-lambda-body-error-inva
   13 | FUNC main() AS Nothing
   14 |   LET xs = ["a", "b", "c", "d"]
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |                   ^^^^^^^^^^^^^^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:15 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections::any` cannot infer template arguments from `FUNC(String) AS Nothing`.
   14 |   LET xs = ["a", "b", "c", "d"]
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
   16 |   LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |                   ^^^^^^^^^^^^^^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:16 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections::all` cannot infer template arguments from `FUNC(String) AS Nothing`.
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
   16 |   LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |                     ^^^^^^^^^^^^^^^^^^^^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:17 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections::findIndex` cannot infer template arguments from `FUNC(String) AS Nothing`.
   16 |   LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
   18 |   LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |                    ^^^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:18 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `myAny` cannot infer template arguments from `FUNC(String) AS Nothing`.
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
   18 |   LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
   19 |   LET anyPlus = collections::any(xs, LAMBDA(v AS String) -> v + 1)
-     | ^
+     |                 ^^^^^^^^^^^^^^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:19 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections::any` cannot infer template arguments from `FUNC(String) AS Integer`.
   13 | FUNC main() AS Nothing
   14 |   LET xs = ["a", "b", "c", "d"]
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |                   ^^^^^^^^^^^^^^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:15 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections.any` has argument type(s) (List OF String, FUNC(String) AS Nothing), expected List OF T, FUNC(T) AS Boolean.
   13 | FUNC main() AS Nothing
   14 |   LET xs = ["a", "b", "c", "d"]
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:15 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `anyAssign` does not have a known type.
   14 |   LET xs = ["a", "b", "c", "d"]
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
   16 |   LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |                   ^^^^^^^^^^^^^^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:16 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections.all` has argument type(s) (List OF String, FUNC(String) AS Nothing), expected List OF T, FUNC(T) AS Boolean.
   14 |   LET xs = ["a", "b", "c", "d"]
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
   16 |   LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:16 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `allAssign` does not have a known type.
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
   16 |   LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |                     ^^^^^^^^^^^^^^^^^^^^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:17 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections.findIndex` has argument type(s) (List OF String, FUNC(String) AS Nothing), expected List OF T, FUNC(T) AS Boolean, Integer.
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
   16 |   LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:17 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `indexAssign` does not have a known type.
   16 |   LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
   18 |   LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:18 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `userAssign` does not have a known type.
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
   18 |   LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
   19 |   LET anyPlus = collections::any(xs, LAMBDA(v AS String) -> v + 1)
-     | ^
+     |                 ^^^^^^^^^^^^^^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:19 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections.any` has argument type(s) (List OF String, FUNC(String) AS Integer), expected List OF T, FUNC(T) AS Boolean.
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
   18 |   LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
   19 |   LET anyPlus = collections::any(xs, LAMBDA(v AS String) -> v + 1)
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:19 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `anyPlus` does not have a known type.
   18 |   LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
   19 |   LET anyPlus = collections::any(xs, LAMBDA(v AS String) -> v + 1)
   20 |   LET kept = collections::filter(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |              ^^^^^^^^^^^^^^^^^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:20 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections.filter` has argument type(s) (List OF String, FUNC(String) AS Nothing), expected List OF T, FUNC(T) AS Boolean.
   18 |   LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
   19 |   LET anyPlus = collections::any(xs, LAMBDA(v AS String) -> v + 1)
   20 |   LET kept = collections::filter(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:20 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `kept` does not have a known type.
   19 |   LET anyPlus = collections::any(xs, LAMBDA(v AS String) -> v + 1)
   20 |   LET kept = collections::filter(xs, LAMBDA(v AS String) -> v = "d")
   21 |   io::print(toString(anyAssign))
-     | ^
+     |             ^^^^^^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:21 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `toString` has argument type(s) (Unknown), expected Integer, Float[, Integer], Fixed[, Integer], Money[, Integer], Boolean, String, Byte, Scalar, AttributedString, List OF Byte, or an enum.
   13 | FUNC main() AS Nothing
   14 |   LET xs = ["a", "b", "c", "d"]
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:15 error[2-203-0048 TYPE_ASSIGN_REQUIRES_MUT]: assignment target must be mutable
                Binding `v` is immutable and cannot be assigned.
   14 |   LET xs = ["a", "b", "c", "d"]
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
   16 |   LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:16 error[2-203-0048 TYPE_ASSIGN_REQUIRES_MUT]: assignment target must be mutable
                Binding `v` is immutable and cannot be assigned.
   15 |   LET anyAssign = collections::any(xs, LAMBDA(v AS String) -> v = "d")
   16 |   LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:17 error[2-203-0048 TYPE_ASSIGN_REQUIRES_MUT]: assignment target must be mutable
                Binding `v` is immutable and cannot be assigned.
   16 |   LET allAssign = collections::all(xs, LAMBDA(v AS String) -> v = "d")
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
   18 |   LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:18 error[2-203-0048 TYPE_ASSIGN_REQUIRES_MUT]: assignment target must be mutable
                Binding `v` is immutable and cannot be assigned.
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
   18 |   LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
   19 |   LET anyPlus = collections::any(xs, LAMBDA(v AS String) -> v + 1)
-     | ^
+     |                                                               ^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:19 error[2-203-0001 TYPE_BINARY_OPERATOR_MISMATCH]: binary operator operands have incompatible types
                Operator `+` requires numeric operands, got String and Integer.
   17 |   LET indexAssign = collections::findIndex(xs, LAMBDA(v AS String) -> v = "d")
   18 |   LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
   19 |   LET anyPlus = collections::any(xs, LAMBDA(v AS String) -> v + 1)
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:19 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                RETURN value does not have a known type.
   18 |   LET userAssign = myAny(xs, LAMBDA(v AS String) -> v = "d")
   19 |   LET anyPlus = collections::any(xs, LAMBDA(v AS String) -> v + 1)
   20 |   LET kept = collections::filter(xs, LAMBDA(v AS String) -> v = "d")
-     | ^
+     |   ^^^
 tests/syntax/collections/generic-hof-lambda-body-error-invalid/src/main.mfb:20 error[2-203-0048 TYPE_ASSIGN_REQUIRES_MUT]: assignment target must be mutable
                Binding `v` is immutable and cannot be assigned.
 [exit 1]

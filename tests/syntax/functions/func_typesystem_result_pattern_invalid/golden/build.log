@@ -2,13 +2,13 @@ $ mfb build -ast -ir tests/syntax/functions/func_typesystem_result_pattern_inval
    6 | FUNC main AS Integer
    7 |   MATCH parsePositive(5)
    8 |     CASE Ok(value)
-     | ^
+     |     ^^^^
 tests/syntax/functions/func_typesystem_result_pattern_invalid/src/main.mfb:8 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
                Type `Ok` is not a built-in or top-level project type.
   11 | 
   12 |   MATCH 1
   13 |     CASE Ok(value)
-     | ^
+     |     ^^^^
 tests/syntax/functions/func_typesystem_result_pattern_invalid/src/main.mfb:13 error[2-201-0015 SYMBOL_UNKNOWN_TYPE]: type name could not be resolved
                Type `Ok` is not a built-in or top-level project type.
 [exit 1]

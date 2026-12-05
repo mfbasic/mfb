@@ -4,7 +4,7 @@ uses stpkg - [Unsigned]
    8 |   LET j = stpkg::bump
    9 |   RES f AS fs::File = fs::createTempFile()
   10 |   io::print(toString(j(f)))
-     | ^
+     |                      ^
 tests/syntax/resources/imported-func-value-state-located-invalid/src/main.mfb:10 error[2-203-0129 TYPE_STATE_MISMATCH]: a resource's STATE type is fixed at its owning binding and every other declaration of it must agree
                Argument 1 for `j` is declared `STATE stpkg.Cur` but carries no STATE; a parameter cannot attach one — declare `STATE stpkg.Cur` on the owning binding.
 [exit 1]
@@ -14,7 +14,7 @@ uses stpkg - [Unsigned]
    8 |   LET j = stpkg::bump
    9 |   RES f AS fs::File = fs::createTempFile()
   10 |   io::print(toString(j(f)))
-     | ^
+     |                      ^
 tests/syntax/resources/imported-func-value-state-located-invalid/src/main.mfb:10 error[2-203-0129 TYPE_STATE_MISMATCH]: a resource's STATE type is fixed at its owning binding and every other declaration of it must agree
                Argument 1 for `j` is declared `STATE stpkg.Cur` but carries no STATE; a parameter cannot attach one — declare `STATE stpkg.Cur` on the owning binding.
 [exit 1]

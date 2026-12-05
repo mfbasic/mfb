@@ -2,7 +2,7 @@ $ mfb build -ast -ir tests/rt-behavior/conversions/bug91_fixed_sub_ulp_literal
    6 | ' decimal text, which is a separate compile-time formatting concern).
    7 | FUNC main() AS Integer
    8 |   LET a AS Fixed = 1e-39F
-     | ^
+     |   ^^^
 tests/rt-behavior/conversions/bug91_fixed_sub_ulp_literal/src/main.mfb:8 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1e-39` is not exactly representable; it is stored as 0.
 Wrote AST to tests/rt-behavior/conversions/bug91_fixed_sub_ulp_literal/bug91_fixed_sub_ulp_literal.ast
@@ -12,7 +12,7 @@ $ mfb build tests/rt-behavior/conversions/bug91_fixed_sub_ulp_literal
    6 | ' decimal text, which is a separate compile-time formatting concern).
    7 | FUNC main() AS Integer
    8 |   LET a AS Fixed = 1e-39F
-     | ^
+     |   ^^^
 tests/rt-behavior/conversions/bug91_fixed_sub_ulp_literal/src/main.mfb:8 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1e-39` is not exactly representable; it is stored as 0.
 Wrote executable to tests/rt-behavior/conversions/bug91_fixed_sub_ulp_literal/build/bug91_fixed_sub_ulp_literal.out

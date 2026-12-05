@@ -2,37 +2,37 @@ $ mfb build -ast -ir tests/rt-behavior/trap/inline-trap-vector-constructor-rt
   27 |   LET k = fi(4)
   28 | 
   29 |   LET a = vector::Float2[z, w] TRAP(e)
-     | ^
+     |   ^^^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:29 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
   32 |   io::print("Float2 vars  " & toString(a.x) & " " & toString(a.y))
   33 | 
   34 |   LET b = vector::Float2[1.0, 2.0] TRAP(e)
-     | ^
+     |   ^^^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:34 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
   37 |   io::print("Float2 lits  " & toString(b.x) & " " & toString(b.y))
   38 | 
   39 |   LET c = vector::Float3[z, w, z] TRAP(e)
-     | ^
+     |   ^^^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:39 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
   42 |   io::print("Float3 vars  " & toString(c.x) & " " & toString(c.y) & " " & toString(c.z))
   43 | 
   44 |   LET f = vector::Fixed2[d, d] TRAP(e)
-     | ^
+     |   ^^^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:44 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
   47 |   io::print("Fixed2 vars  " & toString(f.x) & " " & toString(f.y))
   48 | 
   49 |   LET g = vector::Integer2[k, k] TRAP(e)
-     | ^
+     |   ^^^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:49 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
   54 |   ' Assignment position.
   55 |   MUT y = vector::zeroFloat2
   56 |   y = vector::Float2[z, w] TRAP(e)
-     | ^
+     |   ^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:56 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
 Wrote AST to tests/rt-behavior/trap/inline-trap-vector-constructor-rt/inline_trap_vector_constructor_rt.ast
@@ -42,37 +42,37 @@ $ mfb build tests/rt-behavior/trap/inline-trap-vector-constructor-rt
   27 |   LET k = fi(4)
   28 | 
   29 |   LET a = vector::Float2[z, w] TRAP(e)
-     | ^
+     |   ^^^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:29 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
   32 |   io::print("Float2 vars  " & toString(a.x) & " " & toString(a.y))
   33 | 
   34 |   LET b = vector::Float2[1.0, 2.0] TRAP(e)
-     | ^
+     |   ^^^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:34 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
   37 |   io::print("Float2 lits  " & toString(b.x) & " " & toString(b.y))
   38 | 
   39 |   LET c = vector::Float3[z, w, z] TRAP(e)
-     | ^
+     |   ^^^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:39 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
   42 |   io::print("Float3 vars  " & toString(c.x) & " " & toString(c.y) & " " & toString(c.z))
   43 | 
   44 |   LET f = vector::Fixed2[d, d] TRAP(e)
-     | ^
+     |   ^^^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:44 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
   47 |   io::print("Fixed2 vars  " & toString(f.x) & " " & toString(f.y))
   48 | 
   49 |   LET g = vector::Integer2[k, k] TRAP(e)
-     | ^
+     |   ^^^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:49 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
   54 |   ' Assignment position.
   55 |   MUT y = vector::zeroFloat2
   56 |   y = vector::Float2[z, w] TRAP(e)
-     | ^
+     |   ^
 tests/rt-behavior/trap/inline-trap-vector-constructor-rt/src/main.mfb:56 warn[2-203-0104 TYPE_INLINE_TRAP_DEAD_HANDLER]: inline TRAP handler is unreachable — the guarded expression cannot fail
                Inline TRAP handler is unreachable — this expression cannot fail, so the handler is dead code.
 Wrote executable to tests/rt-behavior/trap/inline-trap-vector-constructor-rt/build/inline_trap_vector_constructor_rt.out

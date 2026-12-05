@@ -2,7 +2,7 @@ $ mfb build -ast -ir tests/rt-behavior/arithmetic/float-fixed-comparison-promoti
   65 |   io::print("literal " & toString(one = 1.00000000001) & " " & toString(1.00000000001 = one))
   66 |   ' Range boundary: the largest Fixed and Float values that fit, and just past.
   67 |   LET maxF AS Fixed = 2147483647.99F
-     | ^
+     |   ^^^
 tests/rt-behavior/arithmetic/float-fixed-comparison-promotion/src/main.mfb:67 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `2147483647.99` is not exactly representable; it is stored as 2147483647.98999999999068677425384521484375.
 Wrote AST to tests/rt-behavior/arithmetic/float-fixed-comparison-promotion/float_fixed_comparison_promotion.ast
@@ -12,7 +12,7 @@ $ mfb build tests/rt-behavior/arithmetic/float-fixed-comparison-promotion
   65 |   io::print("literal " & toString(one = 1.00000000001) & " " & toString(1.00000000001 = one))
   66 |   ' Range boundary: the largest Fixed and Float values that fit, and just past.
   67 |   LET maxF AS Fixed = 2147483647.99F
-     | ^
+     |   ^^^
 tests/rt-behavior/arithmetic/float-fixed-comparison-promotion/src/main.mfb:67 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `2147483647.99` is not exactly representable; it is stored as 2147483647.98999999999068677425384521484375.
 Wrote executable to tests/rt-behavior/arithmetic/float-fixed-comparison-promotion/build/float_fixed_comparison_promotion.out

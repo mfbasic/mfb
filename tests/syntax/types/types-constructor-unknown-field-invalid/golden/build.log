@@ -2,19 +2,19 @@ $ mfb build -ast -ir tests/syntax/types/types-constructor-unknown-field-invalid
   16 | 
   17 | FUNC main AS Integer
   18 |   LET a AS Pt = Pt[x := 1, y := 2, z := 3]
-     | ^
+     |                 ^^
 tests/syntax/types/types-constructor-unknown-field-invalid/src/main.mfb:18 error[2-203-0045 TYPE_UNKNOWN_FIELD]: record field does not exist
                record `Pt` has no member `z`.
   17 | FUNC main AS Integer
   18 |   LET a AS Pt = Pt[x := 1, y := 2, z := 3]
   19 |   LET b AS Pt = Pt[x := 1, w := 4]
-     | ^
+     |                 ^^
 tests/syntax/types/types-constructor-unknown-field-invalid/src/main.mfb:19 error[2-203-0045 TYPE_UNKNOWN_FIELD]: record field does not exist
                record `Pt` has no member `w`.
   18 |   LET a AS Pt = Pt[x := 1, y := 2, z := 3]
   19 |   LET b AS Pt = Pt[x := 1, w := 4]
   20 |   LET s AS Shape = Sq[side := 2, angle := 5]
-     | ^
+     |                    ^^
 tests/syntax/types/types-constructor-unknown-field-invalid/src/main.mfb:20 error[2-203-0045 TYPE_UNKNOWN_FIELD]: record field does not exist
                record `Sq` has no member `angle`.
 [exit 1]

@@ -3,19 +3,19 @@ uses thread_workers - [Unsigned]
    3 | 
    4 | ISOLATED FUNC badWorker(w AS ThreadWorker OF String TO Integer, seed AS String) AS Integer
    5 |   LET workerResult AS Integer = w.result
-     | ^
+     |   ^^^
 tests/syntax/threads/func_thread_result_invalid/src/main.mfb:5 error[2-203-0072 TYPE_THREAD_RESULT_REMOVED]: the thread result field is removed; use thread::waitFor
                Thread values have no `result` field; use `thread::waitFor(t)` to retrieve the worker outcome.
    9 | FUNC main AS Integer
   10 |   RES t AS Thread OF Nothing TO Integer = thread::start(thread_workers::noMessages, 1, 1, 1)
   11 |   LET missing AS Integer = t.output
-     | ^
+     |   ^^^
 tests/syntax/threads/func_thread_result_invalid/src/main.mfb:11 error[2-203-0034 TYPE_FIELD_ACCESS_REQUIRES_RECORD]: field access requires a record value
                field access requires a record value, got `Thread OF Nothing TO Integer`, a thread handle with no fields; use the `thread` package's functions (`thread::waitFor(t)` retrieves the worker outcome).
   10 |   RES t AS Thread OF Nothing TO Integer = thread::start(thread_workers::noMessages, 1, 1, 1)
   11 |   LET missing AS Integer = t.output
   12 |   LET wrongType AS String = t.result
-     | ^
+     |   ^^^
 tests/syntax/threads/func_thread_result_invalid/src/main.mfb:12 error[2-203-0072 TYPE_THREAD_RESULT_REMOVED]: the thread result field is removed; use thread::waitFor
                Thread values have no `result` field; use `thread::waitFor(t)` to retrieve the worker outcome.
 [exit 1]

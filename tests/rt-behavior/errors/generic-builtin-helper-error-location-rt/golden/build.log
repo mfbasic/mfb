@@ -6,8 +6,8 @@ $ mfb build tests/rt-behavior/errors/generic-builtin-helper-error-location-rt
 Wrote executable to tests/rt-behavior/errors/generic-builtin-helper-error-location-rt/build/generic_builtin_helper_error_location_rt.out
 [exit 0]
 $ tests/rt-behavior/errors/generic-builtin-helper-error-location-rt/build/generic_builtin_helper_error_location_rt.out
-findLastIndex builtins/collections.mfb inUserFile=FALSE lineKnown=TRUE
-findIndex builtins/collections.mfb inUserFile=FALSE lineKnown=TRUE
-chunks builtins/collections.mfb inUserFile=FALSE lineKnown=TRUE
+findLastIndex src/main.mfb inUserFile=TRUE lineKnown=TRUE
+findIndex src/main.mfb inUserFile=TRUE lineKnown=TRUE
+chunks src/main.mfb inUserFile=TRUE lineKnown=TRUE
 userTemplate src/main.mfb inUserFile=TRUE lineKnown=TRUE
 [exit 0]

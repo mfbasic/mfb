@@ -4,31 +4,31 @@ uses zoo - [Unsigned]
    6 | FUNC main() AS Integer
    7 |   LET ok AS z::Suit = z::Suit.Hearts
    8 |   LET s AS z::Suit = z::Suit.Joker
-     | ^
+     |   ^^^
 tests/syntax/packages/alias-import-unknown-enum-member-invalid/src/main.mfb:8 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `s` does not have a known type.
    6 | FUNC main() AS Integer
    7 |   LET ok AS z::Suit = z::Suit.Hearts
    8 |   LET s AS z::Suit = z::Suit.Joker
-     | ^
+     |   ^^^
 tests/syntax/packages/alias-import-unknown-enum-member-invalid/src/main.mfb:8 error[2-203-0044 TYPE_UNKNOWN_ENUM_MEMBER]: enum member does not exist
                ENUM `zoo.Suit` has no member `Joker`.
    8 |   LET s AS z::Suit = z::Suit.Joker
    9 |   MATCH ok
   10 |     CASE z::Suit.Joker
-     | ^
+     |     ^^^^
 tests/syntax/packages/alias-import-unknown-enum-member-invalid/src/main.mfb:10 error[2-203-0044 TYPE_UNKNOWN_ENUM_MEMBER]: enum member does not exist
                ENUM `zoo.Suit` has no member `Joker`.
   15 |       io::print("other")
   16 |   END MATCH
   17 |   io::print(toString(z::Suit.Joker = z::Suit.Hearts))
-     | ^
+     |                                    ^
 tests/syntax/packages/alias-import-unknown-enum-member-invalid/src/main.mfb:17 error[2-203-0044 TYPE_UNKNOWN_ENUM_MEMBER]: enum member does not exist
                ENUM `zoo.Suit` has no member `Joker`.
   16 |   END MATCH
   17 |   io::print(toString(z::Suit.Joker = z::Suit.Hearts))
   18 |   io::print(z::suitName(z::Suit.Joker))
-     | ^
+     |             ^^^^^^^^^^^
 tests/syntax/packages/alias-import-unknown-enum-member-invalid/src/main.mfb:18 error[2-203-0044 TYPE_UNKNOWN_ENUM_MEMBER]: enum member does not exist
                ENUM `zoo.Suit` has no member `Joker`.
 [exit 1]

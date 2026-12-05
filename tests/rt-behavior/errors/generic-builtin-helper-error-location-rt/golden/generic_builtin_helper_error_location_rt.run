@@ -1,4 +1,4 @@
-findLastIndex builtins/collections.mfb inUserFile=FALSE lineKnown=TRUE
-findIndex builtins/collections.mfb inUserFile=FALSE lineKnown=TRUE
-chunks builtins/collections.mfb inUserFile=FALSE lineKnown=TRUE
+findLastIndex src/main.mfb inUserFile=TRUE lineKnown=TRUE
+findIndex src/main.mfb inUserFile=TRUE lineKnown=TRUE
+chunks src/main.mfb inUserFile=TRUE lineKnown=TRUE
 userTemplate src/main.mfb inUserFile=TRUE lineKnown=TRUE

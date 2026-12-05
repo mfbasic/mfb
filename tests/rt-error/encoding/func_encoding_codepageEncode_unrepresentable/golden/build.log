@@ -9,6 +9,6 @@ $ tests/rt-error/encoding/func_encoding_codepageEncode_unrepresentable/build/fun
 Thread:   0x00000000
 Error:    7-705-0003
 Message:  character not representable in this codepage
-Location: builtins/encoding.mfb:1471:14
+Location: src/main.mfb:14:33
 
 [exit 255]

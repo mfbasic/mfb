@@ -2,25 +2,25 @@ $ mfb build -ast -ir tests/syntax/functions/call-module-level-non-function-inval
   11 |   label("y")
   12 |   LET ok AS Integer = ADDER(2)
   13 |   LET q AS Integer = a(3)
-     | ^
+     |   ^^^
 tests/syntax/functions/call-module-level-non-function-invalid/src/main.mfb:13 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `q` does not have a known type.
    8 | 
    9 | FUNC main() AS Nothing
   10 |   a(3)
-     | ^
+     |   ^
 tests/syntax/functions/call-module-level-non-function-invalid/src/main.mfb:10 error[2-201-0012 SYMBOL_NOT_CALLABLE]: symbol cannot be called
                Module-level binding `a` is not callable.
    9 | FUNC main() AS Nothing
   10 |   a(3)
   11 |   label("y")
-     | ^
+     |   ^^^^^
 tests/syntax/functions/call-module-level-non-function-invalid/src/main.mfb:11 error[2-201-0012 SYMBOL_NOT_CALLABLE]: symbol cannot be called
                Module-level binding `label` is not callable.
   11 |   label("y")
   12 |   LET ok AS Integer = ADDER(2)
   13 |   LET q AS Integer = a(3)
-     | ^
+     |                      ^
 tests/syntax/functions/call-module-level-non-function-invalid/src/main.mfb:13 error[2-201-0012 SYMBOL_NOT_CALLABLE]: symbol cannot be called
                Module-level binding `a` is not callable.
 [exit 1]

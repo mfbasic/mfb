@@ -2,7 +2,7 @@ $ mfb build -ast -ir tests/syntax/types/union-includes-cycle-invalid
    2 | ' TYPE_UNION_INCLUDE_CYCLE at the cycle's first-declared union, never a crash.
    3 | IMPORT io
    4 | UNION X INCLUDES Y
-     | ^
+     | ^^^^^
 tests/syntax/types/union-includes-cycle-invalid/src/main.mfb:4 error[2-203-0156 TYPE_UNION_INCLUDE_CYCLE]: a union includes itself through INCLUDES
                UNION `X` includes itself through UNION `Y`; an INCLUDES cycle has no member set.
 [exit 1]

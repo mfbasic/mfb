@@ -2,31 +2,31 @@ $ mfb build -ast -ir tests/syntax/lexical/fixed-literal-inexact-warning-valid
   10 | 
   11 | FUNC main AS Integer
   12 |   LET a AS Fixed = 1.005F
-     | ^
+     |   ^^^
 tests/syntax/lexical/fixed-literal-inexact-warning-valid/src/main.mfb:12 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `1.005` is not exactly representable; it is stored as 1.004999999888241291046142578125.
   11 | FUNC main AS Integer
   12 |   LET a AS Fixed = 1.005F
   13 |   LET b AS Fixed = 0.1
-     | ^
+     |   ^^^
 tests/syntax/lexical/fixed-literal-inexact-warning-valid/src/main.mfb:13 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `0.1` is not exactly representable; it is stored as 0.1000000000931322574615478515625.
   12 |   LET a AS Fixed = 1.005F
   13 |   LET b AS Fixed = 0.1
   14 |   LET c AS Fixed = -2.675F
-     | ^
+     |                    ^
 tests/syntax/lexical/fixed-literal-inexact-warning-valid/src/main.mfb:14 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `2.675` is not exactly representable; it is stored as 2.67500000004656612873077392578125.
   13 |   LET b AS Fixed = 0.1
   14 |   LET c AS Fixed = -2.675F
   15 |   LET d AS Fixed = keep(0.3F) * 0.7F
-     | ^
+     |                    ^^^^
 tests/syntax/lexical/fixed-literal-inexact-warning-valid/src/main.mfb:15 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `0.3` is not exactly representable; it is stored as 0.30000000004656612873077392578125.
   13 |   LET b AS Fixed = 0.1
   14 |   LET c AS Fixed = -2.675F
   15 |   LET d AS Fixed = keep(0.3F) * 0.7F
-     | ^
+     |                               ^
 tests/syntax/lexical/fixed-literal-inexact-warning-valid/src/main.mfb:15 warn[2-203-0153 TYPE_FIXED_LITERAL_INEXACT]: Fixed literal is not exactly representable and is stored rounded
                Fixed literal `0.7` is not exactly representable; it is stored as 0.69999999995343387126922607421875.
 Wrote AST to tests/syntax/lexical/fixed-literal-inexact-warning-valid/fixed_literal_inexact_warning_valid.ast

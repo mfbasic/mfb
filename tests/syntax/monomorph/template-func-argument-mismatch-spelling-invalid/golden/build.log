@@ -2,13 +2,13 @@ $ mfb build -ast -ir tests/syntax/monomorph/template-func-argument-mismatch-spel
   19 | FUNC main() AS Nothing
   20 |   LET bs = [Box[1], Box[2]]
   21 |   io::print(toString(myAny(bs, LAMBDA(x AS Box OF String) -> TRUE)))
-     | ^
+     |                      ^^^^^
 tests/syntax/monomorph/template-func-argument-mismatch-spelling-invalid/src/main.mfb:21 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `myAny` cannot infer template arguments from `FUNC(Box OF String) AS Boolean`.
   19 | FUNC main() AS Nothing
   20 |   LET bs = [Box[1], Box[2]]
   21 |   io::print(toString(myAny(bs, LAMBDA(x AS Box OF String) -> TRUE)))
-     | ^
+     |             ^^^^^^^^
 tests/syntax/monomorph/template-func-argument-mismatch-spelling-invalid/src/main.mfb:21 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `toString` has argument type(s) (Unknown), expected Integer, Float[, Integer], Fixed[, Integer], Money[, Integer], Boolean, String, Byte, Scalar, AttributedString, List OF Byte, or an enum.
 [exit 1]

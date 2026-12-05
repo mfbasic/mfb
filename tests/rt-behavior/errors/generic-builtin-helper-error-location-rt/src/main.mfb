@@ -1,7 +1,7 @@
-' bug-1780: an error raised inside a source-generic builtin helper (`FUNC __collections_x OF T`)
-' names the file the helper body was written in, exactly as a non-generic injected helper does -
-' never the user's file with a line that file does not have. A user template names its own
-' file and line.
+' bug-1780 / bug-1980: an error raised inside a source-generic builtin helper
+' (`FUNC __collections_x OF T`) takes the location of the user's call, as `mfb man errors`
+' promises for every built-in: the user's file with a line that file has. A user template
+' names its own file and line.
 IMPORT io
 IMPORT collections
 IMPORT strings

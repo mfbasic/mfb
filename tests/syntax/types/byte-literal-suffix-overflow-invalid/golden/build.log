@@ -2,55 +2,55 @@ $ mfb build -ast -ir tests/syntax/types/byte-literal-suffix-overflow-invalid
   12 | 
   13 | FUNC main() AS Nothing
   14 |   LET a AS Byte = 256b
-     | ^
+     |   ^^^
 tests/syntax/types/byte-literal-suffix-overflow-invalid/src/main.mfb:14 error[2-203-0013 TYPE_BYTE_LITERAL_OVERFLOW]: integer literal is outside the Byte range
                Integer literal `256` is outside the Byte range 0..255.
   13 | FUNC main() AS Nothing
   14 |   LET a AS Byte = 256b
   15 |   LET b = 300b
-     | ^
+     |   ^^^
 tests/syntax/types/byte-literal-suffix-overflow-invalid/src/main.mfb:15 error[2-203-0013 TYPE_BYTE_LITERAL_OVERFLOW]: integer literal is outside the Byte range
                Integer literal `300` is outside the Byte range 0..255.
   14 |   LET a AS Byte = 256b
   15 |   LET b = 300b
   16 |   LET c AS List OF Byte = [1b, 999b]
-     | ^
+     |   ^^^
 tests/syntax/types/byte-literal-suffix-overflow-invalid/src/main.mfb:16 error[2-203-0013 TYPE_BYTE_LITERAL_OVERFLOW]: integer literal is outside the Byte range
                Integer literal `999` is outside the Byte range 0..255.
   15 |   LET b = 300b
   16 |   LET c AS List OF Byte = [1b, 999b]
   17 |   io::print(toString(256b))
-     | ^
+     |             ^^^^^^^^
 tests/syntax/types/byte-literal-suffix-overflow-invalid/src/main.mfb:17 error[2-203-0013 TYPE_BYTE_LITERAL_OVERFLOW]: integer literal is outside the Byte range
                Integer literal `256` is outside the Byte range 0..255.
   16 |   LET c AS List OF Byte = [1b, 999b]
   17 |   io::print(toString(256b))
   18 |   LET d = collections::append([1b], 1000b)
-     | ^
+     |           ^^^^^^^^^^^^^^^^^^^
 tests/syntax/types/byte-literal-suffix-overflow-invalid/src/main.mfb:18 error[2-203-0013 TYPE_BYTE_LITERAL_OVERFLOW]: integer literal is outside the Byte range
                Integer literal `1000` is outside the Byte range 0..255.
   17 |   io::print(toString(256b))
   18 |   LET d = collections::append([1b], 1000b)
   19 |   LET e AS Byte = -3b
-     | ^
+     |                   ^
 tests/syntax/types/byte-literal-suffix-overflow-invalid/src/main.mfb:19 error[2-203-0014 TYPE_BYTE_LITERAL_UNDERFLOW]: integer literal is outside the Byte range
                Integer literal `-3` is outside the Byte range 0..255.
   18 |   LET d = collections::append([1b], 1000b)
   19 |   LET e AS Byte = -3b
   20 |   LET f = -0b
-     | ^
+     |           ^
 tests/syntax/types/byte-literal-suffix-overflow-invalid/src/main.mfb:20 error[2-203-0014 TYPE_BYTE_LITERAL_UNDERFLOW]: integer literal is outside the Byte range
                Integer literal `-0` is outside the Byte range 0..255.
   19 |   LET e AS Byte = -3b
   20 |   LET f = -0b
   21 |   io::print(toString(pick(-1b)))
-     | ^
+     |                           ^
 tests/syntax/types/byte-literal-suffix-overflow-invalid/src/main.mfb:21 error[2-203-0014 TYPE_BYTE_LITERAL_UNDERFLOW]: integer literal is outside the Byte range
                Integer literal `-1` is outside the Byte range 0..255.
   20 |   LET f = -0b
   21 |   io::print(toString(pick(-1b)))
   22 |   LET g AS Integer = 3b
-     | ^
+     |   ^^^
 tests/syntax/types/byte-literal-suffix-overflow-invalid/src/main.mfb:22 error[2-203-0007 TYPE_BINDING_MISMATCH]: binding initializer type does not match declared type
                Binding `g` has initializer type Byte, expected Integer.
 [exit 1]

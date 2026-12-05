@@ -2,61 +2,61 @@ $ mfb build -ast -ir tests/syntax/monomorph/template-cascade-keeps-root-error-in
    8 |   LET xs AS List OF Float = [1.5, 2.5, 1.25]
    9 |   LET g = collections::groupBy(xs, LAMBDA(x AS Float) -> x)
   10 |   io::print(toString(len(collections::sort(collections::keys(g)))))
-     | ^
+     |                          ^^^^^^^^^^^^^^^^^
 tests/syntax/monomorph/template-cascade-keeps-root-error-invalid/src/main.mfb:10 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections::sort` cannot infer template arguments from `Unknown`.
   14 |   LET xs AS List OF Float = [1.5, 2.5, 1.25]
   15 |   LET g = collections::get(xs, "zero")
   16 |   io::print(toString(collections::get(collections::sortBy(xs, LAMBDA(x AS Float) -> x + g), 0)))
-     | ^
+     |                                       ^^^^^^^^^^^^^^^^^^^
 tests/syntax/monomorph/template-cascade-keeps-root-error-invalid/src/main.mfb:16 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections::sortBy` cannot infer template argument(s) `U` from its arguments (they appear only in the return type). Supply them at a position the arguments determine.
    7 | FUNC wrongArity() AS Nothing
    8 |   LET xs AS List OF Float = [1.5, 2.5, 1.25]
    9 |   LET g = collections::groupBy(xs, LAMBDA(x AS Float) -> x)
-     | ^
+     |           ^^^^^^^^^^^^^^^^^^^^
 tests/syntax/monomorph/template-cascade-keeps-root-error-invalid/src/main.mfb:9 error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]: function call has the wrong number of arguments
                Call to `collections.groupBy` has 2 argument(s), expected 3.
    7 | FUNC wrongArity() AS Nothing
    8 |   LET xs AS List OF Float = [1.5, 2.5, 1.25]
    9 |   LET g = collections::groupBy(xs, LAMBDA(x AS Float) -> x)
-     | ^
+     |   ^^^
 tests/syntax/monomorph/template-cascade-keeps-root-error-invalid/src/main.mfb:9 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `g` does not have a known type.
    8 |   LET xs AS List OF Float = [1.5, 2.5, 1.25]
    9 |   LET g = collections::groupBy(xs, LAMBDA(x AS Float) -> x)
   10 |   io::print(toString(len(collections::sort(collections::keys(g)))))
-     | ^
+     |             ^^^^^^^^
 tests/syntax/monomorph/template-cascade-keeps-root-error-invalid/src/main.mfb:10 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `toString` has argument type(s) (Unknown), expected Integer, Float[, Integer], Fixed[, Integer], Money[, Integer], Boolean, String, Byte, Scalar, AttributedString, List OF Byte, or an enum.
    8 |   LET xs AS List OF Float = [1.5, 2.5, 1.25]
    9 |   LET g = collections::groupBy(xs, LAMBDA(x AS Float) -> x)
   10 |   io::print(toString(len(collections::sort(collections::keys(g)))))
-     | ^
+     |                      ^^^
 tests/syntax/monomorph/template-cascade-keeps-root-error-invalid/src/main.mfb:10 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `len` has argument type(s) (Unknown), expected String, List OF T, Set OF T, or Map OF K TO V.
    8 |   LET xs AS List OF Float = [1.5, 2.5, 1.25]
    9 |   LET g = collections::groupBy(xs, LAMBDA(x AS Float) -> x)
   10 |   io::print(toString(len(collections::sort(collections::keys(g)))))
-     | ^
+     |                          ^^^^^^^^^^^^^^^^^
 tests/syntax/monomorph/template-cascade-keeps-root-error-invalid/src/main.mfb:10 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections.sort` has argument type(s) (Unknown), expected List OF T.
    8 |   LET xs AS List OF Float = [1.5, 2.5, 1.25]
    9 |   LET g = collections::groupBy(xs, LAMBDA(x AS Float) -> x)
   10 |   io::print(toString(len(collections::sort(collections::keys(g)))))
-     | ^
+     |                                            ^^^^^^^^^^^^^^^^^
 tests/syntax/monomorph/template-cascade-keeps-root-error-invalid/src/main.mfb:10 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections.keys` has argument type(s) (Unknown), expected Map OF K TO V.
   13 | FUNC wrongArgument() AS Nothing
   14 |   LET xs AS List OF Float = [1.5, 2.5, 1.25]
   15 |   LET g = collections::get(xs, "zero")
-     | ^
+     |           ^^^^^^^^^^^^^^^^
 tests/syntax/monomorph/template-cascade-keeps-root-error-invalid/src/main.mfb:15 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `collections.get` has argument type(s) (List OF Float, String), expected List OF T, Integer or Map OF K TO V, K.
   13 | FUNC wrongArgument() AS Nothing
   14 |   LET xs AS List OF Float = [1.5, 2.5, 1.25]
   15 |   LET g = collections::get(xs, "zero")
-     | ^
+     |   ^^^
 tests/syntax/monomorph/template-cascade-keeps-root-error-invalid/src/main.mfb:15 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `g` does not have a known type.
 [exit 1]

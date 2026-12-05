@@ -9,6 +9,6 @@ $ tests/rt-error/vector/clamp_length_negative_rt/build/func_vector_clamp_length_
 Thread:   0x00000000
 Error:    7-705-0002
 Message:  vector::clamp_length with negative max
-Location: builtins/vector.mfb:1085:10
+Location: src/main.mfb:5:22
 
 [exit 255]

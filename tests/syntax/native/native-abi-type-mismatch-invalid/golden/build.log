@@ -2,103 +2,103 @@ $ mfb build -ast -ir tests/syntax/native/native-abi-type-mismatch-invalid
   21 | 
   22 |   ' An Integer reaches C as a pointer.
   23 |   FUNC forge(p AS Integer) AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:23 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `forge` parameter `p` is `Integer`, but ABI slot `p` is `CPtr`, which takes a declared native RESOURCE.
   28 | 
   29 |   ' A native pointer surfaces as an ordinary Integer.
   30 |   FUNC leak(id AS Integer) AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:30 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `leak` returns `Integer`, but its `RETURN` names `CPtr` ABI return `h`, which surfaces as a declared native RESOURCE (`AS RES T`) or a `String` copied out of it.
   35 | 
   36 |   ' The same, through an OUT slot.
   37 |   FUNC leakOut() AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:37 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `leakOut` returns `Integer`, but its `RETURN` names `CPtr` OUT slot `h`, which surfaces as a declared native RESOURCE (`AS RES T`) or a `String` copied out of it.
   42 | 
   43 |   ' An Integer's bits are passed as a double, and the double's come back.
   44 |   FUNC i2d(a AS Integer) AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:44 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `i2d` parameter `a` is `Integer`, but ABI slot `a` is `CDouble`, which takes `Float`.
   42 | 
   43 |   ' An Integer's bits are passed as a double, and the double's come back.
   44 |   FUNC i2d(a AS Integer) AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:44 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `i2d` returns `Integer`, but its `RETURN` names `CDouble` ABI return `r`, which surfaces as `Float`.
   49 | 
   50 |   ' A String pointer and a Float's bits are passed as a C int.
   51 |   FUNC s2i(a AS String, b AS Float) AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:51 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `s2i` parameter `a` is `String`, but ABI slot `a` is `CInt32`, which takes `Integer`.
   49 | 
   50 |   ' A String pointer and a Float's bits are passed as a C int.
   51 |   FUNC s2i(a AS String, b AS Float) AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:51 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `s2i` parameter `b` is `Float`, but ABI slot `b` is `CInt32`, which takes `Integer`.
   56 | 
   57 |   ' A C int is used as a String header.
   58 |   FUNC asText(a AS Integer) AS String
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:58 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `asText` returns `String`, but its `RETURN` names `CInt32` ABI return `r`, which surfaces as `Integer`.
   63 | 
   64 |   ' The call's C copy of a String is not a result.
   65 |   FUNC echo(s AS String) AS String
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:65 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `echo` returns `String`, but its `RETURN` names `CString` input slot `s`, which has no MFBASIC value.
   70 | 
   71 |   ' A C int is not a resource handle.
   72 |   FUNC mint(id AS Integer) AS RES H
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:72 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `mint` returns `RES H`, but its `RETURN` names `CInt32` ABI return `r`, which surfaces as `Integer`.
   77 | 
   78 |   ' A resource's handle read back from an input slot.
   79 |   FUNC peek(h AS H) AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:79 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `peek` returns `Integer`, but its `RETURN` names `CPtr` input slot `h`, which has no MFBASIC value.
   84 | 
   85 |   ' CBool pairs with Boolean, CByte with Byte.
   86 |   FUNC flags(on AS Integer, b AS Integer) AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:86 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `flags` parameter `on` is `Integer`, but ABI slot `on` is `CBool`, which takes `Boolean`.
   84 | 
   85 |   ' CBool pairs with Boolean, CByte with Byte.
   86 |   FUNC flags(on AS Integer, b AS Integer) AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:86 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `flags` parameter `b` is `Integer`, but ABI slot `b` is `CByte`, which takes `Byte`.
   84 | 
   85 |   ' CBool pairs with Boolean, CByte with Byte.
   86 |   FUNC flags(on AS Integer, b AS Integer) AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:86 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `flags` returns `Integer`, but its `RETURN` names `CByte` ABI return `r`, which surfaces as `Byte`.
   91 | 
   92 |   ' A comparison is a Boolean, not an Integer; arithmetic is not a Boolean.
   93 |   FUNC isZero(a AS Integer) AS Integer
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:93 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `isZero` returns `Integer`, but its `RETURN` computes a `Boolean` (a comparison or AND/OR/NOT).
   96 |     RETURN r = 0
   97 |   END FUNC
   98 |   FUNC plusOne(a AS Integer) AS Boolean
-     | ^
+     |   ^^^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:98 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `plusOne` returns `Boolean`, but its `RETURN` computes an `Integer` (arithmetic or an integer literal).
  107 |     ABI (b IN CBox) AS r CInt32
  108 |     BIND IN b
  109 |       id = name
-     | ^
+     |       ^^
 tests/syntax/native/native-abi-type-mismatch-invalid/src/lib.mfb:109 error[2-203-0154 NATIVE_ABI_TYPE_MISMATCH]: a native function's parameter or result type is not the MFBASIC type its ABI C type pairs with
                Native function `put` parameter `name` is `String`, but it binds field `id` of CSTRUCT `CBox`, which is `CInt32` and takes `Integer`.
 [exit 1]

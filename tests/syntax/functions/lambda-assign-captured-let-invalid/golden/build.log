@@ -2,25 +2,25 @@ $ mfb build -ast -ir tests/syntax/functions/lambda-assign-captured-let-invalid
    7 |   LET n = 5
    8 |   ' Escaping position: a by-value copy of a LET.
    9 |   LET f = LAMBDA(a AS Integer) -> n = a
-     | ^
+     |   ^^^
 tests/syntax/functions/lambda-assign-captured-let-invalid/src/main.mfb:9 error[2-203-0048 TYPE_ASSIGN_REQUIRES_MUT]: assignment target must be mutable
                Binding `n` is immutable and cannot be assigned.
   12 |   LET xs = [1, 2, 3]
   13 |   LET total = 0
   14 |   collections::forEach(xs, LAMBDA(x AS Integer) -> total = total + x)
-     | ^
+     |   ^^^^^^^^^^^^^^^^^^^^
 tests/syntax/functions/lambda-assign-captured-let-invalid/src/main.mfb:14 error[2-203-0048 TYPE_ASSIGN_REQUIRES_MUT]: assignment target must be mutable
                Binding `total` is immutable and cannot be assigned.
   15 | 
   16 |   ' Contrast: the lambda's own parameter is immutable too (already reported).
   17 |   LET g = LAMBDA(a AS Integer) -> a = 3
-     | ^
+     |   ^^^
 tests/syntax/functions/lambda-assign-captured-let-invalid/src/main.mfb:17 error[2-203-0048 TYPE_ASSIGN_REQUIRES_MUT]: assignment target must be mutable
                Binding `a` is immutable and cannot be assigned.
   30 |   LET total = 0
   31 |   LET xs = [1, 2, 3]
   32 |   collections::forEach(xs, LAMBDA(x AS Integer) -> total = total + x)
-     | ^
+     |   ^^^^^^^^^^^^^^^^^^^^
 tests/syntax/functions/lambda-assign-captured-let-invalid/src/main.mfb:32 error[2-203-0048 TYPE_ASSIGN_REQUIRES_MUT]: assignment target must be mutable
                Binding `total` is immutable and cannot be assigned.
 [exit 1]

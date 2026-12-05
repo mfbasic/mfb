@@ -2,25 +2,25 @@ $ mfb build -ast -ir tests/syntax/functions/func_overload_call_no_match_invalid
   32 | 
   33 | FUNC main() AS Nothing
   34 |   io::print(toString(f(1)))
-     | ^
+     |                      ^
 tests/syntax/functions/func_overload_call_no_match_invalid/src/main.mfb:34 error[2-203-0144 TYPE_OVERLOAD_NO_MATCH]: no overload matches the call's arguments or the expected callable type
                No overload of `f` accepts the argument types (Integer); its overloads are `f(Integer, Integer) AS Integer`, `f(String) AS Integer`.
   33 | FUNC main() AS Nothing
   34 |   io::print(toString(f(1)))
   35 |   io::print(toString(g(1)))
-     | ^
+     |                      ^
 tests/syntax/functions/func_overload_call_no_match_invalid/src/main.mfb:35 error[2-203-0144 TYPE_OVERLOAD_NO_MATCH]: no overload matches the call's arguments or the expected callable type
                No overload of `g` accepts the argument types (Integer); its overloads are `g(Byte) AS Integer`, `g(String) AS Integer`.
   34 |   io::print(toString(f(1)))
   35 |   io::print(toString(g(1)))
   36 |   say(1.5)
-     | ^
+     |   ^^^
 tests/syntax/functions/func_overload_call_no_match_invalid/src/main.mfb:36 error[2-203-0144 TYPE_OVERLOAD_NO_MATCH]: no overload matches the call's arguments or the expected callable type
                No overload of `say` accepts the argument types (Float); its overloads are `say(Integer) AS Nothing`, `say(String) AS Nothing`.
   35 |   io::print(toString(g(1)))
   36 |   say(1.5)
   37 |   say()
-     | ^
+     |   ^^^
 tests/syntax/functions/func_overload_call_no_match_invalid/src/main.mfb:37 error[2-203-0144 TYPE_OVERLOAD_NO_MATCH]: no overload matches the call's arguments or the expected callable type
                No overload of `say` accepts the argument types (); its overloads are `say(Integer) AS Nothing`, `say(String) AS Nothing`.
 [exit 1]

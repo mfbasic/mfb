@@ -9,6 +9,6 @@ $ tests/rt-error/astrings/attribute-bounds-rt/build/attribute_bounds_rt.out
 Thread:   0x00000000
 Error:    7-705-0001
 Message:  attribute range out of bounds
-Location: builtins/astrings.mfb:188:10
+Location: src/main.mfb:9:33
 
 [exit 255]

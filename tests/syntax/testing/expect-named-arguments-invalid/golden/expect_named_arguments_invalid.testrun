@@ -2,31 +2,31 @@ $ mfb test tests/syntax/testing/expect-named-arguments-invalid
   10 |   TGROUP "names"
   11 |     TCASE "unknown names"
   12 |       expectInteger(zzz := 1, qqq := 1)
-     | ^
+     |       ^^^^^^^^^^^^^
 tests/syntax/testing/expect-named-arguments-invalid/src/main.mfb:12 error[2-203-0059 TYPE_UNKNOWN_ARGUMENT_NAME]: call argument name does not match any parameter
                Call to `expectInteger` does not have a parameter named `zzz`.
   10 |   TGROUP "names"
   11 |     TCASE "unknown names"
   12 |       expectInteger(zzz := 1, qqq := 1)
-     | ^
+     |       ^^^^^^^^^^^^^
 tests/syntax/testing/expect-named-arguments-invalid/src/main.mfb:12 error[2-203-0059 TYPE_UNKNOWN_ARGUMENT_NAME]: call argument name does not match any parameter
                Call to `expectInteger` does not have a parameter named `qqq`.
   13 |     END TCASE
   14 |     TCASE "duplicate name"
   15 |       expectInteger(actual := 1, actual := 2)
-     | ^
+     |       ^^^^^^^^^^^^^
 tests/syntax/testing/expect-named-arguments-invalid/src/main.mfb:15 error[2-203-0058 TYPE_DUPLICATE_ARGUMENT_NAME]: call argument is supplied more than once
                Call to `expectInteger` supplies parameter `actual` more than once.
   16 |     END TCASE
   17 |     TCASE "unknown trap name"
   18 |       expectTrap(boom(1), codee := 1234)
-     | ^
+     |       ^^^^^^^^^^
 tests/syntax/testing/expect-named-arguments-invalid/src/main.mfb:18 error[2-203-0059 TYPE_UNKNOWN_ARGUMENT_NAME]: call argument name does not match any parameter
                Call to `expectTrap` does not have a parameter named `codee`.
   19 |     END TCASE
   20 |     TCASE "omitted before a later name"
   21 |       expectTrap(code := 1234)
-     | ^
+     |       ^^^^^^^^^^
 tests/syntax/testing/expect-named-arguments-invalid/src/main.mfb:21 error[2-203-0022 TYPE_CALL_ARITY_MISMATCH]: function call has the wrong number of arguments
                Call to `expectTrap` omits parameter `expression` before a later supplied argument.
 [exit 1]

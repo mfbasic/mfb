@@ -3,13 +3,13 @@ uses shapes - [Unsigned]
   19 |     CASE Tri(t) : RETURN "tri"
   20 |     CASE Circle(c) : RETURN "circle"
   21 |     CASE Label(l) : RETURN "label"
-     | ^
+     |     ^^^^
 tests/syntax/packages/union-includes-imported-invalid/src/main.mfb:21 error[2-203-0049 TYPE_MATCH_PATTERN_MISMATCH]: match pattern type does not match the scrutinee type
                CASE `Label` is not a member of UNION `Extra`.
   26 | FUNC main AS Integer
   27 |   LET s AS shapes::Shape = shapes::mkCircle(1.0)
   28 |   LET e AS Extra = s
-     | ^
+     |   ^^^
 tests/syntax/packages/union-includes-imported-invalid/src/main.mfb:28 error[2-203-0007 TYPE_BINDING_MISMATCH]: binding initializer type does not match declared type
                Binding `e` has initializer type shapes.Shape, expected Extra.
 [exit 1]

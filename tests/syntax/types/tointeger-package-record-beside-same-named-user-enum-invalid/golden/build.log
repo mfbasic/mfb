@@ -2,13 +2,13 @@ $ mfb build -ast -ir tests/syntax/types/tointeger-package-record-beside-same-nam
    8 | END ENUM
    9 | FUNC main() AS Nothing
   10 |   LET n AS Integer = toInteger(color::rgb(1, 2, 3))
-     | ^
+     |                      ^^^^^^^^^
 tests/syntax/types/tointeger-package-record-beside-same-named-user-enum-invalid/src/main.mfb:10 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `toInteger` has argument type(s) (color.Color), expected String[, Integer], Byte, Float, Fixed, Money, Scalar, or an enum.
    8 | END ENUM
    9 | FUNC main() AS Nothing
   10 |   LET n AS Integer = toInteger(color::rgb(1, 2, 3))
-     | ^
+     |   ^^^
 tests/syntax/types/tointeger-package-record-beside-same-named-user-enum-invalid/src/main.mfb:10 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                Initializer for binding `n` does not have a known type.
 [exit 1]

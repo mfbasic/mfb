@@ -2,25 +2,25 @@ $ mfb build -ast -ir tests/syntax/match/union-scrutinee-record-value-arm-invalid
   30 |   LET lit AS Sq = Sq[1.0]
   31 |   MATCH a
   32 |     CASE Sq[s := 1.0], Ci[2.0]
-     | ^
+     |     ^^^^
 tests/syntax/match/union-scrutinee-record-value-arm-invalid/src/main.mfb:32 error[2-203-0049 TYPE_MATCH_PATTERN_MISMATCH]: match pattern type does not match the scrutinee type
                CASE over UNION `Shape` must name a member and bind a local (`CASE Sq(x)`, with a guard `CASE Sq(x) WHEN …` to compare the payload); a value pattern of type Sq cannot be compared with a union.
   32 |     CASE Sq[s := 1.0], Ci[2.0]
   33 |       io::print("oneof record arms hit")
   34 |     CASE lit
-     | ^
+     |     ^^^^
 tests/syntax/match/union-scrutinee-record-value-arm-invalid/src/main.mfb:34 error[2-203-0049 TYPE_MATCH_PATTERN_MISMATCH]: match pattern type does not match the scrutinee type
                CASE over UNION `Shape` must name a member and bind a local (`CASE Sq(x)`, with a guard `CASE Sq(x) WHEN …` to compare the payload); a value pattern of type Sq cannot be compared with a union.
   34 |     CASE lit
   35 |       io::print("local Sq arm hit")
   36 |     CASE Sq[1.0]
-     | ^
+     |     ^^^^
 tests/syntax/match/union-scrutinee-record-value-arm-invalid/src/main.mfb:36 error[2-203-0049 TYPE_MATCH_PATTERN_MISMATCH]: match pattern type does not match the scrutinee type
                CASE over UNION `Shape` must name a member and bind a local (`CASE Sq(x)`, with a guard `CASE Sq(x) WHEN …` to compare the payload); a value pattern of type Sq cannot be compared with a union.
   43 |   LET o AS Opt OF Integer = Some[1]
   44 |   MATCH o
   45 |     CASE Some[1]
-     | ^
+     |     ^^^^
 tests/syntax/match/union-scrutinee-record-value-arm-invalid/src/main.mfb:45 error[2-203-0049 TYPE_MATCH_PATTERN_MISMATCH]: match pattern type does not match the scrutinee type
                CASE over UNION `Opt OF Integer` must name a member and bind a local (`CASE Some OF Integer(x)`, with a guard `CASE Some OF Integer(x) WHEN …` to compare the payload); a value pattern of type Some OF Integer cannot be compared with a union.
 [exit 1]

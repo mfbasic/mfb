@@ -2,7 +2,7 @@ $ mfb build -ast -ir tests/syntax/functions/func_visibility_export_in_executable
    2 | ' In an executable it is rejected with EXPORT_IN_EXECUTABLE; project-wide
    3 | ' visibility here is PUBLIC (the default).
    4 | EXPORT FUNC leaked() AS Integer
-     | ^
+     | ^^^^^^
 tests/syntax/functions/func_visibility_export_in_executable_invalid/src/main.mfb:4 error[2-203-0103 EXPORT_IN_EXECUTABLE]: EXPORT is only valid in a package project; use PUBLIC (the default) in an executable
                EXPORT is only valid in a package project; use PUBLIC (the default) in an executable.
 [exit 1]

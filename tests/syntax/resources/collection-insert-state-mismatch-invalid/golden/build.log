@@ -2,49 +2,49 @@ $ mfb build -ast -ir tests/syntax/resources/collection-insert-state-mismatch-inv
   24 |   RES f AS fs::File STATE P = fs::openFile(path)
   25 |   MUT fl AS List OF RES fs::File STATE Q = []
   26 |   fl = collections::append(fl, f)
-     | ^
+     |        ^^^^^^^^^^^^^^^^^^^
 tests/syntax/resources/collection-insert-state-mismatch-invalid/src/lib.mfb:26 error[2-203-0129 TYPE_STATE_MISMATCH]: a resource's STATE type is fixed at its owning binding and every other declaration of it must agree
                Argument 2 for `collections.append` is stored as an element of `STATE Q` but carries STATE `P`; a resource's state is fixed at its owning binding, so the element and the resource must name the same state.
   25 |   MUT fl AS List OF RES fs::File STATE Q = []
   26 |   fl = collections::append(fl, f)
   27 |   fl = collections::prepend(fl, f)
-     | ^
+     |        ^^^^^^^^^^^^^^^^^^^^
 tests/syntax/resources/collection-insert-state-mismatch-invalid/src/lib.mfb:27 error[2-203-0129 TYPE_STATE_MISMATCH]: a resource's STATE type is fixed at its owning binding and every other declaration of it must agree
                Argument 2 for `collections.prepend` is stored as an element of `STATE Q` but carries STATE `P`; a resource's state is fixed at its owning binding, so the element and the resource must name the same state.
   26 |   fl = collections::append(fl, f)
   27 |   fl = collections::prepend(fl, f)
   28 |   fl = collections::insert(fl, 0, f)
-     | ^
+     |        ^^^^^^^^^^^^^^^^^^^
 tests/syntax/resources/collection-insert-state-mismatch-invalid/src/lib.mfb:28 error[2-203-0129 TYPE_STATE_MISMATCH]: a resource's STATE type is fixed at its owning binding and every other declaration of it must agree
                Argument 3 for `collections.insert` is stored as an element of `STATE Q` but carries STATE `P`; a resource's state is fixed at its owning binding, so the element and the resource must name the same state.
   33 |   RES f AS fs::File = fs::openFile(path)
   34 |   MUT fl AS List OF RES fs::File STATE P = []
   35 |   fl = collections::append(fl, f)
-     | ^
+     |        ^^^^^^^^^^^^^^^^^^^
 tests/syntax/resources/collection-insert-state-mismatch-invalid/src/lib.mfb:35 error[2-203-0129 TYPE_STATE_MISMATCH]: a resource's STATE type is fixed at its owning binding and every other declaration of it must agree
                Argument 2 for `collections.append` is stored as an element of `STATE P` but carries no STATE; storing a resource cannot attach one — declare `STATE P` on the owning binding.
   40 |   RES f AS fs::File STATE P = fs::openFile(path)
   41 |   MUT fl AS List OF RES fs::File = []
   42 |   fl = collections::append(fl, f)
-     | ^
+     |        ^^^^^^^^^^^^^^^^^^^
 tests/syntax/resources/collection-insert-state-mismatch-invalid/src/lib.mfb:42 error[2-203-0129 TYPE_STATE_MISMATCH]: a resource's STATE type is fixed at its owning binding and every other declaration of it must agree
                Argument 2 for `collections.append` carries STATE `P` but the element is bare; declare the element `STATE P`.
   48 |   RES g AS fs::File STATE Q = fs::openFile(path)
   49 |   MUT fl AS List OF RES fs::File STATE Q = [g]
   50 |   fl = collections::set(fl, 0, f)
-     | ^
+     |        ^^^^^^^^^^^^^^^^
 tests/syntax/resources/collection-insert-state-mismatch-invalid/src/lib.mfb:50 error[2-203-0129 TYPE_STATE_MISMATCH]: a resource's STATE type is fixed at its owning binding and every other declaration of it must agree
                Argument 3 for `collections.set` is stored as an element of `STATE Q` but carries STATE `P`; a resource's state is fixed at its owning binding, so the element and the resource must name the same state.
   53 | 
   54 | PUBLIC FUNC mapSet(m AS Map OF String TO RES fs::File STATE Q, f AS fs::File STATE P) AS Map OF String TO RES fs::File STATE Q
   55 |   RETURN collections::set(m, "a", f)
-     | ^
+     |          ^^^^^^^^^^^^^^^^
 tests/syntax/resources/collection-insert-state-mismatch-invalid/src/lib.mfb:55 error[2-203-0129 TYPE_STATE_MISMATCH]: a resource's STATE type is fixed at its owning binding and every other declaration of it must agree
                Argument 3 for `collections.set` is stored as an element of `STATE Q` but carries STATE `P`; a resource's state is fixed at its owning binding, so the element and the resource must name the same state.
   58 | PUBLIC FUNC threadView() AS Integer
   59 |   MUT tl AS List OF RES Thread OF Integer TO Integer STATE P = []
   60 |   tl = collections::append(tl, thread::start(work, 8))
-     | ^
+     |        ^^^^^^^^^^^^^^^^^^^
 tests/syntax/resources/collection-insert-state-mismatch-invalid/src/lib.mfb:60 error[2-203-0129 TYPE_STATE_MISMATCH]: a resource's STATE type is fixed at its owning binding and every other declaration of it must agree
                Argument 2 for `collections.append` is stored as an element of `STATE P` but carries no STATE; storing a resource cannot attach one — declare `STATE P` on the owning binding.
 [exit 1]

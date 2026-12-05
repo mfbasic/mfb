@@ -2,85 +2,85 @@ $ mfb build -ast -ir tests/syntax/io/print-non-text-argument-invalid
   26 | 
   27 | FUNC md() AS String
   28 |   RETURN astrings::toMarkdown(`a`)                  ' BAD: astrings
-     | ^
+     |          ^^^^^^^^^^^^^^^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:28 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `astrings.toMarkdown` has argument type(s) (Scalar), expected AttributedString.
   26 | 
   27 | FUNC md() AS String
   28 |   RETURN astrings::toMarkdown(`a`)                  ' BAD: astrings
-     | ^
+     |   ^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:28 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                RETURN value does not have a known type.
   30 | 
   31 | FUNC added() AS AttributedString
   32 |   RETURN astrings::addAttribute(`a`, 0, 0, astrings::bold())   ' BAD: astrings
-     | ^
+     |          ^^^^^^^^^^^^^^^^^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:32 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `astrings.addAttribute` has argument type(s) (Scalar, Integer, Integer, astrings.Attribute), expected AttributedString, Integer, Integer, astrings.Attribute.
   30 | 
   31 | FUNC added() AS AttributedString
   32 |   RETURN astrings::addAttribute(`a`, 0, 0, astrings::bold())   ' BAD: astrings
-     | ^
+     |   ^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:32 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                RETURN value does not have a known type.
   34 | 
   35 | FUNC up() AS String
   36 |   RETURN strings::upper(`a`)                        ' BAD: a String parameter
-     | ^
+     |          ^^^^^^^^^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:36 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `strings.upper` has argument type(s) (Scalar), expected String.
   34 | 
   35 | FUNC up() AS String
   36 |   RETURN strings::upper(`a`)                        ' BAD: a String parameter
-     | ^
+     |   ^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:36 error[2-203-0043 TYPE_UNKNOWN_VALUE]: value type could not be determined
                RETURN value does not have a known type.
   40 |   LET l AS List OF Integer = [1]
   41 |   LET u AS Shape = Pt[3, 4]
   42 |   io::print(`a`)                                    ' BAD: a Scalar literal
-     | ^
+     |   ^^^^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:42 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `io.print` has argument type(s) (Scalar), expected String.
   41 |   LET u AS Shape = Pt[3, 4]
   42 |   io::print(`a`)                                    ' BAD: a Scalar literal
   43 |   io::print(sc(`b`))                                ' BAD: a Scalar value
-     | ^
+     |   ^^^^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:43 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `io.print` has argument type(s) (Scalar), expected String.
   42 |   io::print(`a`)                                    ' BAD: a Scalar literal
   43 |   io::print(sc(`b`))                                ' BAD: a Scalar value
   44 |   io::write(`c`)                                    ' BAD: io::write
-     | ^
+     |   ^^^^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:44 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `io.write` has argument type(s) (Scalar), expected String.
   43 |   io::print(sc(`b`))                                ' BAD: a Scalar value
   44 |   io::write(`c`)                                    ' BAD: io::write
   45 |   io::print(Pt[1, 2])                               ' BAD: a record
-     | ^
+     |   ^^^^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:45 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `io.print` has argument type(s) (Pt), expected String.
   44 |   io::write(`c`)                                    ' BAD: io::write
   45 |   io::print(Pt[1, 2])                               ' BAD: a record
   46 |   io::print(u)                                      ' BAD: a union
-     | ^
+     |   ^^^^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:46 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `io.print` has argument type(s) (Shape), expected String.
   45 |   io::print(Pt[1, 2])                               ' BAD: a record
   46 |   io::print(u)                                      ' BAD: a union
   47 |   io::print(Color.Red)                              ' BAD: an enum
-     | ^
+     |   ^^^^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:47 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `io.print` has argument type(s) (Color), expected String.
   46 |   io::print(u)                                      ' BAD: a union
   47 |   io::print(Color.Red)                              ' BAD: an enum
   48 |   io::print(l)                                      ' BAD: a List OF Integer
-     | ^
+     |   ^^^^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:48 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `io.print` has argument type(s) (List OF Integer), expected String.
   47 |   io::print(Color.Red)                              ' BAD: an enum
   48 |   io::print(l)                                      ' BAD: a List OF Integer
   49 |   io::print(error(5, "x"))                          ' BAD: an Error
-     | ^
+     |   ^^^^^^^^^
 tests/syntax/io/print-non-text-argument-invalid/src/main.mfb:49 error[2-203-0021 TYPE_CALL_ARGUMENT_MISMATCH]: function call argument type does not match parameter type
                Call to `io.print` has argument type(s) (Error), expected String.
 [exit 1]

@@ -2,13 +2,13 @@ $ mfb build -ast -ir tests/syntax/native/native-link-duplicate-slot-invalid
    5 |   FUNC dupSlot(a AS Integer) AS Integer
    6 |     SYMBOL "i32id"
    7 |     ABI (a CInt32, a CInt32) AS r CInt32
-     | ^
+     |     ^^^
 tests/syntax/native/native-link-duplicate-slot-invalid/src/main.mfb:7 error[2-201-0009 SYMBOL_DUPLICATE_LOCAL]: local symbol is declared more than once
                Native function `dupSlot` declares the ABI name `a` more than once.
   10 |   FUNC slotIsReturn(a AS Integer) AS Integer
   11 |     SYMBOL "i32id"
   12 |     ABI (a CInt32, r OUT CInt32) AS r CInt32
-     | ^
+     |     ^^^
 tests/syntax/native/native-link-duplicate-slot-invalid/src/main.mfb:12 error[2-201-0009 SYMBOL_DUPLICATE_LOCAL]: local symbol is declared more than once
                Native function `slotIsReturn` declares the ABI name `r` more than once.
 [exit 1]
