@@ -1,0 +1,1 @@
+{ "name": "utf8_decode_empty_literal_ambiguous_invalid", "version": "0.1.0", "mfb": "1.0", "kind": "executable", "sources": [{ "root": "src", "role": "main", "include": ["**/*.mfb"] }], "entry": "main", "targets": ["native"] }

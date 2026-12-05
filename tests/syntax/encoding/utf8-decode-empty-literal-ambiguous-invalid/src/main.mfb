@@ -1,0 +1,10 @@
+' bug-1823: `[]` fits both `utf8Decode` overloads (`List OF Byte`, `List OF
+' Integer`): a located TYPE_OVERLOAD_AMBIGUOUS, not an unresolved NIR target.
+IMPORT encoding
+IMPORT io
+
+FUNC main AS Integer
+  LET s AS String = encoding::utf8Decode([])
+  io::print("[" & encoding::utf8Decode([]) & "]")
+  RETURN 0
+END FUNC
