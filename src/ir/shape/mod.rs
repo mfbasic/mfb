@@ -38,6 +38,7 @@ mod calls;
 mod compat;
 mod declarations;
 mod expressions;
+mod overloads;
 mod statements;
 
 /// Run the shape pass over `hir` and return its diagnostics in traversal
@@ -144,8 +145,11 @@ struct Walker<'a> {
     argument_expectations: HashMap<usize, Option<ParameterType>>,
     /// The built-in predicates [`Walker::check_builtin_value`] refused, keyed by
     /// the identifier's address: a value whose type is computed from one is not
-    /// reported again (`types_from_builtin_non_value`).
+    /// reported again (`types_from_refused_value`).
     refused_predicates: HashSet<usize>,
+    /// The built-in calls [`Walker::check_builtin_overload_decided`] refused,
+    /// keyed by the call's address: a value typed from one is not reported again.
+    undecided_calls: HashSet<usize>,
     /// Locals bound by a plain `LET`/`MUT` (not `RES`) to a stateful resource:
     /// the source checker kept a binding's `STATE` only on the `RES` axis, so
     /// `.state` on such a local typed `Unknown` there (bug-376's displaced

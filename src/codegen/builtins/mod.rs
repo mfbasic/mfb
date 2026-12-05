@@ -839,6 +839,27 @@ pub(crate) fn selected_argument_type(
     crate::codegen::registry::selected_parameter_type(callee, index, arg_types, kinds)
 }
 
+/// The parameter lists of the overloads of `callee` its actual argument types leave
+/// alive (bug-1882). See [`crate::codegen::registry::surviving_parameter_lists`].
+pub(crate) fn surviving_parameter_lists(
+    callee: &str,
+    arg_types: &[crate::types::ParameterType],
+    kinds: &dyn TypeKinds,
+) -> Option<Vec<Vec<crate::types::ParameterType>>> {
+    crate::codegen::registry::surviving_parameter_lists(callee, arg_types, kinds)
+}
+
+/// Whether a call to `callee` with these argument types has no result type to give:
+/// an undecided argument keeps overloads alive that return different types. See
+/// [`crate::codegen::registry::undecided_return_type`].
+pub(crate) fn undecided_return_type(
+    callee: &str,
+    arg_types: &[crate::types::ParameterType],
+    kinds: &dyn TypeKinds,
+) -> bool {
+    crate::codegen::registry::undecided_return_type(callee, arg_types, kinds)
+}
+
 /// Whether parameter `index` of the built-in `callee` is a compiler-known
 /// *non-escaping* callback position: the callee is
 /// guaranteed to invoke the callback only synchronously during the call, never

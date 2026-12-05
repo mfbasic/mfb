@@ -1,0 +1,68 @@
+$ mfb build -ast -ir tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid
+   7 | FUNC main AS Integer
+   8 |   MUT lists AS List OF List OF Integer = [[3]]
+   9 |   io::print(toString(len(math::abs([]))))
+     | ^
+tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid/src/main.mfb:9 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `math.abs` with argument type(s) (List OF Unknown) matches 3 overloads: `math.abs(List OF Integer)`, `math.abs(List OF Float)`, `math.abs(List OF Fixed)`. An untyped `[]` fits each of them; bind it first with its type (`LET empty AS List OF … = []`) and pass that.
+   8 |   MUT lists AS List OF List OF Integer = [[3]]
+   9 |   io::print(toString(len(math::abs([]))))
+  10 |   io::print(toString(collections::sum([])))
+     | ^
+tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid/src/main.mfb:10 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `collections.sum` with argument type(s) (List OF Unknown) matches 3 overloads: `collections.sum(List OF Integer)`, `collections.sum(List OF Float)`, `collections.sum(List OF Fixed)`. An untyped `[]` fits each of them; bind it first with its type (`LET empty AS List OF … = []`) and pass that.
+   9 |   io::print(toString(len(math::abs([]))))
+  10 |   io::print(toString(collections::sum([])))
+  11 |   io::print(toString(len(collections::append([], [1]))))
+     | ^
+tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid/src/main.mfb:11 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `collections.append` with argument type(s) (List OF Unknown, List OF Integer) matches 2 overloads: `collections.append(List OF List OF Integer, List OF Integer)`, `collections.append(List OF Integer, List OF Integer)`. An untyped `[]` fits each of them; bind it first with its type (`LET empty AS List OF … = []`) and pass that.
+  10 |   io::print(toString(collections::sum([])))
+  11 |   io::print(toString(len(collections::append([], [1]))))
+  12 |   lists = collections::append(lists, [])
+     | ^
+tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid/src/main.mfb:12 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `collections.append` with argument type(s) (List OF List OF Integer, List OF Unknown) matches 2 overloads: `collections.append(List OF List OF Integer, List OF Integer)`, `collections.append(List OF List OF Integer, List OF List OF Integer)`. An untyped `[]` fits each of them; bind it first with its type (`LET empty AS List OF … = []`) and pass that.
+  11 |   io::print(toString(len(collections::append([], [1]))))
+  12 |   lists = collections::append(lists, [])
+  13 |   io::print(toString(len(math::max([], []))))
+     | ^
+tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid/src/main.mfb:13 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `math.max` with argument type(s) (List OF Unknown, List OF Unknown) matches 3 overloads: `math.max(List OF Integer, List OF Integer)`, `math.max(List OF Float, List OF Float)`, `math.max(List OF Fixed, List OF Fixed)`. An untyped `[]` fits each of them; bind it first with its type (`LET empty AS List OF … = []`) and pass that.
+  12 |   lists = collections::append(lists, [])
+  13 |   io::print(toString(len(math::max([], []))))
+  14 |   LET typed AS List OF Fixed = math::sqrt([])
+     | ^
+tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid/src/main.mfb:14 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `math.sqrt` with argument type(s) (List OF Unknown) matches 2 overloads: `math.sqrt(List OF Float)`, `math.sqrt(List OF Fixed)`. An untyped `[]` fits each of them; bind it first with its type (`LET empty AS List OF … = []`) and pass that.
+  13 |   io::print(toString(len(math::max([], []))))
+  14 |   LET typed AS List OF Fixed = math::sqrt([])
+  15 |   LET total AS Float = collections::sum([])
+     | ^
+tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid/src/main.mfb:15 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `collections.sum` with argument type(s) (List OF Unknown) matches 3 overloads: `collections.sum(List OF Integer)`, `collections.sum(List OF Float)`, `collections.sum(List OF Fixed)`. An untyped `[]` fits each of them; bind it first with its type (`LET empty AS List OF … = []`) and pass that.
+  14 |   LET typed AS List OF Fixed = math::sqrt([])
+  15 |   LET total AS Float = collections::sum([])
+  16 |   LET unannotated = collections::append([], [1])
+     | ^
+tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid/src/main.mfb:16 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `collections.append` with argument type(s) (List OF Unknown, List OF Integer) matches 2 overloads: `collections.append(List OF List OF Integer, List OF Integer)`, `collections.append(List OF Integer, List OF Integer)`. An untyped `[]` fits each of them; bind it first with its type (`LET empty AS List OF … = []`) and pass that.
+  15 |   LET total AS Float = collections::sum([])
+  16 |   LET unannotated = collections::append([], [1])
+  17 |   LET nothingDecides = collections::find([], [])
+     | ^
+tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid/src/main.mfb:17 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `collections.find` with argument type(s) (List OF Unknown, List OF Unknown) matches 2 overloads: `collections.find(List OF List OF Unknown, List OF Unknown)`, `collections.find(List OF Unknown, List OF Unknown)`. An untyped `[]` fits each of them; bind it first with its type (`LET empty AS List OF … = []`) and pass that.
+  16 |   LET unannotated = collections::append([], [1])
+  17 |   LET nothingDecides = collections::find([], [])
+  18 |   LET recovered AS Integer = collections::sum([]) TRAP(e)
+     | ^
+tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid/src/main.mfb:18 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `collections.sum` with argument type(s) (List OF Unknown) matches 3 overloads: `collections.sum(List OF Integer)`, `collections.sum(List OF Float)`, `collections.sum(List OF Fixed)`. An untyped `[]` fits each of them; bind it first with its type (`LET empty AS List OF … = []`) and pass that.
+  19 |     RECOVER 9
+  20 |   END TRAP
+  21 |   io::print(toString(len(math::abs(math::floor([])))))
+     | ^
+tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid/src/main.mfb:21 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `math.floor` with argument type(s) (List OF Unknown) matches 2 overloads: `math.floor(List OF Float)`, `math.floor(List OF Fixed)`. An untyped `[]` fits each of them; bind it first with its type (`LET empty AS List OF … = []`) and pass that.
+[exit 1]

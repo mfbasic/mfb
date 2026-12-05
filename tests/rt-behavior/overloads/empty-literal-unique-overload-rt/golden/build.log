@@ -1,0 +1,24 @@
+$ mfb build -ast -ir tests/rt-behavior/overloads/empty-literal-unique-overload-rt
+Wrote AST to tests/rt-behavior/overloads/empty-literal-unique-overload-rt/empty_literal_unique_overload_rt.ast
+Wrote IR to tests/rt-behavior/overloads/empty-literal-unique-overload-rt/empty_literal_unique_overload_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/overloads/empty-literal-unique-overload-rt
+Wrote executable to tests/rt-behavior/overloads/empty-literal-unique-overload-rt/build/empty_literal_unique_overload_rt.out
+[exit 0]
+$ tests/rt-behavior/overloads/empty-literal-unique-overload-rt/build/empty_literal_unique_overload_rt.out
+clamp 0
+atan2 0
+sin 0
+find 0
+append item 1
+append list 1
+append nested 2
+max 77050002
+max recovered -1
+append none 0
+return 0
+list 0
+sum 0
+abs 0
+decode []
+[exit 0]

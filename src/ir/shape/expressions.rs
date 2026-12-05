@@ -103,6 +103,7 @@ impl<'a> Walker<'a> {
                     &self.context,
                 );
                 self.argument_expectations.extend(expectations);
+                let reported_before = self.diagnostics.len();
                 self.check_call_shape(callee, arguments, *line, locals);
                 // plan-167-B: OS_CONFIG_ARGUMENT_NOT_LITERAL. The fold after the
                 // package merge replaces the call with a constant, so neither
@@ -126,6 +127,11 @@ impl<'a> Walker<'a> {
                             self.walk_expecting(value, slot.as_ref(), locals)
                         }
                     }
+                }
+                if !self.reported_errors_since(reported_before) {
+                    self.check_builtin_overload_decided(
+                        expression, callee, arguments, *line, locals,
+                    );
                 }
             }
             HirExpression::Lambda {
@@ -459,7 +465,7 @@ impl<'a> Walker<'a> {
         // call has no argument types to select an overload by, and is not
         // reported again as a mismatch.
         if normalized.iter().any(|argument| {
-            self.types_from_builtin_non_value(argument, locals)
+            self.types_from_refused_value(argument, locals)
                 || self.refused_predicate_argument(argument, locals)
         }) {
             return;

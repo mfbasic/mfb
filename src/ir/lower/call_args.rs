@@ -136,7 +136,7 @@ pub(super) fn call_argument_expected_type(
         })
 }
 
-pub(super) fn normalize_builtin_call_arguments<'a>(
+pub(in crate::ir) fn normalize_builtin_call_arguments<'a>(
     callee: &str,
     arguments: &'a [HirCallArg],
 ) -> Vec<&'a HirExpression> {

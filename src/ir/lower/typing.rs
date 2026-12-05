@@ -764,6 +764,12 @@ fn generic_builtin_call_type(
     arguments: &[&HirExpression],
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
+    // bug-1882: `collections::sum([])` is no type's call — the first overload's
+    // `Integer` would only mislead the rules that meet it after
+    // `ir::shape` refuses the call.
+    if builtins::undecided_return_type(canonical_callee, arg_types, context.type_index) {
+        return None;
+    }
     builtins::resolve_call_return_type_with_kinds(
         canonical_callee,
         arg_types,

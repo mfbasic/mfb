@@ -128,6 +128,17 @@ A call argument is lowered with its parameter type as the expected type, from
    decides nothing;
 5. the user function's declared parameter types, or a callable-typed local's.
 
+Where rules 1–4 give a partly-unknown argument no type and the overloads still
+alive under strict argument matching differ at its position, nothing decides the
+call: the shape pass reports `TYPE_OVERLOAD_AMBIGUOUS` naming them, after the
+arguments are walked and only when none of them was already refused. The
+survivors are counted with the positions lowering did decide taking their decided
+types, so a seeded `T` separates `append`'s two forms at the position left open.
+When the surviving overloads declare different concrete results
+(`collections::sum`), the call has no type at all, so no later rule judges the
+first overload's.
+[[src/ir/shape/overloads.rs:check_builtin_overload_decided]] [[src/codegen/registry/lookup.rs:surviving_parameter_lists]] [[src/codegen/registry/lookup.rs:undecided_return_type]]
+
 An argument with no answer from any of those lowers with no expected type. The
 argument is then *validated* with `expression_compatible(param_type, actual,
 expr)`: on the source path by the shape pass over the HIR argument list (where

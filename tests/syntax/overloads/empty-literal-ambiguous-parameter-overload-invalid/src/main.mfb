@@ -1,0 +1,23 @@
+' bug-1882: a bare `[]` that keeps several overloads of a built-in alive is one
+' located TYPE_OVERLOAD_AMBIGUOUS per call, with no follow-on diagnostic.
+IMPORT collections
+IMPORT io
+IMPORT math
+
+FUNC main AS Integer
+  MUT lists AS List OF List OF Integer = [[3]]
+  io::print(toString(len(math::abs([]))))
+  io::print(toString(collections::sum([])))
+  io::print(toString(len(collections::append([], [1]))))
+  lists = collections::append(lists, [])
+  io::print(toString(len(math::max([], []))))
+  LET typed AS List OF Fixed = math::sqrt([])
+  LET total AS Float = collections::sum([])
+  LET unannotated = collections::append([], [1])
+  LET nothingDecides = collections::find([], [])
+  LET recovered AS Integer = collections::sum([]) TRAP(e)
+    RECOVER 9
+  END TRAP
+  io::print(toString(len(math::abs(math::floor([])))))
+  RETURN 0
+END FUNC

@@ -120,15 +120,16 @@ impl<'a> Monomorphizer<'a> {
             .select_call_overload(
                 &signatures,
                 |this, declared, actual| {
-                    this.types_compatible(
-                        &this.normalize_type(declared),
-                        &this.normalize_type(actual),
-                    ) && this
-                        .normalize_qualifiers(declared)
-                        .state()
-                        .is_none_or(|state| {
-                            this.normalize_qualifiers(actual).state().as_ref() == Some(&state)
-                        })
+                    let (wanted, given) =
+                        (this.normalize_type(declared), this.normalize_type(actual));
+                    (this.types_compatible(&wanted, &given)
+                        || untyped_argument_fits(&wanted, &given))
+                        && this
+                            .normalize_qualifiers(declared)
+                            .state()
+                            .is_none_or(|state| {
+                                this.normalize_qualifiers(actual).state().as_ref() == Some(&state)
+                            })
                 },
                 arg_types,
                 expected,
@@ -478,10 +479,20 @@ impl<'a> Monomorphizer<'a> {
                 )
             })
             .collect::<Vec<_>>();
-        // A project set compares as `params_match` does.
+        // A built-in package's set keeps the registry's call rules: its call is
+        // judged under the public name by `ir::shape` and `ir::verify`.
+        let builtin_set = self
+            .function_files
+            .get(name)
+            .is_some_and(|path| self.internal_files.contains(path));
+        // A project set compares as `params_match` does, and keeps the members an
+        // untyped `[]` fits (bug-1882).
         let chosen_index = match self.select_call_overload(
             &signatures,
-            |_, declared, actual| param_type_matches(declared, actual),
+            |_, declared, actual| {
+                param_type_matches(declared, actual)
+                    || (!builtin_set && untyped_argument_fits(declared, actual))
+            },
             arg_types,
             expected,
             display,
@@ -494,10 +505,6 @@ impl<'a> Monomorphizer<'a> {
                 // types (`TYPE_CALL_ARITY_MISMATCH`, `TYPE_CALL_ARGUMENT_MISMATCH`).
                 // A project set's members are mangled by then, so only here can
                 // its no-match be named.
-                let builtin_set = self
-                    .function_files
-                    .get(name)
-                    .is_some_and(|path| self.internal_files.contains(path));
                 if !builtin_set {
                     self.report_call_no_match(display, &signatures, arg_types, line);
                 }

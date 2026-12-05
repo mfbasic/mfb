@@ -272,6 +272,7 @@ impl<'a> Walker<'a> {
             sites: Vec::new(),
             current_line: 0,
             call_typed_unknown: false,
+            undecided_calls: HashSet::new(),
             call_verdicts: HashMap::new(),
             argument_expectations: HashMap::new(),
             refused_predicates: HashSet::new(),

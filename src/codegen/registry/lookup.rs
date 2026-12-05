@@ -803,6 +803,111 @@ pub(crate) fn resolved_parameter_type(
     resolved_parameter_type_seeded(function, index, arg_types, expected_return, kinds)
 }
 
+/// The overloads of `function` still alive for a call's actual argument types: those
+/// whose arity takes the count and whose parameters bind every argument STRICTLY, as
+/// argument validation selects — a lenient match lets a scalar parameter (`String`)
+/// accept the `List OF Unknown` it is meant to tell apart. Each comes with the type
+/// variables that binding fixed. More than one survives exactly when the arguments do
+/// not decide the call: an empty `[]` (`List OF Unknown`) is accepted by every
+/// collection parameter of its shape (bug-1882).
+fn surviving_overloads<'f>(
+    function: &'f RegistryFunction,
+    arg_types: &'f [ParameterType],
+    kinds: &'f dyn TypeKinds,
+) -> impl Iterator<Item = (&'f Implementation, BTreeMap<Symbol, ParameterType>)> + 'f {
+    function
+        .implementations
+        .iter()
+        .filter_map(move |implementation| {
+            let required = implementation
+                .params
+                .iter()
+                .filter(|param| matches!(param.default, DefaultValue::None))
+                .count();
+            if arg_types.len() < required || arg_types.len() > implementation.params.len() {
+                return None;
+            }
+            let mut bindings = BTreeMap::new();
+            let pinned = RefCell::new(BTreeSet::new());
+            let pairs: Vec<(&ParameterType, &ParameterType)> = implementation
+                .params
+                .iter()
+                .zip(arg_types.iter())
+                .map(|(param, arg)| (&param.ty, arg))
+                .collect();
+            bind_arguments(
+                &pairs,
+                &mut bindings,
+                true,
+                kinds,
+                &pinned,
+                Generic::Builtin,
+            )
+            .ok()
+            .map(|()| (implementation, bindings))
+        })
+}
+
+/// The parameter lists of the overloads of `qualified` that [`surviving_overloads`]
+/// keeps for `arg_types`, one entry per overload in declaration order, each parameter
+/// instantiated with the variables the arguments bound (`collections::append`'s item
+/// form reads `List OF List OF Integer, List OF Integer` for `append([], [1])`); a
+/// parameter no binding completes keeps its declared spelling. `None` for a name the
+/// registry has no function for.
+pub(crate) fn surviving_parameter_lists(
+    qualified: &str,
+    arg_types: &[ParameterType],
+    kinds: &dyn TypeKinds,
+) -> Option<Vec<Vec<ParameterType>>> {
+    let function = registry().resolve_func(qualified)?.function;
+    Some(
+        surviving_overloads(function, arg_types, kinds)
+            .map(|(implementation, bindings)| {
+                implementation
+                    .params
+                    .iter()
+                    .take(arg_types.len())
+                    .map(|param| {
+                        substitute(&param.ty, &bindings).unwrap_or_else(|| param.ty.clone())
+                    })
+                    .collect()
+            })
+            .collect(),
+    )
+}
+
+/// Whether the overloads an undecided argument (`List OF Unknown` from a bare `[]`)
+/// keeps alive for `qualified` declare DIFFERENT concrete results
+/// (`collections::sum`'s `Integer` | `Float` | `Fixed`), so the call has no result
+/// type. Such a call is always one `ir::shape` refuses: the same overloads disagree
+/// on the argument's parameter. A generic or argument-echoing result is the
+/// arguments' to decide and is not judged here.
+pub(crate) fn undecided_return_type(
+    qualified: &str,
+    arg_types: &[ParameterType],
+    kinds: &dyn TypeKinds,
+) -> bool {
+    if !arg_types
+        .iter()
+        .any(|type_| !matches!(type_, ParameterType::Unknown) && contains_unknown(type_))
+    {
+        return false;
+    }
+    let Some(resolved) = registry().resolve_func(qualified) else {
+        return false;
+    };
+    let mut returns = surviving_overloads(resolved.function, arg_types, kinds)
+        .map(|(implementation, _)| &implementation.return_type);
+    let Some(first) = returns.next() else {
+        return false;
+    };
+    !contains_var(first)
+        && !matches!(first, ParameterType::Arg(_))
+        && returns.any(|other| {
+            !contains_var(other) && !matches!(other, ParameterType::Arg(_)) && other != first
+        })
+}
+
 /// The parameter type at `index` of the overload a call's arguments select, for an
 /// argument whose own type leaves part undecided: an empty `[]` types as `List OF
 /// Unknown`, so its element type comes from the parameter it is passed to, as a
@@ -825,37 +930,7 @@ pub(crate) fn selected_parameter_type(
     }
     let function = registry().resolve_func(qualified)?.function;
     let mut agreed: Option<&ParameterType> = None;
-    for implementation in &function.implementations {
-        let required = implementation
-            .params
-            .iter()
-            .filter(|param| matches!(param.default, DefaultValue::None))
-            .count();
-        if arg_types.len() < required || arg_types.len() > implementation.params.len() {
-            continue;
-        }
-        let mut bindings = BTreeMap::new();
-        let pinned = RefCell::new(BTreeSet::new());
-        let pairs: Vec<(&ParameterType, &ParameterType)> = implementation
-            .params
-            .iter()
-            .zip(arg_types.iter())
-            .map(|(param, arg)| (&param.ty, arg))
-            .collect();
-        // STRICT, as argument validation selects: a lenient match lets a scalar
-        // parameter (`String`) accept the `List OF Unknown` it is meant to tell apart.
-        if bind_arguments(
-            &pairs,
-            &mut bindings,
-            true,
-            kinds,
-            &pinned,
-            Generic::Builtin,
-        )
-        .is_err()
-        {
-            continue;
-        }
+    for (implementation, _) in surviving_overloads(function, arg_types, kinds) {
         let param = &implementation.params.get(index)?.ty;
         if contains_var(param) || matches!(param, ParameterType::Arg(_)) {
             return None;
