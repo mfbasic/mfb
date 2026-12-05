@@ -1,6 +1,6 @@
 use super::*;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::nir::constfold::native_constant_value;
 use super::nir::visit::NirVisitor;
@@ -522,7 +522,7 @@ pub(crate) fn produced_resource_closes(module: &NirModule) -> Vec<&'static str> 
         type_: &ParameterType,
         bare: bool,
         types: &HashMap<String, &super::nir::NirType>,
-        expanded: &mut Vec<String>,
+        expanded: &mut HashSet<(String, bool)>,
         out: &mut Vec<&'static str>,
     ) {
         match type_ {
@@ -542,10 +542,9 @@ pub(crate) fn produced_resource_closes(module: &NirModule) -> Vec<&'static str> 
                 let Some(declared) = types.get(&name) else {
                     return;
                 };
-                if expanded.contains(&name) {
+                if !expanded.insert((name, bare)) {
                     return;
                 }
-                expanded.push(name);
                 for field in &declared.fields {
                     leaves(&field.type_, true, types, expanded, out);
                 }
@@ -567,11 +566,22 @@ pub(crate) fn produced_resource_closes(module: &NirModule) -> Vec<&'static str> 
     struct Calls<'m> {
         returns: HashMap<&'m str, &'m ParameterType>,
         types: HashMap<String, &'m super::nir::NirType>,
+        /// The declared types already walked, by whether bare resources counted. One
+        /// set for the whole module: the closes only accumulate, so a second walk of
+        /// a type adds nothing, and every binding of a union of N variants walking
+        /// it again was quadratic.
+        expanded: HashSet<(String, bool)>,
         closes: Vec<&'static str>,
     }
     impl Calls<'_> {
         fn reach(&mut self, type_: &ParameterType, bare: bool) {
-            leaves(type_, bare, &self.types, &mut Vec::new(), &mut self.closes);
+            leaves(
+                type_,
+                bare,
+                &self.types,
+                &mut self.expanded,
+                &mut self.closes,
+            );
         }
     }
     impl NirVisitor for Calls<'_> {
@@ -608,6 +618,7 @@ pub(crate) fn produced_resource_closes(module: &NirModule) -> Vec<&'static str> 
             .iter()
             .map(|type_| (type_.name.clone(), type_))
             .collect(),
+        expanded: HashSet::new(),
         closes: Vec::new(),
     };
     for function in &module.functions {

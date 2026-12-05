@@ -250,3 +250,11 @@ gone: `-nir` functions 500 → 250 with none added or changed, 2 runtime helpers
 runtime symbols and 489 platform imports removed, none added or changed. No other committed native
 golden belongs to a program that imports `canvas`.
 
+## Follow-up (coordinator, phase 50): a compile-time regression in the root-rule change
+
+`produced_resource_closes` (extended by this fix to walk globals and bindings) expanded every
+declared type again for each binding, so N union-typed locals of an N-member union cost O(N^2):
+`mfb build` of `codegen_union_variants_query_linear`'s locals shape took 1.73 s / 42.5 s of CPU at
+N = 400 / 1,600 against 0.61 s / 6.0 s before. The walk now expands each (type, bare) once per
+module: 0.60 s / 5.9 s. Found by that test in the full suite after landing.
+
