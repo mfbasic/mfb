@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/diagnostics/doc-caret-column-invalid
+   6 | DOC
+   7 |   TYPE Point
+   8 |   PROP zz Not a field.
+     |   ^^^^
+tests/syntax/diagnostics/doc-caret-column-invalid/src/main.mfb:8 error[2-205-0007 DOC_PROP_UNKNOWN]: PROP name does not match any member of the target type
+               `zz` is not a member of the documented declaration.
+[exit 1]

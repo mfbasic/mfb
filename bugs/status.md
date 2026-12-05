@@ -497,7 +497,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 2270   | MED      | a template parameter cannot be bound through a MEMBER of a template union: `d(Some[1])` for `FUNC d OF T(o AS Opt OF T)` and `Cell[Some[1]]` for a field `slot AS Opt OF T` are rejected without an annotation (binder `unify_at` UserOf arm; owner question on the bug-1022 rule) |
 | [ ]  | 1761   | MED      | a thread entry declared `AS Nothing` (`ThreadWorker OF Msg TO Nothing`) is rejected by `thread::start`/`waitFor` with a `TYPE_CALL_ARGUMENT_MISMATCH` whose printed signature matches (`unify.rs` refuses `Nothing` at the result slots; owner decision: templates spec vs threads spec) |
-| [ ]  | 1882   | MED      | a bare `[]` at a parameter-overloaded builtin (`math::abs/sqrt/…/clamp/max/min/pow`, `collections::sum`, `append`'s item-vs-list forms) matches every overload, is never `TYPE_OVERLOAD_AMBIGUOUS`, and dies with an unlocated native error; user overload sets get a mislabeled `TYPE_OVERLOAD_NO_MATCH` |
 | [ ]  | 1460   | LOW      | a template's `AS RES T` return gets `TYPE_RES_REQUIRES_RESOURCE` once per instantiation, naming each concrete type, never `T` |
 | [ ]  | 1461   | LOW      | a call no member of a template-plus-plain overload set accepts reports `TYPE_CALL_ARGUMENT_MISMATCH` against the plain member only, never the set |
 | [ ]  | 1492   | LOW      | a call no member of an IMPORTED overload set accepts reports only `TYPE_UNKNOWN_VALUE` (or an `Unknown` argument mismatch), never the spec'd call-rule `TYPE_CALL_ARGUMENT_MISMATCH` naming the members (found by plan-170) |
@@ -541,7 +540,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1889   | MED      | an effect-free expression statement (bare identifier `ENDIF`/`NXET`, a literal, `5 = i`, `i + 1`) compiles silently, so a dropped `RETURN`/`WHILE` or a misspelled `END IF`/`NEXT` is never reported (42 harness mutants accepted) |
-| [ ]  | 1892   | MED      | every resolver, shape/verify, DOC and entry diagnostic puts its caret in column 1 (145 rules), often inside the indentation: `Resolver::report`, `render_pending`, `Parser::report_at` and `manifest/entry.rs` hard-code `(1, 1)` though the HIR has the columns |
 | [ ]  | 937    | LOW      | one unknown record field produces cascading `TYPE_CALL_ARGUMENT_MISMATCH` (overloaded builtin) and a duplicated `TYPE_UNKNOWN_VALUE` (stopped bs43: clean `Unknown`s remain, see 2000, 2001) |
 | [ ]  | 1041   | LOW      | `PRIVATE_SHADOWS_PUBLIC` fires on a legal `PRIVATE`+`PUBLIC` overload set in one file (NEEDS AN OWNER DECISION; item 1, the `#<hash>$r` in a no-match call, no longer reproduces at main `9494e20a3`; with 836) |
 | [ ]  | 1490   | LOW      | builtin call diagnostics spell the same callee two ways (`collections.sort` from the shape pass, `collections::sort` from monomorph) |
@@ -561,7 +559,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1766   | LOW      | diagnostics spell a built-in package member with a dot (`does not export collections.concat`, `Call to collections.repeat`, `Call to thread.start`); the member half of bug-1675 |
 | [ ]  | 1790   | LOW      | calling a FUNC-typed record field (`ops.f(10)`) gives a bare "Expected end of statement" at the `(`, with no hint that `LET g = ops.f` is the spelling (`parse_member_access` never checks for a following `(`) |
 | [ ]  | 1793   | LOW      | the source checker treats FUNC types variantly (covariant return, a union accepts its member) but verify is exact: `useRet(mkC)` goes unreported while any other error exists, then appears as a bare unlocated merged-gate line, one per build |
-| [ ]  | 1823   | LOW      | `encoding::utf8Decode([])` dies with the unlocated `error: NIR call target 'encoding.utf8Decode' does not resolve` (ambiguous overload on `List OF Unknown` falls through bug-443's deferral); `utf16Decode([])` works |
 | [ ]  | 1843   | LOW      | call diagnostics through an alias spell the callee `z.double` while constructor/symbol diagnostics in the same file say `zoo.Point` / "Package `zoo`", three spellings for one package and none the source `z::double` (callee half of bug-1675) |
 | [ ]  | 1848   | LOW      | a PRIVATE type and a same-named PUBLIC type render identically in mismatch diagnostics ("Argument 1 for `showB` has type Point, expected Point"): `display_text` strips every `#<hash>$` prefix with no disambiguation |
 | [ ]  | 1872   | LOW      | `pkg add`/`pkg update` print 6-605 refusals as `error: PACKAGE_IDENT_REANCHORED: …` (rule name as text, no code or headline) instead of through the diagnostic renderer |
@@ -579,6 +576,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2000   | LOW      | a field read off an imported `.mfp` record is never checked: no `TYPE_UNKNOWN_FIELD`, only a cascade (blocks 937) |
 | [ ]  | 2002   | LOW      | `money::toRate`, `os::getConfigOr` and `process::poll` mismatches say "expected supported overload" (registry table; bug-1391 fixed `error`) |
 | [ ]  | 2040   | LOW      | a package call rejected with `TYPE_CALL_ARGUMENT_MISMATCH` also reports `TYPE_UNKNOWN_VALUE` at the `LET`/`RETURN` receiving it (even an explicitly typed `LET`): one mistake, two errors per line |
+| [ ]  | 2510   | LOW      | `TYPE_OVERLOAD_AMBIGUOUS` heads a parameter ambiguity (a bare `[]` at an overload set, two equally specific templates) with "return-type overload cannot be resolved without an expected type" |
+| [ ]  | 2511   | LOW      | an `ir::verify` rule about a member access, constructor or local read carets the enclosing expression or the statement (`IrValue` holds no location for them): `TYPE_UNKNOWN_FIELD` in `toString(point.zz)` underlines `toString` |
 
 ## Codegen internals
 

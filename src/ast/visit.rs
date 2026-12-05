@@ -226,6 +226,6 @@ pub(crate) fn walk_expression<V: Visitor + ?Sized>(v: &mut V, expression: &Expre
         | Expression::Number(_)
         | Expression::Scalar(_)
         | Expression::Boolean(_)
-        | Expression::Identifier(_) => {}
+        | Expression::Identifier(..) => {}
     }
 }

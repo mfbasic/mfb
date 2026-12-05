@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/diagnostics/overload-caret-column-invalid
+  11 | 
+  12 | FUNC main() AS Integer
+  13 |   io::print(toString(pick(TRUE)))
+     |                      ^^^^
+tests/syntax/diagnostics/overload-caret-column-invalid/src/main.mfb:13 error[2-203-0144 TYPE_OVERLOAD_NO_MATCH]: no overload matches the call's arguments or the expected callable type
+               No overload of `pick` accepts the argument types (Boolean); its overloads are `pick(Integer) AS Integer`, `pick(String) AS Integer`.
+[exit 1]

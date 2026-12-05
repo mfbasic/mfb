@@ -341,9 +341,9 @@ fn expression_is_enum_valued(
     bindings: &Bindings,
 ) -> bool {
     match expression {
-        Expression::Identifier(name) => bindings.enums.contains(name),
+        Expression::Identifier(name, _) => bindings.enums.contains(name),
         Expression::MemberAccess { target, .. } => match target.as_ref() {
-            Expression::Identifier(type_name) => enums.contains(type_name),
+            Expression::Identifier(type_name, _) => enums.contains(type_name),
             _ => false,
         },
         _ => false,

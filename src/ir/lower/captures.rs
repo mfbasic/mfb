@@ -100,7 +100,7 @@ fn collect_captured_locals(
     captures: &mut Vec<CapturedLocal>,
 ) {
     match expression {
-        HirExpression::Identifier(name) => {
+        HirExpression::Identifier(name, _) => {
             if let Some(type_) = outer_locals.get(name) {
                 if !local_names.contains(name) && seen.insert(name.clone()) {
                     captures.push(CapturedLocal {
@@ -216,7 +216,7 @@ pub(super) fn literal_expression_type(expression: &HirExpression) -> Option<Para
         HirExpression::Number(value) => Some(numeric::classify_literal(value).1.parameter_type()),
         HirExpression::Scalar(_) => Some(ParameterType::named("Scalar")),
         HirExpression::Boolean(_) => Some(ParameterType::Boolean),
-        HirExpression::Identifier(value) if value == "NOTHING" => Some(ParameterType::Nothing),
+        HirExpression::Identifier(value, _) if value == "NOTHING" => Some(ParameterType::Nothing),
         _ => None,
     }
 }

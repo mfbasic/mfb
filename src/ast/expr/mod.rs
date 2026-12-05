@@ -1,6 +1,7 @@
 use super::pipeline::{node_count, placeholder_shape, substitute_placeholder};
 use super::*;
 use crate::operators::{BinaryOp, UnaryOp};
+use crate::rules::SourcePos;
 
 mod type_names;
 
@@ -439,6 +440,7 @@ impl<'a> FileParser<'a> {
         while self.match_kind(TokenKind::Dot) {
             let dot_at = self.current - 1;
             let member = self.consume_identifier("Expected identifier after `.`.")?;
+            let at = SourcePos::new(self.previous().line, self.previous().start);
             depth += 1;
             if !self.note_expr_tree_depth(depth, dot_at) {
                 return None;
@@ -446,6 +448,7 @@ impl<'a> FileParser<'a> {
             expression = Expression::MemberAccess {
                 target: Box::new(expression),
                 member,
+                at,
             };
         }
         Some(expression)
@@ -458,7 +461,7 @@ impl<'a> FileParser<'a> {
             if self.match_kind(TokenKind::LParen) {
                 let paren_at = self.current - 1;
                 let callee = match expression {
-                    Expression::Identifier(value) => value,
+                    Expression::Identifier(value, _) => value,
                     _ => {
                         let token = self.previous().clone();
                         self.report(
@@ -483,14 +486,16 @@ impl<'a> FileParser<'a> {
                 };
             } else if self.match_kind(TokenKind::LBracket) {
                 let bracket_at = self.current - 1;
-                let type_name = match expression {
+                let (type_name, at) = match expression {
                     // A package-qualified built-in type used as a constructor
                     // (`http::Response[...]`) normalizes to its bare id, matching
                     // the type-position rule (plan-03-http.md §A.1/§B.2). The
                     // identifier arm already normalized it, so this is idempotent
                     // and stays only to cover a constructor head that reached here
                     // by some other route.
-                    Expression::Identifier(value) => self.normalize_qualified_type_name(value),
+                    Expression::Identifier(value, at) => {
+                        (self.normalize_qualified_type_name(value), at)
+                    }
                     _ => {
                         let token = self.previous().clone();
                         self.report(
@@ -508,6 +513,7 @@ impl<'a> FileParser<'a> {
                 expression = Expression::Constructor {
                     type_name,
                     arguments,
+                    at,
                 };
             } else {
                 break;
@@ -641,9 +647,10 @@ impl<'a> FileParser<'a> {
             TokenKind::Scalar(code_point) => Some(Expression::Scalar(code_point)),
             TokenKind::Keyword(Keyword::True) => Some(Expression::Boolean(true)),
             TokenKind::Keyword(Keyword::False) => Some(Expression::Boolean(false)),
-            TokenKind::Keyword(Keyword::Nothing) => {
-                Some(Expression::Identifier("NOTHING".to_string()))
-            }
+            TokenKind::Keyword(Keyword::Nothing) => Some(Expression::Identifier(
+                "NOTHING".to_string(),
+                SourcePos::new(token.line, token.start),
+            )),
             TokenKind::Keyword(Keyword::Lambda) => self.parse_lambda(),
             TokenKind::Identifier(value) => {
                 if value.eq_ignore_ascii_case("Map") && self.check_identifier_ci("OF") {
@@ -701,6 +708,7 @@ impl<'a> FileParser<'a> {
                 let name = self.finish_qualified_name(value)?;
                 Some(Expression::Identifier(
                     self.normalize_qualified_builtin_type(name),
+                    SourcePos::new(token.line, token.start),
                 ))
             }
             TokenKind::LParen => {

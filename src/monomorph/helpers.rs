@@ -35,7 +35,7 @@ pub(super) fn consults_expected(value: &HirExpression) -> bool {
     matches!(
         value,
         HirExpression::Call { .. }
-            | HirExpression::Identifier(_)
+            | HirExpression::Identifier(..)
             | HirExpression::Constructor { .. }
     )
 }
@@ -507,6 +507,17 @@ pub(super) fn params_match(function: &HirFunction, arg_types: &[ParameterType]) 
 pub(super) fn param_type_matches(declared: &ParameterType, actual: &ParameterType) -> bool {
     opt_type(declared)
         .is_some_and(|declared| crate::codegen::registry::state_param_accepts(&declared, actual))
+}
+
+/// Whether an argument whose own type is only partly decided can be `declared`: a
+/// bare `[]` types `List OF Unknown`, a value of every list type, so it keeps each
+/// member of a call's overload set that takes a list there alive (bug-1882) —
+/// [`super::Monomorphizer::select_call_overload`] then selects the sole one or
+/// reports the set ambiguous. A wholly unknown argument decides and fits nothing.
+pub(super) fn untyped_argument_fits(declared: &ParameterType, actual: &ParameterType) -> bool {
+    !matches!(actual, ParameterType::Unknown)
+        && actual.has_unknown_part()
+        && crate::codegen::registry::refines(actual, declared)
 }
 
 pub(super) fn sanitize_type_name(value: &str) -> String {

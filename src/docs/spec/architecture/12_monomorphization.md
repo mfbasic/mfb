@@ -392,7 +392,13 @@ binding's type is known.
   stateful parameter's clause is the argument's, while a bare resource parameter
   accepts any state or none — the verifier's agreement rule
   (`check_argument_state_agreement`) as a relation.
-  [[src/codegen/registry/unify.rs:state_param_accepts]] So `p(fa)` with `fa` a
+  [[src/codegen/registry/unify.rs:state_param_accepts]] An argument whose type is
+  only partly known also fits every parameter that fills in its unknown parts: a
+  bare `[]` (`List OF Unknown`) keeps each member taking a list there, nested
+  lists included, so a sole such member is selected and several are
+  `TYPE_OVERLOAD_AMBIGUOUS`. A built-in package's own set is excluded — its call
+  is judged under the public name by the shape pass.
+  [[src/monomorph/helpers.rs:untyped_argument_fits]] So `p(fa)` with `fa` a
   `fs::File STATE A` selects `FUNC p(x AS fs::File STATE A)` beside `FUNC p(x AS
   fs::File STATE B)` or `FUNC p(x AS Integer)`, and an argument whose `STATE` no
   member declares matches no member: the ordinary no-match, a resolution error.
@@ -420,8 +426,8 @@ binding's type is known.
   select one — a member with no return type is selected only where no value is
   expected; otherwise `TYPE_OVERLOAD_AMBIGUOUS`. Its message names what selects
   the member: the expected type when the survivors share their parameter types,
-  the argument types when they do not (an untyped `[]` against two imported
-  element types).
+  the argument types when they do not (an untyped `[]` against two element
+  types).
 
 The per-overload map key is `overload_key` = `name(p1,p2) AS ReturnType`, so a
 return-type set maps each member to its own distinct concrete symbol.
@@ -571,7 +577,9 @@ several remain — the one whose declared return type the call's expected type i
 a return-type overload set), returning that `binding.mangledName` target.
 [[src/monomorph/lower/resolve.rs:resolve_imported_overload]] `types_compatible` is token-wise
 equality with `Unknown` as a wildcard on either side.
-[[src/monomorph/lower/resolve.rs:types_compatible]] The match must be **unique**: because
+[[src/monomorph/lower/resolve.rs:types_compatible]] A partly-unknown argument also
+fits as it does a same-project member (`untyped_argument_fits`), nested lists
+included. [[src/monomorph/helpers.rs:untyped_argument_fits]] The match must be **unique**: because
 `Unknown` (from an untyped `[]` literal) matches any element type, a call like
 `f([])` against exports `f(List OF Integer)` and `f(List OF String)` matches both
 and is `TYPE_OVERLOAD_AMBIGUOUS` — annotate the argument

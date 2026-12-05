@@ -554,6 +554,62 @@ fn resolved_parameter_type_infers_a_generic_position_from_the_call() {
     );
 }
 
+/// bug-1882 / bug-1823: a bare `[]` (`List OF Unknown`) keeps every overload whose
+/// parameter there is a list alive; the other arguments are what narrow them.
+#[test]
+fn surviving_overloads_count_what_an_untyped_literal_leaves_open() {
+    let empty = list_of(ParameterType::Unknown);
+    let survivors = |callee: &str, args: &[ParameterType]| {
+        surviving_parameter_lists(callee, args, &NoTypeKinds)
+            .expect("a registry function")
+            .len()
+    };
+    assert_eq!(
+        survivors("collections.sum", std::slice::from_ref(&empty)),
+        3
+    );
+    assert_eq!(
+        survivors("encoding.utf8Decode", std::slice::from_ref(&empty)),
+        2
+    );
+    assert_eq!(
+        survivors(
+            "collections.append",
+            &[list_of(list_of(ParameterType::Integer)), empty.clone()]
+        ),
+        2,
+        "the item form and the concatenating form both take it"
+    );
+    assert_eq!(
+        survivors(
+            "collections.append",
+            &[empty.clone(), ParameterType::Integer]
+        ),
+        1,
+        "an Integer item is only the item form's"
+    );
+    assert_eq!(
+        survivors(
+            "math.max",
+            &[list_of(ParameterType::Integer), empty.clone()]
+        ),
+        1,
+        "the other list fixes the element type"
+    );
+    // The result types `collections::sum`'s survivors declare differ, so the
+    // call has none; `utf8Decode`'s agree.
+    assert!(undecided_return_type(
+        "collections.sum",
+        std::slice::from_ref(&empty),
+        &NoTypeKinds
+    ));
+    assert!(!undecided_return_type(
+        "encoding.utf8Decode",
+        &[empty],
+        &NoTypeKinds
+    ));
+}
+
 /// bug-988: an oracle in which `U` is a union whose one variant is `V`.
 struct UnionUOverV;
 

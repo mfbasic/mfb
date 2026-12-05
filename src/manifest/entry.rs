@@ -48,13 +48,12 @@ pub(crate) fn validate_entry_point(
             // The runtime calls the entry from outside every source file, and
             // `PRIVATE` means nothing outside its file does.
             if function.visibility == crate::ast::Visibility::Private {
-                rules::show_diagnostic(
+                rules::show_node_diagnostic(
                     "PROJECT_ENTRY_INVALID",
                     &format!("Executable entry `{entry}` must not be PRIVATE."),
                     &project_dir.join(&file.path),
                     function.line,
-                    1,
-                    1,
+                    0,
                 );
                 return Err(());
             }
@@ -66,13 +65,12 @@ pub(crate) fn validate_entry_point(
             let returns = function.returns.clone();
 
             if returns != ParameterType::Integer && returns != ParameterType::Nothing {
-                rules::show_diagnostic(
+                rules::show_node_diagnostic(
                     "PROJECT_ENTRY_INVALID",
                     &format!("Executable FUNC entry `{entry}` must return Integer or Nothing."),
                     &project_dir.join(&file.path),
                     function.line,
-                    1,
-                    1,
+                    0,
                 );
                 return Err(());
             }
@@ -82,7 +80,7 @@ pub(crate) fn validate_entry_point(
                 [] => false,
                 [param] if param.type_ == args_type => true,
                 [param] => {
-                    rules::show_diagnostic(
+                    rules::show_node_diagnostic(
                         "PROJECT_ENTRY_INVALID",
                         &format!(
                             "Executable entry `{entry}` parameter `{}` must have type List OF String.",
@@ -90,34 +88,31 @@ pub(crate) fn validate_entry_point(
                         ),
                         &project_dir.join(&file.path),
                         param.line,
-                        1,
-                        1,
+                        0,
                     );
                     return Err(());
                 }
                 _ => {
-                    rules::show_diagnostic(
+                    rules::show_node_diagnostic(
                         "PROJECT_ENTRY_INVALID",
                         &format!(
                             "Executable entry `{entry}` must declare zero parameters or one `args AS List OF String` parameter."
                         ),
                         &project_dir.join(&file.path),
                         function.line,
-                        1,
-                        1,
+                        0,
                     );
                     return Err(());
                 }
             };
 
             if function.params.len() == 1 && function.params[0].default.is_some() {
-                rules::show_diagnostic(
+                rules::show_node_diagnostic(
                     "PROJECT_ENTRY_INVALID",
                     &format!("Executable entry `{entry}` args parameter must not declare a default value."),
                     &project_dir.join(&file.path),
                     function.params[0].line,
-                    1,
-                    1,
+                    0,
                 );
                 return Err(());
             }
@@ -134,15 +129,14 @@ pub(crate) fn validate_entry_point(
 
     if matches.len() > 1 {
         let (path, line, _, _, _) = &matches[1];
-        rules::show_diagnostic(
+        rules::show_node_diagnostic(
             "PROJECT_ENTRY_INVALID",
             &format!(
                 "Executable project must declare exactly one entry point named `{entry}`; found multiple matching declarations."
             ),
             &project_dir.join(path),
             *line,
-            1,
-            1,
+            0,
         );
         return Err(());
     }

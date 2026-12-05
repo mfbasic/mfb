@@ -408,6 +408,24 @@ impl<'a> Monomorphizer<'a> {
         expected_type: Option<&ParameterType>,
         line: usize,
     ) -> HirExpression {
+        let enclosing = self.current_node;
+        if let Some(at) = expression.position() {
+            self.current_node = at;
+        }
+        let lowered = self.lower_node(expression, substitutions, context, expected_type, line);
+        self.current_node = enclosing;
+        lowered
+    }
+
+    /// [`Self::lower_expression`] once `expression` is the node diagnostics name.
+    fn lower_node(
+        &mut self,
+        expression: &HirExpression,
+        substitutions: &HashMap<crate::intern::Symbol, crate::types::ParameterType>,
+        context: &mut FunctionContext,
+        expected_type: Option<&ParameterType>,
+        line: usize,
+    ) -> HirExpression {
         match expression {
             HirExpression::Call {
                 callee,
@@ -540,7 +558,11 @@ impl<'a> Monomorphizer<'a> {
                     column: *column,
                 }
             }
-            HirExpression::Constructor { type_, arguments } => {
+            HirExpression::Constructor {
+                type_,
+                arguments,
+                at,
+            } => {
                 let type_name = type_.name().into_owned();
                 // The written nominal: the key of a generic constructor's template.
                 let template_key = ParameterType::declared(&type_name);
@@ -677,6 +699,7 @@ impl<'a> Monomorphizer<'a> {
                 HirExpression::Constructor {
                     type_: concrete_type.unwrap_or_else(|| ParameterType::declared(&type_name)),
                     arguments: lowered_args,
+                    at: *at,
                 }
             }
             HirExpression::WithUpdate { target, updates } => {
@@ -788,7 +811,8 @@ impl<'a> Monomorphizer<'a> {
                     })
                     .collect(),
             },
-            HirExpression::MemberAccess { target, member } => HirExpression::MemberAccess {
+            HirExpression::MemberAccess { target, member, at } => HirExpression::MemberAccess {
+                at: *at,
                 target: Box::new(self.lower_expression(target, substitutions, context, None, line)),
                 member: member.clone(),
             },
@@ -902,9 +926,10 @@ impl<'a> Monomorphizer<'a> {
                     line: *trap_line,
                 }
             }
-            HirExpression::Identifier(value) => HirExpression::Identifier(
+            HirExpression::Identifier(value, at) => HirExpression::Identifier(
                 self.resolve_function_reference(value, expected_type, substitutions, context, line)
                     .unwrap_or_else(|| value.clone()),
+                *at,
             ),
             HirExpression::String(value) => HirExpression::String(value.clone()),
             HirExpression::Number(value) => HirExpression::Number(value.clone()),

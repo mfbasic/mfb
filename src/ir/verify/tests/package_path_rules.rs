@@ -170,6 +170,7 @@ fn the_merged_gate_renders_one_located_line() {
         detail: "detail".to_string(),
         file: file.to_string(),
         line,
+        column: 0,
     };
     assert_eq!(
         diagnostic("src/main.mfb", 7).located_message(),

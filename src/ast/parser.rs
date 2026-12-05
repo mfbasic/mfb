@@ -532,13 +532,15 @@ impl<'a> FileParser<'a> {
         rules::show_diagnostic(rule, detail, self.path, token.line, token.start, token.end);
     }
 
+    /// Report about the declaration or `DOC` line at `line`, which no token held
+    /// here narrows: the caret is that line's first one.
     pub(super) fn report_at(&mut self, rule: &str, detail: &str, line: usize) {
         self.had_error = true;
         self.diagnostics += 1;
         if self.depth_exceeded {
             return;
         }
-        rules::show_diagnostic(rule, detail, self.path, line, 1, 1);
+        rules::show_node_diagnostic(rule, detail, self.path, line, 0);
     }
 
     /// Jump the cursor to the terminating `Eof` token so every enclosing parse loop

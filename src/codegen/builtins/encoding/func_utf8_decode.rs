@@ -65,7 +65,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
     let value = |ty: ParameterType| {
         Parameter {
         name: "value",
-        desc: "The UTF-8 byte or code-unit sequence to decode. Integer code units must be `0`–`255`; an empty list gives the empty string.",
+        desc: "The UTF-8 byte or code-unit sequence to decode. Integer code units must be `0`–`255`; an empty list gives the empty string. A bare `[]` fits both forms and is refused; declare the empty list with its type first.",
         aliases: &[],
         ty,
         default: DefaultValue::None,

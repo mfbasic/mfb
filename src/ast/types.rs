@@ -1,4 +1,5 @@
 use crate::operators::{BinaryOp, UnaryOp};
+use crate::rules::SourcePos;
 
 #[derive(Clone, Debug)]
 pub struct AstProject {
@@ -718,6 +719,8 @@ pub enum Expression {
     Constructor {
         type_name: String,
         arguments: Vec<ConstructorArg>,
+        // Where the type name starts; not serialized to AST JSON.
+        at: SourcePos,
     },
     WithUpdate {
         target: Box<Expression>,
@@ -739,6 +742,8 @@ pub enum Expression {
     MemberAccess {
         target: Box<Expression>,
         member: String,
+        // Where the member name starts; not serialized to AST JSON.
+        at: SourcePos,
     },
     Trapped {
         expression: Box<Expression>,
@@ -746,5 +751,6 @@ pub enum Expression {
         handler: Vec<Statement>,
         line: usize,
     },
-    Identifier(String),
+    /// A name, and where it starts; the position is not serialized to AST JSON.
+    Identifier(String, SourcePos),
 }

@@ -1,0 +1,4 @@
+' bug-1892: an entry-point diagnostic carets the declaration, however indented.
+  PRIVATE FUNC main() AS Integer
+    RETURN 0
+  END FUNC

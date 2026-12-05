@@ -1,0 +1,20 @@
+$ mfb build -ast -ir tests/syntax/overloads/empty-literal-ambiguous-user-overload-invalid
+  28 | 
+  29 | FUNC main AS Integer
+  30 |   io::print(toString(pick([])))
+     |                      ^^^^
+tests/syntax/overloads/empty-literal-ambiguous-user-overload-invalid/src/main.mfb:30 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `pick` matches 2 overloads; annotate the argument types (an untyped `[]` selects none of them) to choose one.
+  29 | FUNC main AS Integer
+  30 |   io::print(toString(pick([])))
+  31 |   io::print(toString(nest([])))
+     |                      ^^^^
+tests/syntax/overloads/empty-literal-ambiguous-user-overload-invalid/src/main.mfb:31 error[2-203-0101 TYPE_OVERLOAD_AMBIGUOUS]: return-type overload cannot be resolved without an expected type
+               Call to `nest` matches 2 overloads; annotate the argument types (an untyped `[]` selects none of them) to choose one.
+  30 |   io::print(toString(pick([])))
+  31 |   io::print(toString(nest([])))
+  32 |   io::print(toString(scalar([])))
+     |                      ^^^^^^
+tests/syntax/overloads/empty-literal-ambiguous-user-overload-invalid/src/main.mfb:32 error[2-203-0144 TYPE_OVERLOAD_NO_MATCH]: no overload matches the call's arguments or the expected callable type
+               No overload of `scalar` accepts the argument types (List OF Unknown); its overloads are `scalar(Integer) AS Integer`, `scalar(String) AS Integer`.
+[exit 1]

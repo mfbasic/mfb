@@ -320,7 +320,7 @@ fn lower_statement_inner(
                             target: target.clone(),
                             updates: vec![crate::hir::HirRecordUpdate {
                                 field: update.field.clone(),
-                                value: HirExpression::Identifier(temp),
+                                value: HirExpression::Identifier(temp, Default::default()),
                                 line: update.line,
                             }],
                         };

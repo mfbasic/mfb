@@ -281,7 +281,7 @@ impl TypeEnv {
             }
         };
         for case in cases {
-            self.current_line.set(case.loc.line);
+            self.at_line(case.loc.line);
             value_arm_reported.set(false);
             match &case.pattern {
                 super::super::IrMatchPattern::Else => {}

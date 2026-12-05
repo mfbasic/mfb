@@ -1,0 +1,34 @@
+' bug-1882: a user overload set that a bare `[]` leaves open is ambiguous, not a
+' set no member of which accepts the call.
+IMPORT io
+
+FUNC pick(value AS List OF Integer) AS Integer
+  RETURN 1
+END FUNC
+
+FUNC pick(value AS List OF String) AS Integer
+  RETURN 2
+END FUNC
+
+FUNC nest(value AS List OF List OF Integer) AS Integer
+  RETURN 3
+END FUNC
+
+FUNC nest(value AS List OF Integer) AS Integer
+  RETURN 4
+END FUNC
+
+FUNC scalar(value AS Integer) AS Integer
+  RETURN 5
+END FUNC
+
+FUNC scalar(value AS String) AS Integer
+  RETURN 6
+END FUNC
+
+FUNC main AS Integer
+  io::print(toString(pick([])))
+  io::print(toString(nest([])))
+  io::print(toString(scalar([])))
+  RETURN 0
+END FUNC

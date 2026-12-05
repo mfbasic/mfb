@@ -25,8 +25,8 @@ mod literal_retype;
 mod statement;
 mod trap_hoist;
 mod typing;
-pub(super) use call_args::call_argument_expectations;
 use call_args::*;
+pub(super) use call_args::{call_argument_expectations, normalize_builtin_call_arguments};
 use captures::*;
 pub(crate) use captures::{lambda_captured_names, NameSet};
 use concat_fold::*;
@@ -118,7 +118,8 @@ pub(super) struct LowerContext<'a> {
     /// Source location of the statement (or match case / declaration) currently
     /// being lowered. Stamped onto every `IrOp` so relocated diagnostics report
     /// at the same line the AST checker did (plan-20-A). Column is always 1,
-    /// matching `show_diagnostic`'s statement-level reporting.
+    /// the statement: a diagnostic's caret then goes to the line's first token
+    /// (`rules::show_node_diagnostic`).
     current_loc: IrSourceLoc,
     /// Which call targets can raise (bug-457). The inline-`TRAP` desugar needs
     /// this to decide which *nested* calls in the trapped expression get their

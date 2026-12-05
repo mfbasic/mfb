@@ -292,12 +292,12 @@ fn eval_link_const_opt(expr: &Expression, cstructs: &[crate::hir::HirCStructDecl
     match expr {
         Expression::Number(text) => link_const_bits(text),
         Expression::Boolean(value) => Some(i64::from(*value)),
-        Expression::Identifier(name) if name == "NOTHING" => Some(0),
+        Expression::Identifier(name, _) if name == "NOTHING" => Some(0),
         Expression::Unary {
             operator, operand, ..
         } => match operator {
             UnaryOp::SizeOf => {
-                let Expression::Identifier(name) = operand.as_ref() else {
+                let Expression::Identifier(name, _) = operand.as_ref() else {
                     return None;
                 };
                 let decl = cstructs.iter().find(|c| c.name == *name)?;
@@ -367,7 +367,7 @@ fn lower_bind_in_field(
     params: &[crate::hir::HirLinkParam],
 ) -> crate::ir::IrBindInField {
     let (param, literal) = match &field.value {
-        Expression::Identifier(name) if params.iter().any(|p| p.name == *name) => {
+        Expression::Identifier(name, _) if params.iter().any(|p| p.name == *name) => {
             (Some(name.clone()), None)
         }
         Expression::Number(text) => (None, link_const_bits(text)),
@@ -407,8 +407,8 @@ fn lower_link_expr(expr: &Expression) -> IrLinkExpr {
         // below, this arm only keeps the lowering total.
         Expression::Number(text) => IrLinkExpr::Int(link_const_bits(text).unwrap_or_default()),
         Expression::Boolean(value) => IrLinkExpr::Int(i64::from(*value)),
-        Expression::Identifier(name) if name == "NOTHING" => IrLinkExpr::Int(0),
-        Expression::Identifier(name) => IrLinkExpr::Var(name.clone()),
+        Expression::Identifier(name, _) if name == "NOTHING" => IrLinkExpr::Int(0),
+        Expression::Identifier(name, _) => IrLinkExpr::Var(name.clone()),
         Expression::Unary {
             operator, operand, ..
         } => match operator {

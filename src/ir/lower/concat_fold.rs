@@ -28,7 +28,7 @@ pub(super) struct ConcatReducer {
 /// value mid-fold, so rewriting it into an append would change what it observes.
 fn hir_mentions(expr: &HirExpression, name: &str) -> bool {
     match expr {
-        HirExpression::Identifier(id) => id == name,
+        HirExpression::Identifier(id, _) => id == name,
         HirExpression::String(_)
         | HirExpression::Number(_)
         | HirExpression::Scalar(_)
@@ -81,7 +81,7 @@ fn concat_reducer_shape(function: &HirFunction) -> Option<ConcatReducer> {
     else {
         return None;
     };
-    let HirExpression::Identifier(left_name) = left.as_ref() else {
+    let HirExpression::Identifier(left_name, _) = left.as_ref() else {
         return None;
     };
     if left_name != &acc.name || hir_mentions(right, &acc.name) {
@@ -142,7 +142,7 @@ fn ir_value_is_effect_free(value: &IrValue) -> bool {
 /// other before the body is lowered.
 fn hir_rename(expr: &mut HirExpression, from: &str, to: &str) {
     match expr {
-        HirExpression::Identifier(id) => {
+        HirExpression::Identifier(id, _) => {
             if id == from {
                 *id = to.to_string();
             }

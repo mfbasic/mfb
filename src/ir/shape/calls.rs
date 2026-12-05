@@ -417,6 +417,7 @@ impl<'a> Walker<'a> {
     ) {
         if matches!(inferred, ParameterType::Unknown)
             || !inferred.has_unknown_part()
+            || self.types_from_refused_value(value, locals)
             || self.checker_types_unknown(value, locals)
         {
             return;
@@ -447,7 +448,7 @@ impl<'a> Walker<'a> {
         // A built-in named as a value is reported at the identifier
         // (`check_builtin_value`); a value it leaves untyped is not reported
         // again as the value it fails to be.
-        if self.types_from_builtin_non_value(value, locals) {
+        if self.types_from_refused_value(value, locals) {
             return false;
         }
         match value {
@@ -459,7 +460,7 @@ impl<'a> Walker<'a> {
             // lowering's seam has no expectation for; the identifier rule
             // judged it against that slot and refused it there if it does not
             // fit (bug-1270), so it is never the value it fails to be.
-            HirExpression::Identifier(_)
+            HirExpression::Identifier(..)
                 if self.bare_builtin_predicate(value, locals).is_some() =>
             {
                 return false;
@@ -541,8 +542,8 @@ impl<'a> Walker<'a> {
                     return true;
                 }
             }
-            HirExpression::MemberAccess { target, member } if member == "state" => {
-                if let HirExpression::Identifier(name) = target.as_ref() {
+            HirExpression::MemberAccess { target, member, .. } if member == "state" => {
+                if let HirExpression::Identifier(name, _) = target.as_ref() {
                     if self.state_dropped.contains(name) {
                         return true;
                     }
@@ -553,7 +554,7 @@ impl<'a> Walker<'a> {
             // `ir::verify` reports the read (`TYPE_FIELD_ACCESS_REQUIRES_RECORD`),
             // so a binding of it is not a second, `Unknown`-value report. The
             // classification is verify's own, `fieldless_class`.
-            HirExpression::MemberAccess { target, member } => {
+            HirExpression::MemberAccess { target, member, .. } => {
                 if let Some(target_type) = lower::expression_type(target, locals, &self.context) {
                     let kind_of = |t: &ParameterType, union: bool| {
                         self.types.get(t).is_some_and(|info| {
@@ -584,20 +585,22 @@ impl<'a> Walker<'a> {
         )
     }
 
-    /// Whether `value`'s type is derived from a built-in named as a value that
-    /// is no value (`toString`, `[toString]`, `toString & "x"`): an identifier
-    /// [`Self::check_builtin_value`] reports, reached through the
-    /// sub-expressions a value's type is computed from — a generic built-in
+    /// Whether `value`'s type is derived from something already refused: a
+    /// built-in named as a value that is no value (`toString`, `[toString]`,
+    /// `toString & "x"`), an identifier [`Self::check_builtin_value`] reports,
+    /// or a built-in call whose overload nothing decided
+    /// ([`Self::check_builtin_overload_decided`]) — reached through the
+    /// sub-expressions a value's type is computed from: a generic built-in
     /// call's result type is computed from its arguments
     /// (`collections::filter(xs, toString)`). A constructor or lambda types by
     /// its own declaration, so its operands are not followed.
-    pub(super) fn types_from_builtin_non_value(
+    pub(super) fn types_from_refused_value(
         &self,
         value: &HirExpression,
         locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> bool {
         match value {
-            HirExpression::Identifier(_) => {
+            HirExpression::Identifier(..) => {
                 (self.builtin_named_as_value(value, locals).is_some()
                     && self.bare_builtin_predicate(value, locals).is_none())
                     || self
@@ -607,32 +610,31 @@ impl<'a> Walker<'a> {
             HirExpression::ListLiteral(elements) | HirExpression::SetLiteral { elements, .. } => {
                 elements
                     .iter()
-                    .any(|element| self.types_from_builtin_non_value(element, locals))
+                    .any(|element| self.types_from_refused_value(element, locals))
             }
             HirExpression::MapLiteral { entries, .. } => entries.iter().any(|(key, value)| {
-                self.types_from_builtin_non_value(key, locals)
-                    || self.types_from_builtin_non_value(value, locals)
+                self.types_from_refused_value(key, locals)
+                    || self.types_from_refused_value(value, locals)
             }),
             HirExpression::Binary { left, right, .. } => {
-                self.types_from_builtin_non_value(left, locals)
-                    || self.types_from_builtin_non_value(right, locals)
+                self.types_from_refused_value(left, locals)
+                    || self.types_from_refused_value(right, locals)
             }
-            HirExpression::Unary { operand, .. } => {
-                self.types_from_builtin_non_value(operand, locals)
-            }
+            HirExpression::Unary { operand, .. } => self.types_from_refused_value(operand, locals),
             HirExpression::MemberAccess { target, .. }
             | HirExpression::WithUpdate { target, .. } => {
-                self.types_from_builtin_non_value(target, locals)
+                self.types_from_refused_value(target, locals)
             }
             HirExpression::Trapped { expression, .. } => {
-                self.types_from_builtin_non_value(expression, locals)
+                self.types_from_refused_value(expression, locals)
             }
             HirExpression::Call { arguments, .. } => {
-                arguments.iter().any(|argument| match argument {
-                    HirCallArg::Positional(value) | HirCallArg::Named { value, .. } => {
-                        self.types_from_builtin_non_value(value, locals)
-                    }
-                })
+                self.overload_undecided(value, locals)
+                    || arguments.iter().any(|argument| match argument {
+                        HirCallArg::Positional(value) | HirCallArg::Named { value, .. } => {
+                            self.types_from_refused_value(value, locals)
+                        }
+                    })
             }
             HirExpression::String(_)
             | HirExpression::Number(_)
@@ -964,7 +966,16 @@ impl<'a> Walker<'a> {
         locals.bind(name.to_string(), type_);
     }
 
-    /// Record a diagnostic at `line` of the current file.
+    /// Whether an error (not a warning) was recorded after the first `count`
+    /// diagnostics.
+    pub(super) fn reported_errors_since(&self, count: usize) -> bool {
+        self.diagnostics[count..]
+            .iter()
+            .any(|diagnostic| crate::rules::is_error(&diagnostic.rule))
+    }
+
+    /// Record a diagnostic at `line` of the current file, about the expression
+    /// being walked when it starts on that line, else about the statement.
     pub(super) fn emit(&mut self, rule: &str, detail: String, line: usize) {
         if !self.sites.is_empty() {
             for site in &self.sites {
@@ -973,6 +984,7 @@ impl<'a> Walker<'a> {
                     detail: site.describe(&detail),
                     path: self.project_dir.join(&site.file),
                     line: site.line,
+                    column: 0,
                 });
             }
             return;
@@ -982,6 +994,7 @@ impl<'a> Walker<'a> {
             detail,
             path: self.project_dir.join(&self.file),
             line,
+            column: self.current_node.column_on(line),
         });
     }
 }

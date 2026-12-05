@@ -41,7 +41,7 @@ pub(super) fn placeholder_shape(expression: &Expression) -> PlaceholderShape {
 /// the right-hand side's root. Recursing here is safe: every subtree reaching
 /// this walk was depth-checked as the parser built it.
 fn shape_at(expression: &Expression, at: usize) -> PlaceholderShape {
-    if let Expression::Identifier(value) = expression {
+    if let Expression::Identifier(value, _) = expression {
         let is_placeholder = value == "_";
         return PlaceholderShape {
             count: usize::from(is_placeholder),
@@ -103,7 +103,7 @@ fn shape_at(expression: &Expression, at: usize) -> PlaceholderShape {
                 visit(&update.value);
             }
         }
-        Expression::Identifier(_)
+        Expression::Identifier(..)
         | Expression::String(_)
         | Expression::Number(_)
         | Expression::Scalar(_)
@@ -145,7 +145,7 @@ pub(super) fn node_count(expression: &Expression) -> usize {
                     .map(|update| node_count(&update.value))
                     .sum::<usize>()
         }
-        Expression::Identifier(_)
+        Expression::Identifier(..)
         | Expression::String(_)
         | Expression::Number(_)
         | Expression::Scalar(_)
@@ -168,7 +168,7 @@ fn call_arg_value(argument: &CallArg) -> &Expression {
 
 pub(super) fn substitute_placeholder(expression: Expression, input: &Expression) -> Expression {
     match expression {
-        Expression::Identifier(value) if value == "_" => input.clone(),
+        Expression::Identifier(value, _) if value == "_" => input.clone(),
         Expression::Binary {
             left,
             operator,
@@ -219,7 +219,9 @@ pub(super) fn substitute_placeholder(expression: Expression, input: &Expression)
         Expression::Constructor {
             type_name,
             arguments,
+            at,
         } => Expression::Constructor {
+            at,
             type_name,
             arguments: arguments
                 .into_iter()
@@ -259,9 +261,10 @@ pub(super) fn substitute_placeholder(expression: Expression, input: &Expression)
                 })
                 .collect(),
         },
-        Expression::MemberAccess { target, member } => Expression::MemberAccess {
+        Expression::MemberAccess { target, member, at } => Expression::MemberAccess {
             target: Box::new(substitute_placeholder(*target, input)),
             member,
+            at,
         },
         // Mirror `contains_placeholder`, which walks a `Trapped`'s inner
         // expression: substitute there too so a `_` inside a trapped subexpression

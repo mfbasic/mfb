@@ -25,12 +25,27 @@ impl<'a> Walker<'a> {
         expected: Option<&ParameterType>,
         locals: &dyn crate::scope::Scope<ParameterType>,
     ) {
+        let enclosing = self.current_node;
+        if let Some(at) = expression.position() {
+            self.current_node = at;
+        }
+        self.walk_node(expression, expected, locals);
+        self.current_node = enclosing;
+    }
+
+    /// [`Self::walk_expecting`] once `expression` is the node diagnostics name.
+    fn walk_node(
+        &mut self,
+        expression: &HirExpression,
+        expected: Option<&ParameterType>,
+        locals: &dyn crate::scope::Scope<ParameterType>,
+    ) {
         match expression {
             HirExpression::String(_)
             | HirExpression::Number(_)
             | HirExpression::Scalar(_)
             | HirExpression::Boolean(_) => {}
-            HirExpression::Identifier(_) => self.check_builtin_value(expression, expected, locals),
+            HirExpression::Identifier(..) => self.check_builtin_value(expression, expected, locals),
             HirExpression::Binary {
                 left,
                 operator,
@@ -103,6 +118,7 @@ impl<'a> Walker<'a> {
                     &self.context,
                 );
                 self.argument_expectations.extend(expectations);
+                let reported_before = self.diagnostics.len();
                 self.check_call_shape(callee, arguments, *line, locals);
                 // plan-167-B: OS_CONFIG_ARGUMENT_NOT_LITERAL. The fold after the
                 // package merge replaces the call with a constant, so neither
@@ -126,6 +142,11 @@ impl<'a> Walker<'a> {
                             self.walk_expecting(value, slot.as_ref(), locals)
                         }
                     }
+                }
+                if !self.reported_errors_since(reported_before) {
+                    self.check_builtin_overload_decided(
+                        expression, callee, arguments, *line, locals,
+                    );
                 }
             }
             HirExpression::Lambda {
@@ -152,7 +173,9 @@ impl<'a> Walker<'a> {
                 }
                 self.walk_expression(body, &nested);
             }
-            HirExpression::Constructor { type_, arguments } => {
+            HirExpression::Constructor {
+                type_, arguments, ..
+            } => {
                 // TYPE_READ_ONLY_RECORD_CONSTRUCTOR, the `Error`/`ErrorLoc` form:
                 // lowering itself emits `Constructor{Error}` for the `error()`
                 // builtin and the trap machinery, so on the IR a user `Error[..]`
@@ -279,7 +302,7 @@ impl<'a> Walker<'a> {
                     self.walk_expecting(value, value_slot.as_ref(), locals);
                 }
             }
-            HirExpression::MemberAccess { target, member } => {
+            HirExpression::MemberAccess { target, member, .. } => {
                 self.walk_expression(target, locals);
                 self.check_foreign_record_field(target, member, locals);
             }
@@ -393,7 +416,7 @@ impl<'a> Walker<'a> {
     /// `.mfp`'s export table). The checker resolved the NORMALIZED first
     /// argument, so `entry` is that.
     pub(super) fn thread_start_entry_valid(&self, entry: Option<&HirExpression>) -> bool {
-        let Some(HirExpression::Identifier(name)) = entry else {
+        let Some(HirExpression::Identifier(name, _)) = entry else {
             return false;
         };
         // plan-115-A: an UNQUALIFIED name is now a valid entry when this project
@@ -459,7 +482,7 @@ impl<'a> Walker<'a> {
         // call has no argument types to select an overload by, and is not
         // reported again as a mismatch.
         if normalized.iter().any(|argument| {
-            self.types_from_builtin_non_value(argument, locals)
+            self.types_from_refused_value(argument, locals)
                 || self.refused_predicate_argument(argument, locals)
         }) {
             return;
@@ -751,7 +774,7 @@ impl<'a> Walker<'a> {
         expression: &'e HirExpression,
         locals: &dyn crate::scope::Scope<ParameterType>,
     ) -> Option<&'e str> {
-        let HirExpression::Identifier(name) = expression else {
+        let HirExpression::Identifier(name, _) = expression else {
             return None;
         };
         let canonical = self.canonical_callee(name);

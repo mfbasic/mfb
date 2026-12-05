@@ -315,8 +315,8 @@ pub(in crate::ir) fn expression_type(
         HirExpression::Number(value) => Some(numeric::classify_literal(value).1.parameter_type()),
         HirExpression::Scalar(_) => Some(ParameterType::named("Scalar")),
         HirExpression::Boolean(_) => Some(ParameterType::Boolean),
-        HirExpression::Identifier(value) if value == "NOTHING" => Some(ParameterType::Nothing),
-        HirExpression::Identifier(value) => {
+        HirExpression::Identifier(value, _) if value == "NOTHING" => Some(ParameterType::Nothing),
+        HirExpression::Identifier(value, _) => {
             let canonical_value = canonical_import_name(value, context);
             if builtins::is_package_constant(&canonical_value) {
                 builtins::package_constant_type(&canonical_value)
@@ -355,8 +355,8 @@ pub(in crate::ir) fn expression_type(
             value_type,
             ..
         } => Some(ParameterType::map_of(key_type.clone(), value_type.clone())),
-        HirExpression::MemberAccess { target, member } => {
-            if let HirExpression::Identifier(type_name) = target.as_ref() {
+        HirExpression::MemberAccess { target, member, .. } => {
+            if let HirExpression::Identifier(type_name, _) = target.as_ref() {
                 if context
                     .type_index
                     .enums
@@ -453,7 +453,7 @@ pub(in crate::ir) fn expression_type(
                 if crate::codegen::registry::callback_member(&canonical_callee)
                     && normalized.len() == 2
                 {
-                    if let HirExpression::Identifier(predicate) = normalized[1] {
+                    if let HirExpression::Identifier(predicate, _) = normalized[1] {
                         if let Some(collection_type) =
                             expression_type(normalized[0], locals, context)
                         {
@@ -718,7 +718,7 @@ pub(super) fn qualified_imported_enum_head(
     target: &HirExpression,
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
-    let HirExpression::Identifier(type_name) = target else {
+    let HirExpression::Identifier(type_name, _) = target else {
         return None;
     };
     let (binding, leaf) = type_name.split_once('.')?;
@@ -764,6 +764,12 @@ fn generic_builtin_call_type(
     arguments: &[&HirExpression],
     context: &LowerContext<'_>,
 ) -> Option<ParameterType> {
+    // bug-1882: `collections::sum([])` is no type's call — the first overload's
+    // `Integer` would only mislead the rules that meet it after
+    // `ir::shape` refuses the call.
+    if builtins::undecided_return_type(canonical_callee, arg_types, context.type_index) {
+        return None;
+    }
     builtins::resolve_call_return_type_with_kinds(
         canonical_callee,
         arg_types,

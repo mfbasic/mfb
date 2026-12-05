@@ -200,7 +200,7 @@ impl TypeEnv {
         self.back_edge_scan.set(false);
         self.diags.borrow_mut().truncate(diags);
         self.poisoned.set(poisoned);
-        self.current_line.set(line);
+        self.at_line(line);
         self.trap_closed.replace(trap_closed);
         self.transfer_failure_flags.replace(transfer_flags);
         let mut reaching = frame.continued.0;

@@ -28,6 +28,25 @@ impl TypeEnv {
         locals: &dyn crate::scope::Scope<ParameterType>,
         depth: usize,
     ) {
+        // A diagnostic about this node, or about a child with no location of its
+        // own, carets it when it starts on the reported line (bug-1892).
+        let enclosing = self.current_column.get();
+        if let Some(loc) = value.loc() {
+            if loc.line == self.current_line.get() {
+                self.current_column.set(loc.column);
+            }
+        }
+        self.check_value_node(value, locals, depth);
+        self.current_column.set(enclosing);
+    }
+
+    /// [`Self::check_value_depth`] once `value` is the node diagnostics name.
+    fn check_value_node(
+        &self,
+        value: &IrValue,
+        locals: &dyn crate::scope::Scope<ParameterType>,
+        depth: usize,
+    ) {
         if depth > MAX_DEPTH {
             // A source program reaches the cap through levels lowering adds
             // (each union-wrapped argument is a call plus a `UnionWrap`), past

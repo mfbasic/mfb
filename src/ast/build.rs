@@ -18,7 +18,7 @@ pub(crate) fn boolean(value: bool) -> Expression {
 }
 
 pub(crate) fn ident(name: &str) -> Expression {
-    Expression::Identifier(name.to_string())
+    Expression::Identifier(name.to_string(), Default::default())
 }
 
 pub(crate) fn binary(left: Expression, operator: BinaryOp, right: Expression) -> Expression {
@@ -35,6 +35,7 @@ pub(crate) fn member(target: Expression, name: &str) -> Expression {
     Expression::MemberAccess {
         target: Box::new(target),
         member: name.to_string(),
+        at: Default::default(),
     }
 }
 

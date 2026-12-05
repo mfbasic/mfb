@@ -300,6 +300,7 @@ impl<'a> Monomorphizer<'a> {
                 .collect(),
             current_file: None,
             current_instantiation_site: None,
+            current_node: Default::default(),
             template_instantiation_depth: 0,
             total_instantiations: 0,
             instantiation_limit_reached: false,
@@ -545,7 +546,7 @@ impl<'a> Monomorphizer<'a> {
         // instantiated it — the body's own file and lines are not the user's.
         if let Some(site) = self.current_instantiation_site.clone() {
             let path = self.project_dir.join(&site.file);
-            rules::show_diagnostic(rule, &site.describe(detail), &path, site.line, 1, 1);
+            rules::show_node_diagnostic(rule, &site.describe(detail), &path, site.line, 0);
             return;
         }
         // Prefer the file whose body is currently being lowered (bug-107); fall
@@ -557,7 +558,8 @@ impl<'a> Monomorphizer<'a> {
         let path = relative
             .map(|rel| self.project_dir.join(rel))
             .unwrap_or_else(|| self.project_dir.join("src/main.mfb"));
-        rules::show_diagnostic(rule, detail, &path, line, 1, 1);
+        let column = self.current_node.column_on(line);
+        rules::show_node_diagnostic(rule, detail, &path, line, column);
     }
 
     /// Charge one new concrete instantiation (function or user type) against the

@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (diagnostic missing; internal error reaches the user)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/encoding/utf8-decode-empty-literal-ambiguous-invalid (located TYPE_OVERLOAD_AMBIGUOUS or TYPE_CALL_ARGUMENT_MISMATCH), or an rt fixture if the decision is to accept the call
+Status: Fixed (one fix with bug-1882)
+Regression Test: tests/syntax/encoding/utf8-decode-empty-literal-ambiguous-invalid
 
 Found by: bug hunt 2026-11-11 (Q)
 
@@ -18,6 +18,13 @@ Unknown`, matches both overloads, and the build dies with an internal validator 
 that carries no rule code, no file and no line. Every other overload failure the compiler
 reports is located (`TYPE_OVERLOAD_AMBIGUOUS`, `TYPE_CALL_ARGUMENT_MISMATCH`), and the
 single-overload sibling `encoding::utf16Decode([])` compiles and returns `""`.
+
+## Resolution
+
+Fixed by bug-1882's survivor count in `ir::shape` (`src/ir/shape/overloads.rs`), not in the
+monomorph overload step this document proposed: the monomorphizer still keeps the public name
+for a call its built-in set cannot select (bug-443), and the shape pass now reports the located
+`TYPE_OVERLOAD_AMBIGUOUS` naming both forms. See bug-1882 "Resolution" for the audit.
 
 ## Failing Reproduction
 

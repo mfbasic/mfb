@@ -1,0 +1,13 @@
+' bug-1892: a DOC diagnostic carets the DOC keyword, not the indentation.
+TYPE Point
+  x AS Integer
+END TYPE
+
+DOC
+  TYPE Point
+  PROP zz Not a field.
+END DOC
+
+FUNC main() AS Integer
+  RETURN 0
+END FUNC

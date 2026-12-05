@@ -1,0 +1,7 @@
+$ mfb build -ast -ir tests/syntax/diagnostics/entry-caret-column-invalid
+   1 | ' bug-1892: an entry-point diagnostic carets the declaration, however indented.
+   2 |   PRIVATE FUNC main() AS Integer
+     |   ^^^^^^^
+tests/syntax/diagnostics/entry-caret-column-invalid/src/main.mfb:2 error[2-200-0011 PROJECT_ENTRY_INVALID]: project entry point is invalid
+               Executable entry `main` must not be PRIVATE.
+[exit 1]

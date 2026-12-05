@@ -1,0 +1,54 @@
+' bug-1882: where exactly one overload can take a bare `[]` -- or every overload
+' still alive gives it one type -- that parameter types the literal and the call
+' builds and runs.
+IMPORT collections
+IMPORT encoding
+IMPORT io
+IMPORT math
+
+FUNC kind(value AS List OF Byte) AS String
+  RETURN "list " & toString(len(value))
+END FUNC
+
+FUNC kind(value AS Integer) AS String
+  RETURN "integer " & toString(value)
+END FUNC
+
+FUNC sizeOf(values AS List OF Integer) AS Integer
+  RETURN len(values)
+END FUNC
+
+FUNC joined() AS List OF Integer
+  RETURN collections::append([], [])
+END FUNC
+
+FUNC main AS Integer
+  ' One overload: the other argument, or the parameter's own shape, decides.
+  io::print("clamp " & toString(len(math::clamp([], 1, 2))))
+  io::print("atan2 " & toString(len(math::atan2([], []))))
+  io::print("sin " & toString(len(math::sin([]))))
+  io::print("find " & toString(collections::find([1, 2], [])))
+  io::print("append item " & toString(len(collections::append([], 1))))
+  io::print("append list " & toString(len(collections::append([1], []))))
+  LET lists AS List OF List OF Integer = [[3]]
+  io::print("append nested " & toString(len(collections::append(lists, [[]]))))
+  ' The other list fixes the element type; the lengths then differ at run time.
+  LET larger AS Integer = len(math::max([1], [])) TRAP(e)
+    io::print("max " & toString(e.code))
+    RECOVER -1
+  END TRAP
+  io::print("max recovered " & toString(larger))
+  ' The declared result fixes a generic `T`.
+  LET none AS List OF Integer = collections::append([], [])
+  io::print("append none " & toString(len(none)))
+  io::print("return " & toString(sizeOf(joined())))
+  ' A user set with one member that takes a list.
+  io::print(kind([]))
+  ' A typed empty list is the way to choose.
+  LET integers AS List OF Integer = []
+  LET bytes AS List OF Byte = []
+  io::print("sum " & toString(collections::sum(integers)))
+  io::print("abs " & toString(len(math::abs(integers))))
+  io::print("decode [" & encoding::utf8Decode(bytes) & "]")
+  RETURN 0
+END FUNC

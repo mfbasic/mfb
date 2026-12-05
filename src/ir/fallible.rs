@@ -571,7 +571,7 @@ fn expression_escapes(expression: &HirExpression, scope: &mut EscapeScope<'_, '_
         | HirExpression::Number(_)
         | HirExpression::Scalar(_)
         | HirExpression::Boolean(_)
-        | HirExpression::Identifier(_) => false,
+        | HirExpression::Identifier(..) => false,
         // bug-471: a RAISING OPERATOR lets an error escape exactly as a failing
         // call does — `FUNC fltDiv(a AS Float, b AS Float) AS Float / RETURN a / b`
         // fails with `ErrFloatOverflow`, and every caller must be told so. An

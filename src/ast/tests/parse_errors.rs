@@ -203,7 +203,7 @@ fn qualified_member_may_be_keyword_or_numeric() {
     let file = parse_file("FUNC main AS Integer\n  RETURN hash::step\nEND FUNC\n");
     let f = function(&file, "main");
     let Statement::Return {
-        value: Some(Expression::Identifier(name)),
+        value: Some(Expression::Identifier(name, _)),
         ..
     } = &f.body[0]
     else {
@@ -215,7 +215,7 @@ fn qualified_member_may_be_keyword_or_numeric() {
     let file = parse_file("FUNC main AS Integer\n  RETURN blake::2b\nEND FUNC\n");
     let f = function(&file, "main");
     let Statement::Return {
-        value: Some(Expression::Identifier(name)),
+        value: Some(Expression::Identifier(name, _)),
         ..
     } = &f.body[0]
     else {
@@ -833,7 +833,7 @@ fn parse_keeps_the_state_member_assignment_forms() {
         panic!("expected a STATE assignment for `f.state = c`");
     };
     assert_eq!(resource, "f");
-    assert!(matches!(value, Expression::Identifier(name) if name == "c"));
+    assert!(matches!(value, Expression::Identifier(name, _) if name == "c"));
     let Statement::StateAssign {
         resource, value, ..
     } = &function.body[1]

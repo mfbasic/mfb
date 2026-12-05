@@ -197,7 +197,7 @@ impl TypeEnv {
         // local to the sequence.
         let mut pending_transfers: HashMap<String, String> = HashMap::new();
         for op in ops {
-            self.current_line.set(op.loc().line);
+            self.at_line(op.loc().line);
             // A read of an already-moved binding is a use-after-move. The
             // consuming op reads the binding too, but at that point it is not
             // yet in `moved` (we insert below), so the consume itself is fine
@@ -205,7 +205,7 @@ impl TypeEnv {
             let mut reads = Vec::new();
             collect_local_reads_op(op, &mut reads);
             self.report_moved_reads(&reads, moved, None);
-            self.current_line.set(op.loc().line);
+            self.at_line(op.loc().line);
             if let Some(consumed) = self.consumed_resource(op, locals) {
                 // plan-59-E: a non-owning pointer (a resource parameter, a `FOR EACH`
                 // element) used to be forbidden from closing/returning/transferring
@@ -666,7 +666,7 @@ impl TypeEnv {
             if !moved.contains(name) || reported.is_some_and(|earlier| earlier.contains(name)) {
                 continue;
             }
-            self.current_line.set(*line);
+            self.at_line(*line);
             let detail = if self.trap_closed.borrow().contains(name) {
                 format!(
                     "Resource `{name}` is closed when an error reaches the function's \

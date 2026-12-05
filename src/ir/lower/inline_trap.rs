@@ -1021,7 +1021,7 @@ fn treeify_handler(stmts: &[HirStatement], exit: HandlerExit<'_>) -> Vec<HirStat
             (Some(flag), Some(line)) if loop_can_recover(head) => vec![
                 treeify_loop(head, exit),
                 HirStatement::If {
-                    condition: HirExpression::Identifier(flag.to_string()),
+                    condition: HirExpression::Identifier(flag.to_string(), Default::default()),
                     then_body: exit.leave(line),
                     else_body: treeify_handler(tail, exit),
                     line,
@@ -1114,7 +1114,7 @@ fn treeify_statement(statement: &HirStatement, exit: HandlerExit<'_>) -> Vec<Hir
             match (exit.flag, loop_line(statement), exit.loop_kind) {
                 (Some(flag), Some(line), Some(_)) if loop_can_recover(statement) => {
                     result.push(HirStatement::If {
-                        condition: HirExpression::Identifier(flag.to_string()),
+                        condition: HirExpression::Identifier(flag.to_string(), Default::default()),
                         then_body: exit.leave(line),
                         else_body: Vec::new(),
                         line,

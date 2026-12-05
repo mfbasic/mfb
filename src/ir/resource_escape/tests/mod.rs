@@ -69,8 +69,14 @@ fn append(collection: &str, element: &str) -> HirExpression {
     HirExpression::Call {
         callee: "collections.append".to_string(),
         arguments: vec![
-            HirCallArg::Positional(HirExpression::Identifier(collection.to_string())),
-            HirCallArg::Positional(HirExpression::Identifier(element.to_string())),
+            HirCallArg::Positional(HirExpression::Identifier(
+                collection.to_string(),
+                Default::default(),
+            )),
+            HirCallArg::Positional(HirExpression::Identifier(
+                element.to_string(),
+                Default::default(),
+            )),
         ],
         line: 1,
         column: 1,
@@ -78,7 +84,7 @@ fn append(collection: &str, element: &str) -> HirExpression {
 }
 
 fn ident(name: &str) -> HirExpression {
-    HirExpression::Identifier(name.to_string())
+    HirExpression::Identifier(name.to_string(), Default::default())
 }
 
 // -----------------------------------------------------------------------
@@ -115,6 +121,7 @@ fn construct(element: &str) -> HirExpression {
             value: ident(element),
             line: 1,
         }],
+        at: Default::default(),
     }
 }
 
@@ -231,6 +238,7 @@ fn a_positional_constructor_argument_routes_the_same_as_a_named_one() {
                             HirCallArg::Positional(HirExpression::Constructor {
                                 type_: ParameterType::declared("Holder"),
                                 arguments: vec![HirConstructorArg::Positional(ident("f"))],
+                                at: Default::default(),
                             }),
                         ],
                         line: 1,

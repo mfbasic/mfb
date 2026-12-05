@@ -136,7 +136,7 @@ pub(super) fn call_argument_expected_type(
         })
 }
 
-pub(super) fn normalize_builtin_call_arguments<'a>(
+pub(in crate::ir) fn normalize_builtin_call_arguments<'a>(
     callee: &str,
     arguments: &'a [HirCallArg],
 ) -> Vec<&'a HirExpression> {
@@ -323,7 +323,7 @@ pub(super) fn builtin_callback_predicate_type<'h>(
     if !crate::codegen::registry::callback_member(canonical_callee) || normalized.len() != 2 {
         return None;
     }
-    let HirExpression::Identifier(predicate) = normalized[1] else {
+    let HirExpression::Identifier(predicate, _) = normalized[1] else {
         return None;
     };
     let collection_type = expression_type(normalized[0], locals, context)?;

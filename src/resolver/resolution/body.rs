@@ -275,7 +275,7 @@ impl Resolver<'_> {
         imports: &HashMap<String, String>,
         locals: &dyn crate::scope::Scope<Symbol>,
     ) {
-        if let HirExpression::Identifier(name) = pattern {
+        if let HirExpression::Identifier(name, _) = pattern {
             if !locals.contains_key(name) && self.visible_type_kind(file, name, imports).is_some() {
                 return;
             }
@@ -284,6 +284,23 @@ impl Resolver<'_> {
     }
 
     pub(super) fn resolve_expression(
+        &mut self,
+        file: &HirFile,
+        expression: &HirExpression,
+        line: usize,
+        imports: &HashMap<String, String>,
+        locals: &dyn crate::scope::Scope<Symbol>,
+    ) {
+        let enclosing = self.current_node;
+        if let Some(at) = expression.position() {
+            self.current_node = at;
+        }
+        self.resolve_node(file, expression, line, imports, locals);
+        self.current_node = enclosing;
+    }
+
+    /// [`Self::resolve_expression`] once `expression` is the node diagnostics name.
+    fn resolve_node(
         &mut self,
         file: &HirFile,
         expression: &HirExpression,
@@ -355,7 +372,9 @@ impl Resolver<'_> {
                 }
                 self.resolve_expression(file, body, line, imports, &lambda_locals);
             }
-            HirExpression::Constructor { type_, arguments } => {
+            HirExpression::Constructor {
+                type_, arguments, ..
+            } => {
                 // `Error` is the error-model record, not a declared type; `Err`
                 // is an ordinary name like `Ok` (bug-945, bug-1562).
                 if !type_.is_named("Error") {
@@ -407,7 +426,7 @@ impl Resolver<'_> {
                 }
             }
             HirExpression::MemberAccess { target, .. } => {
-                if let HirExpression::Identifier(name) = target.as_ref() {
+                if let HirExpression::Identifier(name, _) = target.as_ref() {
                     // The type name on the left of `EnumType.Member`; a
                     // package-qualified one is spelled with the import binding
                     // (`s::Color.Red` under `IMPORT shapes AS s`).
@@ -445,8 +464,8 @@ impl Resolver<'_> {
                 );
                 self.resolve_block(file, handler, imports, &mut handler_locals);
             }
-            HirExpression::Identifier(name) if name == "NOTHING" => {}
-            HirExpression::Identifier(name) => {
+            HirExpression::Identifier(name, _) if name == "NOTHING" => {}
+            HirExpression::Identifier(name, _) => {
                 self.resolve_identifier(file, name, line, imports, locals);
             }
         }

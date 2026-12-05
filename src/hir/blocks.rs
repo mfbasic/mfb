@@ -119,7 +119,7 @@ macro_rules! nested_blocks_walk {
                 | HirExpression::Number(_)
                 | HirExpression::Scalar(_)
                 | HirExpression::Boolean(_)
-                | HirExpression::Identifier(_)
+                | HirExpression::Identifier(..)
                 | HirExpression::Lambda { .. } => {}
                 HirExpression::Binary { left, right, .. } => {
                     $search(left, out);

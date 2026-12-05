@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (internal error reaches the user; ambiguity never diagnosed)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid (located `TYPE_OVERLOAD_AMBIGUOUS` for `math::abs([])`, `collections::sum([])`, `collections::append([], [1])`, `collections::append(lol, [])`), plus tests/rt-behavior/math/array-overload-empty-literal-rt for `math::max([1], [])` → `0` if the owner accepts it
+Status: Fixed (one fix with bug-1823; see "Resolution")
+Regression Test: tests/syntax/overloads/empty-literal-ambiguous-parameter-overload-invalid (located `TYPE_OVERLOAD_AMBIGUOUS` for `math::abs([])`, `collections::sum([])`, `collections::append([], [1])`, `collections::append(lol, [])`), plus tests/rt-behavior/math/array-overload-empty-literal-rt for `math::max([1], [])` → `0` if the owner accepts it
 
 Found by: bug hunt 2026-11-11 (T)
 
@@ -26,6 +26,42 @@ native lowering rejects it with an internal message that has no rule code, file 
 the `append` shapes are everyday code (`s = collections::append(s, [])` on a `List OF List OF
 Integer`), and in those the ambiguity is real: "append an empty inner list" and "concatenate
 nothing" are different programs.
+
+## Resolution
+
+Re-measured before fixing: since bug-1821 (`selected_parameter_type`) the unique-survivor
+shapes already built (`math::max([1], [])`, `pow([], [1.0])`, `clamp([], 1, 2)`, `sin([])`,
+`find([1, 2], [])`, `atan2([], [])`). `math::max([1], [])` raises `ErrInvalidArgument` at run
+time (the two lists differ in length), exactly as with a declared empty list; the "prints `0`"
+expectation above was wrong. What still failed were the shapes with several overloads alive.
+
+- `ir::shape` (`src/ir/shape/overloads.rs`): after a builtin call's arguments are walked without
+  an error, a partly-unknown argument that lowering gave no type, at a position the strictly
+  surviving overloads (`registry::surviving_parameter_lists`) differ on, is
+  `TYPE_OVERLOAD_AMBIGUOUS`. An enclosing builtin call and the binding rules do not report the
+  refused value again.
+- `ir::lower` types such a call as nothing when the survivors declare different concrete results
+  (`registry::undecided_return_type`), so `LET t AS Float = collections::sum([])` has no
+  follow-on `TYPE_BINDING_MISMATCH`.
+- Monomorphization (user and imported overload sets): a partly-unknown argument fits every
+  parameter that fills it in (`untyped_argument_fits`), so a bare `[]` is
+  `TYPE_OVERLOAD_AMBIGUOUS` (was `TYPE_OVERLOAD_NO_MATCH`), and a set with one member taking a
+  list there now builds. An imported `f(List OF List OF T)` / `f(List OF U)` pair called `f([])`
+  is now ambiguous too (it silently selected the second).
+
+Audit (a temporary registry probe over every member with 2+ implementations, each list parameter
+replaced by `List OF Unknown`, strict binding): the members that keep several overloads alive are
+`collections.append` (item/concatenating), `collections.find` (`find([], [])`; before this fix
+it failed natively with "packed payload does not support type 'Unknown'"), `collections.sum`,
+`encoding.utf8Decode`, and `math.abs/ceil/floor/log/log10/round/sqrt/max/min`. No other member.
+
+Goldens: no existing golden is expected to move. A front-end sweep (`build -q -ir`, main's
+compiler against this one) over the 220 projects under `tests/ examples/ packages/ benchmark/`
+whose sources contain `[]` differed only in the four new fixtures.
+
+Known residual: a use of a `FOR EACH` variable over a refused call
+(`FOR EACH x IN math::abs([])` then `toString(x)`) is still reported, as for any other
+untypable iterable.
 
 ## Failing Reproduction
 

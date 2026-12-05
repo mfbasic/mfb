@@ -166,7 +166,10 @@ END FUNC
 fn a_trapped_body_captures_what_its_inner_expression_reads() {
     use crate::hir::HirExpression;
     let body = HirExpression::Trapped {
-        expression: Box::new(HirExpression::Identifier("total".to_string())),
+        expression: Box::new(HirExpression::Identifier(
+            "total".to_string(),
+            Default::default(),
+        )),
         binding: "e".to_string(),
         handler: vec![],
         line: 1,

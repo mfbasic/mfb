@@ -138,8 +138,10 @@ impl<'a> Walker<'a> {
                 HirMatchPattern::Union { type_, .. } => {
                     covered.insert(type_.name().into_owned());
                 }
-                HirMatchPattern::Literal(HirExpression::MemberAccess { target, member }) => {
-                    if let HirExpression::Identifier(type_name) = target.as_ref() {
+                HirMatchPattern::Literal(HirExpression::MemberAccess {
+                    target, member, ..
+                }) => {
+                    if let HirExpression::Identifier(type_name, _) = target.as_ref() {
                         covered.insert(format!("{type_name}::{member}"));
                     }
                 }

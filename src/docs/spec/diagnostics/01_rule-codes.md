@@ -115,9 +115,33 @@ span. [[src/rules/mod.rs:show_diagnostic]] [[src/rules/mod.rs:show_general_diagn
 
 ### Located diagnostics
 
-A located diagnostic (a rule name, a detail message, a file, a line, and
-1-based start/end columns) renders a source-context window, a caret underline,
+A located diagnostic (a rule name, a detail message, a file, a line, and a
+column position) renders a source-context window, a caret underline,
 the header line, and a detail line. [[src/rules/mod.rs:show_diagnostic]]
+
+**Which columns.** The position comes in one of two forms.
+
+- The lexer, the token-level parser rules and the `project.json` rules hold the
+  offending token and pass its 1-based `start`/`end` columns.
+  [[src/rules/mod.rs:show_diagnostic]]
+- Every rule that judges a parsed tree — the resolver, the monomorphizer, the
+  shape pass, IR verification, the `DOC` rules and the entry-point rules — passes
+  the column of the node it judges, or column 0 when no node narrower than the
+  statement carries one. [[src/rules/mod.rs:show_node_diagnostic]]
+  [[src/rules/position.rs:SourcePos]]
+
+A node carries a position when it is a binary or unary operator (the operator), a
+call (the callee), a name, a constructor (the type name) or a member access (the
+member) in the parsed tree, and a call, an operator or a map literal in the IR.
+[[src/hir/nodes.rs:HirExpression]] [[src/ir/value.rs:IrValue]] Each pass names the
+innermost positioned expression it is judging that starts on the reported line, so
+a rule about a literal, or about a node the IR holds no location for (a member
+access, a constructor, a local read), names the expression around it. Outside any
+such expression — a statement or declaration rule, a `DOC` line, an entry
+declaration, a diagnostic raised on another line than the expression's first, or a
+report relocated to the call that instantiated a built-in body — the column is 0.
+[[src/ir/shape/calls.rs:emit]] [[src/ir/verify/values.rs:check_value_depth]]
+[[src/resolver/mod.rs:report]] [[src/monomorph/lower/mod.rs:report]]
 
 **The file a diagnostic names.** The path is the project directory joined with the file's
 project-relative path, so it prints relative to the working directory and the source-context
@@ -142,8 +166,8 @@ cached line ranges; rendering still processes the text of each displayed line.
 
 The source echo escapes terminal-unsafe code points through `terminal_safe::safe`, while
 retaining tabs verbatim. This transformation applies to the echoed source, not to the
-filename or detail line; caret padding uses the supplied columns without adjusting for
-tabs, Unicode display width, or escaped characters.
+filename or detail line; caret padding repeats a tab for each tab before the start
+column, and does not adjust for Unicode display width or escaped characters.
 [[src/rules/mod.rs:safe_source_line]] [[src/rules/mod.rs:show_diagnostic]]
 
 **Rendering cap.** At most `MAX_RENDERED_DIAGNOSTICS` (100) located diagnostics are
@@ -171,9 +195,13 @@ line equals the requested line, an underline row is printed under the gutter:
      | ^^^^
 ```
 
-Start/end are 1-based columns. If the file cannot be read, or it has no lines,
-the context block and caret are skipped and only the header + detail are
-emitted. [[src/rules/mod.rs:show_diagnostic]]
+Start/end are 1-based columns. For a node position the underline starts at the
+node's column — or at the line's first non-blank column when the column is 0 or
+points into the indentation — and covers the token that begins there: a name with
+its `::`/`.` qualifications, a number, a quoted literal, a two-character
+operator, or one character. [[src/rules/position.rs:caret]] If the file cannot be
+read, or it has no lines, the context block and caret are skipped and only the
+header + detail are emitted. [[src/rules/mod.rs:show_diagnostic]]
 
 **Header + detail.** The header packs location, severity, code, name, and
 message; the detail is the call-site-supplied detail message indented 15
@@ -203,8 +231,9 @@ Unlocated detail text does not use this rewrite. [[src/rules/mod.rs:show_diagnos
 [[src/rules/mod.rs:rewrite_mangled_tokens]] [[src/rules/mod.rs:set_template_spellings]]
 
 Pending source diagnostics retain stream order: shape checks, IR verification, export
-checks, then scope diagnostics. They are not sorted by source line. `render_pending`
-supplies columns `(1, 1)`, producing a single caret when source context is available.
+checks, then scope diagnostics. They are not sorted by source line. Each carries its
+node's column to `render_pending`; the export and scope rules judge declarations and
+carry column 0.
 [[src/cli/build/mod.rs:build_project]] [[src/rules/mod.rs:render_pending]]
 
 ### Unlocated diagnostics

@@ -35,6 +35,7 @@ pub(crate) fn expect_render_helpers() -> Vec<crate::ast::Item> {
             vec![Expression::Constructor {
                 type_name: "json.JsonNum".to_string(),
                 arguments: vec![ConstructorArg::Positional(value())],
+                at: Default::default(),
             }],
         ))],
     );

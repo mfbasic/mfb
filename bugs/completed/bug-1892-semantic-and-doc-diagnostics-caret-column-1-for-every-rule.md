@@ -7,9 +7,100 @@ Effort: large (3h–1d)
 Severity: MED
 Class: Other (diagnostic location)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/diagnostics/semantic-caret-column-invalid — one indented line per pass (resolver, shape, verify, DOC) whose golden pins the caret under the offending token
+Status: Fixed (see "Resolution"; 700 existing goldens await regeneration)
+Regression Test: tests/syntax/diagnostics/{semantic,resolver,doc,entry,overload}-caret-column-invalid, and the caret unit tests in src/rules/position.rs
 Found by: bug hunt 2026-11-11 (g7)
+
+## Resolution
+
+Re-measured: main's compiler puts all 17 diagnostics of the five new fixtures in column 1.
+
+- `rules::show_node_diagnostic` takes a line and the judged node's column; column 0, or a column
+  inside the indentation, is the line's first non-blank column, and the underline covers the token
+  that starts there (`src/rules/position.rs`). `PendingDiagnostic` and `ir::verify::Diagnostic`
+  carry the column. No rule has its own column.
+- Each reporting pass keeps the innermost positioned expression it is judging and names it when it
+  starts on the reported line: the resolver, the monomorphizer, `ir::shape` (over the HIR) and
+  `ir::verify` (over `IrSourceLoc`). The `DOC` rules, the entry-point rules and
+  `TESTING_EXPECT_OUTSIDE_TCASE` pass their own position.
+- Names, constructors and member accesses had no position at all, so the AST and HIR nodes now
+  carry one (`SourcePos`; not serialized into `.ast`, `.ir` or `.mfp`).
+- A tab before a caret is now padded with a tab (any caret; no existing golden moved for it, per
+  the measurement below, where every old row was exactly `     | ^`).
+
+Where the position is coarser than the token (no position to carry, so the enclosing expression or
+the statement is named):
+
+- literals, lambdas, collection literals and `WITH` updates;
+- in `ir::verify`, member accesses, constructors and local reads (the IR holds no location for
+  them), e.g. `TYPE_UNKNOWN_FIELD` in `toString(point.zz)` carets `toString`, and
+  `TYPE_CONSTRUCTOR_ARITY_MISMATCH` in `LET p = P[1, 2]` carets `LET`;
+- type names (`SYMBOL_UNKNOWN_TYPE` in an `AS` clause carets the statement), inline `TRAP`
+  bindings, and a built-in body's report relocated to the call that instantiated it.
+
+### Existing goldens that move (not regenerated here)
+
+700 goldens: 697 `build.log` (674 under `tests/syntax`, 22 under `tests/rt-behavior`, 1 under
+`tests/byte-identity`), 1 `.audit` and 2 `.testrun`. All of them differ **only in caret rows**:
+3425 rows changed, every one of them previously `     | ^`; 3278 now start past column 1 and 147
+stay in column 1 (a statement or declaration at the left margin, now underlining its first token).
+No rule code, message, header, detail, order or line count moved, and no `.ast`/`.ir` golden moved.
+The measurement covered 805 fixtures (every one with a golden holding a diagnostic or a caret
+row); 3 more `build.log`s that moved (16 caret rows) belong to the fixtures bug-1882/1823 added
+immediately before this fix, and are updated with it.
+
+Measured with this commit's `target/release/mfb`:
+
+```sh
+grep -rlE '(error|warn|info)\[[0-9]-[0-9]{3}-[0-9]{4}|^     \| +\^|^     \| \^' tests \
+  | grep '/golden/' | sed 's#/golden/.*##' | xargs -n1 basename | sort -u > names.txt
+bash -c 'n=(); while read -r x; do n+=("$x"); done < names.txt
+  bash scripts/test-accept.sh target/release/mfb /tmp/accept "${n[@]}"' > accept.log 2>&1
+grep -v 'empty-literal-ambiguous\|utf8-decode-empty-literal' accept.log > preexisting.log
+python3 caret_only.py "$PWD" /tmp/accept preexisting.log
+```
+
+```
+acceptance tests failed: 703 mismatch(es) (805 test(s) ran)
+mismatching goldens: 700
+moved only in caret rows: 700
+caret rows changed: 3425
+  previous row: {'column 1, one caret': 3425}
+  new row: {'indented': 3278, 'column 1': 147}
+differing in anything else: 0
+```
+
+`caret_only.py` replaces every caret row in the golden and in the new output by one placeholder
+and requires the two files to be identical:
+
+```python
+import collections, re, sys
+repo, actual, log = sys.argv[1:4]
+caret = re.compile(r"^     \| [ \t]*\^+$")
+mismatches = [l.split("mismatch: ", 1)[1].strip() for l in open(log) if l.startswith("mismatch: ")]
+bad, rows, old, new, files = [], 0, collections.Counter(), collections.Counter(), 0
+for name in mismatches:
+    fixture, leaf = name.rsplit("/", 1)
+    golden = open(f"{repo}/tests/{fixture}/golden/{leaf}", errors="surrogateescape").read().split("\n")
+    got = open(f"{actual}/{fixture}/{leaf}", errors="surrogateescape").read().split("\n")
+    mask = lambda lines: ["<caret>" if caret.match(l) else l for l in lines]
+    if mask(golden) != mask(got):
+        bad.append(name)
+        continue
+    files += 1
+    for before, after in zip(golden, got):
+        if before != after:
+            rows += 1
+            old["column 1, one caret" if before == "     | ^" else "other"] += 1
+            new["column 1" if after.startswith("     | ^") else "indented"] += 1
+print(f"mismatching goldens: {len(mismatches)}")
+print(f"moved only in caret rows: {files}")
+print(f"caret rows changed: {rows}")
+print(f"  previous row: {dict(old)}")
+print(f"  new row: {dict(new)}")
+print(f"differing in anything else: {len(bad)}", *bad, sep="\n  ")
+sys.exit(1 if bad else 0)
+```
 
 A located diagnostic is rendered with a caret row under the echoed source line. For the
 lexer, the parser and most project.json rules the caret is under the offending token. For

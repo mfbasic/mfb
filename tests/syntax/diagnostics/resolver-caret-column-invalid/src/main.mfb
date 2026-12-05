@@ -1,0 +1,10 @@
+' bug-1892: a resolver diagnostic carets the identifier or call it names.
+FUNC main() AS Integer
+  LET first AS Integer = 1 + nope
+  LET second AS Integer = 1 + missing(2)
+  LET third AS Missing = 0
+  LET fourth AS Integer = toInteger("7") TRAP(first)
+    RECOVER 0
+  END TRAP
+  RETURN first
+END FUNC
