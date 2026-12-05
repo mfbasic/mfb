@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 50).** `os/gen_host_paths.rs:emit_join_result` and `emit_into_result` copy a host base into a `String` by length with no validation; the host-to-String rule of bug-1623/1605 (validate host bytes, raise `ErrEncoding`) was never applied to this family, and the in-place arm's only failure value is `-1` (`ErrUnsupported` in each `target/*/plan.rs`). Fix: both arms validate the base; the in-place arm gets a distinct failure value its three target callers map to `ErrEncoding`.
+
 # bug-2250: `os::userHomePath`, `userDocumentsPath`, `appDataPath`, `appCachePath` and `appResourcePath` copy a non-UTF-8 host base into a String unvalidated
 
 Last updated: 2026-11-16

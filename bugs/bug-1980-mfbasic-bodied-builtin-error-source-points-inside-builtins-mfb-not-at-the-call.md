@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 50).** A `Body::mfb` builtin is MFBASIC compiled as `builtins/<pkg>.mfb` (`registry/mod.rs:synthetic_files`), so its `FAIL` stamps its own location and nothing re-stamps at the user's call, unlike native helpers (`emit_stamp_runtime_helper_error`). `mfb man errors` promises the call site. Rule: an error that ORIGINATES in a builtin body takes the user's call location; one raised by user code and passing through a builtin (a callback) keeps its origin. Decide by provenance the compiler owns, not by names. Covers the location shape bug-1780 left on generic helpers.
+
 # bug-1980: a builtin written in MFBASIC stamps `Error.source` inside `builtins/<pkg>.mfb`, not at the user's call — `compress::crc32(bytes, -1)` reports `Location: builtins/compress_crc32.mfb:8:10`
 
 Last updated: 2026-11-11

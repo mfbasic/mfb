@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 50).** A bare `[]` at a builtin parameter gets no expected type (`call_argument_expected_type` declines when overloads disagree) and `ir/shape/expressions.rs:check_builtin_call` never counts how many overloads survive an `Unknown` argument, so lowering fails unlocated. Fix: count survivors where selection happens: several => located `TYPE_OVERLOAD_AMBIGUOUS`; exactly one => its parameter type is the literal's expected type (the doc's recommendation). bug-1823 is the same cause: one fix, both docs.
+
 # bug-1882: a bare `[]` at a parameter-overloaded builtin (`math::abs/sqrt/.../max/min/pow/clamp`, `collections::sum`, `collections::append`'s item-vs-list forms) matches every overload, is accepted, and dies in native lowering with an unlocated error
 
 Last updated: 2026-11-11

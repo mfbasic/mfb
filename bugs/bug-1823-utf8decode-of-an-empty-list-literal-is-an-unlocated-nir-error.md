@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 50).** Same cause as bug-1882 (coordinator, phase 50): an `Unknown` argument keeps several builtin overloads alive and nothing counts them. One survivor-count fix closes both.
+
 # bug-1823: `encoding::utf8Decode([])` fails the build with an unlocated `NIR call target 'encoding.utf8Decode' does not resolve` instead of a located diagnostic (or an empty String)
 
 Last updated: 2026-11-11

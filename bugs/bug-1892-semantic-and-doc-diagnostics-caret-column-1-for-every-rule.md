@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 50).** The report boundary drops the column: `rules::PendingDiagnostic` has only a line and `render_pending` passes `(1, 1)`; `resolver::Resolver::report`, `Parser::report_at` (DOC) and `manifest/entry.rs` hard-code the same, and `ir/verify` `TypeEnv::emit` records only `current_line`. Rule: `mfb spec diagnostics rule-codes`, Located diagnostics (start/end columns). Fix: the emit APIs take the judged node's span (no narrower span => the statement's first non-blank column), carried from HIR/IR, never a per-rule table of columns.
+
 # bug-1892: every semantic, resolver and DOC diagnostic carets column 1 (145 rules), pointing into the indentation instead of the offending token
 
 Last updated: 2026-11-11

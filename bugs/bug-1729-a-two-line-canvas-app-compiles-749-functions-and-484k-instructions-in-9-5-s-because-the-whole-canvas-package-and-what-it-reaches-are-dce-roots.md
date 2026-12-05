@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 50).** `optimizer/opt1/callgraph.rs:roots` adds every `#canvas_*` function the program carries, because the backends reach some by symbol and gate their emission on which `canvas` calls the module makes, so the whole package and its reach (PNG, inflate, glyph cache) is compiled. Rule: bug-1728's (a by-symbol entry is a root only when emitted code branches to it). Fix: whoever emits a by-symbol reference declares it, one registry function gathers them as roots, and any gate that assumed the whole package checks the symbol; relocation validation keeps a miss loud.
+
 # bug-1729: a two-line canvas app (`app::setMode(Canvas)`, `canvas::present([])`) compiles 749 functions / 483,836 instructions in 9.5 s and 465 MB — the whole `canvas` package and everything it reaches (PNG decoder, DEFLATE inflater, colour tables, glyph cache) is a DCE root
 
 Last updated: 2026-11-11
