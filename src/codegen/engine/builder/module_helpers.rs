@@ -422,7 +422,10 @@ pub(super) fn lower_core_runtime_helpers(
             uses_term,
             skip_entry_arena_destroy,
             uses_stdout_buffer,
-            module_uses_call(module, "canvas.startGraphics"),
+            module_uses_any_call(
+                module,
+                crate::codegen::runtime::canvas::GRAPHICS_START_MEMBERS,
+            ),
             platform_imports,
             platform,
             crate::codegen::debug::report_enabled(module),

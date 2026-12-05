@@ -17,6 +17,7 @@ use crate::codegen::runtime::canvas::{
     VULKAN_MAX_FRAME_EDGES, VULKAN_MAX_FRAME_GLYPH_SAMPLES, VULKAN_MAX_FRAME_GRADIENT_STOPS,
     VULKAN_MAX_FRAME_ITEMS, VULKAN_MAX_FRAME_NODES,
 };
+use crate::codegen::runtime::canvas::{GRAPHICS_START_MEMBERS, RENDER_LOOP_HELPER};
 use std::sync::LazyLock;
 
 mod gpu_draw_list;
@@ -156,8 +157,12 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
     {
         pkg.add_helper(helper);
     }
-    for helper in RegistryHelper::debug_split("canvas_renderLoop", RENDER_LOOP, RENDER_LOOP_DEBUG) {
-        pkg.add_helper(helper);
+    // The graphics-thread trampoline enters the render loop by symbol (bug-1729).
+    for helper in RegistryHelper::debug_split(RENDER_LOOP_HELPER, RENDER_LOOP, RENDER_LOOP_DEBUG) {
+        pkg.add_helper(RegistryHelper {
+            natively_called_by: GRAPHICS_START_MEMBERS,
+            ..helper
+        });
     }
     pkg.add_helper(RegistryHelper::always("canvas_hashScene", HASH_SCENE));
     pkg.add_helper(RegistryHelper::always("canvas_renderScene", RENDER_SCENE));

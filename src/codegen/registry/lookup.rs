@@ -407,6 +407,22 @@ pub(crate) fn rewrite_owner(target: &str) -> Option<String> {
     None
 }
 
+/// Every error some implementation of a member of the package `import_name` declares,
+/// sorted and without repeats.
+pub(crate) fn package_declared_errors(import_name: &str) -> Vec<&'static str> {
+    let mut errors: Vec<&'static str> = registry()
+        .packages()
+        .iter()
+        .filter(|package| package.import_name == import_name)
+        .flat_map(|package| package.functions())
+        .flat_map(|function| &function.implementations)
+        .flat_map(|implementation| implementation.errors.iter().copied())
+        .collect();
+    errors.sort_unstable();
+    errors.dedup();
+    errors
+}
+
 /// The [`AbiInline`] lowering for `qualified`, or `None`. The inline dual-path
 /// (`try_abi_inline_lower`) consults this at the call site.
 pub(crate) fn abi_inline_lower(qualified: &str) -> Option<AbiInline> {

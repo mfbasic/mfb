@@ -355,9 +355,9 @@ pub(crate) struct RegistryHelper {
     // helper declares an ordering edge, so nothing reads it yet.
     #[allow(dead_code)]
     pub(crate) import_name: Option<&'static str>,
-    /// The qualified builtin members (`crypto.hash`) whose native lowering branches
-    /// to this helper by its bare reserved symbol (`_mfb_ifn_<name>`) rather than
-    /// through an IR call; empty for a helper no lowering names.
+    /// The qualified builtin members (`crypto.hash`) whose emitted native code
+    /// branches to this helper by its bare reserved symbol (`_mfb_ifn_<name>`)
+    /// rather than through an IR call; empty for a helper no emitted code names.
     ///
     /// Several `crypto` members dispatch on an enum ordinal at run time and hand
     /// the chosen branch to an MFBASIC helper: `hash` to a SHA core, `seal`/`open`
@@ -365,15 +365,18 @@ pub(crate) struct RegistryHelper {
     /// Each of those lowerings is emitted once per unit as a standalone
     /// `abi_function` body with no calling function in scope, so the symbol it
     /// branches to is fixed — it cannot be the identity-prefixed name a merged
-    /// package's copy carries. A non-empty list is what tells
+    /// package's copy carries. `canvas.startGraphics` brings the graphics-thread
+    /// trampoline, which enters the canvas render loop the same way (bug-1729). A
+    /// non-empty list is what tells
     /// `ir::merge_packages` to make sure the bare name is defined even when the
     /// program itself never imported the package (bug-557), and what tells
     /// call-graph DCE the helper is a root exactly when a surviving function calls
     /// one of these members (bug-1728): a lowering is emitted for a call, so an
     /// import the program never calls keeps none of it.
     ///
-    /// Forgetting the declaration on a NEW natively-called helper, or a member on
-    /// an existing one, is not silent: the build of an executable that reaches it
+    /// Whoever emits a branch to a helper by symbol declares it here; call-graph DCE
+    /// reads no other list. Forgetting the declaration on a NEW natively-called
+    /// helper, or a member on an existing one, is not silent: the build of an executable that reaches it
     /// fails with `internal relocation target '_mfb_ifn_<name>' is not defined`.
     /// That is the symptom bug-557 was found by, and the fix is to add it here.
     pub(crate) natively_called_by: &'static [&'static str],

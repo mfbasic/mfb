@@ -105,6 +105,15 @@ pub(crate) fn emit_skip_unless_autopaint_live(
     instructions.push(abi::branch_eq(skip));
 }
 
+/// The runtime calls a canvas app's toolkit code branches to by symbol, which no NIR
+/// call need name: the window's resize and canvas-entry hooks and its pointer handlers
+/// ask for a repaint through `canvas::signalRedraw` (macOS `app/bootstrap.rs` and
+/// `app/mouse_view.rs`, GTK `bootstrap.rs` and `pointer.rs`, Windows `app/mod.rs` and
+/// `app/pointer.rs`). The object plan emits each, with its platform imports, in every
+/// module that carries the canvas runtime — the condition that emits the toolkit code
+/// naming it (bug-1729).
+pub(crate) const APP_TOOLKIT_CALLS: &[&str] = &["canvas.signalRedraw"];
+
 /// The argument each call to `canvas::signalRedraw` in `instructions` is made with, in
 /// order: the immediate moved into the first argument register by the instruction
 /// right before the call. A call with anything else in front of it is a panic — a

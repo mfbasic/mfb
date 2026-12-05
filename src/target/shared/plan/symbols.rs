@@ -20,6 +20,18 @@ pub(super) fn module_uses_mouse(module: &NirModule) -> bool {
     })
 }
 
+/// The runtime calls the app toolkit code of `module` branches to by symbol, which the
+/// plan emits although no NIR call names them.
+fn app_toolkit_calls(module: &NirModule) -> &'static [&'static str] {
+    if module.build_mode.is_app()
+        && crate::codegen::engine::analysis::module_analysis::module_uses_canvas(module)
+    {
+        crate::codegen::runtime::canvas::APP_TOOLKIT_CALLS
+    } else {
+        &[]
+    }
+}
+
 pub(super) fn runtime_symbols(module: &NirModule) -> Vec<String> {
     let mut symbols = Vec::new();
     for function in &module.functions {
@@ -93,6 +105,15 @@ pub(super) fn runtime_symbols(module: &NirModule) -> Vec<String> {
                     runtime::symbol_for_call(spec.helper, spec.call),
                 );
             }
+        }
+    }
+    // bug-1729: and the runtime calls a canvas app's toolkit code branches to.
+    for call in app_toolkit_calls(module) {
+        if let Some(spec) = runtime::spec_for_call(call) {
+            push_unique(
+                &mut symbols,
+                runtime::symbol_for_call(spec.helper, spec.call),
+            );
         }
     }
     // plan-130: a `--debug` report section that branches to a spec-dispatched
@@ -267,6 +288,11 @@ pub(super) fn platform_imports(
             for import in platform_imports_for_runtime_call(platform, call) {
                 push_platform_import(&mut imports, import);
             }
+        }
+    }
+    for call in app_toolkit_calls(module) {
+        for import in platform_imports_for_runtime_call(platform, call) {
+            push_platform_import(&mut imports, import);
         }
     }
     // plan-130: imports a `--debug` report section's code needs. The report's own
@@ -480,23 +506,34 @@ fn resource_union_variant_closes(module: &NirModule) -> Vec<&'static str> {
 /// the codegen resource walk (`emit_for_each_resource`) does when it closes the
 /// result: a call returning a union whose record variant holds a `RES fs::File`
 /// field references `fs.close` even when the program never calls `fs` itself.
-pub(super) fn produced_resource_closes(module: &NirModule) -> Vec<&'static str> {
-    use super::nir::visit::{walk_value, NirVisitor};
+///
+/// bug-1729: a global or a binding of a declared record or union is dropped by the
+/// same walk, so the resources its record fields (a variant record's included) reach
+/// count too, although no call need produce them. `canvas::DrawItem` is the case: its
+/// `Picture` variant holds an image and its `Text` variant fonts, and a program that
+/// only draws text still drops items through the image's close. A union of resources
+/// is [`resource_union_variant_closes`]'s.
+pub(crate) fn produced_resource_closes(module: &NirModule) -> Vec<&'static str> {
+    use super::nir::visit::{walk_op, walk_value, NirVisitor};
+    /// `bare` is whether a resource that is `type_` itself (its element, or a union
+    /// variant that is one) counts, as opposed to one reached only through a record
+    /// field.
     fn leaves(
         type_: &ParameterType,
+        bare: bool,
         types: &HashMap<String, &super::nir::NirType>,
         expanded: &mut Vec<String>,
         out: &mut Vec<&'static str>,
     ) {
         match type_ {
             ParameterType::Res(inner) | ParameterType::ResultOf(inner) => {
-                leaves(inner, types, expanded, out)
+                leaves(inner, bare, types, expanded, out)
             }
-            ParameterType::ListOf(element) => leaves(element, types, expanded, out),
-            ParameterType::MapOf(_, value) => leaves(value, types, expanded, out),
+            ParameterType::ListOf(element) => leaves(element, bare, types, expanded, out),
+            ParameterType::MapOf(_, value) => leaves(value, bare, types, expanded, out),
             other => {
                 if let Some(close) = crate::codegen::builtins::resource_close_function(other) {
-                    if !out.contains(&close) {
+                    if bare && !out.contains(&close) {
                         out.push(close);
                     }
                     return;
@@ -510,17 +547,18 @@ pub(super) fn produced_resource_closes(module: &NirModule) -> Vec<&'static str> 
                 }
                 expanded.push(name);
                 for field in &declared.fields {
-                    leaves(&field.type_, types, expanded, out);
+                    leaves(&field.type_, true, types, expanded, out);
                 }
                 for variant in &declared.variants {
                     leaves(
                         &ParameterType::declared(&variant.name),
+                        bare,
                         types,
                         expanded,
                         out,
                     );
                     for field in &variant.fields {
-                        leaves(&field.type_, types, expanded, out);
+                        leaves(&field.type_, true, types, expanded, out);
                     }
                 }
             }
@@ -531,7 +569,18 @@ pub(super) fn produced_resource_closes(module: &NirModule) -> Vec<&'static str> 
         types: HashMap<String, &'m super::nir::NirType>,
         closes: Vec<&'static str>,
     }
+    impl Calls<'_> {
+        fn reach(&mut self, type_: &ParameterType, bare: bool) {
+            leaves(type_, bare, &self.types, &mut Vec::new(), &mut self.closes);
+        }
+    }
     impl NirVisitor for Calls<'_> {
+        fn visit_op(&mut self, op: &NirOp) {
+            if let NirOp::Bind { type_, .. } = op {
+                self.reach(type_, false);
+            }
+            walk_op(self, op);
+        }
         fn visit_value(&mut self, value: &NirValue) {
             if let NirValue::Call { target, .. }
             | NirValue::CallResult { target, .. }
@@ -542,7 +591,7 @@ pub(super) fn produced_resource_closes(module: &NirModule) -> Vec<&'static str> 
                     None => crate::codegen::builtins::call_return_type(target),
                 };
                 if let Some(returned) = returned {
-                    leaves(&returned, &self.types, &mut Vec::new(), &mut self.closes);
+                    self.reach(&returned, true);
                 }
             }
             walk_value(self, value);
@@ -563,6 +612,9 @@ pub(super) fn produced_resource_closes(module: &NirModule) -> Vec<&'static str> 
     };
     for function in &module.functions {
         calls.visit_ops(&function.body);
+    }
+    for global in &module.globals {
+        calls.reach(&global.type_, false);
     }
     calls.closes
 }

@@ -152,10 +152,10 @@ fn natives_of(member: &str) -> Vec<String> {
     crate::codegen::registry::natively_called_helpers_for(&HashSet::from([member.to_string()]))
 }
 
-/// Helpers codegen enters by symbol have no NIR caller and are kept anyway, with what
-/// they reach: the natively-called builtin helpers of a member the program calls, and the
-/// whole `canvas` package half (the render loop and the functions the app backends gate
-/// on), including a merged package's identity-prefixed copy.
+/// Helpers emitted code enters by symbol have no NIR caller and are kept anyway, with
+/// what they reach: the natively-called builtin helpers of a member the program calls,
+/// the canvas render loop among them (the graphics-thread trampoline's entry). Nothing
+/// else is a root for being in a package that has one (bug-1729).
 #[test]
 fn by_symbol_callees_are_roots() {
     let native = natives_of("crypto.hash")
@@ -164,18 +164,16 @@ fn by_symbol_callees_are_roots() {
         .expect("the registry declares natively-called helpers of crypto.hash");
     let render_loop = crate::internal_name::internalize("__canvas_renderLoop");
     let canvas_unused = crate::internal_name::internalize("__canvas_neverCalled");
-    let prefixed = format!(
-        "0123456789abcdef.pkg.{}",
-        crate::internal_name::internalize("__canvas_copy")
-    );
     let mut module = program(vec![
         function(&native, vec![calls("nativeCore")]),
         function("nativeCore", vec![]),
         function(&render_loop, vec![calls("fromCanvas")]),
         function(&canvas_unused, vec![]),
-        function(&prefixed, vec![]),
         function("fromCanvas", vec![]),
-        function("main", vec![calls("crypto.hash")]),
+        function(
+            "main",
+            vec![calls("crypto.hash"), calls("canvas.startGraphics")],
+        ),
         function("dead", vec![]),
         function("#vector_unused", vec![]),
     ]);
@@ -186,12 +184,23 @@ fn by_symbol_callees_are_roots() {
             native.as_str(),
             "nativeCore",
             render_loop.as_str(),
-            canvas_unused.as_str(),
-            prefixed.as_str(),
             "fromCanvas",
             "main",
         ]
     );
+}
+
+/// bug-1729: no call of `canvas.startGraphics` means no trampoline, so the render loop
+/// is as dead as anything else nothing reaches.
+#[test]
+fn the_render_loop_is_a_root_only_for_a_program_that_starts_the_graphics_thread() {
+    let render_loop = crate::internal_name::internalize("__canvas_renderLoop");
+    let mut module = program(vec![
+        function(&render_loop, vec![]),
+        function("main", vec![calls("canvas.surfaceWidth")]),
+    ]);
+    run(&mut module, 1);
+    assert_eq!(names(&module), vec!["main"]);
 }
 
 /// bug-1728: a package's natively-called helpers are roots only for a program that calls a member

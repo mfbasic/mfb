@@ -65,6 +65,17 @@ pub(crate) fn graphics_trampoline_saved(_arch: &str, windows: bool) -> Vec<abi::
 /// The trampoline `pthread_create` starts: establishes the MFB context, then loops.
 pub(crate) const GRAPHICS_TRAMPOLINE_SYMBOL: &str = "_mfb_rt_canvas_graphics_entry";
 
+/// The members that bring the graphics thread: a module calling one is the module the
+/// trampoline is emitted into ([`emit_graphics_trampoline`]) and `_mfb_shutdown` joins
+/// that thread in. The trampoline enters [`render_loop_symbol`] by symbol, so the
+/// render loop's registry helper declares these as its callers
+/// (`RegistryHelper::natively_called_by`), which is what keeps it, and what it reaches,
+/// exactly when the trampoline is emitted (bug-1729).
+pub(crate) const GRAPHICS_START_MEMBERS: &[&str] = &["canvas.startGraphics"];
+
+/// The registry helper holding the MFBASIC render loop the trampoline enters.
+pub(crate) const RENDER_LOOP_HELPER: &str = "canvas_renderLoop";
+
 /// The graphics thread's shared-state data object: all zero but
 /// [`GRAPHICS_OFFSET_AUTO_WINDOW_MS`], which holds `auto_paint_ms` little-endian.
 pub(crate) fn graphics_state_data_object(auto_paint_ms: u64) -> CodeDataObject {
@@ -217,12 +228,13 @@ pub(crate) fn emit_profile_word(
 
 /// The MFBASIC render loop's native symbol.
 ///
-/// Derived from the helper's own name rather than hard-coded, so a rename of
-/// `__canvas_renderLoop` breaks the build here instead of producing a trampoline
-/// that jumps to a symbol nothing defines.
+/// Named after [`RENDER_LOOP_HELPER`], the helper that declares itself entered this way:
+/// renaming the function without the constant fails the build with an undefined symbol
+/// rather than producing a trampoline that jumps nowhere.
 pub(crate) fn render_loop_symbol() -> String {
-    crate::target::shared::nir::function_symbol(&crate::internal_name::internalize(
-        "__canvas_renderLoop",
+    crate::target::shared::nir::function_symbol(&format!(
+        "{}{RENDER_LOOP_HELPER}",
+        crate::internal_name::INTERNAL_SIGIL
     ))
 }
 

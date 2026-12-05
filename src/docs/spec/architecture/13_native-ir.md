@@ -99,14 +99,22 @@ The module the backend consumes (and the `-nir` dump) is the one the Opt1 seam
 returns, so at `-O1` and above it holds only the functions some root reaches:
 call-graph DCE drops the rest, mutually recursive orphans included. The roots
 are the entry, the global initializer above, every function a global's
-initializer value names, the natively-called builtin helpers of every package
-whose native lowering a surviving function calls (`natively_called_helpers_for`;
-entered by symbol rather than by a NIR call, kept as a set, found by repeating
-the walk until it names no new package), and every function of the `canvas`
-package the program carries — the graphics thread enters its render loop by
-symbol, and the app backends consume the rest by symbol and gate their own data
-objects and imports on its calls. An import the program never calls therefore
-keeps none of its natively-called helpers. From there a direct call, a function
+initializer value names, and the builtin helpers emitted native code enters by
+symbol rather than by a NIR call (`natively_called_helpers_for`): each helper
+declares the builtin members whose emission brings the code that branches to it —
+a `crypto` member's lowering, or `canvas.startGraphics`, whose graphics-thread
+trampoline enters the canvas render loop — and is a root only in a module that
+calls one (a package's declared helpers are kept as a set, found by repeating the
+walk until it names no new one). An import the program never calls therefore
+keeps none of them, and a canvas program keeps only the part of `canvas` it
+reaches. The process-global canvas state, the graphics thread's arena slice and
+each app backend's canvas hooks are gated on the module calling any `canvas::`
+runtime helper, not on a presenting one, or dropping a value through one. The
+object plan also emits what no NIR call names: the runtime call those window
+hooks branch to by symbol, `canvas.signalRedraw` (`APP_TOOLKIT_CALLS`), and the
+resource closes a drop of a global or binding of a declared record or union
+reaches through its record fields — a `canvas::DrawItem` reaches the image and
+font closes (`produced_resource_closes`). From there a direct call, a function
 value (`FunctionRef`/`Closure`) and a parameter default keep their callee. At
 `-O0` every lowered function is kept. A by-symbol caller missing from the root
 list fails the build (`internal relocation target … is not defined`) rather
@@ -115,6 +123,10 @@ than producing a binary.
 [[src/optimizer/opt1/plans/globals.rs:reachable_from]]
 [[src/codegen/registry/lookup.rs:natively_called_helpers_for]]
 [[src/codegen/runtime/canvas/entry.rs:render_loop_symbol]]
+[[src/codegen/runtime/canvas/entry.rs:GRAPHICS_START_MEMBERS]]
+[[src/codegen/engine/analysis/module_analysis/mod.rs:module_uses_canvas]]
+[[src/codegen/runtime/canvas/surface.rs:APP_TOOLKIT_CALLS]]
+[[src/target/shared/plan/symbols.rs:produced_resource_closes]]
 
 ## Op set
 

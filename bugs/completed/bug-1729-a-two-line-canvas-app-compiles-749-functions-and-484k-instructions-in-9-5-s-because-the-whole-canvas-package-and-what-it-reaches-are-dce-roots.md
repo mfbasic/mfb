@@ -7,8 +7,8 @@ Effort: large (3h–1d)
 Severity: MED
 Class: Other (compile-time performance and executable size)
 
-Status: Open
-Regression Test: (proposed) tests/codegen/minimal_canvas_app_budget.rs — build the two-line app below in app mode and assert `machine instructions` ≤ ~100,000 and `NIR functions` lowered ≤ ~150 (today 483,836 / 483), i.e. no `#canvas_pngDecode`, `#compress_inflateCore`, `#color_nameTable` in the plan
+Status: Fixed (bug-staging-69, agent A) — the root rule; the size goal below is only partly met (see Resolution)
+Regression Test: tests/codegen/codegen_canvas_by_symbol_roots.rs
 
 Found by: bug hunt 2026-11-11 (d6)
 
@@ -141,24 +141,24 @@ split first; note as follow-up).
 
 ### Phase 1 — failing test + audit
 
-- [ ] `tests/codegen/minimal_canvas_app_budget.rs` (fails today).
-- [ ] Grep every backend for `#canvas_` / `canvas_` symbol references and list them with
+- [x] `tests/codegen/codegen_canvas_by_symbol_roots.rs` (failed against main: `_mfb_ifn_canvas_5FpngDecode is compiled into a program that loads no image`).
+- [x] Grep every backend for `#canvas_` / `canvas_` symbol references and list them with
       their gating condition.
 
 Commit: —
 
 ### Phase 2 — the fix
 
-- [ ] Explicit canvas by-symbol root list; `roots` uses it.
-- [ ] Any backend gate that assumed the whole package is present is rewritten to check
+- [x] Explicit canvas by-symbol root list; `roots` uses it.
+- [x] Any backend gate that assumed the whole package is present is rewritten to check
       the symbol's presence.
 
 Commit: —
 
 ### Phase 3 — validation
 
-- [ ] All `tests/syntax/app` fixtures + `.app.ncodesum` goldens on every target;
-      `examples/canvas-demo` builds and runs; `scripts/artifact-gate.sh <mfb> all`.
+- [x] Every app-mode project builds on every app target; `examples/canvas-demo` builds.
+- [ ] `scripts/artifact-gate.sh <mfb> all` and the golden regeneration (the coordinator's).
 
 Commit: —
 
@@ -181,3 +181,72 @@ Commit: —
 The risk is entirely in the by-symbol audit across backends that cannot be tested on
 CI; the relocation validator makes a miss loud. The payoff is ~9 s and ~0.5 MB off every
 canvas build.
+
+## Resolution
+
+A by-symbol entry is a root only when the code that enters it is emitted, declared by whoever
+emits the reference:
+
+- **The render loop.** The one MFBASIC function emitted code enters by symbol is
+  `#canvas_renderLoop`, from the graphics-thread trampoline. Its registry helper declares the
+  trampoline's gate (`runtime::canvas::GRAPHICS_START_MEMBERS`, `canvas.startGraphics`) as
+  `natively_called_by`, so `natively_called_helpers_for` (bug-1728) roots it. The "every
+  `#canvas_*`" root in `callgraph.rs:roots` is gone.
+- **The gates that had only seen a whole package**, each found by building narrow programs:
+  `module_uses_canvas` was a list of the members that present; it is now "calls a `canvas::`
+  runtime helper, or drops a value through one". The window hooks branch to
+  `canvas::signalRedraw`; the plan now emits it and its imports (`APP_TOOLKIT_CALLS`). A drop of
+  a `canvas::DrawItem` closes an image or a font through its record variants;
+  `produced_resource_closes` now counts the resources a global or binding reaches through record
+  fields. The error-message and empty-string gates were three lists of member names; they are now
+  the canvas runtime, with the messages read from the member descriptors
+  (`registry::package_declared_errors`).
+
+Before the gate changes, narrow programs failed on every app target with, in turn,
+`native code string literal '…' has no data object` (`setGroup`/`removeGroup` only),
+`internal relocation target '_mfb_rt_canvas_canvas_destroyImage' is not defined`
+(`tests/syntax/resources/loop-body-resource-reference-valid`) and `native code string literal
+'Resource handle is already closed.' has no data object` (a program that only builds items).
+
+### Measured (macOS aarch64, the two-line app, `mfb build -vv`; main vs fixed)
+
+- machine instructions 471,464 → 372,783; call-graph DCE removals 267 → 416 of 750 NIR functions.
+- `user` time 6.50–7.55 s → 6.31–6.44 s on a loaded machine (two runs each): no reliable gain.
+- `-ncode` per target after: 400,910 (linux-aarch64) to 449,710 (windows-x86_64) instructions;
+  macOS aarch64 502,595 → 402,562.
+- `canvas::pngDecode` and `compress::inflateCore` are no longer compiled.
+
+**The Goal's ≤ ~150 functions / ≤ ~100k instructions / ≤ ~2 s is NOT met**, and a root change
+cannot meet it. What remains is reached: the render loop reaches every item kind through
+`__canvas_drawGeometry` (so the glyph cache too), and `#color_nameTable` / `#color_srgbTable`
+and the `compress` tables are called by global initializers (bug-1728's remaining half). The
+glyph cache needs the renderer split recorded under Open Decisions.
+
+### Checks
+
+- `codegen_canvas_by_symbol_roots` 2/2; `unused_import_is_free` 3/3; `rt_canvas_graphics_thread`
+  23/23; `rt_canvas_group_ownership` 19/19; `rt_canvas_present_deep_copy` 9/9; `rt_canvas_pointer`
+  2/2; the four `codegen_canvas_*` interpreter binaries 16/16.
+- Every committed app-mode project (33) built on macos-aarch64, linux-aarch64, linux-x86_64 and
+  windows-x86_64: 76 builds ok, the other 56 are 14 `-invalid` fixtures that main refuses too.
+- `-nplan` of 1941 committed projects, main against fixed: no project gains a runtime symbol or
+  import; only canvas projects lose some.
+- Headless runs of four narrow programs print the same as main's, and a presented frame's
+  `MFB_CANVAS_DUMP` is byte-identical.
+
+### Tests changed
+
+`optimizer::opt1::callgraph::tests::by_symbol_callees_are_roots` asserted the whole-package root
+(written with call-graph DCE, 56df70bf83, and updated by bug-1728; it protects "a by-symbol callee
+survives DCE"; nothing else depends on the canvas half). This bug is that the canvas half is wrong:
+two statements compiled `canvas::pngDecode`. Only its canvas lines changed, and a second test pins
+that the render loop is not a root without `canvas.startGraphics`.
+
+### Goldens expected to move
+
+`tests/syntax/app/app-mouse-surface/golden/`: `.macos-aarch64.app.nir`, `.macos-aarch64.app.nplan`
+and the four `.app.ncodesum`. The program imports `canvas`, so the unreached half of the package is
+gone: `-nir` functions 500 → 250 with none added or changed, 2 runtime helpers removed; `-nplan` 52
+runtime symbols and 489 platform imports removed, none added or changed. No other committed native
+golden belongs to a program that imports `canvas`.
+

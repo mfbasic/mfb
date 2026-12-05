@@ -680,7 +680,10 @@ pub(super) fn lower_canvas_and_link_support(
     }
     // plan-98-D Phase 2: the graphics thread's trampoline. Emitted for a program that
     // draws, alongside the shared-state block `canvas::startGraphics` spawns it from.
-    if module_uses_call(module, "canvas.startGraphics") {
+    if module_uses_any_call(
+        module,
+        crate::codegen::runtime::canvas::GRAPHICS_START_MEMBERS,
+    ) {
         code_functions.push(crate::codegen::runtime::canvas::emit_graphics_trampoline(
             platform_imports,
             platform,

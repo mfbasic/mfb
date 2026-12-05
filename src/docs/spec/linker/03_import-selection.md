@@ -148,7 +148,9 @@ metadata.
 
 When the build is app mode, `platform_imports` adds `app_mode_imports`, with
 pointer-specific imports conditional on `module_uses_mouse` and, for the handlers that
-publish the pointer to the canvas graphics state, on `module_uses_canvas`. Calls to the `app`
+publish the pointer to the canvas graphics state, on `module_uses_canvas` (the module
+calls any `canvas::` runtime helper or drops a value through one; such a module also takes the imports of
+`canvas.signalRedraw`, which its window hooks branch to). Calls to the `app`
 window surface additionally select `app_window_imports`. These bootstrap imports
 are attributed to `_main`.
 [[src/target/shared/plan/symbols.rs:platform_imports]]

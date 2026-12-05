@@ -273,109 +273,15 @@ pub(crate) fn string_symbols(
     if module.build_mode.is_app() && module_uses_any_call(module, &["app.getMode", "app.setMode"]) {
         push_string_value(&mut values, err_msg("ErrWrongMode"));
     }
-    // plan-98-B: the `canvas::` surface members carry the same `ErrWrongMode` gate
-    // (they require `Mode.Canvas`), and `canvas::present` deep-copies the scene into
-    // the arena, so it can raise `ErrOutOfMemory`. A canvas program need not
-    // reference `app::` by name to reach either — it always does in practice, since
-    // it must `setMode` to get into canvas mode, but keying on the canvas calls
-    // themselves makes the gate's relocation resolve from its own cause.
-    if module_uses_any_call(
-        module,
-        &[
-            "canvas.present",
-            "canvas.setGroup",
-            "canvas.groupCount",
-            "canvas.groupBytes",
-            "canvas.groupResolve",
-            "canvas.groupRevision",
-            "canvas.groupItems",
-            "canvas.groupReclaim",
-            "canvas.nextReclaimableGroup",
-            "canvas.retiredItems",
-            "canvas.groupSlots",
-            "canvas.removeGroup",
-            "canvas.presentLayers",
-            "canvas.publishScene",
-            "canvas.publishLayers",
-            "canvas.blitSurface",
-            "canvas.frameDone",
-            "canvas.syncFrame",
-            "canvas.setSyncMode",
-            "canvas.surfaceWidth",
-            "canvas.surfaceHeight",
-            "canvas.setGpuMode",
-            "canvas.useGpu",
-            "canvas.metalAvailable",
-            "canvas.vulkanReady",
-            "canvas.vulkanDrawScene",
-            "canvas.metalReady",
-            "canvas.metalDrawScene",
-            "canvas.startGraphics",
-            "canvas.signalRedraw",
-            "canvas.waitForRedraw",
-            "canvas.newSurface",
-            "canvas.installedItems",
-            "canvas.installedLayers",
-            "canvas.publishHashes",
-            "canvas.installedHashes",
-        ],
-    ) {
-        for value in [err_msg("ErrWrongMode"), err_msg("ErrOutOfMemory")] {
-            push_string_value(&mut values, value);
-        }
-    }
-    // The image members allocate (so they can raise `ErrOutOfMemory`), guard the
-    // resource's closed flag, and validate the RGBA8 pixel count. Keyed on the
-    // members themselves rather than on `canvas.present` so a program that only
-    // manipulates image contents — which needs no scene at all — still gets them.
-    if module_uses_any_call(
-        module,
-        &[
-            "canvas.createImage",
-            "canvas.loadImage",
-            "canvas.imageHandle",
-            "canvas.getSize",
-            "canvas.getBytes",
-            "canvas.setBytes",
-            "canvas.setBytesRaw",
-        ],
-    ) {
-        for value in [
-            err_msg("ErrOutOfMemory"),
-            err_msg("ErrResourceClosed"),
-            err_msg("ErrBadPixelCount"),
-            err_msg("ErrBadImageFile"),
-            err_msg("ErrWrongMode"),
-            // plan-116-G: `canvas::setGroup` is in the gate list above, and it is the
-            // only member that can raise this. Registering the string is what emits
-            // its data object — without the row the relocation the raise already
-            // emitted dangles at link time (the bug-256 class).
-            err_msg("ErrCanvasGroupLimit"),
-            // plan-116-G: `canvas::present` raises this when a group's nesting exceeds
-            // 64 levels, which is also how a cycle reports.
-            err_msg("ErrDepthExceeded"),
-        ] {
-            push_string_value(&mut values, value);
-        }
-    }
-    // The font members, keyed the same way and for the same reason: a program that
-    // loads a font and measures text needs these whether or not it ever presents a
-    // scene. `ErrBadFontFile` rides with them because `loadFont` is the only member
-    // that can raise it.
-    if module_uses_any_call(
-        module,
-        &[
-            "canvas.loadFont",
-            "canvas.fontFromBytes",
-            "canvas.fontHandle",
-        ],
-    ) {
-        for value in [
-            err_msg("ErrOutOfMemory"),
-            err_msg("ErrResourceClosed"),
-            err_msg("ErrBadFontFile"),
-        ] {
-            push_string_value(&mut values, value);
+    // plan-98-B, bug-1729: a module carrying the canvas runtime may raise what a
+    // `canvas::` member declares — the mode gate, an allocation, a closed resource, a
+    // bad image or font file. The messages are keyed on the runtime and read from the
+    // member descriptors rather than on which members the program happens to call:
+    // call-graph DCE keeps only what a program reaches, and one helper's lowering
+    // raises through code it shares with others.
+    if module_uses_canvas(module) {
+        for name in crate::codegen::registry::package_declared_errors("canvas") {
+            push_string_value(&mut values, err_msg(name));
         }
     }
     if module_uses_any_call(

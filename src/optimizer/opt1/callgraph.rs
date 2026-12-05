@@ -12,30 +12,19 @@
 //! - the global initializer function (`#mfb_init_globals_*`, every package's
 //!   bindings merged into it) — it runs at startup and is never removed — and
 //!   every function any global's initializer value mentions;
-//! - every natively-called builtin helper whose lowering the program emits
+//! - every builtin helper that emitted native code enters by its bare reserved
+//!   symbol rather than through a NIR call
 //!   ([`natively_called_helpers_for`](crate::codegen::registry::natively_called_helpers_for)):
-//!   a `crypto` lowering branches to its bare `_mfb_ifn_crypto_…` symbol, not
-//!   through a NIR call. A lowering is emitted for a CALL of its builtin member
-//!   (`crypto.hash`), so a helper is a root exactly when a surviving function (or a
-//!   global's initializer value) calls a member that declares it
+//!   a `crypto` lowering branches to an `_mfb_ifn_crypto_…` core, and the canvas
+//!   graphics-thread trampoline to the render loop. That code is emitted for a
+//!   CALL of a builtin member (`crypto.hash`, `canvas.startGraphics`), so a helper
+//!   is a root exactly when a surviving function (or a global's initializer value)
+//!   calls a member its descriptor declares
 //!   ([`RegistryHelper::natively_called_by`](crate::codegen::registry::RegistryHelper)),
 //!   found by iterating the reachability walk until no new helper is named — a
 //!   helper's own body may call another member. An `IMPORT crypto` the program never
-//!   calls therefore keeps none of the package (bug-1728);
-//! - every function of the `canvas` package (`#canvas_*`, or a merged
-//!   package's `<id>.<pkg>.#canvas_*` copy) the program carries. The
-//!   graphics-thread trampoline enters `#canvas_renderLoop` by symbol
-//!   (`runtime::canvas::render_loop_symbol`), and the hand-written app backends
-//!   (the macOS/GTK/Windows window callbacks, the Metal and Vulkan presenters,
-//!   the `--debug` render profile) consume the rest by symbol and gate their own
-//!   emission — data objects such as `_mfb_rt_canvas_graphics`, platform imports
-//!   such as `atoi` or `IsWindowVisible`, the `canvas::signalRedraw` helper the
-//!   window callbacks call — on which `canvas` calls the module makes. Those
-//!   gates were only ever exercised with the whole package present, and a canvas
-//!   program left with part of it (one calling `canvas::getSize` but never
-//!   presenting) fails to build on every app backend. So the package stays
-//!   whole; what it reaches is kept, and every other package's unused helpers
-//!   still go.
+//!   calls therefore keeps none of the package (bug-1728), and a canvas program
+//!   that loads no image compiles no PNG decoder (bug-1729);
 //!
 //! From the roots, the edges are [`plans::globals::reachable_from`]'s: a direct
 //! call, any mention of a function as a value (`FunctionRef` / `Closure` — a
@@ -81,7 +70,7 @@ pub(crate) fn eliminate(module: &mut NirModule) {
         .iter()
         .filter_map(|global| global.value.as_ref())
         .collect();
-    // The natively-called helpers are roots only for the members the survivors call, and a
+    // The by-symbol helpers are roots only for the members the survivors call, and a
     // helper's own body can call another member, so the walk repeats until it names no new one
     // (each pass adds at least one of the registry's finitely many helpers).
     let mut rooted: HashSet<String> = HashSet::new();
@@ -185,23 +174,10 @@ fn roots(module: &NirModule) -> Option<Vec<String>> {
         .entry
         .as_ref()
         .filter(|entry| module.functions.iter().any(|f| f.name == entry.name))?;
-    let mut roots = vec![
+    Some(vec![
         entry.name.clone(),
         crate::target::shared::nir::global_initializer_name(&module.project),
-    ];
-    // The whole `canvas` package half, whenever the program carries it.
-    let canvas = crate::internal_name::internalize("__canvas_");
-    let qualified_canvas = format!(".{canvas}");
-    roots.extend(
-        module
-            .functions
-            .iter()
-            .filter(|function| {
-                function.name.starts_with(&canvas) || function.name.contains(&qualified_canvas)
-            })
-            .map(|function| function.name.clone()),
-    );
-    Some(roots)
+    ])
 }
 
 #[cfg(test)]

@@ -243,6 +243,7 @@ mod lower;
 mod symbols;
 
 pub(crate) use lower::lower_module_for_platform;
+pub(crate) use symbols::produced_resource_closes;
 
 use function_builder::*;
 use json::*;

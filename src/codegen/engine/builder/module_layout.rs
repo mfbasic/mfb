@@ -730,8 +730,7 @@ pub(super) fn emit_program_entries(
                 worker_passes_args: entry_reads_args(module),
                 uses_term,
                 initial_mode,
-                uses_canvas: module_uses_canvas(module)
-                    || module_uses_call(module, "canvas.blitSurface"),
+                uses_canvas: module_uses_canvas(module),
                 uses_mouse,
                 uses_window,
                 debug_hooks: module.debug.enabled,

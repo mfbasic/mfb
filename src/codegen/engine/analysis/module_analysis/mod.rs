@@ -20,57 +20,9 @@ pub(crate) fn module_requires_empty_string_constant(module: &NirModule) -> bool 
     // shared copy path builds an empty-message error on allocation failure. The
     // sentinel is therefore required by the *helper* rather than by anything in the
     // program's own ops, which is the same reason the recursive-transfer copy
-    // functions force it in `lower_module` — that path just cannot key on a call
-    // name, and this one can.
-    if module_uses_any_call(
-        module,
-        &[
-            "canvas.present",
-            "canvas.setGroup",
-            "canvas.removeGroup",
-            "canvas.setGroup",
-            "canvas.groupCount",
-            "canvas.groupBytes",
-            "canvas.groupResolve",
-            "canvas.groupRevision",
-            "canvas.groupItems",
-            "canvas.groupReclaim",
-            "canvas.nextReclaimableGroup",
-            "canvas.retiredItems",
-            "canvas.groupSlots",
-            "canvas.removeGroup",
-            "canvas.presentLayers",
-            "canvas.publishScene",
-            "canvas.publishLayers",
-            "canvas.blitSurface",
-            "canvas.frameDone",
-            "canvas.syncFrame",
-            "canvas.setSyncMode",
-            "canvas.surfaceWidth",
-            "canvas.surfaceHeight",
-            "canvas.setGpuMode",
-            "canvas.useGpu",
-            "canvas.metalAvailable",
-            "canvas.vulkanReady",
-            "canvas.vulkanDrawScene",
-            "canvas.metalReady",
-            "canvas.metalDrawScene",
-            "canvas.startGraphics",
-            "canvas.signalRedraw",
-            "canvas.waitForRedraw",
-            "canvas.newSurface",
-            "canvas.installedItems",
-            "canvas.installedLayers",
-            "canvas.publishHashes",
-            "canvas.installedHashes",
-            "canvas.createImage",
-            "canvas.imageHandle",
-            "canvas.getSize",
-            "canvas.getBytes",
-            "canvas.setBytes",
-            "canvas.setBytesRaw",
-        ],
-    ) {
+    // functions force it in `lower_module`. Keyed on the canvas runtime as a whole
+    // (bug-1729): which of its helpers survive DCE depends on the program.
+    if module_uses_canvas(module) {
         return true;
     }
     let type_model = TypeModel::from_module(module).unwrap_or_else(|_| TypeModel::empty());
@@ -281,28 +233,21 @@ fn ops_may_record_cleanup_failure(ops: &[NirOp]) -> bool {
     })
 }
 
-/// Whether the module draws — i.e. whether the canvas scene region must exist.
+/// Whether the module carries the canvas runtime: it calls a `canvas::` runtime helper,
+/// or drops a value through one (a `canvas::DrawItem` reaches the image and font closes).
+/// This gates the process-global canvas state, the graphics thread's arena slice, and the
+/// canvas half of each app backend (its window hooks and platform imports).
 ///
-/// Every `canvas::` member that reads or writes the scene is listed, rather than a
-/// prefix test on the runtime symbol, because the gate has to be answerable from the
-/// NIR module before helper symbols exist. A member added to the package without
-/// being added here would compile and then address a scene block that was never
-/// emitted, so the list is checked by `canvas_scene_users_are_complete`.
+/// Any helper of the family counts, not only the ones that present a scene. Call-graph DCE
+/// keeps only what a program reaches (bug-1729), so a program may call `canvas::getSize`
+/// and nothing that presents, and its helper still reads the state these gates emit.
 pub(crate) fn module_uses_canvas(module: &NirModule) -> bool {
-    module_uses_any_call(module, CANVAS_SCENE_USERS)
+    use crate::target::shared::runtime::{helper_for_call, RuntimeHelper};
+    module.runtime_helpers.contains(&RuntimeHelper::Canvas)
+        || crate::target::shared::plan::produced_resource_closes(module)
+            .into_iter()
+            .any(|close| helper_for_call(close) == Some(RuntimeHelper::Canvas))
 }
-
-/// The `canvas::` members that touch the scene region.
-pub(crate) const CANVAS_SCENE_USERS: &[&str] = &[
-    "canvas.present",
-    "canvas.presentLayers",
-    "canvas.publishScene",
-    "canvas.publishLayers",
-    "canvas.publishHashes",
-    "canvas.installedItems",
-    "canvas.installedLayers",
-    "canvas.installedHashes",
-];
 
 pub(crate) fn module_uses_any_call(module: &NirModule, targets: &[&str]) -> bool {
     targets
