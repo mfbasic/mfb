@@ -7,10 +7,10 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (String invariant broken at a host boundary)
 
-Status: Open
-Regression Test: (proposed) extend `tests/runtime/rt_host_string_utf8.rs`: `HOME=$'/tmp/h\xff'` for
-`os::userHomePath()`/`appDataPath()`/`appCachePath()`/`userDocumentsPath()` (env, runs on macOS), and the
-Linux file-name row for `os::appResourcePath()` (base from `/proc/self/exe`)
+Status: Fixed (bug-staging-69, agent A)
+Regression Test: `tests/runtime/rt_host_string_utf8.rs` — `an_ill_formed_host_directory_base_raises_err_encoding`,
+`a_well_formed_host_directory_base_round_trips`, and the `appResourcePath` rows of
+`a_non_utf8_file_name_raises_err_encoding_on_linux`
 Found by: bug-1623/1605 fix (phase 36, agent B), auditing bug-1623's Blast Radius
 
 Every `String` is valid UTF-8 by construction (`mfb spec unicode`). bug-1623/1605 made every other
@@ -45,3 +45,39 @@ what those docs settled.
 
 - RED: the env case above prints a byteLen counting 0xFF as one byte; GREEN: `ERR 77020004`.
 - Both arms (copying and `s = os::userHomePath(s)`), all four POSIX members, and `appResourcePath`.
+
+## Resolution
+
+- **One validation, both arms.** `os/gen_host_paths.rs:emit_validate_base` runs the shared UTF-8
+  validator over the host base before a byte of it is copied: in `emit_join_result` (the copying
+  call, `appResourcePath` included) it raises `ErrEncoding` through a fourth tail of
+  `emit_path_error_tails`; in `os/gen_host_base.rs` (`emit_into_result` and the Windows known-folder
+  `*Base` body) the
+  helper returns a second failure value, `BASE_ILL_FORMED` (-2, beside -1), and the in-place arm
+  (`string_self_update/grow.rs`) raises `ErrEncoding` for it and `ErrUnsupported` for -1, leaving
+  the binding as it was. The Cause note's "three target callers" are the one arm in `grow.rs`: the
+  per-target `plan.rs` rows only declare the helpers' imports.
+- The five members declare `ErrEncoding` (man Errors tables and prose), the in-place arm's message
+  is registered with the family's other error strings, and `mfb spec stdlib os` (Type and
+  marshalling model, `appResourcePath`, the in-place self-update, the Error model) says so.
+
+### Checks
+
+- RED: `HOME=$'/tmp/h\xff'` returned `userHomePath 7`, `userHomePath in place 9`, … `appCachePath
+  in place 43` for all eight rows. GREEN: `rt_host_string_utf8` 6/6 on macOS aarch64.
+- Linux aarch64 glibc (box 2226): `a_non_utf8_file_name_raises_err_encoding_on_linux`, the
+  `appResourcePath` copying and in-place rows included, passes.
+- `scripts/test-fast.sh --test rt_host_string_utf8 --artifact os`: everything green but the artifact
+  gate below.
+
+### Goldens expected to move
+
+`tests/byte-identity/os/golden/os_codegen_cover_rt.<target>.ncodesum`, all five targets. On macOS
+aarch64 the `-ncode` differs from main in the five host-directory helpers; `_mfb_fn_main` differs
+only in the numbering of its string symbols (the diff is empty once each is read as its value).
+
+### Found while fixing
+
+bug-2500: the in-place `appResourcePath` arm validates the whole executable path (through
+`os::executablePath`), so it refuses a non-UTF-8 file name the copying call never copies.
+

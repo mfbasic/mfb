@@ -349,7 +349,9 @@ pub(crate) fn string_symbols(
         push_string_value(&mut values, err_msg("ErrUnsupported"));
     }
     // plan-55-B: `os.appResourcePath` additionally raises ErrInvalidPath when the
-    // `relative` argument contains a `.`/`..` path component.
+    // `relative` argument contains a `.`/`..` path component; and, like its siblings,
+    // ErrEncoding when the host's base is not valid UTF-8 (bug-2250), which the
+    // in-place arm raises at the statement.
     if module_uses_any_call(
         module,
         &[
@@ -361,6 +363,7 @@ pub(crate) fn string_symbols(
         ],
     ) {
         push_string_value(&mut values, err_msg("ErrInvalidPath"));
+        push_string_value(&mut values, err_msg("ErrEncoding"));
     }
     if module_uses_any_call(
         module,

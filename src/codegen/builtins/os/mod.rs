@@ -26,10 +26,12 @@
 use crate::codegen::registry::{Registry, RegistryPackage};
 
 mod gen_env;
+mod gen_host_base;
 mod gen_host_paths;
 mod gen_introspect;
 mod gen_paths;
 mod gen_user_dirs;
+pub(crate) use gen_host_base::BASE_ILL_FORMED;
 pub(crate) use gen_paths::resource_base_offset;
 mod gen_shared;
 pub(crate) use gen_env::{

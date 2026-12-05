@@ -196,8 +196,9 @@ impl CodeBuilder<'_> {
                 // The same check the copying helper makes, before anything else.
                 self.emit_reject_dot_components(value_slot, member)?;
                 // The base comes from the member's internal `*Base` helper, which
-                // writes it into a caller buffer and returns its length (-1 when the
-                // host cannot answer) WITHOUT allocating: the function's
+                // writes it into a caller buffer and returns its length (negative
+                // when the host cannot answer, or answers with bytes that are not
+                // UTF-8) WITHOUT allocating: the function's
                 // self-update scratch, reused and grown geometrically across
                 // statements, is that buffer. So the arm allocates only when the
                 // scratch grows, and — since the base is re-read on every statement,
@@ -226,6 +227,19 @@ impl CodeBuilder<'_> {
                 self.emit(abi::compare_immediate(&got, "0"));
                 self.emit(abi::branch_ge(&measured));
                 self.emit(abi::label(&fail));
+                // The helper raises nothing; its negative result says what to raise
+                // (`gen_host_base.rs:emit_into_fail_tail`).
+                let unavailable = self.label("inplace_str_hostpath_unavailable");
+                let distance = self.temporary_vreg();
+                self.emit(abi::add_immediate(
+                    &distance,
+                    &got,
+                    crate::codegen::builtins::os::BASE_ILL_FORMED.unsigned_abs() as usize,
+                ));
+                self.emit(abi::compare_immediate(&distance, "0"));
+                self.emit(abi::branch_ne(&unavailable));
+                self.raise_error(member, "ErrEncoding")?;
+                self.emit(abi::label(&unavailable));
                 self.raise_error(member, "ErrUnsupported")?;
                 self.emit(abi::label(&measured));
                 self.emit(abi::store_u64(&got, abi::stack_pointer(), need_slot));
@@ -239,7 +253,7 @@ impl CodeBuilder<'_> {
                 self.emit(abi::move_register(abi::c_arg(0), &dst));
                 self.emit(abi::move_register(abi::c_arg(1), &cap));
                 self.emit_symbol_call(&symbol);
-                let got = self.temporary_vreg();
+                // The same register as the measuring call's: `fail` reads it.
                 let cap = self.temporary_vreg();
                 self.emit(abi::move_register(&got, RESULT_VALUE_REGISTER));
                 self.emit(abi::compare_immediate(&got, "0"));

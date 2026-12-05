@@ -22,7 +22,8 @@ use crate::target::shared::abi;
 /// (plan-55-B §4.4). Rejects a `.`/`..` component (`ErrInvalidPath`), acquires the
 /// executable path, strips `strip` trailing components and appends the mode
 /// `suffix` to form the base, and concatenates `base + "/" + relative` into an owned
-/// arena `String`. Acquisition failure → `ErrUnsupported` (like `os::executablePath`).
+/// arena `String`. Acquisition failure → `ErrUnsupported`, a base that is not valid
+/// UTF-8 → `ErrEncoding` (both like `os::executablePath`).
 pub(crate) fn lower_app_resource_path(
     builder: &mut CodeBuilder,
     _args: &[ValueResult],
@@ -57,6 +58,7 @@ pub(crate) fn lower_app_resource_path(
     let suffix_bytes = suffix.into_bytes();
     let fail = format!("{symbol}_fail");
     let bad_arg = format!("{symbol}_bad_arg");
+    let ill_formed = format!("{symbol}_ill_formed");
     let alloc_error = format!("{symbol}_alloc_error");
     let done = format!("{symbol}_done");
     let mut vregs = Vregs::new();
@@ -165,6 +167,7 @@ pub(crate) fn lower_app_resource_path(
         &prefix_len,
         &suffix_bytes_with_slash,
         &arg,
+        &ill_formed,
         &alloc_error,
         &done,
         &mut vregs,
@@ -175,6 +178,7 @@ pub(crate) fn lower_app_resource_path(
         &symbol,
         &fail,
         &bad_arg,
+        &ill_formed,
         &alloc_error,
         &done,
         &mut instructions,
@@ -243,7 +247,8 @@ or `..` is rejected. A component ends at `/` on every target, and on Windows als
 at `\`, which separates directories there too — so `..\secret` is refused as
 well. A leading `/` is left as-is (it collapses under the base). If the host
 cannot determine the executable path, `os::appResourcePath` raises
-`ErrUnsupported`. It reads host state only and has no side effects. `ErrOutOfMemory` means the program ran out of memory."#;
+`ErrUnsupported`, and if the resource base is not valid UTF-8 text it raises
+`ErrEncoding`. It reads host state only and has no side effects. `ErrOutOfMemory` means the program ran out of memory."#;
 const EX: &str = r#"Open a resource shipped beside the program:
 
 ```
@@ -299,7 +304,12 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             // method — so nothing caught it. (That scan is textual: do not spell
             // its anchor followed by two quoted strings in prose, or it flags the
             // comment.)
-            errors: vec!["ErrUnsupported", "ErrInvalidPath", "ErrOutOfMemory"],
+            errors: vec![
+                "ErrUnsupported",
+                "ErrInvalidPath",
+                "ErrEncoding",
+                "ErrOutOfMemory",
+            ],
             body: Body::abi_function(lower_app_resource_path),
         }],
     });

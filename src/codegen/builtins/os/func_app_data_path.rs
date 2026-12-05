@@ -63,7 +63,8 @@ inside a name (`save.dat`, `..cfg`) is fine; only a whole component that is
 exactly `.` or `..` is refused. On Windows a component also ends at `\`, so
 `..\x` is refused too. If the host cannot say where the user's directories
 are — no `HOME` and no account entry on macOS or Linux, or the folder lookup
-failing on Windows — the call raises `ErrUnsupported`.
+failing on Windows — the call raises `ErrUnsupported`. If the directory the host
+names is not valid UTF-8 text, the call raises `ErrEncoding`.
 
 A sandboxed macOS app (one built for the Mac App Store) gets a directory
 inside its own container, because that is what the system reports as its home
@@ -106,7 +107,12 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             // Raised through `raise_error_into` (`gen_host_paths.rs`), which the
             // static descriptor scan cannot see — declared here so the page's
             // Errors section lists them (the bug-454 lesson).
-            errors: vec!["ErrUnsupported", "ErrInvalidPath", "ErrOutOfMemory"],
+            errors: vec![
+                "ErrUnsupported",
+                "ErrInvalidPath",
+                "ErrEncoding",
+                "ErrOutOfMemory",
+            ],
             body: Body::abi_function(lower_app_data_path),
         }],
     });
