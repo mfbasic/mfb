@@ -7,7 +7,7 @@ Effort: large (3h–1d)
 Severity: MED
 Class: Other (compile-time performance and executable size)
 
-Status: Fixed (bug-staging-69, agent A) — the root rule; the size goal below is only partly met (see Resolution)
+Status: Open — partly fixed in bug-staging-69 (the root rule); the size Goal is NOT met (see Resolution). Remaining: the renderer reaches every item kind through `__canvas_drawGeometry` (needs the renderer split under Open Decisions), and the colour / `compress` tables are global initializers (bug-1728's owner decision)
 Regression Test: tests/codegen/codegen_canvas_by_symbol_roots.rs
 
 Found by: bug hunt 2026-11-11 (d6)
