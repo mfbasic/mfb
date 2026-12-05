@@ -104,6 +104,7 @@ fn binary_repr_rejects_bad_version() {
 
 fn fn_named(name: &str, body: Vec<IrOp>) -> IrFunction {
     IrFunction {
+        builtin_body: false,
         package: String::new(),
         name: name.to_string(),
         visibility: "export".to_string(),

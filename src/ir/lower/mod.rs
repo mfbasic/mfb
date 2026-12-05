@@ -80,6 +80,9 @@ pub(super) struct LowerContext<'a> {
     /// Project-relative path of the source file currently being lowered, used to
     /// populate `IrFunction::file` and `ErrorLoc.filename` for generated errors.
     pub(super) current_file: String,
+    /// Whether that source is a builtin package's injected one
+    /// (`IrFunction::builtin_body`).
+    pub(super) current_builtin: bool,
     lambdas: Vec<IrFunction>,
     next_lambda_id: usize,
     /// bug-989: the synthesized converter for each `(actual, expected)` pair a
@@ -339,6 +342,7 @@ pub fn lower_augmented_project(
     for file in &hir.files {
         context.current_imports = file.import_bindings();
         context.current_file = file.path.clone();
+        context.current_builtin = file.internal;
         for item in &file.items {
             match item {
                 HirItem::Binding(_) => {}
@@ -489,6 +493,7 @@ impl LowerFacts {
             type_index: &self.type_index,
             current_imports: HashMap::new(),
             current_file: String::new(),
+            current_builtin: false,
             bindings: Vec::new(),
             lambdas: Vec::new(),
             next_lambda_id: 0,

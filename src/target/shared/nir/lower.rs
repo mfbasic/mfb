@@ -268,6 +268,9 @@ fn lower_global_initializer(ir: &IrProject) -> NirFunction {
         .find(|file| !file.is_empty())
         .unwrap_or_default();
     NirFunction {
+        // A binding's initializer is no body a program calls, so an error in it keeps
+        // the location of the binding it was raised in.
+        builtin_body: false,
         name: global_initializer_name(&ir.name),
         visibility: "private".to_string(),
         kind: "func".to_string(),
@@ -345,6 +348,7 @@ fn lower_enum_member(member: &IrEnumMember) -> NirEnumMember {
 
 fn lower_function(function: &IrFunction) -> NirFunction {
     NirFunction {
+        builtin_body: function.builtin_body,
         name: function.name.clone(),
         visibility: function.visibility.clone(),
         kind: function.kind.clone(),

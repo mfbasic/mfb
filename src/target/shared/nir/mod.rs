@@ -158,6 +158,10 @@ pub(crate) struct NirFunction {
     pub(crate) body: Vec<NirOp>,
     /// Project-relative source file this function was lowered from. Used to build
     /// `ErrorLoc.filename` for errors that originate inside this function.
+    /// bug-1980: the body is a builtin package's injected source
+    /// (`IrFunction::builtin_body`): its errors take the caller's location. Not in the
+    /// NIR JSON.
+    pub(crate) builtin_body: bool,
     pub(crate) file: String,
     /// Resource ownership decisions (escape analysis, §15.6), keyed by `RES`
     /// binding name. Absent names are [`crate::ir::resource_escape::ResOwner::Local`].

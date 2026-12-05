@@ -1,6 +1,13 @@
 //! bug-838: an error that reaches a call site with no source location of its own
 //! takes the location of that call.
 //!
+//! bug-1980: every error a builtin package's MFBASIC body raises is such an error.
+//! A builtin body gives its raises no line (`CodeBuilder::error_position`) and its
+//! own call sites give none either, so the error travels unlocated to the first
+//! call in the program's code and takes that location, as an error a native
+//! builtin raises does. An error the program's code raised, in a callback a builtin
+//! calls, arrives already located and is left alone.
+//!
 //! Most errors are located where they are raised: the raise stamps the failing
 //! expression's line and column. A few are raised where no source position
 //! applies: `ErrStackOverflow` fires in the callee's entry check, before any
@@ -32,10 +39,10 @@ impl CodeBuilder<'_> {
     /// site's location if it has none. Only on an error path: the result tag is
     /// not `OK` (a program-exit tag passes through untouched).
     ///
-    /// A call with no source location of its own (a compiler-synthesized call)
-    /// has nothing to give, so it emits nothing.
+    /// A call with no source location of its own (a compiler-synthesized call, or
+    /// any call in a builtin body) has nothing to give, so it emits nothing.
     pub(crate) fn emit_locate_call_error(&mut self) -> Result<(), String> {
-        if self.current_loc.line == 0 {
+        if self.builtin_body || self.current_loc.line == 0 {
             return Ok(());
         }
         self.emit(abi::move_immediate(
@@ -62,7 +69,7 @@ impl CodeBuilder<'_> {
     /// [`Self::emit_locate_call_error`] where the result may be a success (a raw
     /// call an inline `TRAP` materializes): test the tag first.
     pub(crate) fn emit_locate_call_error_if_failed(&mut self) -> Result<(), String> {
-        if self.current_loc.line == 0 {
+        if self.builtin_body || self.current_loc.line == 0 {
             return Ok(());
         }
         let ok = self.label("locate_call_ok");
@@ -80,8 +87,8 @@ impl CodeBuilder<'_> {
     /// - A parked error block (`ERR_BLOCK`) whose `ErrorLoc` is missing or has line
     ///   `0` is swapped for a copy carrying the call site's `ErrorLoc`
     ///   (`_mfb_rt_restamp_parked_error`, which frees the old block).
-    /// - A loose error (`ERR`) with no `ErrorLoc` gets one and is parked, exactly as
-    ///   a runtime helper's error is stamped at its call site.
+    /// - A loose error (`ERR`) with no `ErrorLoc`, or one with line `0`, gets one and
+    ///   is parked, exactly as a runtime helper's error is stamped at its call site.
     /// - Anything else (a located error, a success, a program exit) is returned
     ///   unchanged.
     pub(crate) fn emit_locate_error_body(&mut self) -> Result<(), String> {
@@ -130,10 +137,16 @@ impl CodeBuilder<'_> {
         self.push_internal_call_relocation(RESTAMP_PARKED_ERROR_SYMBOL);
         self.emit(abi::branch(&done));
 
-        // A loose error: located if it carries an `ErrorLoc` at all.
+        // A loose error: located if its `ErrorLoc` has a line.
         self.emit(abi::label(&loose));
+        let unlocated = self.label("locate_unlocated");
         self.emit(abi::compare_immediate(RESULT_ERROR_SOURCE_REGISTER, "0"));
+        self.emit(abi::branch_eq(&unlocated));
+        let line = self.temporary_vreg();
+        self.emit(abi::load_u64(line, RESULT_ERROR_SOURCE_REGISTER, 8));
+        self.emit(abi::compare_immediate(line, "0"));
         self.emit(abi::branch_ne(&done));
+        self.emit(abi::label(&unlocated));
         self.emit_build_error_loc_from_slots(filename_slot, line_slot, column_slot);
         self.emit_reload_error_code_and_message(code_slot, message_slot, RESULT_ERR_TAG);
         self.emit_park_error_call(ParkedErrorSource::StampedCallSite);

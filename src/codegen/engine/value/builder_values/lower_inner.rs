@@ -289,6 +289,15 @@ impl CodeBuilder<'_> {
                 self.lower_runtime_helper_call(*helper, target, args, false)
             }
             NirValue::Constructor { type_, args } => {
+                // bug-1980: the `ErrorLoc` an `error(...)` in a builtin body builds
+                // names no place in the program (`CodeBuilder::error_position`).
+                let unplaced;
+                let args: &[NirValue] = if self.builtin_body && type_.is_named("ErrorLoc") {
+                    unplaced = unplaced_error_loc(args);
+                    &unplaced
+                } else {
+                    args
+                };
                 // plan-01-vector: a small Float vector is constructed register-native
                 // — its lanes stay in per-lane scalar-Float carriers with no
                 // arena_alloc, materializing to the block only at a storage boundary
@@ -628,4 +637,18 @@ impl CodeBuilder<'_> {
             NirValue::MapLiteral { type_, entries, .. } => self.lower_map_literal(type_, entries),
         }
     }
+}
+
+/// `ErrorLoc` constructor arguments `[filename, line, char]` with the line and
+/// column zeroed: the error has no place of its own, so the first call in the
+/// program's code gives it one.
+fn unplaced_error_loc(args: &[NirValue]) -> Vec<NirValue> {
+    let zero = || NirValue::Const {
+        type_: ParameterType::Integer,
+        value: "0".to_string(),
+    };
+    args.iter()
+        .enumerate()
+        .map(|(index, arg)| if index == 0 { arg.clone() } else { zero() })
+        .collect()
 }

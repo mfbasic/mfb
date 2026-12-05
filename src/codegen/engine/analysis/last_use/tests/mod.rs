@@ -463,6 +463,7 @@ fn collect_last_use_moves_views_of_a_match_scrutinee() {
 
 fn hand_built(body: Vec<NirOp>) -> NirFunction {
     NirFunction {
+        builtin_body: false,
         name: "handBuilt".to_string(),
         visibility: "private".to_string(),
         kind: "function".to_string(),

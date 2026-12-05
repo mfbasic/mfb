@@ -135,6 +135,7 @@ mod tests {
 
     fn run(body: Vec<NirOp>, level: u8) -> Vec<NirOp> {
         let function = NirFunction {
+            builtin_body: false,
             name: "f".to_string(),
             visibility: "private".to_string(),
             kind: "function".to_string(),
@@ -216,6 +217,7 @@ mod tests {
     #[test]
     fn resource_owner_bodies_are_not_peeled() {
         let function = NirFunction {
+            builtin_body: false,
             name: "f".to_string(),
             visibility: "private".to_string(),
             kind: "function".to_string(),

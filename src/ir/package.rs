@@ -125,6 +125,30 @@ pub(crate) fn home_declarations(pir: &mut IrProject, unit: &str) {
             .injected_source_package(file)
             .map_or_else(|| unit.to_string(), str::to_string)
     };
+    // bug-1980: a decoded package's functions carry only their file, which a file of
+    // the package's own may be spelled like. An injected label is the builtin's
+    // source in this unit when the unit declares a builtin-internal name there — a
+    // sigil name no user source can write — and then every function of it is, its
+    // lambdas included. (The project being built set the flag from its source files.)
+    if !unit.is_empty() {
+        let injected: std::collections::HashSet<String> = pir
+            .functions
+            .iter()
+            .filter(|function| {
+                registry.injected_source_package(&function.file).is_some()
+                    && function
+                        .name
+                        .find(crate::internal_name::INTERNAL_SIGIL)
+                        .is_some_and(|at| {
+                            crate::internal_name::is_builtin_internal(&function.name[at..])
+                        })
+            })
+            .map(|function| function.file.clone())
+            .collect();
+        for function in &mut pir.functions {
+            function.builtin_body = injected.contains(&function.file);
+        }
+    }
     for function in &mut pir.functions {
         function.package = home(&function.file);
     }

@@ -42,7 +42,10 @@
 //!   compiled — so when the caller is in another file, every located node of
 //!   the inlined expression is tagged with the callee's file
 //!   (`NirSourceLoc::file`). An error raised inside the inlined expression then
-//!   names the helper's own file, line and column, exactly as the call did.
+//!   names the helper's own file, line and column, exactly as the call did. A
+//!   builtin body's errors have no place of their own and take the call's
+//!   (bug-1980), so one inlined into the program's code gives its nodes the call's
+//!   location.
 //!
 //! What stays the same, and why: the operators are the same nodes (same checks,
 //! same trap codes and locations); they run at the point the call ran, in the
@@ -63,11 +66,20 @@ use crate::types::ParameterType;
 /// (`gi`), 4 (`nbDx`) and 15 (`coordinatesAreInMap`) nodes.
 const MAX_NODES: usize = 24;
 
+/// What a call site's rewrite reads of the function holding it.
+struct Caller {
+    file: String,
+    /// `NirFunction::builtin_body`.
+    builtin: bool,
+}
+
 /// A callee this row may substitute.
 struct Leaf {
     params: Vec<(String, ParameterType)>,
     body: NirValue,
     file: String,
+    /// `NirFunction::builtin_body`.
+    builtin: bool,
 }
 
 /// Inline every eligible call in the module. Level 1.
@@ -94,9 +106,12 @@ pub(crate) fn inline_leaf_calls(module: &mut NirModule) {
             continue;
         }
         let types = LocalTypes::of(function);
-        let file = function.file.clone();
+        let caller = Caller {
+            file: function.file.clone(),
+            builtin: function.builtin_body,
+        };
         walk_ops_values_mut(&mut function.body, &mut |value| {
-            if let Some(replacement) = inline_call(value, &leaves, &types, &file) {
+            if let Some(replacement) = inline_call(value, &leaves, &types, &caller) {
                 *value = replacement;
                 inlined += 1;
             }
@@ -190,6 +205,7 @@ fn leaf_of(function: &NirFunction, functions: &HashSet<String>) -> Option<Leaf> 
         params,
         body: body.clone(),
         file: function.file.clone(),
+        builtin: function.builtin_body,
     })
 }
 
@@ -233,9 +249,12 @@ fn inline_call(
     value: &NirValue,
     leaves: &HashMap<String, Leaf>,
     types: &LocalTypes,
-    file: &str,
+    caller: &Caller,
 ) -> Option<NirValue> {
-    let NirValue::Call { target, args, .. } = value else {
+    let NirValue::Call {
+        target, args, loc, ..
+    } = value
+    else {
         return None;
     };
     // `LocalTypes` keys every local the function binds, so a call whose target
@@ -265,7 +284,14 @@ fn inline_call(
         bound.insert(name.as_str(), arg);
     }
     let mut body = leaf.body.clone();
-    if leaf.file != file {
+    if leaf.builtin && !caller.builtin {
+        let call = *loc;
+        crate::target::shared::nir::visit::walk_value_mut(&mut body, &mut |node| {
+            if let Some(loc) = node.source_loc_mut() {
+                *loc = call;
+            }
+        });
+    } else if leaf.file != caller.file {
         let callee_file = crate::target::shared::nir::source_file_id(&leaf.file);
         crate::target::shared::nir::visit::walk_value_mut(&mut body, &mut |node| {
             if let Some(loc) = node.source_loc_mut() {

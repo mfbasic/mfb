@@ -311,6 +311,13 @@ pub(crate) struct IrFunction {
     // Source file (project-relative path) this function was lowered from. Used to
     // build `ErrorLoc.filename` for errors that originate inside this function.
     pub(crate) file: String,
+    // bug-1980: whether the body is a builtin package's injected source, so an error
+    // it raises is the caller's: it carries no line of its own, and the call that
+    // brought it into the program's code stamps one. Set from the source file's
+    // `internal` flag where the unit is lowered; a decoded package, which has only
+    // files and names, takes it from both (`ir::package::home_declarations`). Not in
+    // the IR JSON or the `.mfp`.
+    pub(crate) builtin_body: bool,
     // bug-848: the declaring package's identity, as `IrType::package`.
     pub(crate) package: String,
     // Source location of the function declaration.

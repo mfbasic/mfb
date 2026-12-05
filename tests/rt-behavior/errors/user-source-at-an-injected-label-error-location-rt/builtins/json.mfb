@@ -1,0 +1,53 @@
+' bug-1980: an error a built-in raises takes the caller's location. Whose source a
+' function is comes from the file the compiler injected, never from its path, so a
+' project's own `builtins/json.mfb` -- the label of the injected `json` source -- keeps
+' the origin of its errors, a template's instantiation included.
+IMPORT io
+IMPORT json
+IMPORT collections
+
+FUNC refuse() AS Integer
+  FAIL error(7, "refused")
+END FUNC
+
+FUNC pick OF T(xs AS List OF T) AS T
+  IF len(xs) = 0 THEN FAIL error(8, "empty")
+  RETURN collections::get(xs, 0)
+END FUNC
+
+FUNC show(label AS String, e AS Error) AS Nothing
+  io::print(label & " " & e.source.filename & ":" & toString(e.source.line) & ":" & toString(e.source.char))
+END FUNC
+
+FUNC own() AS Integer
+  RETURN refuse()
+  TRAP(e)
+    show("own", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC template() AS Integer
+  LET xs AS List OF Integer = []
+  RETURN pick(xs)
+  TRAP(e)
+    show("template", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC builtinCall() AS Integer
+  LET doc AS json::Json = json::parse("{")
+  RETURN 1
+  TRAP(e)
+    show("builtin", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC main() AS Integer
+  LET a = own()
+  LET b = template()
+  LET c = builtinCall()
+  RETURN 0
+END FUNC

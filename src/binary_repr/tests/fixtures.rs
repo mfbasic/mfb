@@ -18,6 +18,7 @@ pub(super) fn const_int(value: &str) -> IrValue {
 
 pub(super) fn fn_named(name: &str, visibility: &str, kind: &str, returns: &str) -> IrFunction {
     IrFunction {
+        builtin_body: false,
         package: String::new(),
         name: name.to_string(),
         visibility: visibility.to_string(),

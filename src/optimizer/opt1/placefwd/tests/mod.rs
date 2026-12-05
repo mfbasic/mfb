@@ -66,6 +66,7 @@ fn module_of(functions: Vec<NirFunction>) -> NirModule {
 
 fn function(body: Vec<NirOp>) -> NirFunction {
     NirFunction {
+        builtin_body: false,
         name: "f".to_string(),
         visibility: "private".to_string(),
         kind: "function".to_string(),

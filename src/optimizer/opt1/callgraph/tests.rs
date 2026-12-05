@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 fn function(name: &str, body: Vec<NirOp>) -> NirFunction {
     NirFunction {
+        builtin_body: false,
         name: name.to_string(),
         visibility: "private".to_string(),
         kind: "func".to_string(),

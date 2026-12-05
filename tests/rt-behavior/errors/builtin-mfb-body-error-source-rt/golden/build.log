@@ -1,0 +1,25 @@
+$ mfb build -ast -ir tests/rt-behavior/errors/builtin-mfb-body-error-source-rt
+Wrote AST to tests/rt-behavior/errors/builtin-mfb-body-error-source-rt/builtin_mfb_body_error_source_rt.ast
+Wrote IR to tests/rt-behavior/errors/builtin-mfb-body-error-source-rt/builtin_mfb_body_error_source_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/errors/builtin-mfb-body-error-source-rt
+Wrote executable to tests/rt-behavior/errors/builtin-mfb-body-error-source-rt/build/builtin_mfb_body_error_source_rt.out
+[exit 0]
+$ tests/rt-behavior/errors/builtin-mfb-body-error-source-rt/build/builtin_mfb_body_error_source_rt.out
+crc32 src/main.mfb:18:24 77050002
+json src/main.mfb:27:27 77050003
+hexDecode src/main.mfb:36:31 77050003
+date src/main.mfb:45:29 77050002
+toUrl src/main.mfb:54:23 77050003
+left src/main.mfb:63:24 77050002
+findLastIndex src/main.mfb:73:23 77050004
+callback src/main.mfb:83:22 1
+inLambda src/main.mfb:99:97 77050003
+inline src/main.mfb:109:13 77050003
+propagated src/main.mfb:118:10 77050002
+Thread:   0x00000000
+Error:    7-705-0002
+Message:  compress::crc32: running must be 0..4294967295
+Location: src/main.mfb:142:3
+
+[exit 255]

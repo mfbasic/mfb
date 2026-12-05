@@ -108,6 +108,7 @@ fn plans_runtime_symbol_and_entry_function() {
         imports: Vec::new(),
         runtime_helpers: vec![RuntimeHelper::Io],
         functions: vec![NirFunction {
+            builtin_body: false,
             name: "main".to_string(),
             visibility: "private".to_string(),
             kind: "func".to_string(),

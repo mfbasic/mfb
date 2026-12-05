@@ -268,6 +268,7 @@ fn union_converter(
         }],
     };
     context.lambdas.push(IrFunction {
+        builtin_body: context.current_builtin,
         package: String::new(),
         name: name.clone(),
         visibility: "private".to_string(),
@@ -401,6 +402,7 @@ fn omitted_field_default(
             let loc = context.current_loc;
             context.field_defaults.insert(key, name.clone());
             context.lambdas.push(IrFunction {
+                builtin_body: context.current_builtin,
                 package: String::new(),
                 name: name.clone(),
                 visibility: "private".to_string(),

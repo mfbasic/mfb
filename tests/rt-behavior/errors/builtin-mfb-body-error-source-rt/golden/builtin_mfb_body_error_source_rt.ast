@@ -1,0 +1,343 @@
+{
+  "project": "builtin_mfb_body_error_source_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 4 },
+    { "module": "compress", "line": 5 },
+    { "module": "json", "line": 6 },
+    { "module": "encoding", "line": 7 },
+    { "module": "datetime", "line": 8 },
+    { "module": "net", "line": 9 },
+    { "module": "strings", "line": 10 },
+    { "module": "collections", "line": 11 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "show",
+      "line": 13,
+      "params": [
+      { "name": "label", "type": "String", "default": null, "line": 13 },
+      { "name": "e", "type": "Error", "default": null, "line": 13 }
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "label" }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "filename" } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "line" }] } }, "right": { "kind": "string", "value": ":" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "source" }, "member": "char" }] } }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }] }, "line": 14 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "crc",
+      "line": 17,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "sum", "type": "Integer", "value": { "kind": "call", "callee": "compress.crc32", "arguments": [{ "kind": "call", "callee": "strings.toBytes", "arguments": [{ "kind": "string", "value": "abc" }] }, { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0" }, "right": { "kind": "number", "value": "1" } }] }, "line": 18 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 19 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 20,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "crc32" }, { "kind": "identifier", "value": "e" }] }, "line": 21 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 22 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "parse",
+      "line": 26,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "doc", "type": "json.Json", "value": { "kind": "call", "callee": "json.parse", "arguments": [{ "kind": "string", "value": "{" }] }, "line": 27 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 28 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 29,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "json" }, { "kind": "identifier", "value": "e" }] }, "line": 30 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 31 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "hex",
+      "line": 35,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "call", "callee": "encoding.hexDecode", "arguments": [{ "kind": "string", "value": "zz" }] }, "line": 36 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 37 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 38,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "hexDecode" }, { "kind": "identifier", "value": "e" }] }, "line": 39 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 40 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "day",
+      "line": 44,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "d", "type": "datetime.Date", "value": { "kind": "call", "callee": "datetime.date", "arguments": [{ "kind": "number", "value": "2026" }, { "kind": "number", "value": "13" }, { "kind": "number", "value": "1" }] }, "line": 45 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 46 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 47,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "date" }, { "kind": "identifier", "value": "e" }] }, "line": 48 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 49 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "url",
+      "line": 53,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "u", "type": "net.Url", "value": { "kind": "call", "callee": "net.toUrl", "arguments": [{ "kind": "string", "value": "not a url" }] }, "line": 54 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 55 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 56,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "toUrl" }, { "kind": "identifier", "value": "e" }] }, "line": 57 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 58 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "native",
+      "line": 62,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "part", "type": "String", "value": { "kind": "call", "callee": "strings.left", "arguments": [{ "kind": "string", "value": "abc" }, { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0" }, "right": { "kind": "number", "value": "1" } }] }, "line": 63 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 64 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 65,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "left" }, { "kind": "identifier", "value": "e" }] }, "line": 66 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 67 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "generic",
+      "line": 71,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "xs", "type": null, "value": { "kind": "list", "values": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] }, "line": 72 },
+      { "kind": "binding", "mutable": false, "name": "at", "type": "Integer", "value": { "kind": "call", "callee": "collections.findLastIndex", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "lambda", "params": [
+{ "name": "x", "type": "Integer", "default": null, "line": 73 }], "body": { "kind": "binary", "operator": "<", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "0" } } }] }, "line": 73 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 74 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 75,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "findLastIndex" }, { "kind": "identifier", "value": "e" }] }, "line": 76 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 77 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "refuse",
+      "line": 82,
+      "params": [
+      { "name": "x", "type": "Integer", "default": null, "line": 82 }
+      ],
+      "returnType": "Boolean",
+      "body": [
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "x" }, "right": { "kind": "number", "value": "2" } },
+        "line": 83,
+        "then": [
+        { "kind": "fail", "error": { "kind": "call", "callee": "error", "arguments": [{ "kind": "number", "value": "1" }, { "kind": "string", "value": "refused" }] }, "line": 83 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "return", "value": { "kind": "boolean", "value": false }, "line": 84 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "callback",
+      "line": 87,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "xs", "type": null, "value": { "kind": "list", "values": [{ "kind": "number", "value": "1" }, { "kind": "number", "value": "2" }, { "kind": "number", "value": "3" }] }, "line": 88 },
+      { "kind": "binding", "mutable": false, "name": "at", "type": "Integer", "value": { "kind": "call", "callee": "collections.findLastIndex", "arguments": [{ "kind": "identifier", "value": "xs" }, { "kind": "identifier", "value": "refuse" }] }, "line": 89 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 90 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 91,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "callback" }, { "kind": "identifier", "value": "e" }] }, "line": 92 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 93 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "inLambda",
+      "line": 98,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "all", "type": "List OF List OF Byte", "value": { "kind": "call", "callee": "collections.transform", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "00" }, { "kind": "string", "value": "zz" }] }, { "kind": "lambda", "params": [
+{ "name": "s", "type": "String", "default": null, "line": 99 }], "body": { "kind": "call", "callee": "encoding.hexDecode", "arguments": [{ "kind": "identifier", "value": "s" }] } }] }, "line": 99 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 100 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 101,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "inLambda" }, { "kind": "identifier", "value": "e" }] }, "line": 102 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 103 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "inline",
+      "line": 108,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "doc", "type": null, "value": {
+        "kind": "trapped",
+        "binding": "e",
+        "line": 109,
+        "expression": { "kind": "call", "callee": "json.parse", "arguments": [{ "kind": "string", "value": "[" }] },
+        "handler": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "inline" }, { "kind": "identifier", "value": "e" }] }, "line": 110 },
+        { "kind": "recover", "value": { "kind": "call", "callee": "json.parse", "arguments": [{ "kind": "string", "value": "null" }] }, "line": 111 }
+        ]
+      }, "line": 109 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 113 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "deeper",
+      "line": 117,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "compress.crc32", "arguments": [{ "kind": "call", "callee": "strings.toBytes", "arguments": [{ "kind": "string", "value": "abc" }] }, { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0" }, "right": { "kind": "number", "value": "1" } }] }, "line": 118 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "propagated",
+      "line": 121,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "sum", "type": "Integer", "value": { "kind": "call", "callee": "deeper", "arguments": [] }, "line": 122 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 123 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 124,
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "propagated" }, { "kind": "identifier", "value": "e" }] }, "line": 125 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 126 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 130,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "rcrc", "type": null, "value": { "kind": "call", "callee": "crc", "arguments": [] }, "line": 131 },
+      { "kind": "binding", "mutable": false, "name": "rparse", "type": null, "value": { "kind": "call", "callee": "parse", "arguments": [] }, "line": 132 },
+      { "kind": "binding", "mutable": false, "name": "rhex", "type": null, "value": { "kind": "call", "callee": "hex", "arguments": [] }, "line": 133 },
+      { "kind": "binding", "mutable": false, "name": "rday", "type": null, "value": { "kind": "call", "callee": "day", "arguments": [] }, "line": 134 },
+      { "kind": "binding", "mutable": false, "name": "rurl", "type": null, "value": { "kind": "call", "callee": "url", "arguments": [] }, "line": 135 },
+      { "kind": "binding", "mutable": false, "name": "rnative", "type": null, "value": { "kind": "call", "callee": "native", "arguments": [] }, "line": 136 },
+      { "kind": "binding", "mutable": false, "name": "rgeneric", "type": null, "value": { "kind": "call", "callee": "generic", "arguments": [] }, "line": 137 },
+      { "kind": "binding", "mutable": false, "name": "rcallback", "type": null, "value": { "kind": "call", "callee": "callback", "arguments": [] }, "line": 138 },
+      { "kind": "binding", "mutable": false, "name": "rinLambda", "type": null, "value": { "kind": "call", "callee": "inLambda", "arguments": [] }, "line": 139 },
+      { "kind": "binding", "mutable": false, "name": "rinline", "type": null, "value": { "kind": "call", "callee": "inline", "arguments": [] }, "line": 140 },
+      { "kind": "binding", "mutable": false, "name": "rpropagated", "type": null, "value": { "kind": "call", "callee": "propagated", "arguments": [] }, "line": 141 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "compress.crc32", "arguments": [{ "kind": "call", "callee": "strings.toBytes", "arguments": [{ "kind": "string", "value": "abc" }] }, { "kind": "binary", "operator": "-", "left": { "kind": "number", "value": "0" }, "right": { "kind": "number", "value": "1" } }] }, "line": 142 }
+      ]
+    }
+    ]
+  }
+  ]
+}

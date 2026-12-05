@@ -211,6 +211,7 @@ pub(crate) fn lower_function<'f>(
         emitting_error_route: false,
         building_error_block: false,
         current_file: function.file.clone(),
+        builtin_body: function.builtin_body,
         current_loc: NirSourceLoc::default(),
         owner_containers: function
             .resource_owners

@@ -237,6 +237,7 @@ fn func(name: &str, params: Vec<IrParam>, body: Vec<IrOp>) -> IrFunction {
 
 fn func_returns(name: &str, returns: &str, params: Vec<IrParam>, body: Vec<IrOp>) -> IrFunction {
     IrFunction {
+        builtin_body: false,
         package: String::new(),
         name: name.to_string(),
         visibility: "export".to_string(),

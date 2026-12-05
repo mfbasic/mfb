@@ -441,6 +441,11 @@ pub(crate) struct CodeBuilder<'a> {
     /// Project-relative source file of the function currently being lowered. Used
     /// to build `ErrorLoc.filename` for errors that originate in this function.
     pub(crate) current_file: String,
+    /// bug-1980: the function is a builtin package's injected source
+    /// (`NirFunction::builtin_body`). Nothing in it has a place in the program, so
+    /// the errors it raises carry line 0, and the first call that brings one into
+    /// the program's own code stamps its location (`error::emission` `locate`).
+    pub(crate) builtin_body: bool,
     /// Source location of the error-originating node currently being lowered.
     /// Updated as `lower_value` descends into call/arithmetic nodes and consulted
     /// when an error is freshly created (overflow, divide-by-zero, helper failure)
@@ -844,6 +849,7 @@ impl<'a> CodeBuilder<'a> {
             emitting_error_route: false,
             building_error_block: false,
             current_file: String::new(),
+            builtin_body: false,
             current_loc: NirSourceLoc::default(),
             resource_owners: HashMap::new(),
             owner_containers: HashSet::new(),

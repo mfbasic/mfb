@@ -577,6 +577,8 @@ fn encode_function(out: &mut Vec<u8>, f: &IrFunction) {
 
 fn decode_function(r: &mut IrReader) -> Result<IrFunction, String> {
     let mut function = IrFunction {
+        // Taken from the file once the package is homed (`ir::package`).
+        builtin_body: false,
         package: String::new(),
         name: r.string()?,
         visibility: r.string()?,

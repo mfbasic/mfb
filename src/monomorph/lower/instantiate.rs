@@ -99,7 +99,7 @@ impl<'a> Monomorphizer<'a> {
         let origin_file = self
             .function_files
             .get(&function.name)
-            .filter(|path| self.internal_files.contains(*path))
+            .filter(|_| self.internal_functions.contains(&function.name))
             .cloned();
         let mut result = self.lower_function_inner(function, substitutions, concrete_name);
         result.internal_origin |= origin_file.is_some();

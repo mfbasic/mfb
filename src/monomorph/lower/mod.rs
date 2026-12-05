@@ -80,6 +80,10 @@ impl<'a> Monomorphizer<'a> {
         let mut function_overloads: HashMap<String, Vec<HirFunction>> = HashMap::new();
         let mut overload_names = HashMap::new();
         let mut function_files: HashMap<String, String> = HashMap::new();
+        // The functions an internal file declares, by every name they are lowered
+        // under. Not the same question as "whose path is an internal file's": a
+        // project's own file may be spelled like an injected one (bug-1980).
+        let mut internal_functions: HashSet<String> = HashSet::new();
         let mut type_template_files: HashMap<String, String> = HashMap::new();
 
         for file in &source.files {
@@ -96,6 +100,9 @@ impl<'a> Monomorphizer<'a> {
                             .insert(ParameterType::declared(&type_decl.name), type_decl.clone());
                     }
                     HirItem::Function(function) if !function.template_params.is_empty() => {
+                        if file.internal {
+                            internal_functions.insert(function.name.clone());
+                        }
                         function_files
                             .entry(function.name.clone())
                             .or_insert_with(|| file.path.clone());
@@ -105,6 +112,9 @@ impl<'a> Monomorphizer<'a> {
                             .push((function.clone(), file.path.clone()));
                     }
                     HirItem::Function(function) => {
+                        if file.internal {
+                            internal_functions.insert(function.name.clone());
+                        }
                         function_files
                             .entry(function.name.clone())
                             .or_insert_with(|| file.path.clone());
@@ -217,6 +227,9 @@ impl<'a> Monomorphizer<'a> {
                 if let Some(path) = function_files.get(&function.name).cloned() {
                     function_files.insert(concrete_name.clone(), path);
                 }
+                if internal_functions.contains(&function.name) {
+                    internal_functions.insert(concrete_name.clone());
+                }
                 let mut concrete = function.clone();
                 concrete.name = concrete_name.clone();
                 concrete_functions.insert(concrete_name, concrete);
@@ -260,6 +273,7 @@ impl<'a> Monomorphizer<'a> {
                 .map(|import| import.binding_name().to_string())
                 .collect(),
             function_files,
+            internal_functions,
             type_template_files,
             internal_files: source
                 .files

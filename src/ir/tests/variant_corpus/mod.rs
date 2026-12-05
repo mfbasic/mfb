@@ -44,6 +44,7 @@ fn empty_project(name: &str) -> IrProject {
 
 fn fn_body(name: &str, body: Vec<IrOp>) -> IrFunction {
     IrFunction {
+        builtin_body: false,
         package: String::new(),
         name: name.to_string(),
         visibility: "export".to_string(),
@@ -549,6 +550,7 @@ pub(crate) fn variant_corpus() -> IrProject {
             },
         ],
         functions: vec![IrFunction {
+            builtin_body: false,
             package: String::new(),
             name: "main".to_string(),
             visibility: "export".to_string(),

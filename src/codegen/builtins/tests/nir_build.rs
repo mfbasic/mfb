@@ -73,6 +73,7 @@ pub(super) fn for_loop(
 
 pub(super) fn function(name: &str, body: Vec<NirOp>) -> NirFunction {
     NirFunction {
+        builtin_body: false,
         name: name.to_string(),
         visibility: "private".to_string(),
         kind: "function".to_string(),

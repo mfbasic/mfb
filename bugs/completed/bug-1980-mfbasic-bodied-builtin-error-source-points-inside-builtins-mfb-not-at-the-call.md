@@ -7,8 +7,10 @@ Effort: medium (1h–2h)
 Severity: MED
 Class: Correctness (documented `Error.source` contract broken for every `Body::mfb` builtin; the uncaught-error banner names a file the user does not have)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/errors/builtin-mfb-body-error-source-rt — one failing call each of `compress::crc32`, `json::parse`, `encoding::hexDecode`, `datetime::date`, `net::toUrl` and (as the contrast) `strings::left`, each under an inline `TRAP` that prints `e.source.filename & ":" & toString(e.source.line)`; every line must name `src/main.mfb` and the line of the call
+Status: Fixed (bug-staging-69, agent A)
+Regression Test: tests/rt-behavior/errors/builtin-mfb-body-error-source-rt,
+tests/rt-behavior/errors/user-source-at-an-injected-label-error-location-rt,
+`optimizer::opt1::inline` `a_builtin_helper_inlined_into_program_code_takes_the_calls_location`
 Found by: bug hunt 2026-11-11 (h4)
 
 `mfb man errors` ("Description"): *"A built-in that fails records the location of the call in your
@@ -159,3 +161,73 @@ Hypothesis (ordered; the first is near-certain from the spec text):
   (`grep -rl "builtins/" tests/rt-behavior --include='*.run'` is empty), so the fix changes no
   existing run golden; the `.ir` goldens that mention the path name the helper files, not an
   error location, and are unaffected.
+
+## Resolution
+
+An error that originates in a builtin body has no place of its own, so it travels unlocated to the
+first call in the program's code, which gives it one (bug-838's `_mfb_rt_locate_error`).
+
+- **Provenance.** `IrFunction::builtin_body` / `NirFunction::builtin_body`, set at IR lowering from
+  the source file's `internal` flag (lambdas, hidden defaults and re-hosted generic instantiations
+  included), never from a name list or a path. `monomorph` marked a function "from an internal
+  file" by comparing paths, which a project's own `builtins/json.mfb` matches; it now records which
+  functions internal files declare. A decoded package carries only files and names, so there it is
+  the injected label in a unit that declares a builtin-internal (`#`) name in that file
+  (`ir::package::home_declarations`); no `.mfp` format change.
+- **Raising.** In such a body every raise, runtime-helper stamp and `error(...)` record carries line
+  and column `0` (`CodeBuilder::error_position`, `unplaced_error_loc`) and no call site stamps
+  anything. `_mfb_rt_locate_error` restamps a missing origin and, on its loose path too, a line-`0`
+  one (an `error(...)` value re-raised with `FAIL e`).
+- **Inlining.** A builtin's leaf helper inlined into program code takes the call's location.
+- A binding's initializer is not a body the program calls and keeps the binding's own location.
+- An error the program raised in a callback keeps its origin; a `LAMBDA` of the program's that calls
+  a builtin fails at the call inside the `LAMBDA`.
+
+Covers bug-1780's location shape: a generic builtin helper's error now names the user's call.
+`mfb man errors` already states the contract and is unchanged; `mfb spec language error-model`
+§8.5a says how it is met.
+
+### Checks
+
+- RED (main): the fixture printed `builtins/compress_crc32.mfb:8:10`, `builtins/json.mfb:529:10`,
+  `builtins/encoding.mfb:1063:12`, `builtins/datetime.mfb:761:10`, `builtins/net.mfb:552:10`,
+  `builtins/collections.mfb:197:8`, and the uncaught banner `builtins/compress_crc32.mfb:8:10`.
+  GREEN: each names the call in `src/main.mfb`, at `-O0`, `-O1` and `-O3`.
+- Through a compiled package, `encoding::hexDecode` inside the package reports the package's call
+  (`src/lib.mfb:4`; main: `builtins/encoding.mfb:1063`), and a package whose own sources are under
+  `builtins/` keeps its own origin.
+- `scripts/test-fast.sh` with `rt_error_model_recovery`, `rt_global_initializer_error_location`,
+  `rt_entry_error_location`, `rt_leaf_inlining`, `rt_scope_drop_leaks` (156/156),
+  `rt_error_value_copies`, `codegen_parked_error_source_free`, `codegen_trap_error_free` and the two
+  new fixtures: all green; 7868 tests passed. Only the `compress` artifact gate differs (below).
+- 20,000 iterations of failing builtin calls: `arena.0.live_bytes 0` at exit, as on main.
+
+### Goldens expected to move
+
+1. **Run goldens that printed a `builtins/` location** (the Blast Radius's empty `grep` looked only at
+   `tests/rt-behavior/**/*.run`). 19 fixtures run with the fixed compiler differ in location lines
+   and nothing else:
+   - `build.log` of `tests/rt-error/` `astrings/attribute-bounds-rt`,
+     `collections/func_collection_findLastIndex_not_found`, `compress/compress-{crc32-running,
+     gzip-encode-level,inflate-max-bytes-negative,inflate-too-large,zlib-decode-bad-checksum,
+     zlib-decode-preset-dictionary}-invalid`, `encoding/func_encoding_codepage{Decode_unmapped,
+     Encode_unrepresentable}`, `money/money_rate_string_bad`, `vector/{angle_zero,
+     clamp_length_negative,normalize_zero,normalize_zero_integer,project_zero,reject_zero,
+     slerp_zero}_rt`: `Location: builtins/<file>.mfb:<l>:<c>` -> `Location: src/main.mfb:<l>:<c>`,
+     the user's call.
+   - `tests/rt-behavior/errors/generic-builtin-helper-error-location-rt` (`build.log`, `.run`):
+     `findLastIndex builtins/collections.mfb inUserFile=FALSE` -> `src/main.mfb inUserFile=TRUE`, the
+     same for `findIndex` and `chunks`. This is bug-1780's expectation, superseded: it fixed a user
+     file reported with a line it did not have, and chose the helper's file; the call is the
+     documented answer. The fixture's header comment still states bug-1780's shape.
+2. **Native goldens** (`.ncode`, `.ncodesum`): a module with a raising builtin body loses that body's
+   line numbers and locate calls, and every module carrying `_mfb_rt_locate_error` gets its new
+   loose-path test. Measured: `byte-identity/compress` all five `.ncodesum`; on macOS aarch64 39 of
+   150 functions differ (38 builtin bodies and `_mfb_rt_locate_error`), data unchanged.
+3. `.ast`, `.ir`, `.nir`, `.nplan` and `.mfp` goldens: the flag is in none of those forms.
+
+### Found while fixing
+
+bug-2501: other path-keyed decisions treat a project file spelled like an injected label as the
+builtin's.
+

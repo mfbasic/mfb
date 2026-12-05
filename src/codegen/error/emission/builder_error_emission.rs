@@ -127,6 +127,16 @@ impl CodeBuilder<'_> {
         }
     }
 
+    /// The `ErrorLoc` line and column of an error raised at `current_loc`: `(0, 0)`,
+    /// no place, in a builtin body (bug-1980).
+    fn error_position(&self) -> (u32, u32) {
+        if self.builtin_body {
+            (0, 0)
+        } else {
+            (self.current_loc.line, self.current_loc.column)
+        }
+    }
+
     /// Build an `ErrorLoc` record for the current source location and return a
     /// register holding its pointer. The pointer is left null only when the
     /// allocation itself fails (OOM), where no `ErrorLoc` could be allocated
@@ -148,15 +158,16 @@ impl CodeBuilder<'_> {
         // propagated alloc error would recurse). Callers already treat this as
         // clobbering caller-saved registers (the former inline `arena_alloc` did),
         // so the contract is unchanged.
+        let (line, column) = self.error_position();
         self.emit(abi::move_immediate(
             abi::c_arg(1),
             "Integer",
-            &self.current_loc.line.to_string(),
+            &line.to_string(),
         ));
         self.emit(abi::move_immediate(
             abi::c_arg(2),
             "Integer",
-            &self.current_loc.column.to_string(),
+            &column.to_string(),
         ));
         // Resolve the filename String pointer (an empty String when unknown, never
         // null — the helper dereferences it for the length) into the first arg.

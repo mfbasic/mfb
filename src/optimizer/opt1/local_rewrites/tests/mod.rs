@@ -7,6 +7,7 @@ use crate::target::shared::nir::NirFunction;
 /// level, returning the rewritten body.
 fn apply_body(body: Vec<NirOp>, level: u8) -> Vec<NirOp> {
     let function = NirFunction {
+        builtin_body: false,
         name: "f".to_string(),
         visibility: "private".to_string(),
         kind: "function".to_string(),

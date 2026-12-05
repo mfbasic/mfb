@@ -149,9 +149,11 @@ struct Monomorphizer<'a> {
     /// function instantiation's file is recorded in `function_files` under its
     /// concrete name.
     type_template_files: HashMap<String, String>,
-    /// The paths of the internal (built-in package) files, so an instantiation of
-    /// a template declared in one is marked `HirFunction::internal_origin`.
+    /// The paths of the internal (built-in package) files.
     internal_files: HashSet<String>,
+    /// The functions those files declare, so a function lowered from one — a
+    /// generic's instantiation above all — is marked `HirFunction::internal_origin`.
+    internal_functions: HashSet<String>,
     /// The file whose function body is currently being lowered, if known;
     /// diagnostics are attributed here. Saved/restored across nested
     /// instantiation so the attribution follows the frame being lowered.

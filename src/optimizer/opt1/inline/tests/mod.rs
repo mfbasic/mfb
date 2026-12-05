@@ -41,6 +41,7 @@ fn function(
     body: Vec<NirOp>,
 ) -> NirFunction {
     NirFunction {
+        builtin_body: false,
         name: name.to_string(),
         visibility: "public".to_string(),
         kind: "func".to_string(),
@@ -161,6 +162,34 @@ fn a_cross_file_inline_tags_the_helpers_file() {
         crate::target::shared::nir::source_file_name(grid).as_deref(),
         Some("src/grid.mfb")
     );
+}
+
+/// bug-1980: a builtin body's errors have no place of their own, so a helper of one
+/// inlined into the program's code gives its nodes the call's location; inlined into
+/// another builtin body it keeps its own, which that body's raises ignore.
+#[test]
+fn a_builtin_helper_inlined_into_program_code_takes_the_calls_location() {
+    for (caller_is_builtin, expected_line) in [(false, 99), (true, 38)] {
+        let mut helper = gi("builtins/grid.mfb");
+        helper.builtin_body = true;
+        let mut user = caller(
+            "src/rooms.mfb",
+            call("gi", vec![local("i"), int_const("7")]),
+        );
+        user.builtin_body = caller_is_builtin;
+        let mut module = test_module(vec![helper, user]);
+        run(&mut module, 1);
+        let NirValue::Binary { loc, left, .. } = returned(&module) else {
+            panic!("expected the inlined add");
+        };
+        let NirValue::Binary { loc: inner, .. } = *left else {
+            panic!("expected the inlined multiply");
+        };
+        assert_eq!((loc.line, inner.line), (expected_line, expected_line));
+        if !caller_is_builtin {
+            assert_eq!((loc.column, loc.file), (3, 0), "the call's own location");
+        }
+    }
 }
 
 /// Everything the module docs exclude keeps its call.

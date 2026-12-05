@@ -173,15 +173,16 @@ impl CodeBuilder<'_> {
     /// The raising site's line and column, in `_mfb_make_error_result`'s
     /// argument registers 1 and 2.
     fn emit_raise_location(&mut self) {
+        let (line, column) = self.error_position();
         self.emit(abi::move_immediate(
             abi::c_arg(1),
             "Integer",
-            &self.current_loc.line.to_string(),
+            &line.to_string(),
         ));
         self.emit(abi::move_immediate(
             abi::c_arg(2),
             "Integer",
-            &self.current_loc.column.to_string(),
+            &column.to_string(),
         ));
     }
 

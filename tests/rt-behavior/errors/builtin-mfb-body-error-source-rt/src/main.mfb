@@ -1,0 +1,143 @@
+' bug-1980: a built-in that fails records the location of the call in the program
+' (`mfb man errors`), however the built-in is written. An error the program's own code
+' raises keeps its origin, also when it passes through a built-in that called it.
+IMPORT io
+IMPORT compress
+IMPORT json
+IMPORT encoding
+IMPORT datetime
+IMPORT net
+IMPORT strings
+IMPORT collections
+
+FUNC show(label AS String, e AS Error) AS Nothing
+  io::print(label & " " & e.source.filename & ":" & toString(e.source.line) & ":" & toString(e.source.char) & " " & toString(e.code))
+END FUNC
+
+FUNC crc() AS Integer
+  LET sum AS Integer = compress::crc32(strings::toBytes("abc"), 0 - 1)
+  RETURN 0
+  TRAP(e)
+    show("crc32", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC parse() AS Integer
+  LET doc AS json::Json = json::parse("{")
+  RETURN 0
+  TRAP(e)
+    show("json", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC hex() AS Integer
+  LET bytes AS List OF Byte = encoding::hexDecode("zz")
+  RETURN 0
+  TRAP(e)
+    show("hexDecode", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC day() AS Integer
+  LET d AS datetime::Date = datetime::date(2026, 13, 1)
+  RETURN 0
+  TRAP(e)
+    show("date", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC url() AS Integer
+  LET u AS net::Url = net::toUrl("not a url")
+  RETURN 0
+  TRAP(e)
+    show("toUrl", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC native() AS Integer
+  LET part AS String = strings::left("abc", 0 - 1)
+  RETURN 0
+  TRAP(e)
+    show("left", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC generic() AS Integer
+  LET xs = [1, 2, 3]
+  LET at AS Integer = collections::findLastIndex(xs, LAMBDA(x AS Integer) -> (x < 0))
+  RETURN 0
+  TRAP(e)
+    show("findLastIndex", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+' A callback that fails keeps its own origin through a built-in written in MFBASIC.
+FUNC refuse(x AS Integer) AS Boolean
+  IF x = 2 THEN FAIL error(1, "refused")
+  RETURN FALSE
+END FUNC
+
+FUNC callback() AS Integer
+  LET xs = [1, 2, 3]
+  LET at AS Integer = collections::findLastIndex(xs, refuse)
+  RETURN 0
+  TRAP(e)
+    show("callback", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+' The program's own `LAMBDA` calling a built-in is the program's call.
+FUNC inLambda() AS Integer
+  LET all AS List OF List OF Byte = collections::transform(["00", "zz"], LAMBDA(s AS String) -> encoding::hexDecode(s))
+  RETURN 0
+  TRAP(e)
+    show("inLambda", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+' An inline `TRAP` sees the same location.
+FUNC inline() AS Integer
+  LET doc = json::parse("[") TRAP(e)
+    show("inline", e)
+    RECOVER json::parse("null")
+  END TRAP
+  RETURN 0
+END FUNC
+
+' Propagation never rewrites it: the line is the built-in call's, not the caller's.
+FUNC deeper() AS Integer
+  RETURN compress::crc32(strings::toBytes("abc"), 0 - 1)
+END FUNC
+
+FUNC propagated() AS Integer
+  LET sum AS Integer = deeper()
+  RETURN 0
+  TRAP(e)
+    show("propagated", e)
+    RETURN 0
+  END TRAP
+END FUNC
+
+FUNC main() AS Nothing
+  LET rcrc = crc()
+  LET rparse = parse()
+  LET rhex = hex()
+  LET rday = day()
+  LET rurl = url()
+  LET rnative = native()
+  LET rgeneric = generic()
+  LET rcallback = callback()
+  LET rinLambda = inLambda()
+  LET rinline = inline()
+  LET rpropagated = propagated()
+  compress::crc32(strings::toBytes("abc"), 0 - 1)
+END FUNC

@@ -82,6 +82,7 @@ pub(super) fn lower_bindings(hir: &HirProject, context: &mut LowerContext<'_>) -
     for file in &hir.files {
         context.current_imports = file.import_bindings();
         context.current_file = file.path.clone();
+        context.current_builtin = file.internal;
         for item in &file.items {
             if let HirItem::Binding(binding) = item {
                 lowered.push(lower_binding(binding, context));
@@ -177,20 +178,28 @@ pub(super) fn lower_function(function: &HirFunction, context: &mut LowerContext<
     // bug-1780: an instantiation of a built-in package's generic body is hosted in
     // the user's first file but written in the package's injected one; its
     // `ErrorLoc`s and its own file are that one's, as a non-generic helper's are.
-    let hosting_file = function
-        .origin_file
-        .as_ref()
-        .map(|origin| std::mem::replace(&mut context.current_file, origin.clone()));
+    let hosting = function.origin_file.as_ref().map(|origin| {
+        (
+            std::mem::replace(&mut context.current_file, origin.clone()),
+            std::mem::replace(&mut context.current_builtin, true),
+        )
+    });
     let body = lower_function_body(function, &locals, context);
     let file = context.current_file.clone();
-    if let Some(hosting_file) = hosting_file {
-        context.current_file = hosting_file;
-    }
+    let builtin_body = context.current_builtin;
+    // The file goes back before the parameters are lowered; whose source this is
+    // (`current_builtin`) only after them, so a parameter's hidden default function
+    // is the built-in's too.
+    let hosting_builtin = hosting.map(|(file, builtin)| {
+        context.current_file = file;
+        builtin
+    });
     context.current_return_type = previous_return_type;
     context.loop_targets = previous_loop_targets;
     context.mutable_locals = previous_mutable_locals;
 
-    IrFunction {
+    let function_ir = IrFunction {
+        builtin_body,
         package: String::new(),
         name: function.name.clone(),
         visibility: visibility_name(function.visibility).to_string(),
@@ -225,7 +234,11 @@ pub(super) fn lower_function(function: &HirFunction, context: &mut LowerContext<
         .owners()
         .clone(),
         return_resource: function.return_resource,
+    };
+    if let Some(builtin) = hosting_builtin {
+        context.current_builtin = builtin;
     }
+    function_ir
 }
 
 fn lower_function_body(
@@ -338,6 +351,7 @@ fn lower_parameter_default(
             context.current_return_type = previous_return_type;
             context.loop_targets = previous_loop_targets;
             context.lambdas.push(IrFunction {
+                builtin_body: context.current_builtin,
                 package: String::new(),
                 name: name.clone(),
                 visibility: "private".to_string(),

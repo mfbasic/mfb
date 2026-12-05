@@ -248,6 +248,7 @@ mod tests {
 
     fn function(body: Vec<NirOp>) -> NirFunction {
         NirFunction {
+            builtin_body: false,
             name: "f".to_string(),
             visibility: String::new(),
             kind: "function".to_string(),

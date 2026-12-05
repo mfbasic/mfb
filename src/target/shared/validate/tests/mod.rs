@@ -25,6 +25,7 @@ fn module(runtime_helpers: Vec<RuntimeHelper>) -> NirModule {
         imports: Vec::new(),
         runtime_helpers,
         functions: vec![NirFunction {
+            builtin_body: false,
             name: "main".to_string(),
             visibility: "private".to_string(),
             kind: "func".to_string(),
@@ -265,6 +266,7 @@ fn module_with_union_bind(body: Vec<NirOp>) -> NirModule {
         // cross-check must find both in `used_helpers`.
         runtime_helpers: vec![RuntimeHelper::Fs, RuntimeHelper::Tcp],
         functions: vec![NirFunction {
+            builtin_body: false,
             name: "main".to_string(),
             visibility: "private".to_string(),
             kind: "func".to_string(),
