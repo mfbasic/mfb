@@ -576,6 +576,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2000   | LOW      | a field read off an imported `.mfp` record is never checked: no `TYPE_UNKNOWN_FIELD`, only a cascade (blocks 937) |
 | [ ]  | 2002   | LOW      | `money::toRate`, `os::getConfigOr` and `process::poll` mismatches say "expected supported overload" (registry table; bug-1391 fixed `error`) |
 | [ ]  | 2040   | LOW      | a package call rejected with `TYPE_CALL_ARGUMENT_MISMATCH` also reports `TYPE_UNKNOWN_VALUE` at the `LET`/`RETURN` receiving it (even an explicitly typed `LET`): one mistake, two errors per line |
+| [ ]  | 2510   | LOW      | `TYPE_OVERLOAD_AMBIGUOUS` heads a parameter ambiguity (a bare `[]` at an overload set, two equally specific templates) with "return-type overload cannot be resolved without an expected type" |
+| [ ]  | 2511   | LOW      | an `ir::verify` rule about a member access, constructor or local read carets the enclosing expression or the statement (`IrValue` holds no location for them): `TYPE_UNKNOWN_FIELD` in `toString(point.zz)` underlines `toString` |
 
 ## Codegen internals
 
