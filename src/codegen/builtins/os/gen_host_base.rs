@@ -69,27 +69,27 @@ pub(super) fn emit_into_result(
     let copy_byte = vregs.next();
     let skip = format!("{label_prefix}_into_skip");
     instructions.extend([
-        abi::add_immediate(&total, base_len, suffix.len()),
-        abi::compare_registers(&total, cap),
+        abi::add_immediate(total, base_len, suffix.len()),
+        abi::compare_registers(total, cap),
         abi::branch_gt(&skip),
-        abi::move_register(&out, dst),
+        abi::move_register(out, dst),
     ]);
     emit_copy_counted(
         base_ptr,
         base_len,
-        &out,
-        &copy_src,
-        &copy_index,
-        &copy_byte,
+        out,
+        copy_src,
+        copy_index,
+        copy_byte,
         &format!("{label_prefix}_into_copy"),
         instructions,
     );
     for &b in suffix {
-        emit_store_byte_advance(b, &out, &copy_byte, instructions);
+        emit_store_byte_advance(b, out, copy_byte, instructions);
     }
     instructions.extend([
         abi::label(&skip),
-        abi::move_register(RESULT_VALUE_REGISTER, &total),
+        abi::move_register(RESULT_VALUE_REGISTER, total),
         abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
         abi::branch(done),
     ]);
@@ -157,20 +157,20 @@ pub(super) fn emit_windows_known_folder_into(
     let skip = format!("{symbol}_kf_into_skip");
     let report = format!("{symbol}_kf_into_report");
     if suffix.is_empty() {
-        instructions.push(abi::move_register(&hook_cap, cap));
+        instructions.push(abi::move_register(hook_cap, cap));
     } else {
         instructions.extend([
-            abi::add_immediate(&hook_cap, cap, 1),
-            abi::subtract_immediate(&hook_cap, &hook_cap, suffix.len()),
-            abi::compare_immediate(&hook_cap, "0"),
+            abi::add_immediate(hook_cap, cap, 1),
+            abi::subtract_immediate(hook_cap, hook_cap, suffix.len()),
+            abi::compare_immediate(hook_cap, "0"),
             abi::branch_ge(&cap_ready),
-            abi::move_immediate(&hook_cap, "Integer", "0"),
+            abi::move_immediate(hook_cap, "Integer", "0"),
             abi::label(&cap_ready),
         ]);
     }
     instructions.extend([
         abi::move_register(abi::c_arg(0), dst),
-        abi::move_register(abi::c_arg(1), &hook_cap),
+        abi::move_register(abi::c_arg(1), hook_cap),
     ]);
     ctx.platform.emit_known_folder_into(
         query,
@@ -180,31 +180,31 @@ pub(super) fn emit_windows_known_folder_into(
         relocations,
     )?;
     instructions.extend([
-        abi::move_register(&folder_len, abi::return_register()),
-        abi::compare_immediate(&folder_len, "0"),
+        abi::move_register(folder_len, abi::return_register()),
+        abi::compare_immediate(folder_len, "0"),
         abi::branch_lt(fail),
     ]);
     if suffix.is_empty() {
         // Written iff `folder_len + 1 <= cap`; otherwise report one more than
         // was needed-without-NUL, which is > `cap`.
         instructions.extend([
-            abi::move_register(&total, &folder_len),
-            abi::add_immediate(&out, &folder_len, 1),
-            abi::compare_registers(&out, cap),
+            abi::move_register(total, folder_len),
+            abi::add_immediate(out, folder_len, 1),
+            abi::compare_registers(out, cap),
             abi::branch_le(&report),
-            abi::move_register(&total, &out),
+            abi::move_register(total, out),
             abi::label(&report),
             abi::label(&skip),
         ]);
     } else {
         instructions.extend([
-            abi::add_immediate(&total, &folder_len, suffix.len()),
-            abi::compare_registers(&total, cap),
+            abi::add_immediate(total, folder_len, suffix.len()),
+            abi::compare_registers(total, cap),
             abi::branch_gt(&skip),
-            abi::add_registers(&out, dst, &folder_len),
+            abi::add_registers(out, dst, folder_len),
         ]);
         for &b in suffix {
-            emit_store_byte_advance(b, &out, &byte, instructions);
+            emit_store_byte_advance(b, out, byte, instructions);
         }
         instructions.push(abi::label(&skip));
     }
@@ -212,20 +212,20 @@ pub(super) fn emit_windows_known_folder_into(
     // the arm is about to copy, as the copying call does.
     let unwritten = format!("{symbol}_kf_into_unwritten");
     instructions.extend([
-        abi::compare_registers(&total, cap),
+        abi::compare_registers(total, cap),
         abi::branch_gt(&unwritten),
     ]);
     emit_validate_base(
         symbol,
         dst,
-        &folder_len,
+        folder_len,
         ill_formed,
         instructions,
         relocations,
     );
     instructions.extend([
         abi::label(&unwritten),
-        abi::move_register(RESULT_VALUE_REGISTER, &total),
+        abi::move_register(RESULT_VALUE_REGISTER, total),
         abi::move_immediate(RESULT_TAG_REGISTER, "Integer", RESULT_OK_TAG),
         abi::branch(done),
     ]);

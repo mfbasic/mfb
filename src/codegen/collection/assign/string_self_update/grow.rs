@@ -232,11 +232,11 @@ impl CodeBuilder<'_> {
                 let unavailable = self.label("inplace_str_hostpath_unavailable");
                 let distance = self.temporary_vreg();
                 self.emit(abi::add_immediate(
-                    &distance,
-                    &got,
+                    distance,
+                    got,
                     crate::codegen::builtins::os::BASE_ILL_FORMED.unsigned_abs() as usize,
                 ));
-                self.emit(abi::compare_immediate(&distance, "0"));
+                self.emit(abi::compare_immediate(distance, "0"));
                 self.emit(abi::branch_ne(&unavailable));
                 self.raise_error(member, "ErrEncoding")?;
                 self.emit(abi::label(&unavailable));
