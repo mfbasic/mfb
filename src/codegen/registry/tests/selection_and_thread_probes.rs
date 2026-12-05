@@ -564,8 +564,14 @@ fn surviving_overloads_count_what_an_untyped_literal_leaves_open() {
             .expect("a registry function")
             .len()
     };
-    assert_eq!(survivors("collections.sum", &[empty.clone()]), 3);
-    assert_eq!(survivors("encoding.utf8Decode", &[empty.clone()]), 2);
+    assert_eq!(
+        survivors("collections.sum", std::slice::from_ref(&empty)),
+        3
+    );
+    assert_eq!(
+        survivors("encoding.utf8Decode", std::slice::from_ref(&empty)),
+        2
+    );
     assert_eq!(
         survivors(
             "collections.append",
@@ -594,7 +600,7 @@ fn surviving_overloads_count_what_an_untyped_literal_leaves_open() {
     // call has none; `utf8Decode`'s agree.
     assert!(undecided_return_type(
         "collections.sum",
-        &[empty.clone()],
+        std::slice::from_ref(&empty),
         &NoTypeKinds
     ));
     assert!(!undecided_return_type(
