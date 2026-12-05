@@ -51,6 +51,7 @@ IMPORT term\n\
 IMPORT vector\n\
 FUNC pixels() AS Nothing\n\
   app::setMode(app::Mode.Canvas)\n\
+  canvas::present([])\n\
   canvas::enableMouse(TRUE)\n\
   LET e AS canvas::MouseEvent = canvas::pollMouse()\n\
   IF e.kind <> canvas::MouseKind.None THEN\n\

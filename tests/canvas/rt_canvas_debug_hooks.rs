@@ -139,14 +139,28 @@ fn mfb_names_under(dir: &Path) -> std::collections::BTreeSet<String> {
     found
 }
 
-/// Build `ONE_FRAME` as an app for `target` and return the `MFB_…` names in its output.
+/// A program that reaches every canvas function holding a switch: it loads a font and
+/// measures text with it, and presents an `AutoPaint`. A function the program cannot
+/// reach is not compiled (bug-1729), so its variable is not named either. Only built,
+/// never run, so the font file need not exist.
+const EVERY_HOOK: &str =
+    "IMPORT app\nIMPORT canvas\nIMPORT vector\nIMPORT color\nIMPORT io\n\nFUNC main() AS Nothing\n  \
+     app::setMode(app::Mode.Canvas)\n  \
+     RES face AS canvas::Font = canvas::loadFont(\"face.ttf\")\n  \
+     LET m AS canvas::TextMetrics = canvas::measureText(face, 24.0, \"hello\")\n  \
+     LET red AS canvas::Paint = canvas::fill(color::rgb(255, 0, 0))\n  \
+     LET shape = canvas::Rectangle[id := \"\", position := vector::Float2[x := 10.0, y := 10.0], bind := canvas::BindTo.TopLeft, size := canvas::Size[width := 50.0, height := 50.0], radiusTL := 0.0, radiusTR := 0.0, radiusBL := 0.0, radiusBR := 0.0, paint := red, transform := canvas::Transform[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]\n  \
+     canvas::present([canvas::AutoPaint[shape := shape, useEnter := FALSE, useExit := FALSE, useHover := TRUE, usePressed := FALSE, enterPaint := red, exitPaint := red, hoverPaint := red, pressedPaint := red]])\n  \
+     io::print(toString(m.width))\nEND FUNC\n";
+
+/// Build `EVERY_HOOK` as an app for `target` and return the `MFB_…` names in its output.
 fn mfb_names_built(target: &str, debug: bool) -> std::collections::BTreeSet<String> {
     let name = format!(
         "canvas_env_{}_{}",
         target.replace('-', "_"),
         if debug { "debug" } else { "normal" }
     );
-    let project = common::temp_project(&name, ONE_FRAME);
+    let project = common::temp_project(&name, EVERY_HOOK);
     let mut command = Command::new(common::mfb_exe());
     // `--app-debug` keeps the Linux AppDir beside the AppImage, whose payload is
     // compressed; it is `--app` everywhere else.
