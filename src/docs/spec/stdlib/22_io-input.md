@@ -65,7 +65,7 @@ the **front**: a timed-out line read returning its half-read line, and
 flags — `FINAL` (no more input is coming for this decision), `EVENTS` (the source
 reports press/repeat/release, so a sequence with no event field is a press rather
 than `NotSupported`), `CLUSTER` (return a grapheme cluster, not one scalar) — that
-writes one token into the region's record: **need more**, **skip `n` bytes**, or
+writes one token into the region's record: **need more**, **need scalar**, **skip `n` bytes**, or
 **a key** with its `KeyName`, `KeyEvent`, modifier bits, grapheme and the text a
 text reader sees, and — for a Unicode key from a kitty `CSI … u` — its kitty key
 number (the unshifted key, which its press and release agree on; 0 otherwise).
@@ -97,7 +97,7 @@ timeout / end-of-input / error label.
 [[src/codegen/io/input/reader.rs:ENGINE_BYTE]]
 
 - **Buffer first.** The decoder runs on what is buffered. Only when it answers
-  "need more" (or the buffer is empty) is the source read — one byte, through the
+  "need more" or "need scalar" (or the buffer is empty) is the source read — one byte, through the
   shared byte read (the broadcast log in a console build, the window pipe in an
   `--app` build, behind the mouse decoder when the program uses the mouse), and
   appended to the buffer. The engine has exactly one source-read site because the
@@ -111,7 +111,16 @@ timeout / end-of-input / error label.
   and an escape byte in data is text. The pending word survives the call, so a
   program polling with `timeoutMs = 0` sees a lone Escape once 25 ms have passed
   in total. The mouse decoder's lone-`ESC` wait uses the same constant.
+  The delay applies to the ambiguous prefixes only — a lone ESC, a sequence
+  introducer, a base character a combining mark may follow (**need more**). The
+  start of one UTF-8 character (a lead byte and some of its continuation bytes)
+  is not ambiguous: the decoder answers **need scalar** (`STATUS_NEED_SCALAR`),
+  and the engine waits for the rest on every source for as long as the call
+  allows, because a link or a multiplexer may deliver the bytes of one key tens of
+  milliseconds apart. Only the end of the input decodes it with `FINAL`, which
+  drops the fragment as an ill-formed subpart (bug-1787).
   [[src/codegen/io/input/mod.rs:INPUT_DELAY_MS]]
+  [[src/codegen/io/input/decode/mod.rs:STATUS_NEED_SCALAR]]
   [[src/codegen/io/mouse/decode.rs:ESCAPE_DELAY_MS]]
 - **The wait.** Every source read first waits, until the call's deadline, for
   input to be ready: the calling thread's broadcast-log view first (bytes staged
@@ -237,8 +246,9 @@ protocol (<https://sw.kovidgoyal.net/kitty/keyboard-protocol/>) to it:
    the console readers turn into the decoder's `EVENTS` flag.
 
 `term::off` pops the flags (`CSI < u`) and clears the word; the exit teardown
-calls `term::off`, so an uncaught error or a SIGINT/SIGTERM leaves the terminal
-clean. `readLine`/`input` under `term::on` pop the flags before the cooked line
+calls `term::off`, so an uncaught error or a `SIGHUP`/`SIGINT`/`SIGQUIT`/`SIGTERM`
+leaves the terminal clean, and a `SIGTSTP` stop pops them until the program
+continues (`./mfb spec app term-backend`, *Stop and continue*). `readLine`/`input` under `term::on` pop the flags before the cooked line
 read and push them after single-key mode is re-applied.
 [[src/codegen/term/core/term/kitty.rs:emit_kitty_enable]]
 [[src/codegen/term/core/term/kitty.rs:emit_kitty_disable]]

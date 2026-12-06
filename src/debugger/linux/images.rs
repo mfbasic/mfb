@@ -114,7 +114,7 @@ impl Tracee {
         let mut mappings = Vec::new();
         for line in text.lines() {
             let mut fields = line.splitn(6, ' ');
-            let (Some(span), _, Some(offset), _, _) = (
+            let (Some(span), Some(permissions), Some(offset), _, _) = (
                 fields.next(),
                 fields.next(),
                 fields.next(),
@@ -137,11 +137,29 @@ impl Tracee {
             mappings.push(Mapping {
                 start,
                 end,
+                executable: permissions.contains('x'),
                 offset,
                 path,
             });
         }
         Ok((text, mappings))
+    }
+
+    /// Refuse `address` unless an executable mapping holds it. Only code takes
+    /// a trap: `/proc/<pid>/mem` writes a data or stack page without complaint
+    /// (copying a read-only one), so a breakpoint there would overwrite the
+    /// program's data.
+    pub(super) fn require_code(&self, address: u64) -> Result<(), String> {
+        let (_, mappings) = self.mappings()?;
+        if mappings
+            .iter()
+            .any(|mapping| mapping.executable && mapping.start <= address && address < mapping.end)
+        {
+            return Ok(());
+        }
+        Err(format!(
+            "0x{address:016x} is not code: a breakpoint goes on an instruction"
+        ))
     }
 
     /// The executable's load bias: where its first loaded page is, less that

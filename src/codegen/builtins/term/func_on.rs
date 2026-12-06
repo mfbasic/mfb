@@ -38,7 +38,8 @@ The call does five things, in this order.
 4. **Puts the terminal into single-key mode**, so a loop over `io::readKey`
    sees each keypress as it happens instead of waiting for Return, and keys are
    not echoed as the user types. `term::off` restores the normal line-editing
-   mode. `io::input` and `io::readLine` switch to it just for that one read —
+   mode, and so does the runtime while the program is stopped or when it ends
+   (`mfb man term off`). `io::input` and `io::readLine` switch to it just for that one read —
    waiting for Return and echoing as usual — and put single-key mode back
    afterwards. `io::input`'s prompt is drawn into the surface at the cursor and
    shown, and the next `term::sync` after either read redraws the whole frame, so

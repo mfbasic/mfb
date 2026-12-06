@@ -81,7 +81,9 @@ to the GTK app path, which is not ported to this target). The general entry sequ
 
 The entry imports `_exit` (teardown), `write` (the error-report path),
 `clock_gettime` (the arena start time), and — in console mode — `signal` (to install
-the `SIGINT`/`SIGTERM` handlers that run `_mfb_shutdown`). A program that uses
+the `SIGHUP`/`SIGINT`/`SIGQUIT`/`SIGTERM` handlers that run `_mfb_shutdown`, and a
+`term::` program's stop and continue handlers, whose libc calls it then imports
+too). A program that uses
 `math::rand`/`math::seed` also imports `getentropy` for its startup seed (x86-64 uses
 the `getrandom` syscall instead). [[src/target/linux_riscv64/plan.rs:entry_imports]]
 

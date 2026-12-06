@@ -289,6 +289,24 @@ pub(crate) fn lower_read_line_family(
     // While console TUI single-key mode is active (`term::on`), stdin is in raw
     // mode; restore the saved cooked line discipline so this read waits for
     // Return and echoes (bug-149). A no-op otherwise.
+    // bug-1786: a stop or continue during the line read leaves what this window
+    // withdraws withdrawn (a Windows console has no such signals).
+    let marks_line_window =
+        console_term_state.is_some() && platform.family() != PlatformFamily::Windows;
+    if marks_line_window {
+        crate::codegen::term::core::emit_line_window_mark(
+            &mut EmitCtx {
+                symbol,
+                platform_imports,
+                platform,
+                instructions: &mut instructions,
+                relocations: &mut relocations,
+            },
+            true,
+            false,
+            &mut vregs,
+        );
+    }
     if let Some(term_state_offset) = console_term_state {
         // plan-94-B §3e: withdraw mouse tracking BEFORE the cooked restore, not
         // after. The restore re-enables echo, so a report that arrives between the
@@ -974,6 +992,21 @@ pub(crate) fn lower_read_line_family(
                 &mut vregs,
             )?;
         }
+    }
+    if marks_line_window {
+        crate::codegen::term::core::emit_line_window_mark(
+            &mut EmitCtx {
+                symbol,
+                platform_imports,
+                platform,
+                instructions: &mut instructions,
+                relocations: &mut relocations,
+            },
+            false,
+            // The read's result is in the result bank.
+            true,
+            &mut vregs,
+        );
     }
     instructions.push(abi::return_());
     // `BUFFER` must read zero on the error paths taken before the allocation.

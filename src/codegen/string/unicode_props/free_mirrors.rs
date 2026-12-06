@@ -234,6 +234,19 @@ pub(crate) fn emit_read_boundclass_icb_charwidth_free(
     instrs.push(abi::and_registers(width_out, width_out, scratch));
 }
 
+/// Read a property record's `Emoji` flag (`flags@6` bit 7, bug-1788) from `prop`
+/// into `out`: 0 or 1.
+pub(crate) fn emit_read_emoji_flag_free(
+    prop: impl Into<abi::Reg>,
+    out: impl Into<abi::Reg>,
+    instrs: &mut Vec<CodeInstruction>,
+) {
+    let out: abi::Reg = out.into();
+    instrs.push(abi::load_u16(out, prop, UNICODE_PROPERTY_OFFSET_FLAGS));
+    instrs.push(abi::shift_right_immediate(out, out, 7));
+    // Bits above 7 of `flags` are unused, so the shifted word is 0 or 1.
+}
+
 /// Free mirror of `CodeBuilder::emit_grapheme_break_branch` (UAX #29 GB rules):
 /// branch to `break_label` if there is a cluster boundary between the previous
 /// scalar (`state_bc`/`state_icb`) and the current one (`current_bc`/`current_icb`),

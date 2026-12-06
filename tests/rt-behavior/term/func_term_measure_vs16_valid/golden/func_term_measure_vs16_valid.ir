@@ -1,0 +1,191 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "func_term_measure_vs16_valid",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 7,
+    "visibility": "export",
+    "name": "term.TermSize",
+    "fields": [
+    { "visibility": null, "line": 8, "name": "columns", "type": "Integer" },
+    { "visibility": null, "line": 9, "name": "rows", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 23,
+    "visibility": "export",
+    "name": "term.MouseEvent",
+    "fields": [
+    { "visibility": null, "line": 24, "name": "kind", "type": "term.MouseKind" },
+    { "visibility": null, "line": 25, "name": "button", "type": "term.MouseButton" },
+    { "visibility": null, "line": 26, "name": "row", "type": "Integer" },
+    { "visibility": null, "line": 27, "name": "column", "type": "Integer" },
+    { "visibility": null, "line": 28, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 29, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 30, "name": "alt", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 33,
+    "visibility": "export",
+    "name": "term.MouseKind",
+    "members": [
+    { "name": "None" },
+    { "name": "Down" },
+    { "name": "Up" },
+    { "name": "Move" },
+    { "name": "Drag" },
+    { "name": "ScrollUp" },
+    { "name": "ScrollDown" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 43,
+    "visibility": "export",
+    "name": "term.MouseButton",
+    "members": [
+    { "name": "None" },
+    { "name": "Left" },
+    { "name": "Middle" },
+    { "name": "Right" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 50,
+    "visibility": "export",
+    "name": "term.LineStyle",
+    "members": [
+    { "name": "Light" },
+    { "name": "Heavy" },
+    { "name": "LightDash" },
+    { "name": "HeavyDash" },
+    { "name": "LightDot" },
+    { "name": "HeavyDot" },
+    { "name": "Double" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 60,
+    "visibility": "export",
+    "name": "term.FillStyle",
+    "members": [
+    { "name": "Filled" },
+    { "name": "Light" },
+    { "name": "Medium" },
+    { "name": "Dark" },
+    { "name": "Checker" },
+    { "name": "CheckerAlt" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "main",
+    "line": 8,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "eval", "line": 9, "value": { "kind": "call", "type": "Nothing", "target": "term.on", "args": [] } },
+    { "op": "bind", "line": 10, "mutable": false, "name": "vs16", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "❤️" }] } },
+    { "op": "bind", "line": 11, "mutable": false, "name": "heart", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "❤" }] } },
+    { "op": "bind", "line": 12, "mutable": false, "name": "text", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "❤︎" }] } },
+    { "op": "bind", "line": 13, "mutable": false, "name": "smile", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "☺️" }] } },
+    { "op": "bind", "line": 14, "mutable": false, "name": "keycap", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "1️⃣" }] } },
+    { "op": "bind", "line": 15, "mutable": false, "name": "digit", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "1️" }] } },
+    { "op": "bind", "line": 16, "mutable": false, "name": "bare", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "1" }] } },
+    { "op": "bind", "line": 17, "mutable": false, "name": "face", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "😀" }] } },
+    { "op": "bind", "line": 18, "mutable": false, "name": "redundant", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "😀️" }] } },
+    { "op": "bind", "line": 19, "mutable": false, "name": "zwj", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "❤️‍🔥" }] } },
+    { "op": "bind", "line": 20, "mutable": false, "name": "plain", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "e️" }] } },
+    { "op": "bind", "line": 21, "mutable": false, "name": "marked", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "term.measureText", "args": [{ "kind": "const", "type": "String", "value": "❤́️" }] } },
+    { "op": "eval", "line": 24, "value": { "kind": "call", "type": "Nothing", "target": "term.drawText", "args": [{ "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "String", "value": "❤️|❤|" }] } },
+    { "op": "eval", "line": 25, "value": { "kind": "call", "type": "Nothing", "target": "term.drawText", "args": [{ "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "String", "value": "abcd" }] } },
+    { "op": "eval", "line": 26, "value": { "kind": "call", "type": "Nothing", "target": "term.drawText", "args": [{ "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "String", "value": "☺️" }] } },
+    { "op": "eval", "line": 27, "value": { "kind": "call", "type": "Nothing", "target": "term.sync", "args": [] } },
+    { "op": "eval", "line": 28, "value": { "kind": "call", "type": "Nothing", "target": "term.off", "args": [] } },
+    { "op": "eval", "line": 29, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "vs16=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "vs16" }] } }, "right": { "kind": "const", "type": "String", "value": " heart=" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "heart" }] } }, "right": { "kind": "const", "type": "String", "value": " text=" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "text" }] } }] } },
+    { "op": "eval", "line": 30, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "smile=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "smile" }] } }, "right": { "kind": "const", "type": "String", "value": " keycap=" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "keycap" }] } }, "right": { "kind": "const", "type": "String", "value": " digit=" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "digit" }] } }, "right": { "kind": "const", "type": "String", "value": " bare=" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "bare" }] } }] } },
+    { "op": "eval", "line": 31, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "face=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "face" }] } }, "right": { "kind": "const", "type": "String", "value": " redundant=" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "redundant" }] } }, "right": { "kind": "const", "type": "String", "value": " zwj=" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "zwj" }] } }] } },
+    { "op": "eval", "line": 32, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "plain=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "plain" }] } }, "right": { "kind": "const", "type": "String", "value": " marked=" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "local", "name": "marked" }] } }] } },
+    { "op": "return", "line": 33, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

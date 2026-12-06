@@ -4,6 +4,76 @@
 
 use super::*;
 
+/// Install a POSIX console program's signal handlers with `signal(2)`:
+/// `_mfb_rt_signal_handler` (teardown, exit `128 + signo`) for `SIGINT`,
+/// `SIGTERM`, `SIGHUP` and `SIGQUIT`, and for a program with `term::` state the
+/// stop and continue handlers for `SIGTSTP` and `SIGCONT` (bug-1786). A
+/// `SIGHUP`, `SIGQUIT` or `SIGTSTP` inherited ignored stays ignored. Uses the
+/// argument registers, which the caller has parked.
+pub(crate) fn emit_install_console_signals(
+    entry_symbol: &str,
+    console_signals: ConsoleSignals,
+    platform: &dyn CodegenPlatform,
+    platform_imports: &HashMap<String, String>,
+    instructions: &mut Vec<CodeInstruction>,
+    relocations: &mut Vec<CodeRelocation>,
+) -> Result<(), String> {
+    let mut wanted: Vec<(u32, &str, bool)> = HANDLED_SIGNALS
+        .iter()
+        .map(|signo| (*signo, SIGNAL_HANDLER_SYMBOL, false))
+        .chain(
+            HANGUP_QUIT_SIGNALS
+                .iter()
+                .map(|signo| (*signo, SIGNAL_HANDLER_SYMBOL, true)),
+        )
+        .collect();
+    if console_signals == ConsoleSignals::TeardownAndJobControl {
+        let job = job_control_signals(platform.family() == PlatformFamily::Linux);
+        wanted.push((job.stop, TERM_STOP_HANDLER_SYMBOL, true));
+        wanted.push((job.cont, TERM_CONTINUE_HANDLER_SYMBOL, false));
+    }
+    for (signo, handler, keep_ignored) in wanted {
+        instructions.push(abi::move_immediate(
+            abi::c_arg(0),
+            "Integer",
+            &signo.to_string(),
+        ));
+        push_symbol_address(
+            entry_symbol,
+            handler,
+            abi::c_arg(1),
+            instructions,
+            relocations,
+        );
+        platform.emit_external_call(
+            "signal",
+            entry_symbol,
+            platform_imports,
+            instructions,
+            relocations,
+        )?;
+        if keep_ignored {
+            // `signal` returned the disposition it replaced.
+            let installed = format!("{entry_symbol}_signal{signo}_installed");
+            instructions.extend([
+                abi::compare_immediate(abi::c_return(0), SIG_IGN),
+                abi::branch_ne(&installed),
+                abi::move_immediate(abi::c_arg(0), "Integer", &signo.to_string()),
+                abi::move_immediate(abi::c_arg(1), "Integer", SIG_IGN),
+            ]);
+            platform.emit_external_call(
+                "signal",
+                entry_symbol,
+                platform_imports,
+                instructions,
+                relocations,
+            )?;
+            instructions.push(abi::label(&installed));
+        }
+    }
+    Ok(())
+}
+
 /// plan-32-A: probe the ELF aux vector for the RISC-V "V" ISA bit and record it
 /// (0/1) in the process-global `_mfb_rt_has_rvv` byte, once at program start. The
 /// caller emits this only for the raw-ELF `linux-riscv64` entry, where the initial

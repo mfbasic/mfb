@@ -1613,7 +1613,8 @@ pub(crate) struct ProgramEntrySpec<'a> {
     pub(crate) global_slot_count: usize,
     pub(crate) emit_cleanup_failure_audit: bool,
     pub(crate) seed_rng: bool,
-    pub(crate) register_signal_handlers: bool,
+    /// The signals the entry takes over from their kernel defaults.
+    pub(crate) console_signals: crate::codegen::os::syscall::ConsoleSignals,
     /// Whether this entry is reached as an ordinary CALL rather than as the raw
     /// process entry point. App mode sets it on every platform: the toolkit
     /// bootstrap owns `_main`, and this body runs on the worker thread under

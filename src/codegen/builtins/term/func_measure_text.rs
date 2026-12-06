@@ -23,7 +23,11 @@ measure two. Each grapheme cluster is counted once: a base character plus its
 combining marks measures as the base alone (`e` plus a combining acute is `1`),
 and an emoji sequence joined with zero-width joiners measures as its first emoji
 (a family emoji is `2`). A flag, written as a pair of regional indicator letters
-(`"🇯🇵"`), measures `2`; a regional indicator on its own measures `1`. A cluster
+(`"🇯🇵"`), measures `2`; a regional indicator on its own measures `1`. An emoji
+followed by the emoji variation selector U+FE0F — the red heart `"❤️"`
+(`U+2764 U+FE0F`), a keycap such as `"1️⃣"` (`1 U+FE0F U+20E3`) — measures `2`, as
+terminals that draw emoji give it two cells, while the bare `U+2764` measures `1`
+and so does the text-style selector U+FE0E. A cluster
 made entirely from zero-width scalars still measures one cell, matching the
 terminal drawing surface.
 

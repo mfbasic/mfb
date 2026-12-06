@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: LOW
 Class: Footgun (terminal left unusable on three ordinary signal paths; man page lists only SIGINT/SIGTERM)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_term_signals_restore_tty.rs — pty harness: start a `term::on` program sleeping in a loop, send `SIGTSTP`, wait for `WUNTRACED` stop, assert the pty's termios has `ECHO|ICANON` set and the byte stream ends with `\x1b[?1049l`; send `SIGCONT`, assert `\x1b[?1049h` is re-emitted and the frame is repainted; repeat for `SIGHUP`/`SIGQUIT` asserting the restore sequence precedes death
+Status: Fixed (bug-staging-70; macOS and the pty test measured, Linux built for all five targets but not run)
+Regression Test: `tests/runtime/rt_term_signals_restore_tty.rs` (pty driver, session leader, program in the foreground group, the keyboard-protocol query answered): `hang_up_and_quit_restore_the_terminal_and_end_the_program` (HUP 129, QUIT 131, TERM 143, termios cooked, `?1049l`), `a_stop_gives_the_terminal_back_and_a_continue_takes_it_again` (two cycles: cooked and `?1049l`, `?25h`, `<u`, `?1000l` at the stop; raw and `?1049h`, `>31u`, `?1000h` after the continue; the whole frame repainted; flags pushed and popped alike), `a_continue_after_an_uncatchable_stop_re_establishes_the_modes` (`SIGSTOP`, the shell's cooked termios), `a_stop_during_a_line_read_resumes_the_line_read` (Ctrl+Z typed in `io::input`: no second pop, line mode kept), `a_sleeping_program_survives_a_stop`, `a_signal_ignored_at_start_stays_ignored` (`nohup`), `a_program_without_term_stops_and_hangs_up_as_before`. Against the reference compiler six of the seven fail (HUP/QUIT die with status -1/-3 and the terminal raw; the stop leaves it raw; nothing is re-established after the continue); the `nohup` test passes before and after, as a guard.
 Found by: bug hunt 2026-11-11 (g6)
 
 The runtime installs its teardown handler for `SIGINT` and `SIGTERM` only
@@ -163,38 +163,23 @@ cursor state, kitty push, mouse mode, and set the full-repaint mark. Rejected: i
 `SIGTSTP` — takes job control away from the user and contradicts the readKey Ctrl table
 (bug-1783) in the other direction.
 
-## Phases
+## Resolution
 
-### Phase 1 — failing test + audit (no behavior change)
+Followed the Fix Design, with these points the design did not settle (owner to confirm):
 
-- [ ] pty test for the three signals; confirm it fails (no restore sequence).
+- **Inherited `SIG_IGN` is kept** for `SIGHUP`, `SIGQUIT` and `SIGTSTP`: after `signal()` installs the handler, a returned `SIG_IGN` is put back. Without it a `nohup`'d program would die on hang-up and a program started by a shell without job control would stop on `SIGTSTP`. `SIGINT`/`SIGTERM` keep installing over an ignored one (unchanged, a non-goal).
+- **`SIGQUIT` exits 131**, no core dump (the doc's recommendation); `SIGHUP` exits 129.
+- **The continue does not repaint at once**: it marks the grid for a full repaint at the next `term::sync`, as the doc says. A program blocked in `io::readKey` shows a blank screen until it next syncs.
+- **Ctrl+Z only stops a TUI program while a line read is in progress** (`io::input`, `io::readLine`): in single-key mode Ctrl+Z is a key (bug-1783). `kill -TSTP` stops it at any time.
+- The stop/continue handlers are installed only in a console POSIX program that uses `term::`; everything else gains only the `SIGHUP`/`SIGQUIT` teardown. `HANDLED_SIGNALS` is split: `[SIGINT, SIGTERM]` (always replace), `HANGUP_QUIT_SIGNALS` (keep ignored), `job_control_signals` (`SIGTSTP`/`SIGCONT`, 20/18 on Linux, 18/19 on Darwin), and `caught_signals` is the six a `process::spawn` fork child blocks and resets.
 
-Acceptance: test fails as described.
-Commit: —
+Two defects in the existing code the handlers needed fixed: `term::off` cleared `active` after writing the leave-screen sequence (a stop delivered as that write returned would have re-entered the alternate screen on the continue; now `active` is cleared first), and the present cleared the grid's `dirty` word at the end of the frame (a repaint requested from a handler mid-present was lost; it now takes the word as it starts).
 
-### Phase 2 — the fix
+Implementation: `src/codegen/term/core/term/job_control.rs` (the two handlers, the process-global `_mfb_term_job_control` block, the line-read window mark that `io::readLine`/`io::input` set around their cooked window), `emit_install_console_signals` (entry), `ConsoleSignals` (the entry's three states), the entry imports (`raise`, `pthread_sigmask`, `tcgetattr`, `tcsetattr`, `write`, the `errno` accessor) for a `term::` program. Specs: `memory program-startup` (*Signal Dispositions*), `app term-backend` (*Stop and continue*), `stdlib io-input`, `linker` entry imports, `tooling debug-report`; man `term on`, `term off`, `term enableMouse`.
 
-- [ ] Register HUP/QUIT; add TSTP/CONT handlers; full-repaint mark.
-- [ ] Man pages `term off`/`term on`.
+Not measured: Linux execution (every target builds and links: macos-aarch64, linux-{aarch64,x86_64,riscv64} glibc and musl, windows-x86_64; the Linux ELFs import `raise`, `pthread_sigmask`, `tcgetattr`, `tcsetattr`, `__errno_location`). The Windows entry is unchanged.
 
-Acceptance: Phase 1 test passes; INT/TERM unchanged.
-Commit: —
-
-### Phase 3 — regenerate expected outputs + full validation
-
-- [ ] `scripts/artifact-gate.sh <mfb> all` — handler registration adds entry code; byte
-      goldens of the entry may shift; verify the delta is only the registration.
-
-Acceptance: gates green with only the intended delta.
-Commit: —
-
-## Validation Plan
-
-- Regression test(s): the pty signal test.
-- Runtime proof: the three driver runs show the restore sequence and a cooked tty.
-- Doc sync: `mfb man term off` exit-path list; `mfb man term on` step 4.
-- Landing gate: new test + artifact gate.
-- Full tier: the scheduled background run.
+Existing goldens expected to move (the coordinator regenerates): every POSIX console program's entry gains the `SIGHUP`/`SIGQUIT` installs, so the `.ncode`, `.nobj`, `.ncodesum`, `.mir` goldens of every console fixture on macos-aarch64, linux-aarch64, linux-x86_64 and linux-riscv64 move (the Windows ones of a non-`term` program, and every `.ir`, `.ast`, `.nir`, do not); a `term` program also moves in `.nplan` on the POSIX targets (the new entry imports) and in `.ncode` on all five targets including Windows (the present takes the `dirty` word as it starts, `term::off` clears `active` before the leave-screen write): `byte-identity/term/term_codegen_cover_rt` moves on 5 of its 7 goldens (measured with `scripts/artifact-gate.sh target/release/mfb term`); a `process` program's spawn helper moves (six signals blocked and reset instead of two): `byte-identity/process/process_codegen_cover_rt` moves on 4 of 7 (`process` gate).
 
 ## Open Decisions
 

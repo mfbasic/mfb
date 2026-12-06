@@ -1622,6 +1622,14 @@ name = "rt_readkey_ctrl_keys_under_pty"
 path = "tests/runtime/rt_readkey_ctrl_keys_under_pty.rs"
 
 [[test]]
+name = "rt_readkey_split_utf8_waits"
+path = "tests/runtime/rt_readkey_split_utf8_waits.rs"
+
+[[test]]
+name = "rt_term_signals_restore_tty"
+path = "tests/runtime/rt_term_signals_restore_tty.rs"
+
+[[test]]
 name = "rt_term_input_prompt_goes_through_surface"
 path = "tests/runtime/rt_term_input_prompt_goes_through_surface.rs"
 

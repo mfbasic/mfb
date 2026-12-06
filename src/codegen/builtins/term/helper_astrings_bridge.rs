@@ -35,11 +35,11 @@ r#"' ===========================================================================
 ' grapheme-cluster boundaries (a cluster takes its first scalar's style), and each run is
 ' handed to the native `String` drawText so the grapheme-cluster and wide-glyph
 ' handling is identical to the String overload; runs are placed left to right,
-' advancing the start column by each run's display width. The current global
-' bold/underline/foreground/background are saved before the runs and restored
-' after, so drawText leaves the attribute state it found (matching the String
-' overload, which never changes it). While TUI mode is off the whole body is
-' skipped, so — like every other term:: call — it draws nothing and raises nothing.
+' advancing the start column by each run's display width. The pen (the current
+' bold/underline/foreground/background) is the base of every run — a flag span adds
+' to it, a colour span replaces its colour — and it is saved before the runs and
+' restored after, as the String overload leaves it. While TUI mode is off the whole
+' body is skipped, so — like every other term:: call — it draws and raises nothing.
 ' ===========================================================================
 
 IMPORT term
@@ -164,8 +164,8 @@ FUNC __term_drawTextAttr(row AS Integer, column AS Integer, value AS AttributedS
         sj = sj + len(strings::toScalars(g))
         cj = cj + 1
       END WHILE
-      term::setBold(st.bold)
-      term::setUnderline(st.underline)
+      term::setBold(saveBold OR st.bold)
+      term::setUnderline(saveUnderline OR st.underline)
       __term_applyFg(st.fg, saveFg)
       __term_applyBg(st.bg, saveBg)
       term::drawText(row, col, seg)

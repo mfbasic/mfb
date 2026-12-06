@@ -246,23 +246,34 @@ unmapped before exit; arenas give memory back by decommitting.
 ## Signal Dispositions
 
 On non-Windows console entries, the shim
-installs `_mfb_rt_signal_handler` (`SIGNAL_HANDLER_SYMBOL`) for `SIGINT` (`2`) and
-`SIGTERM` (`15`) via libc `signal()`. `signal()` clobbers `x0`/`x1`, so argc/argv
-are parked 16 bytes below the frame across the two calls (`x19` pins the frame, so
-lowering `sp` temporarily is safe) and restored afterward.
+installs `_mfb_rt_signal_handler` (`SIGNAL_HANDLER_SYMBOL`) via libc `signal()` for
+`SIGINT` (`2`) and `SIGTERM` (`15`), and for `SIGHUP` (`1`) and `SIGQUIT` (`3`)
+(bug-1786). A `SIGHUP` or `SIGQUIT` the program inherited ignored stays ignored
+(`nohup`; a background job of a shell without job control): when `signal()`
+returns `SIG_IGN` the entry installs `SIG_IGN` back. A program with `term::` state
+also catches `SIGTSTP` (`20` on Linux, `18` on Darwin; kept ignored the same way)
+and `SIGCONT` (`18`/`19`) with the terminal job-control handlers
+(`./mfb spec app term-backend`, *Stop and continue*). `signal()` clobbers
+`x0`/`x1`, so argc/argv are parked 16 bytes below the frame across the calls
+(`x19` pins the frame, so lowering `sp` temporarily is safe) and restored
+afterward.
 [[src/codegen/error/constants/error_constants.rs:SIGNAL_HANDLER_SYMBOL]]
+[[src/codegen/engine/function/entry/process_setup.rs:emit_install_console_signals]]
 
 The handler is `void handler(int signo)`: it runs the shared `_mfb_shutdown`
-teardown and then the platform process-exit with `128 + signo` — exit code `130` for `SIGINT`, `143` for
+teardown and then the platform process-exit with `128 + signo` — exit code `129`
+for `SIGHUP`, `130` for `SIGINT`, `131` for `SIGQUIT` (no core dump), `143` for
 `SIGTERM`. It never returns, so it preserves no interrupted context, and it
 locates the arena through `_mfb_shutdown`'s global read rather than the
 interrupted `x19`. Its frame is produced by `finalize_vreg_helper`, which preserves
 `signo` across the teardown call and maintains target call alignment. App-mode builds skip handler installation but still share `_mfb_shutdown`
 for normal-exit cleanup. [[src/codegen/os/process/process_lifecycle.rs:lower_signal_handler]]
 [[src/codegen/os/syscall/syscall_io.rs:HANDLED_SIGNALS]]
+[[src/codegen/os/syscall/syscall_io.rs:caught_signals]]
 
 The handler is the program's exit path, never a `process::spawn`/`process::shell`
-fork child's. A process-group signal (a terminal's Ctrl-C, `kill -INT -<pgid>`)
+fork child's (the *handled signals* below are all six a console program may catch,
+whether or not this one does). A process-group signal (a terminal's Ctrl-C, `kill -INT -<pgid>`)
 reaches a child that has not exec'ed yet, and the child shares fd 1 and holds a
 copy of the parent's buffered stdout. So the spawn helper blocks the handled
 signals on the forking thread with `pthread_sigmask(SIG_BLOCK)` just before
@@ -374,7 +385,7 @@ reloads the exit code, and calls the platform process-exit. [[src/codegen/error/
 
 When the arena memory cap is on, `_mfb_shutdown`'s very first act is to store 0
 into `_mfb_rt_arena_map_limit`, which turns the cap's accounting off for the rest
-of the process. A SIGINT/SIGTERM can land on a thread that holds the cap's map lock
+of the process. A teardown signal can land on a thread that holds the cap's map lock
 (inside a block charge, refund or destroy); the handler runs `_mfb_shutdown` on that
 thread, and with the limit 0 the arena destroy below gives no bytes back and so
 never takes the lock it would otherwise wait on forever
@@ -392,7 +403,7 @@ every platform because a detached worker may still be reading arena memory
 (`./mfb spec threading os-integration`). It
 preserves `x19` and the link register across the call, so the entry's reloaded
 exit code is valid on return. Because the global gate is idempotent, the
-SIGINT/SIGTERM handler racing the normal exit path cannot double-free.
+signal handler racing the normal exit path cannot double-free.
 [[src/codegen/os/process/process_lifecycle.rs:lower_shutdown]]
 
 The gate does not cover a handler that interrupts a stdout drain the program

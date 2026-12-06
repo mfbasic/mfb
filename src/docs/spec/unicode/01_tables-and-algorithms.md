@@ -119,7 +119,7 @@ utf8proc's table gives every unassigned code point its default record, whose cla
 `OTHER`, while the UCD assigns reserved Default_Ignorable code points `Control` (3,769
 of them: U+2065, U+FFF0..U+FFF8, U+E0000, U+E0002..U+E001F, U+E0080..U+E0FFF) and
 reserved emoji-block code points Extended_Pictographic (1,453). `parse_tables` lays the
-UCD class over the scraped trie (`with_ucd_boundclasses`): a code point whose record
+UCD class over the scraped trie (`with_ucd_overlay`): a code point whose record
 carries another class gets a copy of that record with the UCD class — one copy per
 (record, class) pair — and a stage-2 block that changes is appended, shared between
 stage-1 slots when identical, never rewritten in place (utf8proc shares blocks between
@@ -129,7 +129,8 @@ only unassigned ones, and runtime and folded segmentation agree on them (bug-906
 Every reader of the trie — `strings::graphemes`/`graphemesCount`/`graphemeAt`,
 `displayWidth`, and terminal placement through `_mfb_rt_cell_cluster` — gets the
 class from the table; the emitters carry no per-code-point case.
-[[src/unicode/runtime_tables.rs:with_ucd_boundclasses]]
+[[src/unicode/runtime_tables.rs:with_ucd_overlay]]
+[[src/unicode/runtime_tables.rs:ucd_emoji]]
 [[src/unicode/runtime_tables.rs:ucd_boundclasses]]
 
 ## Two-stage property lookup
@@ -160,9 +161,10 @@ individual fields are then read with `load_u16` at fixed offsets.
 
 Reference table sizes (asserted by tests): utf8proc's arrays as scraped are stage1 =
 4352 u16, stage2 = 46336 u16, properties = 8385 records, combinations = 961 entries
-each; the shipped trie, after the boundary-class overlay, is stage1 = 4352 u16, stage2 =
-49920 u16 (14 appended blocks) and properties = 8387 records (two copies of the
-unassigned record, one `CONTROL` and one `EXTENDED_PICTOGRAPHIC`).
+each; the shipped trie, after the boundary-class and `Emoji` overlay, is stage1 = 4352
+u16, stage2 = 53760 u16 (the blocks the overlay appends) and properties = 8427 records
+(utf8proc's 8385, the `CONTROL` and `EXTENDED_PICTOGRAPHIC` copies of the unassigned
+record, and one copy per other (record, class, `Emoji`) triple the UCD asks for).
 [[src/unicode/runtime_tables.rs:parses_utf8proc_runtime_tables]]
 
 ## PackedProperty record
@@ -186,8 +188,8 @@ the packed record contains no mapping sequence indices. The compiler-side offset
 constants must agree with `PackedProperty::encode_le`.
 [[src/codegen/string/unicode_props/mod.rs:UNICODE_PROPERTY_SIZE]]
 
-`flags` is a bitfield packed from four utf8proc booleans plus the display-width
-fields:
+`flags` is a bitfield packed from four utf8proc booleans, the display-width
+fields, and (bit 7) a property utf8proc does not carry:
 
 | Bit  | Flag                              | utf8proc field |
 |------|-----------------------------------|----------------|
@@ -197,6 +199,7 @@ fields:
 | 3    | `CONTROL_BOUNDARY`                | 15             |
 | 4–5  | `charwidth` (0–3, 2 bits)         | 16             |
 | 6    | `AMBIGUOUS` (East Asian ambiguous)| 17             |
+| 7    | `EMOJI` (the Unicode `Emoji` property) | none — `emoji-data.txt` |
 
 The runtime reads the display width as `(flags >> 4) & 0b11` (`CHARWIDTH_SHIFT`=4,
 `CHARWIDTH_MASK`); a value of 2 is East-Asian-Wide (two terminal columns), 1 is
@@ -204,7 +207,11 @@ one column, and 0 is zero-width. How per-scalar widths combine into a grapheme's
 width — including the one-cell clamp for a grapheme made only of zero-width
 scalars — is owned by `./mfb spec unicode strings-model`. The `AMBIGUOUS` bit
 marks East Asian Ambiguous width; terminal measurement and drawing treat
-ambiguous as width 1.
+ambiguous as width 1. The `EMOJI` bit is the Unicode `Emoji` property of every code
+point, from the vendored `emoji-data-17.0.0.txt` (the release utf8proc tracks) laid
+over the trie with the boundary classes below; `_mfb_rt_cell_cluster` reads it to
+give an emoji presentation sequence — an `Emoji` scalar followed by U+FE0F — two
+columns (bug-1788, `./mfb spec app term-backend` *Cell clusters*).
 
 [[src/unicode/runtime_tables.rs:COMB_IS_SECOND]]
 [[src/unicode/runtime_tables.rs:charwidth]]

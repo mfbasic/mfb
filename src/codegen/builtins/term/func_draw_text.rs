@@ -49,9 +49,11 @@ font size) is silently ignored. A colour is applied without its alpha: a
 half-transparent colour draws exactly as the opaque one does. Grapheme-cluster and wide-glyph handling matches the
 `String` overload exactly: a cluster is always drawn whole in its own cells, and it
 takes the style of its **first** scalar — a style that changes inside a cluster (bold
-on a combining mark, say) is not shown. Your own current bold, underline, foreground
-and background settings are put back afterwards, so like the `String` overload the
-call leaves the pen it found. Using this overload requires `IMPORT astrings` (the
+on a combining mark, say) is not shown. Text the value does not style is drawn with
+your own current bold, underline, foreground and background, as the `String` overload
+draws it: a bold or underline attribute adds to what is on, and a colour attribute
+replaces that colour. Your settings are put back afterwards, so like the `String`
+overload the call leaves the pen it found. Using this overload requires `IMPORT astrings` (the
 only way to build an `AttributedString`). In an `mfb build --app` program, `term::drawText` — like every other `term::` call — raises `ErrWrongMode` unless the program is in `app::Mode.Console`; see `mfb man app`."#;
 
 const EX: &str = r#"Draw a title and a status line at fixed positions:

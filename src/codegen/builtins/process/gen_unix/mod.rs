@@ -18,7 +18,7 @@ use crate::codegen::engine::types::*;
 use crate::codegen::engine::util::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::error::emission::emit_fail;
-use crate::codegen::os::syscall::{HANDLED_SIGNALS, SIGPIPE_SIGNO, SIG_DFL, SIG_IGN};
+use crate::codegen::os::syscall::{caught_signals, SIGPIPE_SIGNO, SIG_DFL, SIG_IGN};
 use crate::codegen::os::timeout::{clamp_timeout_to_c_int, route_timeout};
 use crate::target::shared::abi;
 use crate::target::shared::abi::Reg;

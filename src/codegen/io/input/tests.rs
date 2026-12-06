@@ -16,7 +16,7 @@ pub(super) fn run(case: &Case, decode: &dyn Fn(&[u8], u64) -> Outcome) -> Vec<Ou
         let n = match &outcome {
             Outcome::Token(token) => token.consumed,
             Outcome::Skip(n) => *n,
-            Outcome::NeedMore => {
+            Outcome::NeedMore | Outcome::NeedScalar => {
                 out.push(outcome);
                 break;
             }
@@ -217,6 +217,7 @@ impl Emitted {
         }
         match field(TOKEN_STATUS) {
             STATUS_NEED_MORE => Outcome::NeedMore,
+            STATUS_NEED_SCALAR => Outcome::NeedScalar,
             STATUS_SKIP => Outcome::Skip(field(TOKEN_CONSUMED) as usize),
             STATUS_TOKEN => {
                 let glen = field(TOKEN_GRAPHEME_LEN) as usize;
@@ -409,7 +410,7 @@ fn the_decoder_decodes_the_corpus_as_every_backend_lowers_it() {
                     let n = match &outcome {
                         Outcome::Token(token) => token.consumed,
                         Outcome::Skip(n) => *n,
-                        Outcome::NeedMore => {
+                        Outcome::NeedMore | Outcome::NeedScalar => {
                             out.push(outcome);
                             break;
                         }

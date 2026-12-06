@@ -57,7 +57,10 @@ list empty. The format-specific execution contract is in
 ## Entry imports and build modes
 
 macOS imports `_signal` in both console and app mode. Console startup installs
-SIGINT/SIGTERM handlers; both modes ignore SIGPIPE process-wide. Linux likewise
+the SIGHUP/SIGINT/SIGQUIT/SIGTERM teardown handler, and for a program with
+`term::` state the SIGTSTP/SIGCONT handlers, whose calls (`raise`,
+`pthread_sigmask`, `tcgetattr`, `tcsetattr`, `write`, the `errno` accessor) are
+entry imports then; both modes ignore SIGPIPE process-wide. Linux likewise
 imports `signal` in both modes. macOS entry also imports `_exit` and
 `_clock_gettime` (the arena start time); Linux's entry-import policy depends on its ISA's raw-syscall
 support, as described in `import-selection`.

@@ -390,10 +390,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1785   | LOW      | the `AttributedString` overload of `term::drawText` draws runs with the span's bold/underline only, while fg/bg fall back to the pen: with `setBold(TRUE)` in effect an attribute-free AttributedString is not bold but the same String is |
-| [ ]  | 1786   | LOW      | only SIGINT/SIGTERM run the term teardown: SIGHUP, SIGQUIT (Ctrl+\) and SIGTSTP (Ctrl+Z) leave the tty in single-key no-echo mode on the alternate screen (no restore on CONT), against `mfb man term off`'s exception list |
-| [ ]  | 1787   | LOW      | the 25 ms `INPUT_DELAY_MS` escape timer also finalises a half-arrived UTF-8 key: `\xe6` then `\x97\xa5` 20–60 ms later is skipped as ill-formed by `readKey`/`readGrapheme`/`readScalar`; the same bytes from a pipe decode `日` |
-| [ ]  | 1788   | LOW      | `term::measureText`/`drawText` give an emoji presentation sequence (`U+2764 U+FE0F`) and a keycap (`1 U+FE0F U+20E3`) one cell (`lower_cell_cluster_helper` takes the first non-zero `charwidth`) where terminals give two, so the next cluster lands in the emoji's second cell |
 
 ## Collections
 
@@ -620,7 +616,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1827   | SECURITY | `POST /tokens` never charset-validates the scope's package component, so `alice#../evil` (and control bytes) is issued, stored, and written permanently to the transparency log (token-scope sibling of bug-952) |
 | [ ]  | 1871   | SECURITY | a registry log rollback is reported as `PACKAGE_ATTESTATION_INVALID` once per dependency by `pkg verify --proof`, and as a bare `error: registry log ROLLBACK:` by `pkg add`/`update`; `REGISTRY_LOG_ROLLBACK` is emitted only by `repo publish` |
 | [ ]  | 1683   | MED      | `EXPORT FUNC absval AS c::absval` (re-exporting a `LINK` function) builds into the `.mfp`, but an importer gets "Package `cbind` does not export `absval`" (`install_package_type_names` lists only close-op aliases); the sqlite example on `mfb man link` cannot be finished (owner: how the `.mfp` records an exported LINK alias, see the doc's Investigation) |
-| [ ]  | 2430   | MED      | the Linux debugger's `bp <address>` on non-code memory (a literal, the stack, a heap address) writes the trap instruction into the program's data: the same missing executable-mapping check bug-1926 fixed on macOS (unmeasured on Linux) |
 | [ ]  | 2400   | LOW      | the package detail's `author`/`url`/`description` and `/search`'s description match come from the most recently published release, not the release the same response names as `latestVersion` (found by bug-2340) |
 | [ ]  | 2401   | LOW      | `PUT /blob/<hash>` answers `200` for a hash whose object exists but whose `package_blobs` row does not, so the upload records nothing and the next publish cannot reference it (found by bug-1825; read from the code, not reproduced) |
 | [ ]  | 2402   | LOW      | only `/publish` is held to the client's 1 MiB cap on `/index`; a release-state change (`available` -> `legal-tombstoned` adds 7 bytes per release) or an ownership transfer can still grow an at-limit index past it (found by bug-1815) |

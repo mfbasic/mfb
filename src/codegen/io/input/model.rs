@@ -52,6 +52,10 @@ pub(crate) enum Outcome {
     /// The bytes so far are a prefix of something longer; ask again with more
     /// (or with `FINAL`).
     NeedMore,
+    /// The bytes so far are the start of one UTF-8 scalar: only the rest of it, or
+    /// the end of the input (`FINAL`, which drops it), settles it; no delay does
+    /// (bug-1787).
+    NeedScalar,
     Token(Token),
     /// Drop this many bytes: invalid UTF-8, or a well-formed sequence that names
     /// nothing a program can receive (a mouse report, a device response, F13).
@@ -175,7 +179,7 @@ fn text(buf: &[u8], flags: u64) -> Outcome {
         Ok(len) => len,
         Err(Some(n)) => return Outcome::Skip(n),
         Err(None) if flags & FINAL != 0 => return Outcome::Skip(buf.len()),
-        Err(None) => return Outcome::NeedMore,
+        Err(None) => return Outcome::NeedScalar,
     };
     if flags & CLUSTER == 0 {
         return Outcome::Token(unicode(len, buf[..len].to_vec(), KeyEvent::NotSupported, 0));
@@ -237,6 +241,7 @@ fn escape(buf: &[u8], flags: u64) -> Outcome {
 fn alt_prefixed(buf: &[u8], flags: u64) -> Outcome {
     match decode(&buf[1..], flags) {
         Outcome::NeedMore => Outcome::NeedMore,
+        Outcome::NeedScalar => Outcome::NeedScalar,
         Outcome::Token(mut token) => {
             token.consumed += 1;
             token.mods |= MOD_ALT;

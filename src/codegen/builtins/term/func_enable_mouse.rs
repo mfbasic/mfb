@@ -59,8 +59,10 @@ longer sequence, such as the arrow keys, arrive whole and in order, as they
 always have.
 
 Reporting is withdrawn for you when the program ends — on return from `main`,
-an unhandled error, Ctrl-C or `SIGTERM` — because the runtime calls `term::off`
-then, and `term::off` turns mouse reporting off whether or not TUI mode was on.
+an unhandled error, Ctrl-C, `SIGTERM`, `SIGHUP` or `SIGQUIT` — because the runtime
+calls `term::off` then, and `term::off` turns mouse reporting off whether or not
+TUI mode was on. It is also withdrawn while the program is stopped, and turned
+back on when it continues.
 Call `term::enableMouse(FALSE)` yourself when you want the mouse back while the
 program is still running, for example before printing ordinary output. A
 `kill -9` leaves the terminal reporting; `reset` at the shell recovers it. In an `mfb build --app` program, `term::enableMouse` — like every other `term::` call — raises `ErrWrongMode` unless the program is in `app::Mode.Console`; see `mfb man app`."#;

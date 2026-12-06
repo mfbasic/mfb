@@ -1,8 +1,8 @@
 //! bug-1613: the fork signal discipline of the POSIX `process` spawn path. The
-//! forking thread blocks the handled signals around `fork`; the child resets
-//! their dispositions to what an `exec` would leave and only then unblocks, so a
-//! process-group SIGINT/SIGTERM never runs the parent's handler in a child that
-//! has not exec'ed yet. `emit_spawn_tail` (`spawn.rs`) is the only caller.
+//! forking thread blocks the signals a program may catch around `fork`; the child
+//! resets their dispositions to what an `exec` would leave and only then
+//! unblocks, so a process-group signal never runs the parent's handler in a child
+//! that has not exec'ed yet. `emit_spawn_tail` (`spawn.rs`) is the only caller.
 
 use super::*;
 use crate::codegen::engine::operand::VirtualRegister;
@@ -17,10 +17,10 @@ fn sigmask_how(linux: bool) -> (&'static str, &'static str) {
     }
 }
 
-/// bug-1613, parent side: block the signals `_mfb_rt_signal_handler` catches
-/// ([`HANDLED_SIGNALS`]) on this thread just before `fork`, saving the previous
+/// bug-1613, parent side: block the signals the program may catch
+/// ([`caught_signals`]) on this thread just before `fork`, saving the previous
 /// mask at [`SPAWN_SIGMASK_OLD`]. The fork child inherits the blocked mask, so a
-/// process-group SIGINT/SIGTERM that reaches it before it has reset those
+/// process-group signal that reaches it before it has reset those
 /// dispositions stays pending instead of running the parent's handler (whose
 /// teardown would drain the child's copy of the parent's buffered stdout). Both
 /// sides then put the saved mask back with [`emit_restore_signal_mask`]: the
@@ -38,9 +38,7 @@ pub(super) fn emit_block_handled_signals(
 ) -> Result<(), String> {
     // sigemptyset + sigaddset: signal n is bit n - 1 of the set's first word on
     // every target; a glibc/musl `sigset_t` is 128 bytes, the rest zero.
-    let bits = HANDLED_SIGNALS
-        .iter()
-        .fold(0u64, |bits, signo| bits | 1u64 << (signo - 1));
+    let bits = caught_signals(linux).fold(0u64, |bits, signo| bits | 1u64 << (signo - 1));
     instructions.push(abi::move_immediate(tmp, "Integer", &bits.to_string()));
     if linux {
         instructions.push(abi::store_u64(tmp, abi::stack_pointer(), SPAWN_SIGMASK_NEW));
@@ -112,7 +110,7 @@ pub(super) fn emit_child_signal_reset(
     instructions: &mut Vec<CodeInstruction>,
     relocations: &mut Vec<CodeRelocation>,
 ) -> Result<(), String> {
-    for signo in HANDLED_SIGNALS {
+    for signo in caught_signals(linux) {
         let signo = signo.to_string();
         let caught = format!("{symbol}_child_sig{signo}_reset");
         instructions.extend([

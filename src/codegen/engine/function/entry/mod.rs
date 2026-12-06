@@ -6,7 +6,11 @@ use crate::codegen::engine::types::*;
 use crate::codegen::error::constants::*;
 use crate::codegen::memory::data::*;
 use crate::codegen::os::process::TERM_OFF_SYMBOL;
-use crate::codegen::os::syscall::{HANDLED_SIGNALS, SIGPIPE_SIGNO, SIG_IGN};
+use crate::codegen::os::syscall::{
+    job_control_signals, ConsoleSignals, HANDLED_SIGNALS, HANGUP_QUIT_SIGNALS, SIGPIPE_SIGNO,
+    SIG_IGN,
+};
+use crate::codegen::term::core::{TERM_CONTINUE_HANDLER_SYMBOL, TERM_STOP_HANDLER_SYMBOL};
 use crate::target::shared::abi;
 use crate::types::ParameterType;
 use std::collections::HashMap;
@@ -34,7 +38,7 @@ pub(crate) fn lower_program_entry(
     platform: &dyn CodegenPlatform,
     emit_cleanup_failure_audit: bool,
     seed_rng: bool,
-    register_signal_handlers: bool,
+    console_signals: ConsoleSignals,
     capture_args: bool,
     subscribe_stdin: bool,
     entry_called_as_function: bool,
@@ -457,34 +461,22 @@ pub(crate) fn lower_program_entry(
     // Windows has no SIGPIPE (and this build links only kernel32, no CRT), so the
     // whole block stays off there and its entry is unchanged.
     let ignore_sigpipe = platform.family() != PlatformFamily::Windows;
-    if register_signal_handlers || ignore_sigpipe {
+    let catches_signals = console_signals != ConsoleSignals::Default;
+    if catches_signals || ignore_sigpipe {
         instructions.extend([
             abi::subtract_stack(16),
             abi::store_u64(abi::c_arg(0), abi::stack_pointer(), 0),
             abi::store_u64(abi::c_arg(1), abi::stack_pointer(), 8),
         ]);
-        if register_signal_handlers {
-            for signo in HANDLED_SIGNALS {
-                instructions.push(abi::move_immediate(
-                    abi::c_arg(0),
-                    "Integer",
-                    &signo.to_string(),
-                ));
-                push_symbol_address(
-                    entry_symbol,
-                    SIGNAL_HANDLER_SYMBOL,
-                    abi::c_arg(1),
-                    &mut instructions,
-                    &mut relocations,
-                );
-                platform.emit_external_call(
-                    "signal",
-                    entry_symbol,
-                    platform_imports,
-                    &mut instructions,
-                    &mut relocations,
-                )?;
-            }
+        if catches_signals {
+            emit_install_console_signals(
+                entry_symbol,
+                console_signals,
+                platform,
+                platform_imports,
+                &mut instructions,
+                &mut relocations,
+            )?;
         }
         if ignore_sigpipe {
             // signal(SIGPIPE, SIG_IGN). `SIG_IGN` is the constant `1` cast to a

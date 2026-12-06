@@ -32,7 +32,7 @@ build without `--debug` has neither the call nor the function.
 The report is written by `_mfb_debug_shutdown`, called as the **last call** of
 `_mfb_shutdown` — after its `shutdown_done` label, so both of `_mfb_shutdown`'s
 paths reach it: the full teardown, and the early return a second entry takes
-(for example SIGINT/SIGTERM arriving during normal cleanup). A once-guard, set
+(for example a signal arriving during normal cleanup). A once-guard, set
 before the first byte is written, makes any later arrival print nothing, so a
 process prints at most one block.
 [[src/codegen/os/process/process_lifecycle.rs:lower_shutdown]]
@@ -40,7 +40,8 @@ process prints at most one block.
 
 Every exit that reaches `_mfb_shutdown` therefore prints it: a normal return from
 the entry function, `os::exit(n)`, an untrapped error (after the error text),
-the SIGINT/SIGTERM handler of a Unix console program, and the finish of an app
+the signal handler of a Unix console program (`SIGHUP`, `SIGINT`, `SIGQUIT`,
+`SIGTERM`), and the finish of an app
 build's worker. A user closing an app build's window, or quitting it, is one of
 these: the close never ends the program, it makes `app::shouldClose` answer `TRUE`,
 and the program ends through its normal return (`./mfb spec app window`, *Close

@@ -129,6 +129,20 @@ impl LinuxPlan<'_> {
                 imports.push(self.libc_import(base, "_main"));
             }
         }
+        // bug-1786: the terminal stop and continue handlers.
+        if plan::installs_term_job_control(module) {
+            for base in ["raise", "tcgetattr", "tcsetattr", "__errno_location"] {
+                imports.push(self.libc_import(base, "_main"));
+            }
+            if !self.abi.raw_write {
+                imports.push(self.libc_import("write", "_main"));
+            }
+            imports.push(PlatformImport {
+                library: self.libpthread().to_string(),
+                symbol: "pthread_sigmask".to_string(),
+                required_by: "_main".to_string(),
+            });
+        }
         imports
     }
 

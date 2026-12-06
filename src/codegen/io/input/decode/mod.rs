@@ -82,12 +82,19 @@ pub(crate) const TOKEN_BYTES: usize = TOKEN_GRAPHEME + GRAPHEME_CAP;
 // The record sits in a reader's frame, which is laid out in 8-byte slots.
 const _: () = assert!(TOKEN_BYTES % 8 == 0);
 
-/// The bytes so far are a prefix of something longer.
+/// The bytes so far are a prefix of something longer that only a delay can settle
+/// on a keyboard: a lone ESC (the Escape key, or the start of a sequence?), a
+/// sequence's introducer, a base character a combining mark may follow.
 pub(crate) const STATUS_NEED_MORE: u64 = 0;
 /// A token; the record's fields are set.
 pub(crate) const STATUS_TOKEN: u64 = 1;
 /// Drop `consumed` bytes: nothing a program can receive.
 pub(crate) const STATUS_SKIP: u64 = 2;
+/// The bytes so far are the start of one UTF-8 scalar (a valid lead byte and some of
+/// its continuation bytes): only the rest of it, or the end of the input, settles
+/// it, so no delay applies. Decoded with `FINAL` it is a dropped, ill-formed
+/// subpart (bug-1787).
+pub(crate) const STATUS_NEED_SCALAR: u64 = 3;
 
 /// Text kind: the text is the grapheme.
 pub(crate) const TEXT_GRAPHEME: u64 = 0;
@@ -284,6 +291,7 @@ pub(crate) fn lower_input_decode(clusters: bool) -> CodeFunction {
 /// The labels every block finishes through.
 struct Exits {
     need_more: String,
+    need_scalar: String,
     skip: String,
     named: String,
     unicode: String,
@@ -310,6 +318,7 @@ fn emit_body(d: &mut Dec) {
 
     let exits = Exits {
         need_more: d.label("need_more"),
+        need_scalar: d.label("need_scalar"),
         skip: d.label("skip"),
         named: d.label("named"),
         unicode: d.label("unicode"),
@@ -468,6 +477,11 @@ fn emit_exits(d: &mut Dec, exits: &Exits) {
     d.at(&exits.need_more);
     d.imm(&status, STATUS_NEED_MORE);
     d.push(abi::store_u64(&status, &out, TOKEN_STATUS));
+    d.goto(&ret);
+
+    d.at(&exits.need_scalar);
+    d.imm(status, STATUS_NEED_SCALAR);
+    d.push(abi::store_u64(status, out, TOKEN_STATUS));
     d.goto(&ret);
 
     // Skip: after Alt prefixes, bytes that are not a key make the last prefix
