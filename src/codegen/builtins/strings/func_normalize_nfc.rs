@@ -150,11 +150,6 @@ pub(crate) fn lower_out(
     let fill_store = builder.label("strings_nfc_fill_store");
     let fill_next = builder.label("strings_nfc_fill_next");
     let fill_done = builder.label("strings_nfc_fill_done");
-    let order_loop = builder.label("strings_nfc_order_loop");
-    let order_done = builder.label("strings_nfc_order_done");
-    let order_no_swap = builder.label("strings_nfc_order_no_swap");
-    let order_swap = builder.label("strings_nfc_order_swap");
-    let order_decrement = builder.label("strings_nfc_order_decrement");
     let compose_loop = builder.label("strings_nfc_compose_loop");
     let compose_write = builder.label("strings_nfc_compose_write");
     let compose_try = builder.label("strings_nfc_compose_try");
@@ -388,41 +383,7 @@ pub(crate) fn lower_out(
         abi::stack_pointer(),
         scalar_count_slot,
     ));
-    builder.emit(abi::move_immediate(&scratch23, "Integer", "0"));
-    builder.emit(abi::label(&order_loop));
-    // x12 (dead at the loop head; redefined below) — not x6: ABI registers
-    // stay physical, and the x86 remap role-colors them (x6/x7 both
-    // collapsed onto rax, corrupting the scan pointers).
-    builder.emit(abi::add_immediate(&scratch12, &scratch23, 1));
-    builder.emit(abi::compare_registers(&scratch12, &scratch21));
-    builder.emit(abi::branch_ge(&order_done));
-    builder.emit(abi::shift_left_immediate(&scratch12, &scratch23, 3));
-    builder.emit(abi::add_registers(&scratch12, &scratch25, &scratch12));
-    builder.emit(abi::load_u64(&scratch10, &scratch12, 0));
-    builder.emit(abi::load_u64(&scratch11, &scratch12, 8));
-    builder.emit_unicode_property_lookup(&scratch10, &scratch13);
-    builder.emit_unicode_property_combining_class(&scratch13, &scratch14);
-    builder.emit_unicode_property_lookup(&scratch11, &scratch13);
-    builder.emit_unicode_property_combining_class(&scratch13, &scratch15);
-    builder.emit(abi::compare_immediate(&scratch15, "0"));
-    builder.emit(abi::branch_eq(&order_no_swap));
-    builder.emit(abi::compare_registers(&scratch14, &scratch15));
-    builder.emit(abi::branch_hi(&order_swap));
-    builder.emit(abi::branch(&order_no_swap));
-    builder.emit(abi::label(&order_swap));
-    builder.emit(abi::store_u64(&scratch11, &scratch12, 0));
-    builder.emit(abi::store_u64(&scratch10, &scratch12, 8));
-    builder.emit(abi::compare_immediate(&scratch23, "0"));
-    builder.emit(abi::branch_gt(&order_decrement));
-    builder.emit(abi::add_immediate(&scratch23, &scratch23, 1));
-    builder.emit(abi::branch(&order_loop));
-    builder.emit(abi::label(&order_decrement));
-    builder.emit(abi::subtract_immediate(&scratch23, &scratch23, 1));
-    builder.emit(abi::branch(&order_loop));
-    builder.emit(abi::label(&order_no_swap));
-    builder.emit(abi::add_immediate(&scratch23, &scratch23, 1));
-    builder.emit(abi::branch(&order_loop));
-    builder.emit(abi::label(&order_done));
+    super::gen_nfc_order::emit_canonical_ordering(builder, &scratch25, &scratch21);
 
     builder.emit(abi::load_u64(&scratch25, abi::stack_pointer(), temp_slot));
     builder.emit(abi::load_u64(

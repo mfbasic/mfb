@@ -8,8 +8,8 @@ Severity: LOW
 Class: Correctness (performance cliff; hang on adversarial input)
 Found by: bug hunt 2026-11-11 (h5)
 
-Status: Open
-Regression Test: tests/runtime/rt_strings_nfc_long_mark_run.rs (proposed; normalize `"a"` + N alternating U+0315/U+0300 for N = 16k and 64k, require the 4× step to cost ≤ ~5×)
+Status: Fixed (bug-staging-71)
+Regression Test: `tests/runtime/rt_strings_nfc_long_mark_run.rs` (normalizes `"a"` + N alternating U+0315/U+0300 at N = 16k and 64k, asserts the 4x input step costs at most 8x; with the main compiler: n=16000 518 ms, n=64000 7.16 s, x13.8); `tests/runtime/rt_strings_nfc_conformance.rs` (every case of the vendored NormalizationTest-16.0.0, 19,965, through the runtime path)
 
 The runtime NFC routine reorders combining marks with the bubble sort
 `mfb spec unicode tables-and-algorithms` §"Runtime algorithm: NFD and NFC normalization"
@@ -108,6 +108,27 @@ bubble sort with an insertion sort keyed on ccc **only when the run is short** (
 realistic case) and a counting/stable sort over the 256 class values for longer runs; or
 simply a stable merge sort over the run. Update the spec's step 3 to describe the chosen
 algorithm.
+
+## Fix (as landed)
+
+`src/codegen/builtins/strings/gen_nfc_order.rs:emit_canonical_ordering` replaces the
+adjacent-swap loop in `lower_out`. One pass rewrites each non-starter as the sort key
+`(class << 56) | (index << 21) | scalar` and, when a starter or the end of the buffer closes a
+run of two or more marks, heap-sorts the run in place by unsigned key (the index makes every key
+distinct, so the sort is stable by class) and masks the run back to its scalars. A run of one
+mark, and every starter, are not sorted. Composition, blocking (bug-795), the ASCII fast path
+and the self-assignment scratch path are untouched; the stage's inputs and outputs are the same
+temp buffer of scalars. `tests/runtime/rt_strings_nfc_conformance.rs` is new: the repository had
+no NormalizationTest harness (the one the bug cites lived in a scratch directory), so the file
+is vendored under `third_party/unicode/` and every case runs through the runtime algorithm
+(0 failures before and after).
+
+No existing golden moves: `scripts/test-fast.sh --artifact strings` reads 0 diffs over the 7
+goldens of `byte-identity/strings` (its `normalizeNfc` argument folds at compile time), and the
+`build_replay` shards of the same run fail only the seven `.ir` goldens bug-1501 moves. A native
+golden of a program that reaches a RUN-TIME `strings::normalizeNfc` would move; none is in the
+tree (`grep -rl normalizeNfc tests` lists only fixtures with `.ast`/`.ir`/`.run` goldens and the
+acceptance app).
 
 ## Phases
 

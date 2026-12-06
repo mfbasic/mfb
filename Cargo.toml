@@ -2059,6 +2059,14 @@ name = "rt_encoding_html_codec_scaling"
 path = "tests/runtime/rt_encoding_html_codec_scaling.rs"
 
 [[test]]
+name = "rt_strings_nfc_conformance"
+path = "tests/runtime/rt_strings_nfc_conformance.rs"
+
+[[test]]
+name = "rt_strings_nfc_long_mark_run"
+path = "tests/runtime/rt_strings_nfc_long_mark_run.rs"
+
+[[test]]
 name = "rt_strings_line_breaks_scaling"
 path = "tests/runtime/rt_strings_line_breaks_scaling.rs"
 

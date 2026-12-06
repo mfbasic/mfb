@@ -421,10 +421,19 @@ decomposition, canonical ordering and recomposition in the stages below. NFD is 
    [[src/codegen/builtins/strings/func_normalize_nfc.rs:lower]]
 2. **Decompose (fill).** Decode again, expanding each scalar into the temp
    buffer: its NFD sequence if present, else the scalar itself.
-3. **Canonical ordering.** A bubble-sort over the temp buffer that swaps adjacent
-   scalars when the later one has a non-zero `combining_class` strictly lower
-   than the earlier one (the Unicode canonical reordering algorithm), decrementing
-   the index after a swap to re-check the prior pair.
+3. **Canonical ordering.** The Unicode canonical reordering algorithm: within each
+   maximal run of non-starters (scalars with a non-zero `combining_class`, bounded
+   by starters found in the same pass), the marks are stably sorted by combining
+   class, and a starter never moves. One pass over the temp buffer rewrites each
+   non-starter as a sort key `(class << 56) | (index << 21) | scalar`, so ordering
+   the words as unsigned integers orders by class and, within a class, by original
+   position — a stable sort with no table lookup per comparison and no two keys
+   equal. When a starter or the end of the buffer closes a run of two or more
+   marks, the run is heap-sorted in place (O(k log k), no auxiliary buffer) and
+   every word of it is masked back to its scalar, so the work is O(n log k) in
+   total and a run of alternating-class marks no longer costs the quadratic
+   number of swaps an adjacent-swap sort needs.
+   [[src/codegen/builtins/strings/gen_nfc_order.rs:emit_canonical_ordering]]
 4. **Recompose.** A starter-based scan with last-combining-class tracking
    (a virtual register). For each eligible scalar after a starter it first tries
    Hangul composition
