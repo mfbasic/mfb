@@ -180,10 +180,16 @@ pub(crate) fn casefold_sequences_hex() -> String {
 
 fn parse_tables() -> UnicodeRuntimeTables {
     let (nfd_entries, nfd_sequences) = build_nfd_tables();
-    let (uppercase_entries, uppercase_sequences) =
-        build_mapping_tables(|value| value.to_uppercase().map(|ch| ch as u32).collect());
-    let (lowercase_entries, lowercase_sequences) =
-        build_mapping_tables(|value| value.to_lowercase().map(|ch| ch as u32).collect());
+    let (uppercase_entries, uppercase_sequences) = build_mapping_tables(|value| {
+        super::casemap::upper_char(value)
+            .map(|ch| ch as u32)
+            .collect()
+    });
+    let (lowercase_entries, lowercase_sequences) = build_mapping_tables(|value| {
+        super::casemap::lower_char(value)
+            .map(|ch| ch as u32)
+            .collect()
+    });
     let (casefold_entries, casefold_sequences) = build_mapping_tables(|value| {
         super::casefold::fold_char(value)
             .map(|ch| ch as u32)

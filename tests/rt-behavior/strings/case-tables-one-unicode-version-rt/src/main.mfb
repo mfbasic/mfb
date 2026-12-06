@@ -1,0 +1,43 @@
+IMPORT io
+IMPORT strings
+IMPORT regex
+IMPORT collections
+
+' bug-1500: upper, lower and caseFold answer from the one pinned Unicode version, 16.0.0.
+' U+A7CE/CF, U+A7D2..D5 and the Beria Erfe block U+16EA0..U+16ED3 gained case mappings in
+' Unicode 17; in 16.0.0 they are unassigned, so every case table leaves them alone, at
+' compile time (a literal) and at run time (a value the folder cannot see).
+
+FUNC rt(s AS String) AS String
+  MUT l AS List OF String = [s]
+  RETURN collections::get(l, 0)
+END FUNC
+
+FUNC cp(s AS String) AS String
+  MUT out = ""
+  FOR EACH c IN strings::toScalars(s)
+    out = out & toString(toInteger(c)) & " "
+  NEXT
+  RETURN out
+END FUNC
+
+FUNC main() AS Nothing
+  LET big = rt("\u{16EA0}")
+  LET small = rt("\u{16EBB}")
+  io::print("run lower(U+16EA0) = " & cp(strings::lower(big)))
+  io::print("run upper(U+16EBB) = " & cp(strings::upper(small)))
+  io::print("const lower(U+16EA0) = " & cp(strings::lower("\u{16EA0}")))
+  io::print("const upper(U+16EBB) = " & cp(strings::upper("\u{16EBB}")))
+  io::print("run lower(U+A7CE) = " & cp(strings::lower(rt("\u{A7CE}"))))
+  io::print("const lower(U+A7CE) = " & cp(strings::lower("\u{A7CE}")) & " caseFold = " & cp(strings::caseFold("\u{A7CE}")))
+  io::print("run upper(U+A7D3) = " & cp(strings::upper(rt("\u{A7D3}"))))
+  io::print("isUpper(U+16EA0) = " & toString(strings::isUpper(toScalar(big))) & " isLetter = " & toString(strings::isLetter(toScalar(big))))
+  io::print("regex (?i) U+16EBB vs U+16EA0 = " & toString(regex::match(small, "(?i)" & big)))
+  ' Pairs of Unicode 16 and earlier agree across upper, lower and caseFold.
+  io::print("run lower(U+1C90) = " & cp(strings::lower(rt("\u{1C90}"))))
+  io::print("run upper(U+10D70) = " & cp(strings::upper(rt("\u{10D70}"))))
+  io::print("run upper(sharp s) = " & cp(strings::upper(rt("\u{DF}"))))
+  io::print("run lower(I dot) = " & cp(strings::lower(rt("\u{130}"))))
+  io::print("const upper(sharp s) = " & cp(strings::upper("\u{DF}")))
+  io::print("const lower(I dot) = " & cp(strings::lower("\u{130}")))
+END FUNC

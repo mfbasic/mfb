@@ -11,11 +11,11 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 
 pub(crate) fn upper(value: &str) -> String {
-    value.chars().flat_map(char::to_uppercase).collect()
+    value.chars().flat_map(super::casemap::upper_char).collect()
 }
 
 pub(crate) fn lower(value: &str) -> String {
-    value.chars().flat_map(char::to_lowercase).collect()
+    value.chars().flat_map(super::casemap::lower_char).collect()
 }
 
 pub(crate) fn case_fold(value: &str) -> String {

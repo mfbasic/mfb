@@ -25,5 +25,11 @@ longer matches, so never hand-edit an artifact: change the generator and re-run 
   compile-time fold and the runtime casefold tables through `src/unicode/casefold.rs`.
   Reads only the vendored `third_party/unicode/CaseFolding-16.0.0.txt`, so any Python 3
   reproduces it.
+- **gen_case_tables.py** → `src/unicode/case_mappings.txt`: the full upper- and
+  lower-case mappings behind `strings::upper` / `strings::lower` (bug-1500), from the
+  vendored `UnicodeData-16.0.0.txt` simple mappings overridden by the unconditional
+  entries of `SpecialCasing-16.0.0.txt`; read by both the compile-time fold and the
+  runtime case tables through `src/unicode/casemap.rs`, so no table follows the Rust
+  toolchain's Unicode release. Reads only vendored files, so any Python 3 reproduces it.
 
     python3 tools/unicode-tables/<generator> > <artifact>

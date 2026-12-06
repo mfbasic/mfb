@@ -1,0 +1,24 @@
+$ mfb build -ast -ir tests/rt-behavior/strings/case-tables-one-unicode-version-rt
+Wrote AST to tests/rt-behavior/strings/case-tables-one-unicode-version-rt/case_tables_one_unicode_version_rt.ast
+Wrote IR to tests/rt-behavior/strings/case-tables-one-unicode-version-rt/case_tables_one_unicode_version_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/strings/case-tables-one-unicode-version-rt
+Wrote executable to tests/rt-behavior/strings/case-tables-one-unicode-version-rt/build/case_tables_one_unicode_version_rt.out
+[exit 0]
+$ tests/rt-behavior/strings/case-tables-one-unicode-version-rt/build/case_tables_one_unicode_version_rt.out
+run lower(U+16EA0) = 93856 
+run upper(U+16EBB) = 93883 
+const lower(U+16EA0) = 93856 
+const upper(U+16EBB) = 93883 
+run lower(U+A7CE) = 42958 
+const lower(U+A7CE) = 42958  caseFold = 42958 
+run upper(U+A7D3) = 42963 
+isUpper(U+16EA0) = FALSE isLetter = FALSE
+regex (?i) U+16EBB vs U+16EA0 = FALSE
+run lower(U+1C90) = 4304 
+run upper(U+10D70) = 68944 
+run upper(sharp s) = 83 83 
+run lower(I dot) = 105 775 
+const upper(sharp s) = 83 83 
+const lower(I dot) = 105 775 
+[exit 0]

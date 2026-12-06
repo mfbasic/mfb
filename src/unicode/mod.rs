@@ -4,6 +4,8 @@
 pub(crate) mod backend;
 /// Full case folding (CaseFolding.txt C+F) from the generated table.
 pub(crate) mod casefold;
+/// Full upper/lower case mappings (UnicodeData + SpecialCasing 16.0.0) from the generated table.
+pub(crate) mod casemap;
 /// plan-118-B: the pinned general-category / Script run tables, read as data
 /// instead of compiled as 5,807 arms of generated MFBASIC.
 pub(crate) mod range_tables;

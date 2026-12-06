@@ -1,0 +1,84 @@
+{
+  "project": "case_tables_one_unicode_version_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "strings", "line": 2 },
+    { "module": "regex", "line": 3 },
+    { "module": "collections", "line": 4 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "rt",
+      "line": 11,
+      "params": [
+      { "name": "s", "type": "String", "default": null, "line": 11 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "l", "type": "List OF String", "value": { "kind": "list", "values": [{ "kind": "identifier", "value": "s" }] }, "line": 12 },
+      { "kind": "return", "value": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "l" }, { "kind": "number", "value": "0" }] }, "line": 13 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "cp",
+      "line": 16,
+      "params": [
+      { "name": "s", "type": "String", "default": null, "line": 16 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": true, "name": "out", "type": null, "value": { "kind": "string", "value": "" }, "line": 17 },
+      {
+        "kind": "forEach",
+        "name": "c",
+        "iterable": { "kind": "call", "callee": "strings.toScalars", "arguments": [{ "kind": "identifier", "value": "s" }] },
+        "line": 18,
+        "body": [
+        { "kind": "assignment", "name": "out", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "out" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "toInteger", "arguments": [{ "kind": "identifier", "value": "c" }] }] } }, "right": { "kind": "string", "value": " " } }, "line": 19 }
+        ]
+      },
+      { "kind": "return", "value": { "kind": "identifier", "value": "out" }, "line": 21 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 24,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "big", "type": null, "value": { "kind": "call", "callee": "rt", "arguments": [{ "kind": "string", "value": "𖺠" }] }, "line": 25 },
+      { "kind": "binding", "mutable": false, "name": "small", "type": null, "value": { "kind": "call", "callee": "rt", "arguments": [{ "kind": "string", "value": "𖺻" }] }, "line": 26 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "run lower(U+16EA0) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.lower", "arguments": [{ "kind": "identifier", "value": "big" }] }] } }] }, "line": 27 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "run upper(U+16EBB) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.upper", "arguments": [{ "kind": "identifier", "value": "small" }] }] } }] }, "line": 28 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "const lower(U+16EA0) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.lower", "arguments": [{ "kind": "string", "value": "𖺠" }] }] } }] }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "const upper(U+16EBB) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.upper", "arguments": [{ "kind": "string", "value": "𖺻" }] }] } }] }, "line": 30 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "run lower(U+A7CE) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.lower", "arguments": [{ "kind": "call", "callee": "rt", "arguments": [{ "kind": "string", "value": "꟎" }] }] }] } }] }, "line": 31 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "const lower(U+A7CE) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.lower", "arguments": [{ "kind": "string", "value": "꟎" }] }] } }, "right": { "kind": "string", "value": " caseFold = " } }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.caseFold", "arguments": [{ "kind": "string", "value": "꟎" }] }] } }] }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "run upper(U+A7D3) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.upper", "arguments": [{ "kind": "call", "callee": "rt", "arguments": [{ "kind": "string", "value": "ꟓ" }] }] }] } }] }, "line": 33 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "isUpper(U+16EA0) = " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "strings.isUpper", "arguments": [{ "kind": "call", "callee": "toScalar", "arguments": [{ "kind": "identifier", "value": "big" }] }] }] } }, "right": { "kind": "string", "value": " isLetter = " } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "strings.isLetter", "arguments": [{ "kind": "call", "callee": "toScalar", "arguments": [{ "kind": "identifier", "value": "big" }] }] }] } }] }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "regex (?i) U+16EBB vs U+16EA0 = " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "regex.match", "arguments": [{ "kind": "identifier", "value": "small" }, { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "(?i)" }, "right": { "kind": "identifier", "value": "big" } }] }] } }] }, "line": 35 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "run lower(U+1C90) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.lower", "arguments": [{ "kind": "call", "callee": "rt", "arguments": [{ "kind": "string", "value": "Ა" }] }] }] } }] }, "line": 37 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "run upper(U+10D70) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.upper", "arguments": [{ "kind": "call", "callee": "rt", "arguments": [{ "kind": "string", "value": "𐵰" }] }] }] } }] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "run upper(sharp s) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.upper", "arguments": [{ "kind": "call", "callee": "rt", "arguments": [{ "kind": "string", "value": "ß" }] }] }] } }] }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "run lower(I dot) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.lower", "arguments": [{ "kind": "call", "callee": "rt", "arguments": [{ "kind": "string", "value": "İ" }] }] }] } }] }, "line": 40 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "const upper(sharp s) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.upper", "arguments": [{ "kind": "string", "value": "ß" }] }] } }] }, "line": 41 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "const lower(I dot) = " }, "right": { "kind": "call", "callee": "cp", "arguments": [{ "kind": "call", "callee": "strings.lower", "arguments": [{ "kind": "string", "value": "İ" }] }] } }] }, "line": 42 }
+      ]
+    }
+    ]
+  }
+  ]
+}

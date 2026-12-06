@@ -8,8 +8,8 @@ Severity: LOW
 Class: Correctness
 Found by: bug hunt 2026-11-11 (A)
 
-Status: Open
-Regression Test: tests/rt-behavior/strings/case-tables-one-unicode-version-rt (proposed)
+Status: Fixed (bug-staging-71)
+Regression Test: `tests/rt-behavior/strings/case-tables-one-unicode-version-rt` (the reproduction above, folded and run-time; with the main compiler `lower(U+16EA0)` reads 93883 and `upper(U+16EBB)` 93856, after the fix 93856 / 93883); `src/unicode/casemap_tests.rs` compares the generated tables to the vendored UCD files with an independent parser
 
 `mfb man strings` says "Every classifier, case mapping, normalization, grapheme and
 line-break rule in this package follows Unicode 16.0", and `mfb man unicode` says
@@ -133,6 +133,25 @@ the upper/lower answers again.
 - regex `(?i)` class membership (`__regex_classMatch` tries lower/upper of the scalar) — inherits the fix
 - `normalizeNfc` (Rust `unicode_normalization`) — measured 0 diffs against 16.0.0 today, same latent
   toolchain-drift hazard, out of scope
+
+## Fix (as landed)
+
+`tools/unicode-tables/gen_case_tables.py` writes `src/unicode/case_mappings.txt` from the
+vendored `third_party/unicode/UnicodeData-16.0.0.txt` (simple mappings) overridden by the
+unconditional entries of `SpecialCasing-16.0.0.txt`; `scripts/check-generated.sh` re-runs
+it. `src/unicode/casemap.rs` reads it, and both `backend::upper`/`lower` (compile time) and
+`runtime_tables::parse_tables` (run time) call it instead of `char::to_uppercase` /
+`to_lowercase`. Cross-checked against Python 3.14's `str.upper`/`lower` (Unicode 16.0.0):
+0 differences over every scalar (`python3 - <<EOF ... EOF` in the commit's session, 3,017
+generated lines). The spec sentence that said the sources are versioned independently now
+states the case tables share one version.
+
+Goldens expected to move (not regenerated here): `tests/byte-identity/regex/golden/
+regex_codegen_cover_rt.{linux-aarch64,linux-riscv64,linux-x86_64,macos-aarch64,
+windows-x86_64}.ncode` — `scripts/test-fast.sh --artifact regex` reports exactly those five
+DIFFs (the cover program's runtime upper/lower tables shrink by the Unicode 17 entries);
+`--artifact strings` is green. Any other native golden of a program that reaches a run-time
+`strings::upper`/`lower` or a regex `(?i)` moves the same way.
 
 ## Fix Design
 
