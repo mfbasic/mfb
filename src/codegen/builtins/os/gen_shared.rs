@@ -66,7 +66,15 @@ pub(crate) const OS_ENV_LOCK_SIZE: usize = 64;
 ///   before the fork; the fork child makes no environment call.
 /// - `datetime.localOffset` calls `localtime_r`, which reads `TZ` (bug-1609);
 ///   every local-zone conversion reaches it.
-pub(crate) const POSIX_ENV_LOCK_CALLS: &[&str] = &["process.spawn", "datetime.localOffset"];
+/// - `term.enableMouse` and `canvas.enableMouse` read the `MFB_MOUSE_INJECT` test
+///   affordance with `getenv` and walk the value (bug-2050); Windows has no
+///   affordance.
+pub(crate) const POSIX_ENV_LOCK_CALLS: &[&str] = &[
+    "process.spawn",
+    "datetime.localOffset",
+    "term.enableMouse",
+    "canvas.enableMouse",
+];
 
 /// bug-1611: the Linux-only lock holders. `fs.tempDirectory` reads `TMPDIR` with
 /// `getenv` there (macOS asks `confstr`; Windows' `GetTempPathW` goes through the

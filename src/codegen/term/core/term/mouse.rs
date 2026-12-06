@@ -258,6 +258,13 @@ pub(crate) fn emit_mouse_inject(
     if ctx.platform.family() == PlatformFamily::Windows {
         return Ok(());
     }
+    // bug-2050: the runtime's one rule for the environment is that every path that
+    // reads it holds the env lock `os::setEnv`/`os::unsetEnv` hold. `getenv`'s value
+    // is libc's own string, which a concurrent `setenv` frees under musl, and the walk
+    // below reads it byte by byte, so the lock is taken before the read and released
+    // after the walk (`term.enableMouse` and `canvas.enableMouse` are in
+    // `os::env_lock_calls`, which is what emits the mutex and its imports).
+    crate::codegen::builtins::os::emit_env_lock(ctx)?;
     let name: Reg = vregs.next().into();
     push_symbol_address(
         symbol,
@@ -311,7 +318,7 @@ pub(crate) fn emit_mouse_inject(
         abi::label(&loop_done),
         abi::label(&none),
     ]);
-    Ok(())
+    crate::codegen::builtins::os::emit_env_unlock(ctx)
 }
 
 /// `term::pollMouse() AS MouseEvent` (plan-94-B): take the next pending event.
