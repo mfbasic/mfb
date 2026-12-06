@@ -19,7 +19,7 @@ use crate::codegen::registry::AbiCtx;
 use crate::target::shared::abi;
 
 /// `abi_function` body for `datetime::localOffset(epochSeconds)` — the host's local
-/// UTC offset in seconds at the given instant. On libc it calls
+/// UTC offset in seconds at the given instant. On libc it calls `tzset()` and then
 /// `localtime_r(&epochSeconds, &tm)` and reads `tm.tm_gmtoff`, guarding the NULL
 /// return (bug-42). On Windows it converts through FILETIME/SYSTEMTIME and takes the
 /// local−UTC FILETIME delta (plan-66-A). An out-of-range instant raises
@@ -164,6 +164,18 @@ pub(crate) fn lower_local_offset(
             instructions: &mut instructions,
             relocations: &mut relocations,
         })?;
+        // bug-1607: POSIX lets `localtime_r` skip `tzset()`, and glibc does (it reads
+        // `TZ` once, at the first conversion); musl and macOS re-read it on every call.
+        // `tzset()` first, under the same hold, makes every local-time conversion follow
+        // the live `TZ` on every libc (glibc compares the string and returns when it is
+        // unchanged). It takes no argument and the epoch is already in its frame slot.
+        platform.emit_external_call(
+            "tzset",
+            &symbol,
+            platform_imports,
+            &mut instructions,
+            &mut relocations,
+        )?;
         instructions.extend([
             abi::add_immediate(abi::c_arg(0), abi::stack_pointer(), TIME_T_OFFSET),
             abi::add_immediate(abi::c_arg(1), abi::stack_pointer(), TM_OFFSET),
@@ -245,7 +257,9 @@ Two calls with epoch seconds on opposite sides of a daylight-saving transition
 can therefore return different values. The offset reflects whatever zone the host
 is configured to use (for example via the `TZ` environment variable or the
 system zone setting), so the same program can produce different results on
-different hosts.
+different hosts. On macOS and Linux `TZ` is read on every call, so a program
+that changes it with `os::setEnv` or `os::unsetEnv` gets the new zone from its
+next call on, whichever C library the executable was built for.
 
 Only the seconds value matters; there is no sub-second component. `localOffset`
 takes a raw epoch-seconds `Integer`; most code should prefer `datetime::offsetAt`

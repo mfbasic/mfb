@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (platform divergence; glibc vs musl flavors of one target disagree)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/datetime/datetime-tz-setenv-runtime-rt (sets `TZ` twice with `os::setEnv`, prints `datetime::localOffset` after each)
+Status: Fixed (bs72-agent-a)
+Regression Test: `tests/rt-behavior/datetime/datetime-tz-setenv-runtime-rt` (sets `TZ` four times with `os::setEnv`, prints `datetime::localOffset` after each, then `toLocal`); RED on a glibc box, see Fix
 Found by: bug hunt 2026-11-11 (e5)
 
 `datetime::localOffset` (and through it `datetime::local`, `toLocal`, `inZone(local)`, `civil`
@@ -100,3 +100,21 @@ which re-reads `TZ` when it changed, on every call.
   it.
 - Windows (`GetTimeZoneInformation`/FILETIME path, `gen_shared.rs`) — not measured; it does not
   read `TZ`.
+
+## Fix (bs72-agent-a)
+
+`lower_local_offset` (`src/codegen/builtins/datetime/func_local_offset.rs`) calls `tzset` immediately before `localtime_r`, under the same runtime environment lock (bug-1609), on every libc flavour and on macOS: POSIX lets `localtime_r` skip `tzset`, so the rule lives in the call, not in the libc that happens to re-read `TZ`. `tzset` is imported beside `localtime_r` in `src/target/linux_common/plan.rs` and `src/target/macos_aarch64/plan.rs`. The Windows path is untouched.
+
+RED (before the fix, compiler from `main`, `build --target linux-aarch64`, run on box 2226, Debian 12 glibc):
+
+```
+NY winter=-18000
+Tokyo winter=-18000     <- should be 32400
+UTC winter=-18000       <- should be 0
+NY again=-18000
+Tokyo local=2025-12-31T19:00:00.000-05:00   <- should be 2026-01-01T09:00:00.000+09:00
+```
+
+GREEN (this tree): box 2226 (glibc) and box 2224 (Alpine, musl) both print `-18000 / 32400 / 0 / -18000 / Tokyo local=2026-01-01T09:00:00.000+09:00`; the macOS host prints the same (fixture golden `build.log`).
+
+Existing goldens expected to move (none regenerated): `tests/byte-identity/datetime/golden/datetime_codegen_cover_rt.{linux-aarch64,linux-riscv64,linux-x86_64,macos-aarch64}.ncodesum`, because `_mfb_rt_datetime_datetime_localOffset` gains one `tzset` import, one call and its relocation (`artifact-gate.sh target/release/mfb datetime`: 4 of 7 goldens differ; the Windows `ncodesum`, `.ir` and `.ast` do not). `diff` of the linux-x86_64 `-ncode` dump main vs this tree is exactly those three additions. No other fixture builds `localOffset` into a native golden (`git ls-files tests | grep ncodesum`, then a grep of each fixture's source for the local-zone members).

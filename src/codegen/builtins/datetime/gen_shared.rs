@@ -6,7 +6,7 @@
 //!
 //! - `datetime.nowNanos` — `clock_gettime(CLOCK_REALTIME)` → `sec*1e9 + nsec`.
 //! - `datetime.monotonicNanos` — `clock_gettime(CLOCK_MONOTONIC)` → nanoseconds.
-//! - `datetime.localOffset` — `localtime_r(&epochSeconds, &tm)` → `tm_gmtoff`.
+//! - `datetime.localOffset` — `tzset()`, then `localtime_r(&epochSeconds, &tm)` → `tm_gmtoff`.
 //!
 //! `nowNanos` / `monotonicNanos` return an `Integer` in the standard result-value
 //! register with the OK tag set, or raise `ErrOverflow` when the reading's

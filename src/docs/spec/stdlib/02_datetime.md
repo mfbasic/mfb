@@ -142,7 +142,7 @@ portable.
 | --- | --- | --- |
 | `datetime::nowNanos()` | `() → Integer` | `clock_gettime(CLOCK_REALTIME)` → checked `sec*1e9 + nsec` |
 | `datetime::monotonicNanos()` | `() → Integer` | `clock_gettime(CLOCK_MONOTONIC)` → checked `sec*1e9 + nsec` |
-| `datetime::localOffset(epochSeconds)` | `(Integer) → Integer` | `localtime_r(&t, &tm)` → `tm.tm_gmtoff` |
+| `datetime::localOffset(epochSeconds)` | `(Integer) → Integer` | `tzset()`, `localtime_r(&t, &tm)` → `tm.tm_gmtoff` |
 
 These three are excluded from the public-call rewrite; they lower to runtime
 helpers
@@ -179,9 +179,14 @@ is exact only while `freq` is below `2^64 / 1e9` (about 18.4 GHz).
 
 Platform notes from the native lowering: `CLOCK_REALTIME` is `0` on both Linux
 and macOS; `CLOCK_MONOTONIC` is `1` on Linux but `6` on Darwin. `localOffset`
-stashes its `epochSeconds` argument as a `time_t`, calls `localtime_r`, and
+stashes its `epochSeconds` argument as a `time_t`, calls `tzset` and then
+`localtime_r` (both under the runtime environment lock), and
 reads the `tm_gmtoff` field (offset `40` in `struct tm` on both glibc and Darwin
-BSD libc). The host's TZ database / `TZ` environment variable therefore governs
+BSD libc). POSIX lets `localtime_r` skip `tzset`, and glibc's does (it reads `TZ`
+once, at the first conversion), where musl's and Darwin's re-read it on every
+call; the explicit `tzset` makes every libc follow the `TZ` of the moment, so a
+program that changes it with `os::setEnv` sees the new zone from its next query
+(bug-1607). The host's TZ database / `TZ` environment variable therefore governs
 local-zone results — DST transitions and historical offsets are whatever libc
 reports for that instant. `localtime_r` returns `NULL` when the instant's year
 overflows `tm_year`'s `int` (roughly `abs(epochSeconds)` beyond `6.7e16`),

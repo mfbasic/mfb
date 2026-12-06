@@ -1,0 +1,49 @@
+{
+  "project": "datetime-tz-setenv-runtime-rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "os", "line": 6 },
+    { "module": "io", "line": 7 },
+    { "module": "datetime", "line": 8 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "offsetIn",
+      "line": 10,
+      "params": [
+      { "name": "zone", "type": "String", "default": null, "line": 10 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "os.setEnv", "arguments": [{ "kind": "string", "value": "TZ" }, { "kind": "identifier", "value": "zone" }] }, "line": 11 },
+      { "kind": "return", "value": { "kind": "call", "callee": "datetime.localOffset", "arguments": [{ "kind": "number", "value": "1767225600" }] }, "line": 12 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 15,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "NY winter=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "offsetIn", "arguments": [{ "kind": "string", "value": "America/New_York" }] }] } }] }, "line": 16 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "Tokyo winter=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "offsetIn", "arguments": [{ "kind": "string", "value": "Asia/Tokyo" }] }] } }] }, "line": 17 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "UTC winter=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "offsetIn", "arguments": [{ "kind": "string", "value": "UTC" }] }] } }] }, "line": 18 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "NY again=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "offsetIn", "arguments": [{ "kind": "string", "value": "America/New_York" }] }] } }] }, "line": 19 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "os.setEnv", "arguments": [{ "kind": "string", "value": "TZ" }, { "kind": "string", "value": "Asia/Tokyo" }] }, "line": 21 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "Tokyo local=" }, "right": { "kind": "call", "callee": "datetime.toIso", "arguments": [{ "kind": "call", "callee": "datetime.toLocal", "arguments": [{ "kind": "call", "callee": "datetime.instant", "arguments": [{ "kind": "number", "value": "1767225600" }, { "kind": "number", "value": "0" }] }] }] } }] }, "line": 22 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 23 }
+      ]
+    }
+    ]
+  }
+  ]
+}

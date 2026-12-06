@@ -270,7 +270,10 @@ impl LinuxPlan<'_> {
             "datetime.nowNanos" | "datetime.monotonicNanos" | "canvas.frameNanos" => {
                 vec![self.libc_import("clock_gettime", required_by)]
             }
-            "datetime.localOffset" => vec![self.libc_import("localtime_r", required_by)],
+            "datetime.localOffset" => vec![
+                self.libc_import("tzset", required_by),
+                self.libc_import("localtime_r", required_by),
+            ],
             // The `app` title members: the title lock around the process-global
             // title pointer, and (setTitle) the heap copy of the new title.
             "app.setTitle" => [

@@ -1,0 +1,14 @@
+$ mfb build -ast -ir tests/rt-behavior/datetime/datetime-tz-setenv-runtime-rt
+Wrote AST to tests/rt-behavior/datetime/datetime-tz-setenv-runtime-rt/datetime-tz-setenv-runtime-rt.ast
+Wrote IR to tests/rt-behavior/datetime/datetime-tz-setenv-runtime-rt/datetime-tz-setenv-runtime-rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/datetime/datetime-tz-setenv-runtime-rt
+Wrote executable to tests/rt-behavior/datetime/datetime-tz-setenv-runtime-rt/build/datetime-tz-setenv-runtime-rt.out
+[exit 0]
+$ tests/rt-behavior/datetime/datetime-tz-setenv-runtime-rt/build/datetime-tz-setenv-runtime-rt.out
+NY winter=-18000
+Tokyo winter=32400
+UTC winter=0
+NY again=-18000
+Tokyo local=2026-01-01T09:00:00.000+09:00
+[exit 0]

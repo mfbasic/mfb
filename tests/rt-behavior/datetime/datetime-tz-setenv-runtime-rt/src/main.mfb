@@ -1,0 +1,24 @@
+' bug-1607: a `TZ` change made with `os::setEnv` after the first local-time query
+' is followed on every host and libc. glibc's `localtime_r` reads `TZ` once, at the
+' first conversion, unless `tzset()` runs first; musl and macOS re-read it on every
+' call. The lowering calls `tzset()` before every `localtime_r`, so the program below
+' prints the zone it set each time, whatever libc the executable was built for.
+IMPORT os
+IMPORT io
+IMPORT datetime
+
+FUNC offsetIn(zone AS String) AS Integer
+  os::setEnv("TZ", zone)
+  RETURN datetime::localOffset(1767225600)
+END FUNC
+
+FUNC main AS Integer
+  io::print("NY winter=" & toString(offsetIn("America/New_York")))
+  io::print("Tokyo winter=" & toString(offsetIn("Asia/Tokyo")))
+  io::print("UTC winter=" & toString(offsetIn("UTC")))
+  io::print("NY again=" & toString(offsetIn("America/New_York")))
+  ' The same switch seen through the zone-aware surface, not only `localOffset`.
+  os::setEnv("TZ", "Asia/Tokyo")
+  io::print("Tokyo local=" & datetime::toIso(datetime::toLocal(datetime::instant(1767225600, 0))))
+  RETURN 0
+END FUNC

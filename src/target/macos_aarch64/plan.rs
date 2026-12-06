@@ -380,11 +380,14 @@ impl plan::NativePlanPlatform for Platform {
                 symbol: "_clock_gettime".to_string(),
                 required_by: required_by.clone(),
             }],
-            "datetime.localOffset" => vec![PlatformImport {
-                library: "libSystem".to_string(),
-                symbol: "_localtime_r".to_string(),
-                required_by: required_by.clone(),
-            }],
+            "datetime.localOffset" => ["_tzset", "_localtime_r"]
+                .iter()
+                .map(|symbol| PlatformImport {
+                    library: "libSystem".to_string(),
+                    symbol: symbol.to_string(),
+                    required_by: required_by.clone(),
+                })
+                .collect(),
             // The `app` title members: the title lock around the process-global
             // title pointer, and (setTitle) the heap copy of the new title.
             "app.setTitle" | "app.getTitle" => {
