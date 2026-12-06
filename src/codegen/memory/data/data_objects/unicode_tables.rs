@@ -117,6 +117,17 @@ pub(crate) fn unicode_runtime_data_objects(
             4,
         ));
     }
+    // bug-1501: the case-orbit runs carry their value too.
+    if keep(UNICODE_CASE_ORBIT_RANGES_SYMBOL) {
+        let table = crate::unicode::range_tables::case_orbit();
+        objects.push(raw_data_object(
+            UNICODE_CASE_ORBIT_RANGES_SYMBOL,
+            "mfb.unicode.range.v1 { u32 lastCodepoint; u32 nextScalar } (case orbits)",
+            table.runs.len() * 8,
+            table.values_hex(),
+            4,
+        ));
+    }
     if keep(UNICODE_COMBINATIONS_SECOND_SYMBOL) {
         objects.push(raw_data_object(
             UNICODE_COMBINATIONS_SECOND_SYMBOL,

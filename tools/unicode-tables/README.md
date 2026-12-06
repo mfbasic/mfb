@@ -31,5 +31,10 @@ longer matches, so never hand-edit an artifact: change the generator and re-run 
   entries of `SpecialCasing-16.0.0.txt`; read by both the compile-time fold and the
   runtime case tables through `src/unicode/casemap.rs`, so no table follows the Rust
   toolchain's Unicode release. Reads only vendored files, so any Python 3 reproduces it.
+- **gen_case_orbit_table.py** → `src/codegen/string/unicode/unicode_case_orbit_ranges.txt`:
+  the case-equivalence orbits behind regex `(?i)` character classes (bug-1501) — for each
+  scalar, the next scalar sharing its `caseFold`, ascending and cyclic, `0` for none — read
+  by the internal `regex::caseNext` through the rodata run-table bisection. Reads only the
+  vendored `CaseFolding-16.0.0.txt`, so any Python 3 reproduces it.
 
     python3 tools/unicode-tables/<generator> > <artifact>

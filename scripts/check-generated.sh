@@ -68,6 +68,9 @@ check tools/unicode-tables/gen_casefold_table.py src/unicode/casefold_cf.txt
 # from the vendored Unicode 16.0.0 UnicodeData.txt + SpecialCasing.txt, so every case table
 # answers from the one pinned version (both the compile-time and runtime tables read it).
 check tools/unicode-tables/gen_case_tables.py src/unicode/case_mappings.txt
+# bug-1501: the case-equivalence orbits behind regex `(?i)` character classes, from the
+# vendored Unicode 16.0.0 CaseFolding.txt (the relation the literal path compares by).
+check tools/unicode-tables/gen_case_orbit_table.py src/codegen/string/unicode/unicode_case_orbit_ranges.txt
 # plan-123: the `Codepage` enum and the 27 WHATWG legacy single-byte tables are
 # derived from the vendored index files under tools/codepage-index/. Nobody can
 # review 3,342 mappings by eye, so the artifact is never hand-edited -- this gate

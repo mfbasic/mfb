@@ -1,0 +1,28 @@
+$ mfb build -ast -ir tests/rt-behavior/regex/regex-ci-class-fold-symmetry-rt
+Wrote AST to tests/rt-behavior/regex/regex-ci-class-fold-symmetry-rt/regex_ci_class_fold_symmetry_rt.ast
+Wrote IR to tests/rt-behavior/regex/regex-ci-class-fold-symmetry-rt/regex_ci_class_fold_symmetry_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/regex/regex-ci-class-fold-symmetry-rt
+Wrote executable to tests/rt-behavior/regex/regex-ci-class-fold-symmetry-rt/build/regex_ci_class_fold_symmetry_rt.out
+[exit 0]
+$ tests/rt-behavior/regex/regex-ci-class-fold-symmetry-rt/build/regex_ci_class_fold_symmetry_rt.out
+(?i)k on U+212A: TRUE
+(?i)U+212A on k: TRUE
+(?i)[k] on U+212A: TRUE
+(?i)[U+212A] on k: TRUE
+(?i)[s] on U+017F: TRUE
+(?i)[U+017F] on s: TRUE
+(?i)U+017F on s: TRUE
+(?i)[a-z] on U+017F: TRUE
+(?i)[a-z] on U+212A: TRUE
+(?i)[sigma-final] on Sigma: TRUE
+(?i)[Sigma] on sigma-final: TRUE
+(?i)[sigma] on sigma-final: TRUE
+(?i)[pi-final-sigma] on sigma: TRUE
+(?i)[pi-final-sigma] on Sigma: TRUE
+(?i)[pi-final-sigma] on tau: FALSE
+(?i)[^k] on U+212A: FALSE
+[k] on U+212A: FALSE
+[U+212A] on k: FALSE
+pairs 900 disagree 0
+[exit 0]

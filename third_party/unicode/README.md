@@ -15,7 +15,7 @@ them at run time.
 | `EastAsianWidth-16.0.0.txt` | <https://www.unicode.org/Public/16.0.0/ucd/EastAsianWidth.txt> | `gen_linebreak_table.py` (UAX #14 LB30's F/W/H exclusion) |
 | `emoji-data-16.0.0.txt` | <https://www.unicode.org/Public/16.0.0/ucd/emoji/emoji-data.txt> | `gen_linebreak_table.py` (Extended_Pictographic, LB30b) |
 | `LineBreakTest-16.0.0.txt` | <https://www.unicode.org/Public/16.0.0/ucd/auxiliary/LineBreakTest.txt> | `tests/runtime/rt_strings_line_breaks.rs` (the conformance oracle) |
-| `CaseFolding-16.0.0.txt` | <https://www.unicode.org/Public/16.0.0/ucd/CaseFolding.txt> | `gen_casefold_table.py` (the C+F full case folding) |
+| `CaseFolding-16.0.0.txt` | <https://www.unicode.org/Public/16.0.0/ucd/CaseFolding.txt> | `gen_casefold_table.py` (the C+F full case folding), `gen_case_orbit_table.py` (the regex `(?i)` class orbits) |
 | `UnicodeData-16.0.0.txt` | <https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt> | `gen_case_tables.py` (the simple upper/lower mappings), `src/unicode/casemap_tests.rs` (the oracle) |
 | `SpecialCasing-16.0.0.txt` | <https://www.unicode.org/Public/16.0.0/ucd/SpecialCasing.txt> | `gen_case_tables.py` (the unconditional full mappings), `src/unicode/casemap_tests.rs` |
 | `GraphemeBreakProperty-17.0.0.txt` | <https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakProperty.txt> | `src/unicode/runtime_tables.rs` (`ucd_boundclasses`) |

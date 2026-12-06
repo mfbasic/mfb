@@ -1742,6 +1742,9 @@ pub(crate) const UNICODE_SCRIPT_NAMES_SYMBOL: &str = "_mfb_unicode_script_names"
 // plan-162-E: the UAX #14 Line_Break run table. One object only: a run's value is the
 // class (with its flag bits) itself, so there is no name table to point into.
 pub(crate) const UNICODE_LINEBREAK_RANGES_SYMBOL: &str = "_mfb_unicode_linebreak_ranges";
+// bug-1501: the case-equivalence orbit run table behind regex `(?i)` classes. One object:
+// a run's value is the next scalar of the orbit itself.
+pub(crate) const UNICODE_CASE_ORBIT_RANGES_SYMBOL: &str = "_mfb_unicode_case_orbit_ranges";
 
 // ===========================================================================
 // Threads

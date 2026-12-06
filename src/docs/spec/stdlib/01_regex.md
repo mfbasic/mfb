@@ -365,7 +365,20 @@ literal space. **Unknown letter escapes and backreferences are rejected.**[[src/
 `[...]`, negated `[^...]`. Items: literal scalars, ranges `a-z` (low ≤ high required;
 escapes are non-rangeable), shorthands `\d \D \w \W \s \S`, `\p{...}`/`\P{...}`, and
 POSIX `[:name:]` / `[:^name:]`. A class must be non-empty; `&&` set intersection is a
-parse error. Under `i`, class membership also tries the lower- and upper-cased scalar.[[src/codegen/builtins/regex/helper_parse_class.rs:__regex_parseClass]][[src/codegen/builtins/regex/helper_class_match.rs:__regex_classMatch]]
+parse error. Under `i`, a class holds a scalar when it holds any scalar case-equivalent to it —
+one whose `strings::caseFold` equals the scalar's, the relation a bare literal compares by
+(`__regex_charEq`) — so `(?i)[c]` matches exactly what `(?i)c` matches for one scalar `c`,
+and the answer is the same with pattern and subject swapped (`[ς]` matches `Σ` and `σ`;
+`[\x{212A}]` matches `k`; `[a-z]` matches `ſ` and the Kelvin sign). The scalar's
+case-equivalence orbit — the scalars sharing its folding, at most four, ascending and
+cyclic — is walked with the internal `regex::caseNext`, which reads a read-only run table
+(`unicode_case_orbit_ranges.txt`, generated from the vendored Unicode 16.0.0
+`CaseFolding.txt`) by the same binary search as the category and Script lookups; each
+orbit member is asked of every item (ranges, shorthands and properties alike), and a scalar
+with no case partner is asked only as itself. The ASCII bitset is built from the same
+walk. A folding that expands to several scalars (`ß` → `ss`) is not a one-scalar fold: `ß`
+and `ẞ` are equivalent, but a class never matches the two-scalar `ss`.
+[[src/codegen/builtins/regex/helper_parse_class.rs:__regex_parseClass]][[src/codegen/builtins/regex/helper_class_match.rs:__regex_classMatch]][[src/codegen/builtins/regex/helper_ascii_class_bitset.rs:__regex_asciiClassBitset]][[src/codegen/builtins/regex/func_case_next.rs:lower]]
 
 Shorthand semantics are Unicode-aware via general category: `\d` = `Nd`; `\w` =
 letter/`Nl`/mark/`Nd`/`Pc`/ZWJ/ZWNJ; `\s` = `Z*` plus `\t..\r` and U+0085.[[src/codegen/builtins/regex/helper_shorthand_match.rs:__regex_shorthandMatch]]
@@ -408,7 +421,7 @@ so they are static per node, not consulted at match time.[[src/codegen/builtins/
 
 | Letter | Field | Effect |
 |--------|-------|--------|
-| `i` | `ci` | case-insensitive (case-fold literals; widen class membership) |
+| `i` | `ci` | case-insensitive (case-fold literals; class membership by case equivalence) |
 | `m` | `ml` | multiline: `^`/`$` match at line boundaries |
 | `s` | `dotall` | `.` matches `\n` |
 | `U` | `ungreedy` | swap greedy/lazy defaults |

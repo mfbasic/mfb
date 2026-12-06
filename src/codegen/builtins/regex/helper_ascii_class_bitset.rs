@@ -59,35 +59,24 @@ FUNC __regex_asciiClassBitset(items AS List OF __regex_ClassItem, fold AS Boolea
   IF fold = FALSE THEN
     RETURN bits
   END IF
-  ' A folding class also holds cp when its lower- or upper-case form (one scalar, not
-  ' cp itself) is in the class: that form's bit when it is ASCII, else the item scan.
+  ' bug-1501: a folding class also holds cp when any scalar case-equivalent to it (the
+  ' relation __regex_charEq compares by: equal caseFold) is in the class. That orbit is
+  ' walked with `regex::caseNext` -- ascending, cyclic, 0 for no case partner -- and each
+  ' member is asked by its bit when it is ASCII, else by the item scan, exactly as
+  ' __regex_classMatch asks it for a non-ASCII subject.
   MUT folded AS List OF Boolean = []
   MUT cp AS Integer = 0
   WHILE cp <= 127
     MUT hit AS Boolean = collections::get(bits, cp)
-    IF hit = FALSE THEN
-      LET ch AS String = toString(toScalar(cp))
-      LET lc AS String = strings::lower(ch)
-      IF lc <> ch AND len(lc) = 1 THEN
-        LET lcp AS Integer = toInteger(toScalar(lc))
-        IF lcp <= 127 THEN
-          hit = collections::get(bits, lcp)
-        ELSE
-          hit = __regex_classMatchOne(items, lc, lcp)
-        END IF
+    MUT other AS Integer = regex::caseNext(cp)
+    WHILE hit = FALSE AND other <> 0 AND other <> cp
+      IF other <= 127 THEN
+        hit = collections::get(bits, other)
+      ELSE
+        hit = __regex_classMatchOne(items, __regex_chr(other), other)
       END IF
-      IF hit = FALSE THEN
-        LET uc AS String = strings::upper(ch)
-        IF uc <> ch AND len(uc) = 1 THEN
-          LET ucp AS Integer = toInteger(toScalar(uc))
-          IF ucp <= 127 THEN
-            hit = collections::get(bits, ucp)
-          ELSE
-            hit = __regex_classMatchOne(items, uc, ucp)
-          END IF
-        END IF
-      END IF
-    END IF
+      other = regex::caseNext(other)
+    END WHILE
     folded = collections::append(folded, hit)
     cp = cp + 1
   END WHILE

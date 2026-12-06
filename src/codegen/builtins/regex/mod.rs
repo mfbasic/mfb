@@ -7,6 +7,7 @@ use crate::codegen::registry::{
 };
 use crate::types::ParameterType;
 
+mod func_case_next;
 mod func_count;
 mod func_find;
 mod func_find_all;
@@ -933,6 +934,8 @@ pub(crate) fn register(r: &mut Registry) {
     // NAME to its canonical spelling (171 arms, not a per-scalar lookup).
     func_gen_cat::register(&mut pkg);
     func_script_of::register(&mut pkg);
+    // bug-1501: the case-equivalence orbit a `(?i)` class compares by.
+    func_case_next::register(&mut pkg);
     pkg.add_helper(crate::codegen::registry::RegistryHelper::always(
         "regex_unicode_script_canon_name",
         include_str!("../../string/unicode/unicode_script_names.mfb"),
@@ -957,7 +960,7 @@ mod tests {
 
     /// plan-118-B split the member list in two, so this asserts the split by
     /// NAME rather than by a bare count: eight PUBLIC members (bug-532 added the
-    /// two span-returning ones, bug-534 `count` and `split`), and two
+    /// two span-returning ones, bug-534 `count` and `split`), and three
     /// `internal_only` Unicode lookups the companion resolves through but user
     /// source must never reach. A bare count could not tell a new public member
     /// (a language change) from a new internal one (an implementation detail),
@@ -994,8 +997,8 @@ mod tests {
             .map(|function| function.name)
             .collect();
         internal.sort_unstable();
-        assert_eq!(internal, ["genCat", "scriptOf"]);
-        assert_eq!(pkg.functions().len(), 10);
+        assert_eq!(internal, ["caseNext", "genCat", "scriptOf"]);
+        assert_eq!(pkg.functions().len(), 11);
     }
 
     /// bug-534: the Tier-A list and the public member list are two lists that

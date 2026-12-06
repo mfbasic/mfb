@@ -20,21 +20,18 @@ r#"FUNC __regex_classMatch(cls AS __regex_Class, pos AS Integer, ctx AS __regex_
     ' carries a String per character.
     LET ch AS String = __regex_chr(cp)
     hit = __regex_classMatchOne(cls.items, ch, cp)
+    ' bug-1501: a folding class also holds cp when any scalar case-equivalent to it
+    ' (one whose caseFold equals cp's, the relation __regex_charEq compares by) is in
+    ' the class. `regex::caseNext` walks that orbit, ascending and cyclic, from cp
+    ' back to cp; a scalar with no case partner answers 0.
     IF cls.fold AND hit = FALSE THEN
-      LET lc AS String = strings::lower(ch)
-      IF lc <> ch AND len(lc) = 1 THEN
-        IF __regex_classMatchOne(cls.items, lc, __regex_scalarToCp(lc)) THEN
+      MUT other AS Integer = regex::caseNext(cp)
+      WHILE hit = FALSE AND other <> 0 AND other <> cp
+        IF __regex_classMatchOne(cls.items, __regex_chr(other), other) THEN
           hit = TRUE
         END IF
-      END IF
-    END IF
-    IF cls.fold AND hit = FALSE THEN
-      LET uc AS String = strings::upper(ch)
-      IF uc <> ch AND len(uc) = 1 THEN
-        IF __regex_classMatchOne(cls.items, uc, __regex_scalarToCp(uc)) THEN
-          hit = TRUE
-        END IF
-      END IF
+        other = regex::caseNext(other)
+      END WHILE
     END IF
   END IF
   IF cls.neg THEN

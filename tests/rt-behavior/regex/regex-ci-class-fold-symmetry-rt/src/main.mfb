@@ -1,0 +1,55 @@
+IMPORT io
+IMPORT regex
+IMPORT collections
+
+' bug-1501: under (?i) a class member and the subject scalar are compared by the relation the
+' bare literal uses (equal caseFold), so `(?i)[c]` matches exactly what `(?i)c` matches for one
+' scalar c, in both directions, and a range holds every scalar whose case-equivalent is in it.
+
+FUNC rt(s AS String) AS String
+  MUT l AS List OF String = [s]
+  RETURN collections::get(l, 0)
+END FUNC
+
+FUNC show(label AS String, subject AS String, pattern AS String) AS Nothing
+  io::print(label & ": " & toString(regex::match(rt(subject), rt(pattern))))
+END FUNC
+
+FUNC main() AS Nothing
+  ' The reproduction of the bug: every line TRUE.
+  show("(?i)k on U+212A", "\u{212A}", "(?i)k")
+  show("(?i)U+212A on k", "k", "(?i)\u{212A}")
+  show("(?i)[k] on U+212A", "\u{212A}", "(?i)[k]")
+  show("(?i)[U+212A] on k", "k", "(?i)[\u{212A}]")
+  show("(?i)[s] on U+017F", "\u{17F}", "(?i)[s]")
+  show("(?i)[U+017F] on s", "s", "(?i)[\u{17F}]")
+  show("(?i)U+017F on s", "s", "(?i)\u{17F}")
+  show("(?i)[a-z] on U+017F", "\u{17F}", "(?i)[a-z]")
+  show("(?i)[a-z] on U+212A", "\u{212A}", "(?i)[a-z]")
+  show("(?i)[sigma-final] on Sigma", "\u{3A3}", "(?i)[\u{3C2}]")
+  show("(?i)[Sigma] on sigma-final", "\u{3C2}", "(?i)[\u{3A3}]")
+  show("(?i)[sigma] on sigma-final", "\u{3C2}", "(?i)[\u{3C3}]")
+  ' A range of third forms only: pi..final-sigma holds rho and final-sigma, not sigma.
+  show("(?i)[pi-final-sigma] on sigma", "\u{3C3}", "(?i)[\u{3C0}-\u{3C2}]")
+  show("(?i)[pi-final-sigma] on Sigma", "\u{3A3}", "(?i)[\u{3C0}-\u{3C2}]")
+  show("(?i)[pi-final-sigma] on tau", "\u{3C4}", "(?i)[\u{3C0}-\u{3C2}]")
+  ' A negated class and a class that does not fold keep their meaning.
+  show("(?i)[^k] on U+212A", "\u{212A}", "(?i)[^k]")
+  show("[k] on U+212A", "\u{212A}", "[k]")
+  show("[U+212A] on k", "k", "[\u{212A}]")
+  ' The literal and a one-member class agree for every ordered pair of these scalars.
+  LET scalars AS List OF String = ["K", "k", "\u{212A}", "S", "s", "\u{17F}", "\u{3A3}", "\u{3C3}", "\u{3C2}", "\u{398}", "\u{3B8}", "\u{3D1}", "\u{3F4}", "\u{399}", "\u{3B9}", "\u{345}", "\u{1FBE}", "\u{DF}", "\u{1E9E}", "\u{1C4}", "\u{1C5}", "\u{1C6}", "\u{B5}", "\u{3BC}", "\u{39C}", "a", "A", "\u{E9}", "\u{C9}", "x"]
+  MUT pairs AS Integer = 0
+  MUT disagree AS Integer = 0
+  FOR EACH c IN scalars
+    FOR EACH x IN scalars
+      LET lit AS Boolean = regex::match(rt(x), "(?i)" & rt(c))
+      LET cls AS Boolean = regex::match(rt(x), "(?i)[" & rt(c) & "]")
+      pairs = pairs + 1
+      IF lit <> cls THEN
+        disagree = disagree + 1
+      END IF
+    NEXT
+  NEXT
+  io::print("pairs " & toString(pairs) & " disagree " & toString(disagree))
+END FUNC

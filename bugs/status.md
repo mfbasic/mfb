@@ -407,7 +407,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1501   | LOW      | regex `(?i)` character classes test only the subject's lower/upper form and never fold the class members: `[ς]` misses `Σ` but `[Σ]` matches `ς`; `(?i)[K]`/`(?i)[ſ]` disagree with the same letter outside brackets |
 | [ ]  | 1648   | LOW      | `strings::normalizeNfc`'s run-time canonical ordering is a bubble sort: a run of alternating-ccc marks is quadratic (16k→32k scalars: 0.10→0.43 s user); the result stays correct |
 | [ ]  | 1898   | LOW      | a UTF-8 BOM at the start of a `.mfb` file is `MFB_LEX_UNEXPECTED_CHARACTER \u{feff}`, so a BOM'd hello-world does not build, yet `mfb fmt --check` calls the same file formatted |
 | [ ]  | 2420   | LOW      | `strings::lineBreaks` is quadratic in a run of regional indicators: LB30a's parity count walks the whole run back from every position (80,000 RI scalars 10.7 s) |

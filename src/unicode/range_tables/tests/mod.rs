@@ -1,5 +1,7 @@
 use super::*;
 
+mod case_orbit;
+
 #[test]
 fn gencat_table_shape() {
     let table = gencat();
@@ -89,7 +91,7 @@ fn gencat_boundaries() {
 /// them; this is the part that stays checkable.
 #[test]
 fn binary_search_matches_a_linear_scan_for_every_scalar() {
-    for table in [gencat(), script(), linebreak()] {
+    for table in [gencat(), script(), linebreak(), case_orbit()] {
         let mut run = 0;
         for codepoint in 0..=0x10FFFFu32 {
             while table.runs[run].0 < codepoint {

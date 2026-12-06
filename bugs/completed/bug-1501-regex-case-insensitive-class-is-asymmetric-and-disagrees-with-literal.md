@@ -8,8 +8,8 @@ Severity: LOW
 Class: Correctness
 Found by: bug hunt 2026-11-11 (A)
 
-Status: Open
-Regression Test: tests/rt-behavior/regex/regex-ci-class-fold-symmetry-rt (proposed)
+Status: Fixed (bug-staging-71)
+Regression Test: `tests/rt-behavior/regex/regex-ci-class-fold-symmetry-rt` (the reproduction, ranges of third forms, and 900 ordered pairs of 30 case-variant scalars where `(?i)[c]` must equal `(?i)c`: with the main compiler 8 lines that must be TRUE read FALSE and 31 of the 900 pairs disagree, after the fix 0 do); `src/unicode/range_tables/tests/case_orbit.rs` re-derives the orbit table from `casefold::fold_char`
 
 Under `(?i)` a bare literal compares `strings::caseFold` of both sides
 (`__regex_charEq`), but a character class tests the class against the subject scalar,
@@ -115,6 +115,35 @@ while the literal path reads `caseFold`, Unicode 16 — bug-1500.)
 - POSIX/`\p{}` items under `(?i)` (e.g. `(?i)\p{Lu}` matches lowercase today) — same widening
   rule; behavior should be re-checked against the chosen fold relation, not necessarily changed
 - `helper_char_eq.rs:__regex_charEq` — reference behavior, unaffected
+
+## Fix (as landed)
+
+One relation for classes and literals: two scalars are case-equivalent when `strings::caseFold`
+gives them the same folding. Measured: the 1,454 orbits of that relation over 2,938 scalars
+are the same sets the simple (C+S) folding of the Cause note gives (a script over
+`CaseFolding-16.0.0.txt` found 0 orbits in either set difference), so literals and classes
+agree whichever of the two is meant. `tools/unicode-tables/gen_case_orbit_table.py` writes
+`src/codegen/string/unicode/unicode_case_orbit_ranges.txt` (checked by
+`scripts/check-generated.sh`): for each scalar, the next scalar of its orbit (ascending,
+cyclic), 0 for none, as a rodata run table read through the internal `regex::caseNext` by the
+same bisection as `genCat`/`scriptOf`/`lineBreakClass`. `__regex_classMatch` and
+`__regex_asciiClassBitset` walk the orbit and ask every item (ranges, shorthands, properties)
+of each member, replacing the `lower`/`upper` probes; the ASCII bitset is built from the same
+walk. `__regex_charEq` is unchanged. The spec's Character Classes and Flags rows now state the
+relation.
+
+Goldens expected to move (not regenerated here): `tests/byte-identity/regex/golden/
+regex_codegen_cover_rt.*.ncode` (all five targets; the helper bodies change and the program
+carries the 24 KB orbit table), and every other native golden of a program that reaches a
+regex call. Measured: `scripts/test-fast.sh` step `tests` fails exactly the
+`build_replay::replay_shard_*` shards for seven existing fixtures whose `.ir` golden embeds the
+changed helper bodies (`__regex_classMatch`, `__regex_asciiClassBitset`) and the new
+`regex::caseNext` call: `rt-behavior/regex/replace-empty-pattern-rt`,
+`regex-surface-parity-rt`, `regex-from-string-rt`, `regex-find-absence-rt`,
+`regex-posix-classes-rt`, `regex-projection-edges-rt`, and
+`rt-behavior/scope/global-init-calls-builtin-tables-valid` (diffed one: the class helpers'
+IR and the shifted source lines of every regex global below them, nothing else). The new data object also changes the emitted-table count test
+(`unicode_runtime_data_objects_emit_only_referenced_tables`, updated here: 18 -> 19 objects).
 
 ## Fix Design
 
