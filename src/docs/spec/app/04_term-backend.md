@@ -535,6 +535,8 @@ offset            field
  40   back cells   rows*cols * 16   (the frame being drawn)
  ...  front cells  rows*cols * 16   (the last presented frame)
  ...  out buffer   rows*cols * 72 + 64   (escape-stream scratch + trailer slack)
+ ...  pool         rows*cols * 64   (multi-scalar clusters of the back cells)
+ ...  front pool   rows*cols * 64   (the clusters the front cells last presented)
 ```
 
 A **cell is 16 bytes**, and the **out buffer dominates the block**: at 72 bytes
@@ -554,6 +556,19 @@ pooled cell. The out buffer grew to `OUTBUF_PER_CELL` = 136 bytes/cell (was 72)
 to carry the multi-byte UTF-8 of wide/pooled clusters in the escape stream. The
 cell stays 16 bytes with a width byte at offset 14 (`C_WIDTH`).
 [[src/codegen/term/grid/term_grid/mod.rs:POOL_BYTES_PER_CELL]]
+
+The pool slot is outside the 16 bytes the present diffs, so the block carries a
+second copy of the pool, the **front pool**, holding the cluster bytes each pooled
+cell was last presented with (`GRID_BYTES_PER_CELL` is the whole per-cell size;
+bug-1801). The diff writes a pooled cell exactly when its 16 bytes differ from the
+front cell's, or — they being equal, and so the same cluster length — its cluster
+bytes differ from the front pool's; writing it copies the cluster into the front
+pool. A repaint that puts the same cluster back, in whatever order the writers,
+a `term::clear` or a scroll got there, writes nothing; a changed cluster is
+written whatever tag and attributes it has. No pool writer has to know about the
+presenter.
+[[src/codegen/term/grid/term_grid/mod.rs:GRID_BYTES_PER_CELL]]
+[[src/codegen/term/grid/term_grid/present.rs:emit_grid_present]]
 
 `term::off` runs the final present, frees the block, and zeroes slot 48;
 `_mfb_shutdown` frees it if `off` was skipped. A `term::on` while TUI mode is

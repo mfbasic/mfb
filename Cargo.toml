@@ -1638,6 +1638,10 @@ name = "rt_term_flag_cluster_width"
 path = "tests/runtime/rt_term_flag_cluster_width.rs"
 
 [[test]]
+name = "rt_term_sync_pooled_cells"
+path = "tests/runtime/rt_term_sync_pooled_cells.rs"
+
+[[test]]
 name = "rt_term_untrapped_error_visible_after_exit"
 path = "tests/runtime/rt_term_untrapped_error_visible_after_exit.rs"
 

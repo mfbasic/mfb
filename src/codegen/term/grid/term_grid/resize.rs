@@ -109,11 +109,7 @@ pub(crate) fn emit_grid_resize(
         abi::store_u64(gp, sp, S_OLDGP),
         // new block = arena_alloc(HDR + newR*newC*(2*CELL+OUTBUF), 8)
         abi::multiply_registers(t, newr, newc),
-        abi::move_immediate(
-            m,
-            "Integer",
-            &(2 * CELL_SIZE + OUTBUF_PER_CELL + POOL_BYTES_PER_CELL).to_string(),
-        ),
+        abi::move_immediate(m, "Integer", &GRID_BYTES_PER_CELL.to_string()),
         abi::multiply_registers(t, t, m),
         abi::add_immediate(t, t, HDR_SIZE + TRAILER_SLACK),
         abi::move_register(abi::return_register(), t),
@@ -142,11 +138,7 @@ pub(crate) fn emit_grid_resize(
         abi::load_u64(newr, sp, S_NEWR),
         abi::load_u64(newc, sp, S_NEWC),
         abi::multiply_registers(t, newr, newc),
-        abi::move_immediate(
-            m,
-            "Integer",
-            &(2 * CELL_SIZE + OUTBUF_PER_CELL + POOL_BYTES_PER_CELL).to_string(),
-        ),
+        abi::move_immediate(m, "Integer", &GRID_BYTES_PER_CELL.to_string()),
         abi::multiply_registers(t, t, m),
         abi::add_immediate(t, t, HDR_SIZE + TRAILER_SLACK),
         abi::shift_right_immediate(wc, t, 3),
@@ -274,11 +266,7 @@ pub(crate) fn emit_grid_resize(
         abi::load_u64(oldc, sp, S_OLDC),
         abi::load_u64(gp, sp, S_OLDGP),
         abi::multiply_registers(t, oldr, oldc),
-        abi::move_immediate(
-            m,
-            "Integer",
-            &(2 * CELL_SIZE + OUTBUF_PER_CELL + POOL_BYTES_PER_CELL).to_string(),
-        ),
+        abi::move_immediate(m, "Integer", &GRID_BYTES_PER_CELL.to_string()),
         abi::multiply_registers(t, t, m),
         abi::add_immediate(t, t, HDR_SIZE + TRAILER_SLACK),
         abi::move_register(abi::return_register(), gp),

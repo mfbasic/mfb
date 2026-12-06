@@ -22,6 +22,8 @@
 //!  40   back cells    rows*cols * 16
 //!  ...  front cells   rows*cols * 16
 //!  ...  out buffer    rows*cols * OUTBUF_PER_CELL   (escape-stream scratch)
+//!  ...  pool          rows*cols * POOL_BYTES_PER_CELL (multi-scalar clusters, back)
+//!  ...  front pool    rows*cols * POOL_BYTES_PER_CELL (what each pooled cell last showed)
 //! ```
 //! A **cell** is 16 bytes: glyph (u32, raw UTF-8 bytes packed little-endian; 0 =
 //! blank), fg (u32 packed `r|g<<8|b<<16`), bg (u32), bold (u8), underline (u8).
@@ -121,6 +123,15 @@ pub(crate) const OUTBUF_PER_CELL: usize = 136;
 /// combining marks / a 4-emoji ZWJ family (25 bytes); a cluster longer than this
 /// stores as many whole leading scalars as fit (graceful cap).
 pub(crate) const POOL_BYTES_PER_CELL: usize = 64;
+
+/// Bytes of grid block per cell, past the header: the back and the front cell, the
+/// escape-stream scratch, and the EGC pool twice — the back pool the writers fill and
+/// the front pool, a copy of the cluster bytes each pooled cell was last presented
+/// with (bug-1801). The pool is outside the 16 bytes a cell diffs on, so the presenter
+/// compares a pooled cell's cluster against that copy instead of re-writing the cell
+/// on every present.
+pub(crate) const GRID_BYTES_PER_CELL: usize =
+    2 * CELL_SIZE + OUTBUF_PER_CELL + 2 * POOL_BYTES_PER_CELL;
 
 /// Glyph-word tag for a **pooled** cell: top byte `0xC0`, low 24 bits the cluster
 /// byte length (its bytes live in the per-cell pool slot). The high bit ALONE is
@@ -329,11 +340,7 @@ pub(crate) fn emit_grid_alloc(
         abi::store_u64(colsv, abi::stack_pointer(), cols_slot),
         // size = HDR_SIZE + rows*cols*(2*CELL_SIZE + OUTBUF_PER_CELL)
         abi::multiply_registers(t, rowsv, colsv),
-        abi::move_immediate(
-            m,
-            "Integer",
-            &(2 * CELL_SIZE + OUTBUF_PER_CELL + POOL_BYTES_PER_CELL).to_string(),
-        ),
+        abi::move_immediate(m, "Integer", &GRID_BYTES_PER_CELL.to_string()),
         abi::multiply_registers(t, t, m),
         abi::add_immediate(t, t, HDR_SIZE + TRAILER_SLACK),
         abi::move_register(abi::return_register(), t),
@@ -349,11 +356,7 @@ pub(crate) fn emit_grid_alloc(
         abi::load_u64(rowsv, abi::stack_pointer(), rows_slot),
         abi::load_u64(colsv, abi::stack_pointer(), cols_slot),
         abi::multiply_registers(t, rowsv, colsv),
-        abi::move_immediate(
-            m,
-            "Integer",
-            &(2 * CELL_SIZE + OUTBUF_PER_CELL + POOL_BYTES_PER_CELL).to_string(),
-        ),
+        abi::move_immediate(m, "Integer", &GRID_BYTES_PER_CELL.to_string()),
         abi::multiply_registers(t, t, m),
         abi::add_immediate(t, t, HDR_SIZE + TRAILER_SLACK),
         abi::shift_right_immediate(wc, t, 3),
@@ -504,11 +507,7 @@ fn emit_grid_block_free(
         abi::load_u64(rowsv, gp, H_ROWS),
         abi::load_u64(colsv, gp, H_COLS),
         abi::multiply_registers(t, rowsv, colsv),
-        abi::move_immediate(
-            m,
-            "Integer",
-            &(2 * CELL_SIZE + OUTBUF_PER_CELL + POOL_BYTES_PER_CELL).to_string(),
-        ),
+        abi::move_immediate(m, "Integer", &GRID_BYTES_PER_CELL.to_string()),
         abi::multiply_registers(t, t, m),
         abi::add_immediate(t, t, HDR_SIZE + TRAILER_SLACK),
         abi::move_register(abi::return_register(), gp),

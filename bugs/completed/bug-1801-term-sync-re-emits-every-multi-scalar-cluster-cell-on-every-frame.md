@@ -2,13 +2,13 @@
 
 # bug-1801: `term::sync` re-emits every multi-scalar grapheme cell (combining marks, flags, ZWJ emoji) on every frame, even when nothing changed
 
-Last updated: 2026-11-11
+Last updated: 2026-12-05
 Effort: small (<1h) – medium
 Severity: LOW
 Class: Correctness (man contract: output proportional to change)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/term pty case: draw `"e\u{301}x\u{1F1EF}\u{1F1F5}ab"`, `term::sync()` three times, assert the 2nd and 3rd syncs emit no glyph bytes
+Status: Fixed (2026-12-05, bug-staging-70)
+Regression Test: `tests/runtime/rt_term_sync_pooled_cells.rs` (5 pty cases: idle syncs, a same-cluster repaint, a same-shape replacement, a scroll over a presented cluster, replace-clear-redraw)
 Found by: bug hunt 2026-11-11 (P)
 
 The console `term::` presenter diffs the back buffer against the front buffer and writes
@@ -115,3 +115,36 @@ doubles pool memory; rejected unless the bit is unavailable.
 
 Performance/contract bug only — the screen is right. Risk is regressing the case the
 force-emit exists for; the second regression case pins it.
+
+## Resolution (2026-12-05)
+
+**The Cause note's design was not used, and why.** It proposed a dirty bit in the cell that
+the grid writer sets and the presenter clears. Three things write a pool slot or move one
+(`emit_grid_write`, `drawText`, the scroll), a bit set unconditionally re-writes a pooled
+cell on every frame of a TUI that repaints (the very case in the bug), and a bit set only
+when the bytes change is lost by `term::clear`, which zero-fills the back cells including
+that byte: front shows A, the program draws B, clears, draws B again, and the slot is
+unchanged by the last write while the cell equals the presented one. That was built and
+discarded (the fifth test, `a_cluster_replaced_then_cleared_and_redrawn_is_written`,
+pins the case). The rule lives in the presenter's comparison: the front buffer must hold
+the whole presented cell. The block now carries a **front pool** beside the pool
+(`GRID_BYTES_PER_CELL`, +64 bytes per cell: 232 -> 296, so +27.6%), and a pooled cell
+whose 16 bytes equal the front cell's is written only when its cluster bytes differ from
+the front pool's (`present.rs:emit_grid_present`); writing it copies the cluster to the
+front pool. No writer changes, so none can forget. The macOS app presenter already keeps
+`TV_FRONT_POOL` for the same reason.
+
+Spec: `app term-backend` (block layout, front pool).
+
+Goldens expected to move (not regenerated; the coordinator proves and regenerates them):
+
+- `tests/byte-identity/term`: the five `term_codegen_cover_rt.<target>.ncodesum` (`term::on`
+  allocates and `term::off` frees a larger block and the presenter has new code).
+  `scripts/artifact-gate.sh target/release/mfb term`: 5 diffs, the `.ast`/`.ir` unchanged;
+  `general`, `io` and `collections`: 0 diffs.
+- `tests/rt-behavior/term/func_term_cluster_pool_valid/golden/build.log` and
+  `.../func_term_draw_wide_valid/golden/build.log`: the program's pty output no longer
+  carries the repeated `é` / `👨‍👩‍👧‍👦` writes (`ESC[1;4H…é ESC[3;1H👨‍👩‍👧‍👦` on each later present) of
+  cells that did not change. These two are the only `test-accept.sh` mismatches over
+  `'*term*'` (44 fixtures); `app-mouse-surface` and `macos-app-mode-*` do not move for
+  this bug.

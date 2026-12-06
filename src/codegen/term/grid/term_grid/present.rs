@@ -235,6 +235,8 @@ pub(crate) fn emit_grid_present(
     let pe_byte: Reg = vregs.next().into();
     let pe_sc: Reg = vregs.next().into();
     let pe_dst: Reg = vregs.next().into();
+    // bug-1801: the front pool slot of the cell being compared or written.
+    let pe_front: Reg = vregs.next().into();
     // The append helpers' scratch. The decimal formatter's first three share the
     // pooled-cluster copy's byte/scratch/destination vregs: the copy and each
     // decimal append run at different points of a cell's emission, and neither
@@ -264,6 +266,7 @@ pub(crate) fn emit_grid_present(
     let after_setcol = format!("{symbol}_pr_aftercol");
     let inline_glyph = format!("{symbol}_pr_inlineg");
     let pool_emit_loop = format!("{symbol}_pr_pemit");
+    let pool_diff_loop = format!("{symbol}_pr_pdiff");
     let pool_emit_done = format!("{symbol}_pr_pemitdone");
     let after_glyph = format!("{symbol}_pr_afterg");
     let cup_done = format!("{symbol}_pr_cupdone");
@@ -335,15 +338,6 @@ pub(crate) fn emit_grid_present(
         // pending is by-register). [[bug-126.2]]
         abi::compare_immediate(dirty, "0"),
         abi::branch_ne(&emit_cell),
-        // plan-70-B Phase 2: a pooled cell's cluster bytes live in the pool slot,
-        // outside the 16-byte cell the XOR diff compares, so a same-tag same-attr
-        // overwrite would be missed — always re-emit a pooled cell (glyph top byte
-        // == 0xC0). Inline 4-byte scalars can set bit 31 but never the 0xC0 top
-        // byte, so this does not force-emit ordinary astral glyphs.
-        abi::load_u32(a0, bc, C_GLYPH),
-        abi::shift_right_immediate(a0, a0, 24),
-        abi::compare_immediate(a0, "192"),
-        abi::branch_eq(&emit_cell),
         abi::load_u64(a0, bc, 0),
         abi::load_u64(b0, fc, 0),
         abi::exclusive_or_registers(a0, a0, b0),
@@ -354,7 +348,45 @@ pub(crate) fn emit_grid_present(
         abi::exclusive_or_registers(a0, a0, b0),
         abi::compare_immediate(a0, "0"),
         abi::branch_ne(&emit_cell),
-        abi::branch(&advance),
+        // plan-70-B Phase 2 / bug-1801: a pooled cell (glyph top byte 0xC0; an inline
+        // 4-byte scalar can set bit 31 but never that byte) keeps its cluster bytes in
+        // the pool slot, outside the 16 bytes compared above. The cells are equal, so
+        // the cluster is what is left: it is written exactly when its bytes differ from
+        // the front pool's copy of what was last presented. The glyph word carries the
+        // byte length, which equal cells share.
+        abi::load_u32(a0, bc, C_GLYPH),
+        abi::shift_right_immediate(pe_len, a0, 24),
+        abi::compare_immediate(pe_len, "192"),
+        abi::branch_ne(&advance),
+        abi::move_immediate(pe_sc, "Integer", &GLYPH_POOLED_LEN_MASK.to_string()),
+        abi::and_registers(pe_len, a0, pe_sc),
+        // back slot = pool_base + idx*POOL; front slot = back slot + ncells*POOL.
+        abi::move_immediate(
+            pe_sc,
+            "Integer",
+            &(2 * CELL_SIZE + OUTBUF_PER_CELL).to_string(),
+        ),
+        abi::multiply_registers(pe_base, ncells, pe_sc),
+        abi::add_immediate(pe_base, pe_base, HDR_SIZE),
+        abi::add_registers(pe_base, gp, pe_base),
+        abi::move_immediate(pe_sc, "Integer", &POOL_BYTES_PER_CELL.to_string()),
+        abi::multiply_registers(pe_slot, idx, pe_sc),
+        abi::add_registers(pe_slot, pe_base, pe_slot),
+        abi::multiply_registers(pe_front, ncells, pe_sc),
+        abi::add_registers(pe_front, pe_slot, pe_front),
+        abi::move_immediate(pe_i, "Integer", "0"),
+        abi::label(&pool_diff_loop),
+        abi::compare_registers(pe_i, pe_len),
+        abi::branch_ge(&advance),
+        abi::add_registers(pe_dst, pe_slot, pe_i),
+        abi::load_u8(pe_byte, pe_dst, 0),
+        abi::add_registers(pe_dst, pe_front, pe_i),
+        abi::load_u8(a0, pe_dst, 0),
+        abi::exclusive_or_registers(pe_byte, pe_byte, a0),
+        abi::compare_immediate(pe_byte, "0"),
+        abi::branch_ne(&emit_cell),
+        abi::add_immediate(pe_i, pe_i, 1),
+        abi::branch(&pool_diff_loop),
         abi::label(&emit_cell),
         // plan-70-B: a wide-trailing sentinel draws nothing — the wide glyph in its
         // primary cell already covers this column, and the primary advanced the
@@ -484,13 +516,19 @@ pub(crate) fn emit_grid_present(
         abi::move_immediate(pe_sc, "Integer", &POOL_BYTES_PER_CELL.to_string()),
         abi::multiply_registers(pe_slot, idx, pe_sc),
         abi::add_registers(pe_slot, pe_base, pe_slot),
-        // Copy the cluster's bytes into the output buffer and advance it.
+        // bug-1801: and the front slot, which records what the terminal now shows.
+        abi::multiply_registers(pe_front, ncells, pe_sc),
+        abi::add_registers(pe_front, pe_slot, pe_front),
+        // Copy the cluster's bytes into the output buffer and the front slot, and
+        // advance the buffer.
         abi::move_immediate(pe_i, "Integer", "0"),
         abi::label(&pool_emit_loop),
         abi::compare_registers(pe_i, pe_len),
         abi::branch_ge(&pool_emit_done),
         abi::add_registers(pe_dst, pe_slot, pe_i),
         abi::load_u8(pe_byte, pe_dst, 0),
+        abi::add_registers(pe_dst, pe_front, pe_i),
+        abi::store_u8(pe_byte, pe_dst, 0),
         abi::add_registers(pe_dst, buf, pe_i),
         abi::store_u8(pe_byte, pe_dst, 0),
         abi::add_immediate(pe_i, pe_i, 1),
