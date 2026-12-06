@@ -154,7 +154,7 @@ pub(crate) fn lower_term_stop_handler(
     // only passed on.
     let saved_arena: Reg = vregs.next().into();
     ctx.instructions
-        .push(abi::move_register(&saved_arena, ARENA_STATE_REGISTER));
+        .push(abi::move_register(saved_arena, ARENA_STATE_REGISTER));
     let stopping = format!("{symbol}_stopping");
     emit_enter_main_arena(ctx, &stopping, &mut vregs);
     emit_suspend(ctx, state, &mut vregs)?;
@@ -182,7 +182,7 @@ pub(crate) fn lower_term_stop_handler(
     job_state_address(ctx, &job);
     store_immediate(ctx, &job, JOB_HANDLING_OFFSET, "0", &mut vregs);
     ctx.instructions
-        .push(abi::move_register(ARENA_STATE_REGISTER, &saved_arena));
+        .push(abi::move_register(ARENA_STATE_REGISTER, saved_arena));
     emit_restore_errno(ctx, &saved_errno)?;
     ctx.instructions.push(abi::return_());
     Ok(finalize_handler(
@@ -216,20 +216,20 @@ pub(crate) fn lower_term_continue_handler(
     job_state_address(ctx, &job);
     let handling: Reg = vregs.next().into();
     ctx.instructions.extend([
-        abi::load_u64(&handling, &job, JOB_HANDLING_OFFSET),
-        abi::compare_immediate(&handling, "0"),
+        abi::load_u64(handling, job, JOB_HANDLING_OFFSET),
+        abi::compare_immediate(handling, "0"),
         abi::branch_ne(&done),
     ]);
     let saved_errno = emit_save_errno(ctx, &mut vregs)?;
     let saved_arena: Reg = vregs.next().into();
     ctx.instructions
-        .push(abi::move_register(&saved_arena, ARENA_STATE_REGISTER));
+        .push(abi::move_register(saved_arena, ARENA_STATE_REGISTER));
     let restore = format!("{symbol}_restore");
     emit_enter_main_arena(ctx, &restore, &mut vregs);
     emit_resume(ctx, state, &mut vregs)?;
     ctx.instructions.push(abi::label(&restore));
     ctx.instructions
-        .push(abi::move_register(ARENA_STATE_REGISTER, &saved_arena));
+        .push(abi::move_register(ARENA_STATE_REGISTER, saved_arena));
     emit_restore_errno(ctx, &saved_errno)?;
     ctx.instructions.push(abi::label(&done));
     ctx.instructions.push(abi::return_());
@@ -318,13 +318,13 @@ fn emit_suspend(
         push_symbol_address(
             symbol,
             INPUT_EVENTS_SYMBOL,
-            &addr,
+            addr,
             ctx.instructions,
             ctx.relocations,
         );
         ctx.instructions.extend([
-            abi::load_u64(&word, &addr, 0),
-            abi::compare_immediate(&word, "0"),
+            abi::load_u64(word, addr, 0),
+            abi::compare_immediate(word, "0"),
             abi::branch_eq(&skip),
         ]);
         emit_write_const(ctx, ESC_KITTY_POP_SYMBOL, ESC_KITTY_POP.len())?;
@@ -356,14 +356,14 @@ fn emit_resume(ctx: &mut EmitCtx, state: JobControlState, vregs: &mut Vregs) -> 
     job_state_address(ctx, &job);
     let suspended: Reg = vregs.next().into();
     ctx.instructions.extend([
-        abi::load_u64(&suspended, &job, JOB_SUSPENDED_OFFSET),
-        abi::compare_immediate(&suspended, "0"),
+        abi::load_u64(suspended, job, JOB_SUSPENDED_OFFSET),
+        abi::compare_immediate(suspended, "0"),
         abi::branch_eq(&uncaught),
     ]);
     let saved: Reg = vregs.next().into();
     ctx.instructions.extend([
-        abi::load_u64(&saved, &job, JOB_TERMIOS_SAVED_OFFSET),
-        abi::compare_immediate(&saved, "0"),
+        abi::load_u64(saved, job, JOB_TERMIOS_SAVED_OFFSET),
+        abi::compare_immediate(saved, "0"),
         abi::branch_eq(&modes_done),
     ]);
     emit_set_termios(ctx, TermiosSource::JobState, vregs)?;
@@ -383,11 +383,11 @@ fn emit_resume(ctx: &mut EmitCtx, state: JobControlState, vregs: &mut Vregs) -> 
     let visible: Reg = vregs.next().into();
     ctx.instructions.extend([
         abi::load_u64(
-            &visible,
+            visible,
             ARENA_STATE_REGISTER,
             state.term_state_offset + TERM_STATE_CURSOR_VISIBLE_OFFSET,
         ),
-        abi::compare_immediate(&visible, "0"),
+        abi::compare_immediate(visible, "0"),
         abi::branch_ne(&cursor_shown),
     ]);
     emit_write_const(ctx, ESC_HIDE_CURSOR_SYMBOL, ESC_HIDE_CURSOR.len())?;
@@ -400,8 +400,8 @@ fn emit_resume(ctx: &mut EmitCtx, state: JobControlState, vregs: &mut Vregs) -> 
         job_state_address(ctx, &job);
         let popped: Reg = vregs.next().into();
         ctx.instructions.extend([
-            abi::load_u64(&popped, &job, JOB_POPPED_KEYBOARD_OFFSET),
-            abi::compare_immediate(&popped, "0"),
+            abi::load_u64(popped, job, JOB_POPPED_KEYBOARD_OFFSET),
+            abi::compare_immediate(popped, "0"),
             abi::branch_eq(&skip),
         ]);
         emit_write_const(ctx, ESC_KITTY_PUSH_SYMBOL, ESC_KITTY_PUSH.len())?;
@@ -436,8 +436,8 @@ fn job_state_address(ctx: &mut EmitCtx, dst: &Reg) {
 fn store_immediate(ctx: &mut EmitCtx, base: &Reg, offset: usize, value: &str, vregs: &mut Vregs) {
     let v: Reg = vregs.next().into();
     ctx.instructions.extend([
-        abi::move_immediate(&v, "Integer", value),
-        abi::store_u64(&v, base, offset),
+        abi::move_immediate(v, "Integer", value),
+        abi::store_u64(v, base, offset),
     ]);
 }
 
@@ -451,8 +451,8 @@ fn emit_branch_if_term_zero(
 ) {
     let v: Reg = vregs.next().into();
     ctx.instructions.extend([
-        abi::load_u64(&v, ARENA_STATE_REGISTER, state.term_state_offset + offset),
-        abi::compare_immediate(&v, "0"),
+        abi::load_u64(v, ARENA_STATE_REGISTER, state.term_state_offset + offset),
+        abi::compare_immediate(v, "0"),
         abi::branch_eq(target),
     ]);
 }
@@ -462,8 +462,8 @@ fn emit_branch_if_line_window(ctx: &mut EmitCtx, target: &str, vregs: &mut Vregs
     job_state_address(ctx, &job);
     let v: Reg = vregs.next().into();
     ctx.instructions.extend([
-        abi::load_u64(&v, &job, JOB_LINE_WINDOW_OFFSET),
-        abi::compare_immediate(&v, "0"),
+        abi::load_u64(v, job, JOB_LINE_WINDOW_OFFSET),
+        abi::compare_immediate(v, "0"),
         abi::branch_ne(target),
     ]);
 }
@@ -474,13 +474,13 @@ fn emit_branch_unless_mouse_reporting(ctx: &mut EmitCtx, target: &str, vregs: &m
     push_symbol_address(
         ctx.symbol,
         MOUSE_MODE_SYMBOL,
-        &addr,
+        addr,
         ctx.instructions,
         ctx.relocations,
     );
     ctx.instructions.extend([
-        abi::load_u64(&mode, &addr, 0),
-        abi::compare_immediate(&mode, "0"),
+        abi::load_u64(mode, addr, 0),
+        abi::compare_immediate(mode, "0"),
         abi::branch_eq(target),
     ]);
 }
@@ -490,7 +490,7 @@ fn emit_get_termios(ctx: &mut EmitCtx, vregs: &mut Vregs) -> Result<(), String> 
     let job: Reg = vregs.next().into();
     job_state_address(ctx, &job);
     ctx.instructions.extend([
-        abi::add_immediate(abi::c_arg(1), &job, JOB_TERMIOS_OFFSET),
+        abi::add_immediate(abi::c_arg(1), job, JOB_TERMIOS_OFFSET),
         abi::move_immediate(abi::return_register(), "Integer", "0"),
     ]);
     ctx.platform.emit_terminal_control_call(
@@ -520,7 +520,7 @@ fn emit_set_termios(
             let job: Reg = vregs.next().into();
             job_state_address(ctx, &job);
             ctx.instructions
-                .push(abi::add_immediate(abi::c_arg(2), &job, JOB_TERMIOS_OFFSET));
+                .push(abi::add_immediate(abi::c_arg(2), job, JOB_TERMIOS_OFFSET));
         }
         TermiosSource::Term(offset) => ctx.instructions.push(abi::add_immediate(
             abi::c_arg(2),
@@ -575,20 +575,20 @@ fn emit_unblock(
 ) -> Result<(), String> {
     let bits: Reg = vregs.next().into();
     ctx.instructions.push(abi::move_immediate(
-        &bits,
+        bits,
         "Integer",
         &(1u64 << (signo - 1)).to_string(),
     ));
     if linux {
         ctx.instructions
-            .push(abi::store_u64(&bits, abi::stack_pointer(), 0));
+            .push(abi::store_u64(bits, abi::stack_pointer(), 0));
         for word in (8..SIGSET_BYTES).step_by(8) {
             ctx.instructions
                 .push(abi::store_u64(abi::ZERO, abi::stack_pointer(), word));
         }
     } else {
         ctx.instructions
-            .push(abi::store_u32(&bits, abi::stack_pointer(), 0));
+            .push(abi::store_u32(bits, abi::stack_pointer(), 0));
     }
     // `SIG_UNBLOCK` is 1 on Linux and 2 on Darwin.
     let unblock = if linux { "1" } else { "2" };
@@ -627,7 +627,7 @@ fn emit_save_errno(ctx: &mut EmitCtx, vregs: &mut Vregs) -> Result<Reg, String> 
     )?;
     let saved: Reg = vregs.next().into();
     ctx.instructions
-        .push(abi::load_u32(&saved, abi::c_return(0), 0));
+        .push(abi::load_u32(saved, abi::c_return(0), 0));
     Ok(saved)
 }
 
@@ -654,14 +654,14 @@ fn emit_enter_main_arena(ctx: &mut EmitCtx, gone: &str, vregs: &mut Vregs) {
     push_symbol_address(
         ctx.symbol,
         MAIN_ARENA_GLOBAL_SYMBOL,
-        &global,
+        global,
         ctx.instructions,
         ctx.relocations,
     );
     ctx.instructions.extend([
-        abi::load_u64(&arena, &global, 0),
-        abi::compare_immediate(&arena, "0"),
+        abi::load_u64(arena, global, 0),
+        abi::compare_immediate(arena, "0"),
         abi::branch_eq(gone),
-        abi::move_register(ARENA_STATE_REGISTER, &arena),
+        abi::move_register(ARENA_STATE_REGISTER, arena),
     ]);
 }

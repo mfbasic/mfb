@@ -253,9 +253,9 @@ pub(super) fn emit_off(
     // bug-1786: inactive before the alternate screen is left, so that a stop
     // delivered as that write returns does not re-enter it on the continue.
     ctx.instructions
-        .push(abi::move_immediate(&v9, "Integer", "0"));
+        .push(abi::move_immediate(v9, "Integer", "0"));
     ctx.instructions.push(abi::store_u64(
-        &v9,
+        v9,
         ARENA_STATE_REGISTER,
         term_state_offset + TERM_STATE_ACTIVE_OFFSET,
     ));
