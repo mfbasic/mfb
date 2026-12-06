@@ -528,28 +528,26 @@ impl<'a> Monomorphizer<'a> {
                 // type and instantiation emits a wrong concrete symbol (bug-196).
                 let target = if local_callee {
                     public_callee.clone()
-                } else if let Some(target) =
-                    self.instantiate_function(callee, arguments, &arg_types, expected_type, line)
-                {
-                    target
-                } else if let Some(target) =
-                    self.resolve_general_builtin_override(callee, &arg_types)
-                {
-                    target
-                } else if let Some(target) =
-                    self.resolve_overload(callee, &public_callee, &arg_types, expected_type, line)
-                {
-                    target
-                } else if let Some(target) =
-                    self.resolve_imported_overload(callee, &arg_types, expected_type, line)
-                {
-                    target
                 } else {
-                    // Overload resolution failed (wrong arity/argument types): keep
-                    // the PUBLIC callee, not the mangled `#name`, so the second
-                    // resolver pass resolves it and the former source checker emits the proper
-                    // argument diagnostic naming the public call (bug-443).
-                    public_callee.clone()
+                    match self.instantiate_function(
+                        callee,
+                        arguments,
+                        &arg_types,
+                        expected_type,
+                        line,
+                    ) {
+                        TemplateCall::Selected(target) => target,
+                        // Reported already: the call keeps its public callee and is
+                        // resolved no further.
+                        TemplateCall::Refused => public_callee.clone(),
+                        TemplateCall::Declined => self.resolve_declined_call(
+                            callee,
+                            &public_callee,
+                            &arg_types,
+                            expected_type,
+                            line,
+                        ),
+                    }
                 };
                 HirExpression::Call {
                     callee: target,

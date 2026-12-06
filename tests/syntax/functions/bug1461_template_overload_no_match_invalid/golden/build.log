@@ -1,0 +1,20 @@
+$ mfb build -ast -ir tests/syntax/functions/bug1461_template_overload_no_match_invalid
+  42 |   io::print(toString(two(TRUE)))
+  43 |   io::print(toString(pair("p")))
+  44 |   io::print(toString(one(1)))
+     |                      ^^^
+tests/syntax/functions/bug1461_template_overload_no_match_invalid/src/main.mfb:44 error[2-203-0144 TYPE_OVERLOAD_NO_MATCH]: no overload matches the call's arguments or the expected callable type
+               No overload of `one` accepts the argument types (Integer); its overloads are `one(String) AS Integer`, `one OF T(List OF T) AS Integer`.
+  43 |   io::print(toString(pair("p")))
+  44 |   io::print(toString(one(1)))
+  45 |   io::print(toString(two(1.5)))
+     |                      ^^^
+tests/syntax/functions/bug1461_template_overload_no_match_invalid/src/main.mfb:45 error[2-203-0144 TYPE_OVERLOAD_NO_MATCH]: no overload matches the call's arguments or the expected callable type
+               No overload of `two` accepts the argument types (Float); its overloads are `two(String) AS Integer`, `two(Boolean) AS Integer`, `two OF T(List OF T) AS Integer`.
+  44 |   io::print(toString(one(1)))
+  45 |   io::print(toString(two(1.5)))
+  46 |   io::print(toString(pair(1)))
+     |                      ^^^^
+tests/syntax/functions/bug1461_template_overload_no_match_invalid/src/main.mfb:46 error[2-203-0144 TYPE_OVERLOAD_NO_MATCH]: no overload matches the call's arguments or the expected callable type
+               No overload of `pair` accepts the argument types (Integer); its overloads are `pair(String) AS Integer`, `pair OF (K, V)(Map OF K TO V) AS Integer`, `pair OF T(Set OF T) AS Integer`.
+[exit 1]

@@ -415,7 +415,14 @@ binding's type is known.
 - No survivor → a project set reports `TYPE_OVERLOAD_NO_MATCH` here, naming the
   call's argument types and every member (`f(Integer)` against `` `f(Integer,
   Integer) AS Integer` `` and `` `f(String) AS Integer` ``): once its members are
-  mangled the bare name would read as undeclared. A set a built-in package
+  mangled the bare name would read as undeclared. The set is the name's whole
+  set: its template members take part, each spelled with its type parameters
+  (`` `f OF T(List OF T) AS Integer` ``), whether the plain members are one or
+  several. A template member gets the call first
+  (`TemplateCall::Declined` hands it on when none binds); a template refusal
+  already reported (`TemplateCall::Refused`) resolves the call no further, so
+  it is not reported twice.
+  [[src/monomorph/lower/instantiate.rs:TemplateCall]] A set a built-in package
   declares (its companion source) and an imported set are left to `ir::verify`'s
   call rule, which still sees the bare name and names the accepted types
   (`TYPE_CALL_ARITY_MISMATCH`, `TYPE_CALL_ARGUMENT_MISMATCH`).

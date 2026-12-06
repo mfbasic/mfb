@@ -1,0 +1,47 @@
+' bug-1461: a call that no member of an overload set accepts is
+' TYPE_OVERLOAD_NO_MATCH naming every member, the template members spelled with
+' their type parameters, whether the set is plain members only (bug-836), one plain
+' member beside a template, several of each, or two templates beside a plain one.
+IMPORT io
+
+FUNC one OF T(x AS List OF T) AS Integer
+  RETURN 1
+END FUNC
+
+FUNC one(x AS String) AS Integer
+  RETURN 2
+END FUNC
+
+FUNC two OF T(x AS List OF T) AS Integer
+  RETURN 1
+END FUNC
+
+FUNC two(x AS String) AS Integer
+  RETURN 2
+END FUNC
+
+FUNC two(x AS Boolean) AS Integer
+  RETURN 3
+END FUNC
+
+FUNC pair OF (K, V)(m AS Map OF K TO V) AS Integer
+  RETURN 1
+END FUNC
+
+FUNC pair OF T(x AS Set OF T) AS Integer
+  RETURN 2
+END FUNC
+
+FUNC pair(x AS String) AS Integer
+  RETURN 3
+END FUNC
+
+FUNC main() AS Nothing
+  io::print(toString(one("a")))
+  io::print(toString(one([1, 2])))
+  io::print(toString(two(TRUE)))
+  io::print(toString(pair("p")))
+  io::print(toString(one(1)))
+  io::print(toString(two(1.5)))
+  io::print(toString(pair(1)))
+END FUNC

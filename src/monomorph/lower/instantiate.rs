@@ -16,6 +16,20 @@ enum TemplateBindFailure {
     Unbound(Vec<String>),
 }
 
+/// What [`Monomorphizer::instantiate_function`] made of a call (bug-1461).
+pub(super) enum TemplateCall {
+    /// A template member was selected and instantiated; its concrete symbol.
+    Selected(String),
+    /// No template member took the call: the name has none, or a plain member
+    /// matches exactly, or no template binds the arguments. The call goes on to
+    /// the name's plain overloads, which select one or report that no member of the
+    /// whole set (template members included) accepts it.
+    Declined,
+    /// A template member was refused and the refusal is already reported; the
+    /// call is not resolved further.
+    Refused,
+}
+
 /// A template FUNC's overload identity — its ordered parameter types and its
 /// return type (§6 "Overloading"), rendered for the instantiation key (bug-913).
 fn template_identity(template: &HirFunction) -> String {
@@ -253,8 +267,10 @@ impl<'a> Monomorphizer<'a> {
     }
 
     /// Instantiate the template FUNC a call to `callee` selects, returning its
-    /// concrete symbol; `None` when `callee` names no template, or when the call
-    /// selects none (a plain overload then resolves it).
+    /// concrete symbol — or why it selected none: [`TemplateCall::Declined`] when
+    /// `callee` names no template or the call selects none (a plain overload then
+    /// resolves it, or reports that no member of the whole set accepts the call,
+    /// bug-1461), [`TemplateCall::Refused`] when the refusal is already reported.
     ///
     /// bug-913: a template overloads by signature exactly like a plain FUNC. A
     /// plain overload of the name that matches the call exactly wins; otherwise
@@ -269,9 +285,11 @@ impl<'a> Monomorphizer<'a> {
         arg_types: &[ParameterType],
         expected: Option<&ParameterType>,
         line: usize,
-    ) -> Option<String> {
+    ) -> TemplateCall {
         let name = &self.template_name(callee).to_string();
-        let templates = self.function_templates.get(name)?.clone();
+        let Some(templates) = self.function_templates.get(name).cloned() else {
+            return TemplateCall::Declined;
+        };
         // Internal generic implementations (e.g. `collections::sort`) carry the
         // untypeable sigil. bug-642: name the member the user called
         // (`collections::sort`), falling back to the readable `__` form for an
@@ -283,7 +301,7 @@ impl<'a> Monomorphizer<'a> {
             };
         let plain = self.function_overloads.get(callee);
         if plain.is_some_and(|set| set.iter().any(|function| params_match(function, arg_types))) {
-            return None;
+            return TemplateCall::Declined;
         }
         let lone = templates.len() == 1 && plain.is_none();
         let mut applicable = Vec::new();
@@ -296,7 +314,7 @@ impl<'a> Monomorphizer<'a> {
                     if lone {
                         self.note_refusal_inputs(arguments, arg_types);
                         self.report_binding_failure(&display, template, failure, line);
-                        return None;
+                        return TemplateCall::Refused;
                     }
                 }
             }
@@ -313,10 +331,11 @@ impl<'a> Monomorphizer<'a> {
                         ),
                         line,
                     );
+                    return TemplateCall::Refused;
                 }
-                return None;
+                return TemplateCall::Declined;
             }
-            1 => applicable.pop()?,
+            1 => applicable.swap_remove(0),
             _ => match self.most_specific(&templates, &applicable, arg_types.len()) {
                 Some(chosen) => applicable.swap_remove(chosen),
                 None => {
@@ -329,7 +348,7 @@ impl<'a> Monomorphizer<'a> {
                         ),
                         line,
                     );
-                    return None;
+                    return TemplateCall::Refused;
                 }
             },
         };
@@ -357,7 +376,7 @@ impl<'a> Monomorphizer<'a> {
         let concrete_name = self.unique_concrete_symbol(mangle_name(name, &arg_names), &key);
         if self.emitted_function_keys.insert(key) {
             if !self.charge_instantiation(&display, line) {
-                return None;
+                return TemplateCall::Refused;
             }
             if self.template_instantiation_depth >= MAX_TEMPLATE_INSTANTIATION_DEPTH {
                 self.report_instantiation_too_deep(&display, line);
@@ -365,7 +384,7 @@ impl<'a> Monomorphizer<'a> {
                 // would otherwise keep hitting the depth cap on every one of its
                 // (exponentially many) sibling paths (bug-399).
                 self.instantiation_limit_reached = true;
-                return None;
+                return TemplateCall::Refused;
             }
             self.template_instantiation_depth += 1;
             let mut full_substitutions = HashMap::new();
@@ -406,7 +425,7 @@ impl<'a> Monomorphizer<'a> {
                 }
             }
         }
-        Some(concrete_name)
+        TemplateCall::Selected(concrete_name)
     }
 
     /// Bind `template`'s type parameters from a call's argument types (already in

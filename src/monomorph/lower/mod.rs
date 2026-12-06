@@ -5,6 +5,7 @@ mod body;
 mod instantiate;
 mod resolve;
 mod types;
+use instantiate::TemplateCall;
 use types::expected_element_type;
 
 /// Remove every occurrence of `qualifier` in `input` that begins a type-name
