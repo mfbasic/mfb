@@ -7,7 +7,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Documentation (stale-by-deletion spec citation)
 
-Status: Open
+Status: Fixed
 Found by: bug-staging-54 agent A, `./scripts/spec-census.sh --citations language stdlib` while landing bug-1622
 
 `src/docs/spec/language/13_modules-and-packages.md` (the `TYPE_MODULE_INIT_STARTS_THREAD`
@@ -36,3 +36,32 @@ implements it now (likely `InitializerReach`), or correct the sentence.
 ```
 
 Not fixed here (found outside the bug being worked; filed per the round's rules).
+
+## Resolution (bug-staging-72, agent B)
+
+Documentation task: no code touched. What enforces `TYPE_MODULE_INIT_STARTS_THREAD` today:
+`src/ir/verify/module_init.rs` `InitializerReach::solve` (the call-graph fixpoint that replaced
+`ThreadStarters`) and `InitializerReach::initializer_starts`, called from the module-binding loop in
+`src/ir/verify/mod.rs`, which emits the rule (`src/rules/table/type_check.rs`).
+
+Claim re-verified, each shape measured:
+
+- directly, and through a project function it calls: `scripts/test-accept.sh` fixture
+  `syntax/threads/thread-start-module-level-invalid` (golden build.log names `g` and `answer ... (through
+  `startAndWait`)`), green;
+- through a function value a function binds to a local (or lists) and calls:
+  `syntax/threads/thread-start-module-level-via-lambda-invalid`, green;
+- handed to a call, stored-only (not a start), call through a parameter (not a same-named function), and
+  the package-callee spelling: the nine `ir::verify::tests::module_init_thread_start::*` unit tests, green;
+- through an imported package's function: probed with a scratch executable + `file:` package
+  (`LET A = starter::startIt(2)`): `mfb build` fails with `error: src/main.mfb:4:
+  TYPE_MODULE_INIT_STARTS_THREAD: Module-level binding `A` ... (through `starter::startIt`)`. The one claim that
+  was stale: `threading/02_isolation.md` said that diagnostic "carries no source line"; it carries `file:line`
+  and no source excerpt, so the sentence now says that.
+
+The three citations (`language/13_modules-and-packages.md`, `language/16_threads.md`,
+`threading/02_isolation.md` — the bug named two, the third was found by running the census over every package) now
+cite `InitializerReach` and `initializer_starts`. `scripts/spec-census.sh --citations language stdlib` has no
+`ThreadStarters` miss left; it still reports two unrelated misses (`22_test-framework.md` `MAX_STMT_DEPTH`
+stale-by-move, `06_functions.md` `types_from_builtin_non_value` stale-by-deletion): bug-2584. bug-2241 and bug-2280
+were the same defect and are closed with this fix.

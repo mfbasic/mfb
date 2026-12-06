@@ -449,7 +449,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1667   | LOW      | the client accepts status `99999`/`0`/`20`/`0200` and an empty version, and a bare-LF response ends up inside `reason` with empty headers |
 | [ ]  | 1668   | LOW      | the server accepts and routes a malformed request line: empty target (`GET  /x` hits the `/` route with path `""`), non-`/` target, any version, extra tokens, `#fragment` |
 | [ ]  | 1949   | LOW      | `tls::connect` to a port with no listener raises `ErrTlsFailed` ("TLS handshake … failed") on macOS; the man page lists `ErrNetworkFailed` for exactly this, and the transports spec reserves `ErrTlsFailed` for handshake, certificate and protocol failures |
-| [ ]  | 2220   | LOW      | `mfb spec language` cites `src/ir/verify/module_init.rs:ThreadStarters` (modules-and-packages, threads) — the symbol no longer exists (stale-by-deletion; re-verify the TYPE_MODULE_INIT_STARTS_THREAD claim and re-point) |
 | [ ]  | 2583   | LOW      | `tls::connect`/`tls::listen` hosts and `tls::connect`'s `serverName` still truncate at an embedded NUL (the `tls` copy of the host marshalling lacks the bug-1981 scan) |
 
 ## File system, I/O and OS
@@ -756,3 +755,4 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2241   | LOW      | `mfb spec language modules-and-packages` and `language threads` cite `src/ir/verify/module_init.rs:ThreadStarters`, deleted (stale by deletion per `spec-census --citations`); re-verify the TYPE_MODULE_INIT_STARTS_THREAD claim and re-cite |
 | [ ]  | 2280   | LOW      | three spec topics cite `[[src/ir/verify/module_init.rs:ThreadStarters]]` for the module-initializer thread-start rule; no such symbol exists (the rule is `InitializerReach`/`Reach`) |
 | [ ]  | 2290   | LOW      | `LET g AS Integer = collections::get([], 0)` is `TYPE_UNKNOWN_VALUE`: a NATIVE generic member's call type comes from the unseeded argument types, so the declared type does not seed `T` there (the source-generic members are fixed by bug-1881) |
+| [ ]  | 2584   | LOW      | two spec citations are stale: `ast/stmt.rs:MAX_STMT_DEPTH` (moved) in `language/22_test-framework.md` and `ir/shape/calls.rs:types_from_builtin_non_value` (deleted; claim suspect) in `language/06_functions.md` |

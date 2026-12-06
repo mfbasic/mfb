@@ -47,9 +47,10 @@ starts: `LET f = LAMBDA(x AS Integer) -> startIt(x)` then `f(n)`. The entry
 handed to `thread::start` itself is never counted, it runs on the new thread.
 [[src/ir/verify/module_init.rs:settle]] A start reached through an imported package's function
 is refused on the merged project the native back end verifies, where every body
-is present; that diagnostic carries no source line. Start the thread from
-`main`, or from any function, instead.
-[[src/ir/verify/module_init.rs:ThreadStarters]]
+is present; that diagnostic is the one-line `error: <file>:<line>: …` form with
+no source excerpt, naming the function the start is reached through
+(`starter::startIt`). Start the thread from `main`, or from any function, instead.
+[[src/ir/verify/module_init.rs:InitializerReach]] [[src/ir/verify/module_init.rs:initializer_starts]]
 
 The worker must not depend on the parent stack frame. Values passed to a thread
 or through thread queues are transferred by the runtime representation rules for

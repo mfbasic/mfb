@@ -99,7 +99,7 @@ therefore cannot start a thread, directly or through a function it calls or
 hands to a call: each worker would start another. It is refused with
 `TYPE_MODULE_INIT_STARTS_THREAD` at the binding; start the thread from `main`
 or any other function (`./mfb spec threading isolation`).
-[[src/ir/verify/module_init.rs:ThreadStarters]]
+[[src/ir/verify/module_init.rs:InitializerReach]] [[src/ir/verify/module_init.rs:initializer_starts]]
 
 ```basic
 LET first AS Integer = readLater()
