@@ -63,9 +63,12 @@ unchanged and never raise; comparison never raises.
 [[src/codegen/builtins/datetime/func_add.rs:__datetime_add]]
 
 `fromMillis` converts against the epoch with the same borrow logic. It only
-divides, so it never raises. `toMillis`/`toNanos` are a straight multiply-add on
-the already-canonical pair, so a value outside the `Integer` range raises
-`ErrOverflow` (`77050010`).
+divides, so it never raises. `toMillis`/`toNanos` are a multiply-add on the
+already-canonical pair (`seconds * 1000 + nanos / 1000000`, `seconds * 1000000000 +
+nanos`), formed by `mulAdd` so that a value whose count fits an `Integer` converts
+(`toMillis(fromMillis(Integer min))` is `Integer min`) and only a value outside the
+`Integer` range raises `ErrOverflow` (`77050010`).
+[[src/codegen/builtins/datetime/helper_mul_add.rs:__datetime_mulAdd]]
 [[src/codegen/builtins/datetime/func_from_millis.rs:__datetime_fromMillis]]
 [[src/codegen/builtins/datetime/func_to_millis.rs:__datetime_toMillis]]
 
@@ -209,11 +212,22 @@ offset cached. `toUtc` / `toLocal` are `inZone` against the standard zones.
 [[src/codegen/builtins/datetime/func_in_zone.rs:__datetime_inZone]]
 
 `resolve(dt)` is the inverse for a `DateTime` whose offset is already known:
-`epochSeconds = daysFromCivil*86400 + h*3600 + m*60 + s - dt.offset`.
+`epochSeconds = daysFromCivil*86400 + h*3600 + m*60 + s - dt.offset`. The sum is
+formed without an intermediate beyond its result (bug-1601, bug-1602): the offset is
+folded into the day count with `floorDiv`/`floorMod` by `86400` (as `inZone` does the
+other way), and the day count is turned into seconds by `mulAdd`, which for a negative
+count steps one day toward zero before adding the remainder. So `ErrOverflow`
+(`77050010`) is raised exactly when the second count does not fit an `Integer`, never
+because `daysFromCivil*86400` alone would not (the first civil day of the range, whose
+start lies below `Integer` min while its later instants fit). `civil`, `addDays`,
+`addMonths`, `toMillis` and `toNanos` use the same two helpers.
+[[src/codegen/builtins/datetime/helper_epoch_seconds.rs:__datetime_epochSeconds]]
+[[src/codegen/builtins/datetime/helper_mul_add.rs:__datetime_mulAdd]]
 
-`civil(date, time, zone)` constructs a `DateTime` from wall-clock fields. The
-hard case is a `Local` zone where the offset depends on the very instant being
-constructed. `resolveLocal` handles a single DST transition near the local time:
+`civil(date, time, zone)` constructs a `DateTime` from wall-clock fields. A `Utc` or
+fixed-offset zone has the one offset it stores, so `civil` takes it straight from the
+zone and probes nothing; the hard case is a `Local` zone where the offset depends on the
+very instant being constructed. `resolveLocal` handles a single DST transition near the local time:
 it probes the offset one day on each side to bracket the transition, then
 applies the §"DST policy" below. `withZone(dt, z)` re-projects through
 `resolve` then `inZone`. [[src/codegen/builtins/datetime/helper_resolve_local.rs:__datetime_resolveLocal]]
@@ -242,7 +256,12 @@ DST-correct (adding a day across a transition keeps the same wall time, not the
 same elapsed duration), a zero shift returns the value unchanged, and a result
 in a fall-back overlap stays on the side the original offset names when that
 offset is one of the overlap's two (bug-520 S6; Java's `ZonedDateTime.plusDays`
-rule). For a `Local` zone the result depends on the host's zone rules.
+rule). For a `Local` zone the result depends on the host's zone rules. A `Utc` or
+fixed-offset zone takes a shortcut that builds the result from the new civil fields
+without the round-trip through `civil`; it still checks that the result's second count
+fits an `Integer` and raises `ErrOverflow` (`77050010`) from the call itself, exactly as
+the `Local` path does, so a `DateTime` that `resolve` cannot resolve is never returned
+(bug-1601).
 [[src/codegen/builtins/datetime/helper_civil_keep_offset.rs:__datetime_civilKeepOffset]] `addMonths` clamps an overflowing day to the target
 month's length (e.g. Jan 31 + 1 month → Feb 28/29). `startOfDay` is `civil` at
 `00:00:00.0` in the value's zone. [[src/codegen/builtins/datetime/func_add_months.rs:__datetime_addMonths]]

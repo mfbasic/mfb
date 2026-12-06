@@ -15,8 +15,8 @@ r#"' bug-520 S6: wall-clock arithmetic on a host-zone value (`addDays`, `addMont
 ' offset and moved that instant back an hour. Only when `offset` does not apply
 ' at the new wall clock does it re-resolve through `civil`'s gap/overlap rule.
 FUNC __datetime_civilKeepOffset(d AS Date, t AS Time, z AS Zone, offset AS Integer) AS DateTime
-  LET localSeconds AS Integer = __datetime_daysFromCivil(d.year, d.month, d.day) * 86400 + t.hour * 3600 + t.minute * 60 + t.second
-  IF __datetime_offsetAt(z, Instant[localSeconds - offset, 0]) = offset THEN
+  LET epochSeconds AS Integer = __datetime_epochSeconds(__datetime_daysFromCivil(d.year, d.month, d.day), t.hour * 3600 + t.minute * 60 + t.second, offset)
+  IF __datetime_offsetAt(z, Instant[epochSeconds, 0]) = offset THEN
     RETURN DateTime[d, t, z, offset]
   END IF
   RETURN __datetime_civil(d, t, z)

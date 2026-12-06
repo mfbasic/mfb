@@ -78,7 +78,9 @@ r#"FUNC __datetime_addMonths(dt AS DateTime, months AS Integer) AS DateTime
   ' plan-64 A3: fixed-offset fast path (see __datetime_addDays). day is clamped to
   ' daysInMonth so Date[y, m, day] is a valid civil date; for a fixed-offset zone
   ' __datetime_civil would round-trip back to the same fields, so build directly.
+  ' bug-1601: and, as in addDays, it still refuses a month whose second count leaves the range.
   IF dt.zone.kind <> 2 THEN
+    LET epochSeconds AS Integer = __datetime_epochSeconds(__datetime_daysFromCivil(y, m, day), dt.time.hour * 3600 + dt.time.minute * 60 + dt.time.second, dt.offset)
     RETURN DateTime[Date[y, m, day], dt.time, dt.zone, dt.offset]
   END IF
   RETURN __datetime_civilKeepOffset(Date[y, m, day], dt.time, dt.zone, dt.offset)

@@ -97,7 +97,10 @@ r#"FUNC __datetime_addDays(dt AS DateTime, days AS Integer) AS DateTime
   ' DateTime[civilFromDays(newDays), dt.time, dt.zone, dt.offset]. Build it
   ' directly to skip that round-trip's Instant/Date/Time transient allocations.
   ' A system zone (kind = 2) can cross a DST boundary, so it keeps the round-trip.
+  ' bug-1601: the shortcut must still refuse a day whose second count leaves the Integer
+  ' range, as the round-trip (through __datetime_civil's checked arithmetic) did.
   IF dt.zone.kind <> 2 THEN
+    LET epochSeconds AS Integer = __datetime_epochSeconds(newDays, dt.time.hour * 3600 + dt.time.minute * 60 + dt.time.second, dt.offset)
     RETURN DateTime[__datetime_civilFromDays(newDays), dt.time, dt.zone, dt.offset]
   END IF
   RETURN __datetime_civilKeepOffset(__datetime_civilFromDays(newDays), dt.time, dt.zone, dt.offset)

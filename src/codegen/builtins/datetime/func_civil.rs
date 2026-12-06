@@ -93,9 +93,16 @@ END FUNC
 #[rustfmt::skip]
 const BODY: &str =
 r#"FUNC __datetime_civil(d AS Date, t AS Time, z AS Zone) AS DateTime
-  LET localSeconds AS Integer = __datetime_daysFromCivil(d.year, d.month, d.day) * 86400 + t.hour * 3600 + t.minute * 60 + t.second
-  LET epochSeconds AS Integer = __datetime_resolveLocal(localSeconds, z)
-  RETURN __datetime_inZone(Instant[epochSeconds, t.nanos], z)
+  LET days AS Integer = __datetime_daysFromCivil(d.year, d.month, d.day)
+  LET secOfDay AS Integer = t.hour * 3600 + t.minute * 60 + t.second
+  ' bug-1602: only a host zone (kind 2) can have a gap or an overlap to settle, so only it
+  ' probes the offset a day to each side (which itself leaves the Integer range on the first
+  ' and last civil day). UTC and a fixed offset have the one offset the zone stores.
+  IF z.kind <> 2 THEN
+    RETURN __datetime_inZone(Instant[__datetime_epochSeconds(days, secOfDay, z.offsetSeconds), t.nanos], z)
+  END IF
+  LET localSeconds AS Integer = __datetime_epochSeconds(days, secOfDay, 0)
+  RETURN __datetime_inZone(Instant[__datetime_resolveLocal(localSeconds, z), t.nanos], z)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut super::RegistryPackage) {
