@@ -839,14 +839,14 @@ impl TypeEnv {
         subject: &str,
         remedy: &str,
     ) {
-        let base = strip_res(type_).without_state();
+        let base = super::resource_base(type_);
         if !marked {
-            if self.is_resource_or_resource_union(&base) {
+            if self.is_resource_or_resource_union(base) {
                 self.emit("TYPE_RESOURCE_REQUIRES_RES", bare(&base.name()));
             }
             return;
         }
-        if !self.is_resource_or_resource_union(&base) && self.provably_data_type(&base) {
+        if !self.is_resource_or_resource_union(base) && self.provably_data_type(base) {
             self.emit(
                 "TYPE_RES_REQUIRES_RESOURCE",
                 format!(

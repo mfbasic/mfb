@@ -11,6 +11,7 @@ mod edges;
 mod expressions_and_types;
 mod parse_errors;
 mod serialize_and_signatures;
+mod source_bom;
 mod statements;
 mod written_package_root;
 

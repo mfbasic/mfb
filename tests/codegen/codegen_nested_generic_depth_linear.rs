@@ -14,7 +14,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
-use common::scaling::assert_build_linear;
+use common::scaling::{assert_build_linear, assert_spans_linear};
 
 /// `main` holding `wrap` applied `depth` times to `1`.
 fn nested_wrap(depth: u64) -> String {
@@ -38,5 +38,31 @@ fn nested_generic_instantiation_depth_builds_in_low_degree_time() {
         6.0,
         &nested_wrap,
         &|_| "1".to_string(),
+    );
+}
+
+/// bug-2460: bug-1727 removed the cycle and flatness walks, but a type is still a by-value
+/// tree, so a pass that copies or hashes one at every level of the nested collection it is
+/// walking pays O(depth) per level, and one such question per instantiation made `verify
+/// rules`, `lower to IR`, `shape`, `merge packages` and `emit ops` each about cubic (x6.5 to
+/// x7.2 per doubling of D). The types themselves are O(D) each, so O(D^2) in all is the floor
+/// for a pass that touches every instantiation: x4 per doubling, x5 allowing for noise.
+#[test]
+fn nested_generic_instantiation_phases_grow_at_most_quadratically() {
+    assert_spans_linear(
+        "bug-2460",
+        "nested_generic_spans",
+        100,
+        2,
+        5.0,
+        60.0,
+        &[
+            "verify rules",
+            "lower to IR",
+            "shape",
+            "merge packages",
+            "emit ops",
+        ],
+        &nested_wrap,
     );
 }

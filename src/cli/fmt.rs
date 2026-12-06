@@ -112,7 +112,7 @@ fn format_path(path: &Path, indent: usize, check: bool) -> Result<bool, String> 
     let mut changed = 0;
     let mut failures: Vec<String> = Vec::new();
     for file in &files {
-        let original = match fs::read_to_string(file) {
+        let original = match ast::read_source_file(file) {
             Ok(original) => original,
             Err(err) => {
                 failures.push(format!("failed to read '{}': {err}", file.display()));

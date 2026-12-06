@@ -1,0 +1,138 @@
+{
+  "project": "datetime-integer-edge-rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 4 },
+    { "module": "datetime", "line": 5 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "mk",
+      "line": 7,
+      "params": [
+      { "name": "y", "type": "Integer", "default": null, "line": 7 },
+      { "name": "m", "type": "Integer", "default": null, "line": 7 },
+      { "name": "d", "type": "Integer", "default": null, "line": 7 },
+      { "name": "h", "type": "Integer", "default": null, "line": 7 },
+      { "name": "mi", "type": "Integer", "default": null, "line": 7 },
+      { "name": "s", "type": "Integer", "default": null, "line": 7 },
+      { "name": "z", "type": "datetime.Zone", "default": null, "line": 7 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "dt", "type": "datetime.DateTime", "value": { "kind": "call", "callee": "datetime.civil", "arguments": [{ "kind": "call", "callee": "datetime.date", "arguments": [{ "kind": "identifier", "value": "y" }, { "kind": "identifier", "value": "m" }, { "kind": "identifier", "value": "d" }] }, { "kind": "call", "callee": "datetime.time", "arguments": [{ "kind": "identifier", "value": "h" }, { "kind": "identifier", "value": "mi" }, { "kind": "identifier", "value": "s" }, { "kind": "number", "value": "0" }] }, { "kind": "identifier", "value": "z" }] }, "line": 8 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "OK " }, "right": { "kind": "call", "callee": "datetime.toIso", "arguments": [{ "kind": "identifier", "value": "dt" }] } }, "right": { "kind": "string", "value": " epoch=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "call", "callee": "datetime.resolve", "arguments": [{ "kind": "identifier", "value": "dt" }] }, "member": "seconds" }] } }, "line": 9 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 10,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ERR " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "line": 11 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "fromEpoch",
+      "line": 15,
+      "params": [
+      { "name": "s", "type": "Integer", "default": null, "line": 15 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "dt", "type": "datetime.DateTime", "value": { "kind": "call", "callee": "datetime.toUtc", "arguments": [{ "kind": "call", "callee": "datetime.instant", "arguments": [{ "kind": "identifier", "value": "s" }] }] }, "line": 16 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "OK " }, "right": { "kind": "call", "callee": "datetime.toIso", "arguments": [{ "kind": "identifier", "value": "dt" }] } }, "right": { "kind": "string", "value": " back=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "call", "callee": "datetime.resolve", "arguments": [{ "kind": "identifier", "value": "dt" }] }, "member": "seconds" }] } }, "line": 17 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 18,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ERR " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "line": 19 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "millis",
+      "line": 23,
+      "params": [
+      { "name": "ms", "type": "Integer", "default": null, "line": 23 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "OK " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "datetime.toMillis", "arguments": [{ "kind": "call", "callee": "datetime.fromMillis", "arguments": [{ "kind": "identifier", "value": "ms" }] }] }] } }, "line": 24 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 25,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ERR " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "line": 26 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "nanos",
+      "line": 30,
+      "params": [
+      { "name": "s", "type": "Integer", "default": null, "line": 30 },
+      { "name": "n", "type": "Integer", "default": null, "line": 30 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "OK " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "datetime.toNanos", "arguments": [{ "kind": "call", "callee": "datetime.instant", "arguments": [{ "kind": "identifier", "value": "s" }, { "kind": "identifier", "value": "n" }] }] }] } }, "line": 31 }
+      ],
+      "trap": {
+      "name": "err",
+      "line": 32,
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "ERR " }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "err" }, "member": "code" }] } }, "line": 33 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 37,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "A1: " }, "right": { "kind": "call", "callee": "mk", "arguments": [{ "kind": "number", "value": "292277026596" }, { "kind": "number", "value": "12" }, { "kind": "number", "value": "4" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }, { "kind": "call", "callee": "datetime.utc", "arguments": [] }] } }] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "A2: " }, "right": { "kind": "call", "callee": "mk", "arguments": [{ "kind": "number", "value": "292277026596" }, { "kind": "number", "value": "12" }, { "kind": "number", "value": "3" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }, { "kind": "call", "callee": "datetime.utc", "arguments": [] }] } }] }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "A3: " }, "right": { "kind": "call", "callee": "mk", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "292277022657" } }, { "kind": "number", "value": "1" }, { "kind": "number", "value": "27" }, { "kind": "number", "value": "8" }, { "kind": "number", "value": "29" }, { "kind": "number", "value": "52" }, { "kind": "call", "callee": "datetime.utc", "arguments": [] }] } }] }, "line": 40 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "A4: " }, "right": { "kind": "call", "callee": "mk", "arguments": [{ "kind": "number", "value": "292277026596" }, { "kind": "number", "value": "12" }, { "kind": "number", "value": "4" }, { "kind": "number", "value": "15" }, { "kind": "number", "value": "30" }, { "kind": "number", "value": "7" }, { "kind": "call", "callee": "datetime.fixedOffset", "arguments": [{ "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }] }] } }] }, "line": 41 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "A5: " }, "right": { "kind": "call", "callee": "mk", "arguments": [{ "kind": "number", "value": "292277026596" }, { "kind": "number", "value": "12" }, { "kind": "number", "value": "5" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "0" }, { "kind": "call", "callee": "datetime.utc", "arguments": [] }] } }] }, "line": 42 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "B1: " }, "right": { "kind": "call", "callee": "fromEpoch", "arguments": [{ "kind": "number", "value": "9223372036854775807" }] } }] }, "line": 43 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "B2: " }, "right": { "kind": "call", "callee": "fromEpoch", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9223372036854775808" } }] } }] }, "line": 44 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "B3: " }, "right": { "kind": "call", "callee": "fromEpoch", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9223372036854775807" } }] } }] }, "line": 45 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "B4: " }, "right": { "kind": "call", "callee": "fromEpoch", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9223372036854700000" } }] } }] }, "line": 46 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "B5: " }, "right": { "kind": "call", "callee": "fromEpoch", "arguments": [{ "kind": "number", "value": "0" }] } }] }, "line": 47 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "C1: " }, "right": { "kind": "call", "callee": "millis", "arguments": [{ "kind": "number", "value": "9223372036854775807" }] } }] }, "line": 48 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "C2: " }, "right": { "kind": "call", "callee": "millis", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9223372036854775808" } }] } }] }, "line": 49 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "C3: " }, "right": { "kind": "call", "callee": "millis", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }] } }] }, "line": 50 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "C4: " }, "right": { "kind": "call", "callee": "millis", "arguments": [{ "kind": "number", "value": "1700000000123" }] } }] }, "line": 51 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "D1: " }, "right": { "kind": "call", "callee": "nanos", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "9223372037" } }, { "kind": "number", "value": "145224192" }] } }] }, "line": 52 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "D2: " }, "right": { "kind": "call", "callee": "nanos", "arguments": [{ "kind": "number", "value": "9223372036" }, { "kind": "number", "value": "854775807" }] } }] }, "line": 53 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "D3: " }, "right": { "kind": "call", "callee": "nanos", "arguments": [{ "kind": "unary", "operator": "-", "operand": { "kind": "number", "value": "1" } }, { "kind": "number", "value": "999999999" }] } }] }, "line": 54 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "D4: " }, "right": { "kind": "call", "callee": "nanos", "arguments": [{ "kind": "number", "value": "9223372037" }, { "kind": "number", "value": "0" }] } }] }, "line": 55 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 56 }
+      ]
+    }
+    ]
+  }
+  ]
+}

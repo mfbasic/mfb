@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (valid program rejected)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/lexical/utf8-bom-source-valid — `main.mfb` beginning with `EF BB BF` builds and runs "Hello World"; a BOM *not* at offset 0 stays an error
+Status: Fixed (bug-staging-71, fix agent B). The one source reader `ast::read_source_file` (`src/ast/source_text.rs`) drops one leading U+FEFF; `parse_file` (build/test/doc project path), `mfb fmt` and `mfb doc <file>` all read through it. `mfb fmt` treats the mark as absent (an already-formatted BOM file is untouched; a rewritten one loses it). Existing goldens expected to move: none (no existing fixture has a BOM).
+Regression Test: tests/syntax/lexical/utf8-bom-source-valid (leading `EF BB BF` builds), tests/syntax/lexical/utf8-bom-mid-file-invalid (a mid-file U+FEFF stays an error); unit tests `ast::tests::source_bom::*` and `cli::fmt::tests::a_bom_prefixed_*`
 Found by: bug hunt 2026-11-11 (g7)
 
 Editors on Windows (Visual Studio, older Notepad, many "UTF-8 with BOM" settings) write

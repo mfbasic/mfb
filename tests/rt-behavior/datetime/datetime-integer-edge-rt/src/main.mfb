@@ -1,0 +1,57 @@
+' bug-1602: civil / resolve / toMillis / toNanos succeed whenever their RESULT fits an Integer;
+' an intermediate (the +-86400 probe, days * 86400, seconds * 1000) used to leave the range
+' first. The inverse pairs toUtc <-> civil / resolve and fromMillis <-> toMillis must agree.
+IMPORT io
+IMPORT datetime
+
+FUNC mk(y AS Integer, m AS Integer, d AS Integer, h AS Integer, mi AS Integer, s AS Integer, z AS datetime::Zone) AS String
+  LET dt AS datetime::DateTime = datetime::civil(datetime::date(y, m, d), datetime::time(h, mi, s, 0), z)
+  RETURN "OK " & datetime::toIso(dt) & " epoch=" & toString(datetime::resolve(dt).seconds)
+  TRAP(err)
+    RETURN "ERR " & toString(err.code)
+  END TRAP
+END FUNC
+
+FUNC fromEpoch(s AS Integer) AS String
+  LET dt AS datetime::DateTime = datetime::toUtc(datetime::instant(s))
+  RETURN "OK " & datetime::toIso(dt) & " back=" & toString(datetime::resolve(dt).seconds)
+  TRAP(err)
+    RETURN "ERR " & toString(err.code)
+  END TRAP
+END FUNC
+
+FUNC millis(ms AS Integer) AS String
+  RETURN "OK " & toString(datetime::toMillis(datetime::fromMillis(ms)))
+  TRAP(err)
+    RETURN "ERR " & toString(err.code)
+  END TRAP
+END FUNC
+
+FUNC nanos(s AS Integer, n AS Integer) AS String
+  RETURN "OK " & toString(datetime::toNanos(datetime::instant(s, n)))
+  TRAP(err)
+    RETURN "ERR " & toString(err.code)
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  io::print("A1: " & mk(292277026596, 12, 4, 0, 0, 0, datetime::utc()))
+  io::print("A2: " & mk(292277026596, 12, 3, 0, 0, 0, datetime::utc()))
+  io::print("A3: " & mk(-292277022657, 1, 27, 8, 29, 52, datetime::utc()))
+  io::print("A4: " & mk(292277026596, 12, 4, 15, 30, 7, datetime::fixedOffset(0, 0)))
+  io::print("A5: " & mk(292277026596, 12, 5, 0, 0, 0, datetime::utc()))
+  io::print("B1: " & fromEpoch(9223372036854775807))
+  io::print("B2: " & fromEpoch(-9223372036854775808))
+  io::print("B3: " & fromEpoch(-9223372036854775807))
+  io::print("B4: " & fromEpoch(-9223372036854700000))
+  io::print("B5: " & fromEpoch(0))
+  io::print("C1: " & millis(9223372036854775807))
+  io::print("C2: " & millis(-9223372036854775808))
+  io::print("C3: " & millis(-1))
+  io::print("C4: " & millis(1700000000123))
+  io::print("D1: " & nanos(-9223372037, 145224192))
+  io::print("D2: " & nanos(9223372036, 854775807))
+  io::print("D3: " & nanos(-1, 999999999))
+  io::print("D4: " & nanos(9223372037, 0))
+  RETURN 0
+END FUNC

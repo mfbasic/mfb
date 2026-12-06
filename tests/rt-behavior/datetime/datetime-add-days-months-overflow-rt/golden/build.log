@@ -1,0 +1,19 @@
+$ mfb build -ast -ir tests/rt-behavior/datetime/datetime-add-days-months-overflow-rt
+Wrote AST to tests/rt-behavior/datetime/datetime-add-days-months-overflow-rt/datetime-add-days-months-overflow-rt.ast
+Wrote IR to tests/rt-behavior/datetime/datetime-add-days-months-overflow-rt/datetime-add-days-months-overflow-rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/datetime/datetime-add-days-months-overflow-rt
+Wrote executable to tests/rt-behavior/datetime/datetime-add-days-months-overflow-rt/build/datetime-add-days-months-overflow-rt.out
+[exit 0]
+$ tests/rt-behavior/datetime/datetime-add-days-months-overflow-rt/build/datetime-add-days-months-overflow-rt.out
+days utc far: ERR 77050010
+days fixed far: ERR 77050010
+days utc back: OK -292277022603-02-26T12:00:00.000Z
+days fixed max: ERR 77050010
+months utc far: ERR 77050010
+months fixed far: ERR 77050010
+months fixed max: ERR 77050010
+days utc next: OK 2024-02-01T12:00:00.000Z
+months fixed next: OK 2024-02-29T12:00:00.000-01:00
+days fixed back: OK 2023-01-30T12:00:00.000+02:00
+[exit 0]

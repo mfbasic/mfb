@@ -103,7 +103,8 @@ impl TypeEnv {
         // `base.starts_with("FUNC")` was a hand-rolled prefix test for `Func`.
         // The `PRIMITIVE_TYPES` membership is a name-set lookup and still
         // renders; that set is a `&'static str` table letter G retires.
-        PRIMITIVE_TYPES.contains(&base.name().as_ref())
+        base.is_structural()
+            || PRIMITIVE_TYPES.contains(&base.name().as_ref())
             || base.is_named("Error")
             || base.is_named("ErrorLoc")
             || base.is_named("AttributedString")
@@ -120,6 +121,12 @@ impl TypeEnv {
     /// Whether `base` is a resource type or a resource union (a union any of
     /// whose variants is a resource — mixed unions are already rejected).
     pub(super) fn is_resource_or_resource_union(&self, base: &ParameterType) -> bool {
+        // A collection or `Result` holds resources by element, marked `RES` (§15.6); it is
+        // never one itself, and answering without hashing it keeps a walk down a nested
+        // collection linear in its depth.
+        if base.is_structural() {
+            return false;
+        }
         if self.is_resource_base(base) {
             return true;
         }

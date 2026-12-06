@@ -55,7 +55,7 @@ END FUNC
 #[rustfmt::skip]
 const BODY: &str =
 r#"FUNC __datetime_toMillis(at AS Instant) AS Integer
-  RETURN at.seconds * 1000 + at.nanos / 1000000
+  RETURN __datetime_mulAdd(at.seconds, 1000, at.nanos / 1000000)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut super::RegistryPackage) {

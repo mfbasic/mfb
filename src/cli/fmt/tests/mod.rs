@@ -342,3 +342,31 @@ fn replace_contents_failing_mid_write_leaves_the_original_intact() {
         .collect();
     assert_eq!(entries, vec![std::ffi::OsString::from("main.mfb")]);
 }
+
+// ---- bug-1898: a leading UTF-8 byte-order mark is not part of the source text ----
+
+const FORMATTED: &str = "FUNC main() AS Nothing\n  io::print(\"hi\")\nEND FUNC\n";
+
+#[test]
+fn a_bom_prefixed_formatted_file_checks_clean_and_is_left_alone() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("main.mfb");
+    let original = format!("\u{feff}{FORMATTED}");
+    std::fs::write(&file, &original).expect("write");
+    assert_eq!(format_path(&file, 2, true), Ok(true));
+    assert_eq!(format_path(&file, 2, false), Ok(true));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), original);
+}
+
+#[test]
+fn a_bom_prefixed_unformatted_file_is_rewritten_without_the_mark() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let file = dir.path().join("main.mfb");
+    std::fs::write(
+        &file,
+        "\u{feff}FUNC main() AS Nothing\nio::print(\"hi\")\nEND FUNC\n",
+    )
+    .expect("write");
+    assert_eq!(format_path(&file, 2, false), Ok(true));
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), FORMATTED);
+}

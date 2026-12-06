@@ -52,8 +52,8 @@ END FUNC
 #[rustfmt::skip]
 const BODY: &str =
 r#"FUNC __datetime_resolve(dt AS DateTime) AS Instant
-  LET localSeconds AS Integer = __datetime_daysFromCivil(dt.date.year, dt.date.month, dt.date.day) * 86400 + dt.time.hour * 3600 + dt.time.minute * 60 + dt.time.second
-  RETURN Instant[localSeconds - dt.offset, dt.time.nanos]
+  LET days AS Integer = __datetime_daysFromCivil(dt.date.year, dt.date.month, dt.date.day)
+  RETURN Instant[__datetime_epochSeconds(days, dt.time.hour * 3600 + dt.time.minute * 60 + dt.time.second, dt.offset), dt.time.nanos]
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut super::RegistryPackage) {

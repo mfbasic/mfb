@@ -7,8 +7,8 @@ Effort: small (<1h) to measure the cause; the fix may be a design decision (valu
 Severity: LOW
 Class: Correctness (performance cliff)
 
-Status: Open
-Regression Test: (proposed) a `common::scaling` case in `tests/runtime/rt_astrings_markdown_replace_scaling.rs` that builds a value with `k` and `4k` single-scalar spans
+Status: Resolved by documenting the cost (bug-staging-71, fix agent B). The value model forces it; no code behaviour changed. Measured 2026-12 with `mfb build -q --debug` and `sample <pid>` on a 24,000-span loop (`a = astrings::addAttribute(a, 0, 1, astrings::bold())` on "abc"): user CPU 0.17 s / 0.70 s / 2.92 s at K = 4,000 / 8,000 / 16,000 (x4.1, x4.2: quadratic). Of 3,104 samples 2,582 are inside the body of `astrings::addAttribute$own1` itself (three separate hot loops, at body offsets +172 (547 samples), +1824 (616) and +2560 (1,238); guess: the `readSpans` overlay copy, the append, and the `writeSpans` record build), 291 in `mfb_arena_fill_zero` (zeroing the freed copy), 119 in `astrings::#nextSeq` (the max-seq walk), 96 in `mfb_arena_decommit`. The call returns a fresh value while the argument stays live elsewhere, and the overlay is inlined in the `AttributedString` record, so at least one O(k) copy per call is inherent; the only way to remove it is the in-place self-update the census defers for every `AttributedString` function (`SelfUpdate::Deferred("attributed-string")`, plan-146-A Open Decision 1), which is its own design. Cutting the copies from three to one would shave a constant, not the exponent. Documented in `mfb spec stdlib astrings` ("Cost of `addAttribute`") and in the `addAttribute` man page. Existing goldens expected to move: none.
+Regression Test: none — the cost is documented, not removed (a scaling test would pin the quadratic).
 
 Found by: bug-1505 fix (bug-staging-65)
 

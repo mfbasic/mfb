@@ -407,9 +407,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1898   | LOW      | a UTF-8 BOM at the start of a `.mfb` file is `MFB_LEX_UNEXPECTED_CHARACTER \u{feff}`, so a BOM'd hello-world does not build, yet `mfb fmt --check` calls the same file formatted |
-| [ ]  | 2421   | LOW      | `astrings::addAttribute` costs time proportional to the spans already on the value: attaching `k` spans is quadratic in `k` (8,000 spans 0.7 s, x4 per doubling), independent of the text length |
-| [ ]  | 2460   | LOW      | a deep generic instantiation chain (`wrap(wrap(...)))`, D = 200: 2.8 s, x5.5 per doubling) still compiles about cubically in `verify rules`, `lower to IR`, `shape`, `merge packages` and `emit ops` after bug-1727's cycle and flatness fix: each does O(D) by-value work on O(D)-sized types per level and temporary |
 
 ## Numbers (Float, Fixed, Byte, Money)
 
@@ -424,8 +421,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1601   | LOW      | `addDays`/`addMonths`'s fixed-offset fast path returns a `DateTime` whose second count is outside the `Integer` range instead of the documented `ErrOverflow`; the error surfaces later from `resolve` |
-| [ ]  | 1602   | LOW      | `civil` (unconditional ±86400 `resolveLocal` probe), `resolve` (`days*86400`) and `toMillis`/`toNanos` raise `ErrOverflow` for results that fit, within one day/second of the `Integer` edges |
 | [ ]  | 1607   | LOW      | on linux glibc builds a `TZ` change made with `os::setEnv` after the first local-time query is ignored (`localtime_r` without `tzset`); musl and macOS builds follow it |
 | [ ]  | 1782   | LOW      | `datetime::format`, `parse` and `parseIso` are quadratic in pattern/value length via per-scalar `strings::mid` (4x per doubling), the bug-1503 idiom |
 

@@ -1,0 +1,43 @@
+' bug-1601: addDays / addMonths raise ErrOverflow themselves, in every zone kind, when the
+' result's second count leaves the Integer range; they used to return a DateTime that only
+' `resolve` later refused. Every line prints the error code the call raised, or OK <iso>.
+IMPORT io
+IMPORT datetime
+
+FUNC base(z AS datetime::Zone) AS datetime::DateTime
+  RETURN datetime::civil(datetime::date(2024, 1, 31), datetime::time(12, 0, 0, 0), z)
+END FUNC
+
+FUNC days(name AS String, z AS datetime::Zone, n AS Integer) AS Integer
+  LET moved AS datetime::DateTime = datetime::addDays(base(z), n)
+  io::print(name & ": OK " & datetime::toIso(moved))
+  RETURN 0
+  TRAP(err)
+    io::print(name & ": ERR " & toString(err.code))
+    RETURN 1
+  END TRAP
+END FUNC
+
+FUNC months(name AS String, z AS datetime::Zone, n AS Integer) AS Integer
+  LET moved AS datetime::DateTime = datetime::addMonths(base(z), n)
+  io::print(name & ": OK " & datetime::toIso(moved))
+  RETURN 0
+  TRAP(err)
+    io::print(name & ": ERR " & toString(err.code))
+    RETURN 1
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  LET a AS Integer = days("days utc far", datetime::utc(), 106751991167300)
+  LET b AS Integer = days("days fixed far", datetime::fixedOffset(3600), 106751991167300)
+  LET c AS Integer = days("days utc back", datetime::utc(), -106751991167300)
+  LET d AS Integer = days("days fixed max", datetime::fixedOffset(3600), 9223372036854775807)
+  LET e AS Integer = months("months utc far", datetime::utc(), 3600000000000)
+  LET f AS Integer = months("months fixed far", datetime::fixedOffset(3600), -9223372036854775807)
+  LET g AS Integer = months("months fixed max", datetime::fixedOffset(3600), 9223372036854775807)
+  LET h AS Integer = days("days utc next", datetime::utc(), 1)
+  LET i AS Integer = months("months fixed next", datetime::fixedOffset(-3600), 1)
+  LET j AS Integer = days("days fixed back", datetime::fixedOffset(7200), -366)
+  RETURN 0
+END FUNC

@@ -248,7 +248,7 @@ fn parse_file(
     display_path: &Path,
     package_type_names: &HashMap<String, HashSet<String>>,
 ) -> Result<AstFile, ()> {
-    let contents = fs::read_to_string(actual_path).map_err(|err| {
+    let contents = super::read_source_file(actual_path).map_err(|err| {
         rules::show_diagnostic(
             "MFB_SOURCE_READ_FAILED",
             &err.to_string(),

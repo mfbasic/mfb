@@ -1025,9 +1025,16 @@ impl TypeIndex {
         // marker a slot spells it with or on a `STATE` clause it carries (`STATE`
         // agreement is its own check). The table is keyed on the bare types, so
         // this is the one place the question is normalized; no caller strips.
+        let (variant, union_type) = (bare_variant_ref(variant), bare_variant_ref(union_type));
+        // Variants and unions are declared types: a collection or `Result` is neither, and
+        // `union_collection_converts` asks this at every level of a nested collection, so
+        // refusing it here is what keeps that walk linear in the depth.
+        if variant.is_structural() || union_type.is_structural() {
+            return false;
+        }
         self.variant_unions
-            .get(&bare_variant(variant))
-            .is_some_and(|unions| unions.contains(&bare_variant(union_type)))
+            .get(variant)
+            .is_some_and(|unions| unions.contains(union_type))
     }
 
     /// bug-989: whether a collection of type `actual` converts to `expected`

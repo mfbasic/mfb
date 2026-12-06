@@ -80,6 +80,18 @@ same shift as the span (a slice or trim back by its kept window's first scalar;
 [[src/codegen/builtins/astrings/helper_split_span.rs:__astrings_splitSpan]]
 [[src/codegen/builtins/astrings/helper_window_spans.rs:__astrings_windowSpans]]
 
+**Cost of `addAttribute`.** One call takes time proportional to the number of spans the
+value already carries, not constant, so attaching `k` spans one call at a time is O(k²)
+whatever the text length (bug-2421). The overlay is part of the value, so the call returns
+a fresh value holding every existing span plus the new one: the body reads the overlay out
+(`readSpans`), walks it for the next insertion sequence (`nextSeq`), appends, and builds
+the result around the extended list (`writeSpans`).
+[[src/codegen/builtins/astrings/func_add_attribute.rs:BODY]]
+[[src/codegen/builtins/astrings/helper_next_seq.rs:BODY]] This is the value model's cost,
+not a defect of `addAttribute` alone: removing the copy needs the in-place self-update
+that the census defers for every `AttributedString` function
+(`SelfUpdate::Deferred("attributed-string")`), a separate design.
+
 ## Read-time resolution
 
 `getAttributes(a, index)` resolves the attributes active at a scalar: for each enum
