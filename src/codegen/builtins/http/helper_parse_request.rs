@@ -8,7 +8,7 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __http_parseRequest(raw AS List OF Byte) AS Request
+r##"FUNC __http_parseRequest(raw AS List OF Byte) AS Request
   IF len(raw) > __HTTP_MAX_REQUEST THEN
     FAIL error(errorCode::ErrOverflow, "request too large")
   END IF
@@ -29,13 +29,29 @@ r#"FUNC __http_parseRequest(raw AS List OF Byte) AS Request
   IF sp1 < 0 THEN
     FAIL error(errorCode::ErrInvalidFormat, "malformed request line")
   END IF
-  LET method AS String = strings::upper(__http_slice(reqLine, 0, sp1))
+  LET methodText AS String = __http_slice(reqLine, 0, sp1)
+  LET method AS String = strings::upper(methodText)
   LET afterMethod AS String = __http_slice(reqLine, sp1 + 1, len(reqLine))
   LET sp2 AS Integer = __http_indexOf(afterMethod, " ", 0)
   IF sp2 < 0 THEN
     FAIL error(errorCode::ErrInvalidFormat, "malformed request line")
   END IF
   LET target AS String = __http_slice(afterMethod, 0, sp2)
+  ' bug-1668: the request line is exactly `method SP request-target SP HTTP-version`
+  ' (RFC 9112 §3): a token method, an origin-form target (it starts with `/`, carries
+  ' no `#` fragment and no control byte; `*` only for OPTIONS, §3.2.4) and a version
+  ' that is `HTTP/` DIGIT `.` DIGIT (`__http_isHttpVersion`, the rule the client's
+  ' status line holds too). The version is everything after the second space, so a
+  ' doubled space or a trailing token fails it. Anything else is a 400, never routed.
+  LET version AS String = __http_slice(afterMethod, sp2 + 1, len(afterMethod))
+  LET originForm AS Boolean = strings::startsWith(target, "/")
+  LET asterisk AS Boolean = (target = "*") AND (method = "OPTIONS")
+  IF __http_isToken(methodText) = FALSE OR __http_isHttpVersion(version) = FALSE THEN
+    FAIL error(errorCode::ErrInvalidFormat, "malformed request line")
+  END IF
+  IF (originForm = FALSE AND asterisk = FALSE) OR strings::contains(target, "#") OR __http_hasControlBytes(target) THEN
+    FAIL error(errorCode::ErrInvalidFormat, "malformed request target")
+  END IF
   MUT rawPathOnly AS String = target
   MUT queryStr AS String = ""
   LET q AS Integer = __http_indexOf(target, "?", 0)
@@ -76,7 +92,7 @@ r#"FUNC __http_parseRequest(raw AS List OF Byte) AS Request
   END IF
   LET emptyParams AS Map OF String TO String = Map OF String TO String {}
   RETURN Request[method, decodedPath, target, headers, query, emptyParams, parts, body]
-END FUNC"#;
+END FUNC"##;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {
     pkg.add_helper(RegistryHelper::always("http_parseRequest", BODY));

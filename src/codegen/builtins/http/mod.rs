@@ -76,6 +76,7 @@ mod helper_invoke_handler;
 mod helper_is_extra_header;
 mod helper_is_hex_digit_char;
 mod helper_is_http_version;
+mod helper_is_token;
 mod helper_last_index_of;
 mod helper_limits;
 mod helper_line_text;
@@ -602,6 +603,7 @@ pub(crate) fn register(r: &mut Registry) {
     helper_hex_to_int::register(&mut pkg);
     helper_dec_to_int::register(&mut pkg);
     helper_is_http_version::register(&mut pkg);
+    helper_is_token::register(&mut pkg);
     helper_status_line_status::register(&mut pkg);
     helper_parse_status_line::register(&mut pkg);
     helper_bodyless_response::register(&mut pkg);

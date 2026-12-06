@@ -484,7 +484,18 @@ not match and the next one is tried; `*` may still capture `""`.
 ### Request parsing
 
 `handleRequest` reads one full request from the socket and parses it with pure
-byte/string code. The request-target is split at the first `?`: the path is
+byte/string code. The request line is `method SP request-target SP HTTP-version`
+(RFC 9112 §3) with exactly two single spaces: the method is a token
+(`__http_isToken`, `1*tchar`), the version is `HTTP/` DIGIT `.` DIGIT
+(`__http_isHttpVersion`, the rule the client's status line holds too) and is
+everything after the second space, so a doubled space or a trailing token fails
+it, and the target is origin-form (§3.2.1): it starts with `/` and carries no
+`#` fragment and no control byte, or is `*` for an `OPTIONS` request (§3.2.4,
+which no route matches, so it is answered `404`). An absolute-form target
+(`GET http://h/x HTTP/1.1`, §3.2.2) is refused with the rest: this server is no
+proxy. Every line off the grammar is a `400` and never reaches a route.
+[[src/codegen/builtins/http/helper_parse_request.rs:__http_parseRequest]]
+[[src/codegen/builtins/http/helper_is_token.rs:__http_isToken]] The request-target is split at the first `?`: the path is
 percent-decoded into `Request.path` (via `net::percentDecode`) and the query is
 parsed into `Request.query` (via `net::parseQuery`). Header names are lowercased
 and OWS-trimmed, last-wins on duplicates — but the header block is parsed

@@ -51,7 +51,12 @@ for the rest of the head. The whole request may not exceed **67108864** bytes
 (64 MiB): a `Content-Length` past that, or a body that grows past it, is answered
 `413 Payload Too Large`.
 
-**Parsing.** The request line yields an uppercased `method` and a request target.
+**Parsing.** The request line must have exactly the shape `METHOD target HTTP/1.1`: one
+single space between the three parts, a method of letters, digits and the ordinary token
+punctuation, a target that starts with `/` (or is `*` for an `OPTIONS` request) and holds
+no `#`, and a version written `HTTP/` and two single digits, such as `HTTP/1.0`. Any other
+request line is answered `400 Bad Request` and reaches no route. The line yields an
+uppercased `method` and a request target.
 The target is split at the first `?`: the part before it is percent-decoded into
 `http::Request.path` (falling back to the raw text if decoding fails), the part after it
 is parsed into `http::Request.query`; `http::Request.rawPath` keeps the target as received.
