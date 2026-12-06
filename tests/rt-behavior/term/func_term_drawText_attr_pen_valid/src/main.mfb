@@ -1,0 +1,38 @@
+' bug-1785: the AttributedString overload of drawText composes with the pen. A
+' run the value does not style draws in the current bold, underline, foreground
+' and background, exactly as the String overload does; a bold or underline span
+' only adds to them. Non-tty harness (24x80).
+IMPORT term
+IMPORT io
+IMPORT astrings
+IMPORT color
+
+FUNC main AS Integer
+  term::on()
+  term::setBold(TRUE)
+  term::setUnderline(TRUE)
+  term::setForeground(color::rgb(255, 0, 0))
+  term::setBackground(color::rgb(0, 0, 255))
+  ' Nothing the terminal renders: rows 0 and 2 must be styled alike.
+  MUT a AS AttributedString = astrings::fromString("abc")
+  a = astrings::addAttribute(a, 1, 1, astrings::italic())
+  term::drawText(0, 0, a)
+  term::drawText(2, 0, "ghi")
+  ' A bold pen with one underline span: bold throughout, underlined on "e".
+  term::setUnderline(FALSE)
+  MUT b AS AttributedString = astrings::fromString("def")
+  b = astrings::addAttribute(b, 1, 1, astrings::underline())
+  term::drawText(4, 0, b)
+  ' A plain pen with one bold span, underline pen: underlined throughout.
+  term::setBold(FALSE)
+  term::setUnderline(TRUE)
+  MUT c AS AttributedString = astrings::fromString("jkl")
+  c = astrings::addAttribute(c, 1, 1, astrings::bold())
+  term::drawText(6, 0, c)
+  ' The calls leave the pen they found.
+  LET kept AS Boolean = (NOT term::getBold()) AND term::getUnderline()
+  term::sync()
+  term::off()
+  io::print("pen kept " & toString(kept))
+  RETURN 0
+END FUNC

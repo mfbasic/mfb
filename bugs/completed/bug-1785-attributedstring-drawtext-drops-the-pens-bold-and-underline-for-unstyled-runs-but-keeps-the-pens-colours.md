@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (inconsistent composition of the pen and the value's attributes)
 
-Status: Open
-Regression Test: tests/rt-behavior/term/func_term_drawText_attr_pen_valid — `setBold(TRUE)`, `setUnderline(TRUE)`, `setForeground(red)`, then draw an AttributedString with no term-renderable attributes; golden `.run` must contain `\x1b[1m\x1b[4m\x1b[38;2;255;0;0m` before the text, exactly as the String overload emits on the next row
+Status: Fixed (bug-staging-70)
+Regression Test: `tests/rt-behavior/term/func_term_drawText_attr_pen_valid` — an attribute-free (italic only) AttributedString under a bold, underlined, red-on-blue pen emits the same bytes as the String overload on the next row; a bold pen with an underline span and an underline pen with a bold span compose; the pen is left as found (the bytes are in `golden/build.log`)
 Found by: bug hunt 2026-11-11 (g6)
 
 `term::drawText(row, column, value AS AttributedString)` is specified as the String
@@ -140,39 +140,21 @@ fields use `-1` for "unset" and `__term_applyFg`/`__term_applyBg` fall back to `
 Compose the flags with the saved pen (`saveBold OR st.bold`). Rejected: adding a
 tri-state to `__TermStyle` — unnecessary, because a flag attribute can only add.
 
-## Phases
+## Resolution
 
-### Phase 1 — failing test + audit (no behavior change)
+`__term_drawTextAttr` sets `term::setBold(saveBold OR st.bold)` and
+`term::setUnderline(saveUnderline OR st.underline)`, so the pen is the base of every
+run for all four renderable attributes. RED with the main compiler: the new fixture's
+`build.log` lacked `\x1b[1m\x1b[4m` on row 0. Man (`mfb man term drawText`) and
+`mfb spec app term-backend` §"Text" state the composition.
 
-- [ ] Add `tests/rt-behavior/term/func_term_drawText_attr_pen_valid` with the program
-      above; its golden `.run` is RED today (row 0 lacks `\x1b[1m\x1b[4m`).
-
-Acceptance: fixture fails for that reason.
-Commit: —
-
-### Phase 2 — the fix
-
-- [ ] Two-line change in `__term_drawTextAttr`.
-
-Acceptance: fixture passes; `func_term_drawText_attr_valid` unchanged (pen at defaults).
-Commit: —
-
-### Phase 3 — regenerate expected outputs + full validation
-
-- [ ] `scripts/artifact-gate.sh <mfb> all`; no existing golden draws an AttributedString
-      with a non-default pen (grep `setBold` in `tests/rt-behavior/term/*`), so no shift.
-
-Acceptance: gates green.
-Commit: —
-
-## Validation Plan
-
-- Regression test(s): the new fixture.
-- Runtime proof: the byte dump above shows `\x1b[1m\x1b[4m` on row 0.
-- Doc sync: `mfb man term drawText` — add "a run the value does not style draws with
-  your current bold, underline, foreground and background".
-- Landing gate: `scripts/test-accept.sh` for the term fixtures.
-- Full tier: the scheduled background run.
+Existing goldens expected to move (the coordinator regenerates): the two `.ir` goldens
+that embed the bridge, `tests/rt-behavior/term/func_term_drawText_attr_valid/golden/func_term_drawText_attr_valid.ir`
+and `tests/rt-behavior/lexical/strings-display-width-rt/golden/strings_display_width_rt.ir`
+— in each, only the two `term.setBold`/`term.setUnderline` argument expressions (bridge
+lines 149 and 150) change from the run's flag to `pen OR run` (diffed with
+`scripts/test-accept.sh target/release/mfb <dir> func_term_drawText_attr_valid strings-display-width-rt`).
+Their run output is unchanged (their pens are at the defaults).
 
 ## Open Decisions
 

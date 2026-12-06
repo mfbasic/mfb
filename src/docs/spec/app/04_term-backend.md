@@ -432,8 +432,11 @@ point. `term::drawText` also has an `AttributedString` overload (a source compan
 `astrings`): it draws maximal same-style runs through the `String` helper above,
 applying the per-scalar **bold**, **underline**, **foreground** and **background**
 the value carries (the four the cell model can represent) and ignoring every other
-attribute (italic/strike/overline/font/size); it restores the ambient
-bold/underline/fg/bg afterwards, and it needs no new backend code.
+attribute (italic/strike/overline/font/size). The ambient bold/underline/fg/bg is
+the base of every run: a flag is drawn when the pen **or** a covering span carries
+it (there is no span that turns one off), a colour is the span's when one sets it
+and the pen's otherwise. It restores the ambient four afterwards, and it needs no
+new backend code.
 
 `term::measureText` is the query counterpart to `drawText`: it returns the
 number of grid columns the text occupies without changing any cell, cursor,
