@@ -32,7 +32,8 @@ past, and the pixels arrive as the file stores them.
 A program that already has pixels — generated, or decoded by itself — wants
 `canvas::createImage` instead; `loadImage` is that call with a decoder in front of it.
 
-Requires `app::Mode.Canvas`; elsewhere it raises the trappable `ErrWrongMode`.
+Requires `app::Mode.Canvas`; elsewhere it raises the trappable `ErrWrongMode`
+without opening the file, whatever `path` names.
 
 **Reading the file.** A `path` that does not exist raises `ErrPathNotFound`; one
 whose directory component does not exist, or that is otherwise malformed, raises
@@ -63,6 +64,10 @@ END FUNC
 /// `canvas::createImage`, which already owns the record, the CPU shadow and the pixel
 /// count contract. Nothing here needs an emitter, so nothing here has one.
 ///
+/// The mode is checked first (`canvas::requireCanvasMode`, bug-1804): the gate of
+/// the closing `createImage` would answer only after the file had been read and
+/// decoded, and a bad file would report itself instead of `ErrWrongMode`.
+///
 /// The size is read from the header separately from the pixels. It could have been
 /// packed in front of them, and that is exactly what the first draft did — a byte list
 /// is the only thing the decoder can return — but packing two dimensions into bytes caps
@@ -70,6 +75,7 @@ END FUNC
 #[rustfmt::skip]
 const LOAD_IMAGE: &str =
 r#"FUNC __canvas_loadImage(path AS String) AS RES canvas::Image
+  canvas::requireCanvasMode()
   LET bytes AS List OF Byte = fs::readBytes(path)
   LET size AS List OF Integer = __canvas_pngSize(bytes)
   IF len(size) < 2 THEN

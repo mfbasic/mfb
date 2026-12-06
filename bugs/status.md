@@ -376,7 +376,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1082   | MED      | on Linux a windowed Vulkan canvas frame is read back and blitted, never presented through a swapchain (split from 688; blocked on a real-GPU Linux box and the GTK4 surface decision) |
 | [ ]  | 1729   | MED      | a two-line canvas app still lowers 372,783 instructions (was 471,464): the whole-package root is fixed in bug-staging-69; what remains is reached (every item kind through `__canvas_drawGeometry`, so the glyph cache: needs a renderer split plan) or is a global-initializer table (bug-1728's owner decision) |
 | [ ]  | 1805   | MED      | a Round- or Square-capped Arc with `endAngle < startAngle` draws a notched reflex arc instead of only its two end caps as the spec requires (bug-1088 fixed only Butt) |
-| [ ]  | 1804   | LOW      | `canvas::loadImage` outside `Mode.Canvas` reads and decodes the whole file before its mode check, so it reports `ErrPathNotFound`/`ErrBadImageFile` instead of `ErrWrongMode` |
 | [ ]  | 2252   | LOW      | nine `canvas` members now declare `ErrEncoding` because the runtime reads its `MFB_CANVAS_*` knobs through `os::getEnvOr` (bug-1623); owner: keep it, or have one canvas helper treat a malformed knob as unset |
 
 * Partial fix landed: 10,000 squares 110 → 58 ms on box 206. Render is still about 93 ms at 10,000 moving quads.

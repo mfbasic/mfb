@@ -2,13 +2,13 @@
 
 # bug-1804: `canvas::loadImage` outside `app::Mode.Canvas` reads and decodes the whole file first, and reports a file error instead of `ErrWrongMode`
 
-Last updated: 2026-11-11
+Last updated: 2026-12-05
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness (wrong error; wasted work)
 
-Status: Open
-Regression Test: (proposed) tests/canvas/rt_canvas_image_decode.rs case `load_image_outside_canvas_mode_is_wrong_mode_first` (Mode.None: missing path, non-PNG and good PNG all raise ErrWrongMode)
+Status: Fixed (2026-12-05, bug-staging-70)
+Regression Test: `tests/canvas/rt_canvas_image_decode.rs::load_image_outside_canvas_mode_is_wrong_mode_first` (Mode.None and Mode.Console: a missing path, a file that is not a PNG, an empty path and a good PNG all raise ErrWrongMode)
 Found by: bug hunt 2026-11-11 (P)
 
 `canvas::loadImage` is one of the ten Canvas-gated calls: `mfb man canvas loadImage` —
@@ -105,3 +105,23 @@ Contrast: `canvas::createImage(1, 1, <4 bytes>)` in `Mode.None` raises `ErrWrong
 ## Summary
 
 Wrong error precedence plus a full decode thrown away; one gate at the top fixes both.
+
+## Resolution (2026-12-05)
+
+`__canvas_loadImage` now starts with `canvas::requireCanvasMode()`, the native gate
+`canvas::waitFrame` already calls first. Error precedence inside `Mode.Canvas` is
+unchanged (the rest of the body is untouched). Spec: `app canvas` "Mode gating"; man:
+`canvas loadImage`.
+
+Goldens expected to move (not regenerated here; the coordinator proves and regenerates
+them): the `.ir` of the three fixtures that embed the injected canvas package,
+`tests/syntax/app/app-mouse-surface`, `tests/syntax/resources/canvas-append-unconsumed-valid`
+and `tests/syntax/resources/loop-body-resource-reference-valid`. Each differs in 269
+lines of the same shape: `#canvas_loadImage` gains
+`{ "op": "eval", ... "target": "canvas.requireCanvasMode" }` as its first op, and every
+later line number of the injected source moves down by one. Measured with
+`scripts/test-accept.sh target/release/mfb <dir> app-mouse-surface
+canvas-append-unconsumed-valid loop-body-resource-reference-valid`: exactly those three
+`.ir` mismatches and nothing else (the `.ast`, `build.log`, `.nir`, `.nplan` and the four
+`.app.ncodesum` of `app-mouse-surface` are unchanged). In `test-fast` they show as
+`build_replay` shards 10, 14 and 19 failing with "`<name>.ir differs from its golden`".

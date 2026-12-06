@@ -915,3 +915,66 @@ fn a_large_ordinary_image_is_well_inside_the_caps() {
         .collect();
     assert_decodes("canvas_png_large", &file, w, h, &expected);
 }
+
+/// bug-1804: every path `loadImage` could be given, loaded in the two modes that are
+/// not Canvas. Each line says whether each of the four raised `ErrWrongMode`.
+const WRONG_MODE: &str = r#"IMPORT app
+IMPORT canvas
+IMPORT errorCode
+IMPORT io
+
+FUNC load(path AS String) AS String
+  RES img AS canvas::Image = canvas::loadImage(path)
+  RETURN "loaded"
+  TRAP(e)
+    IF e.code = errorCode::ErrWrongMode THEN
+      RETURN "wrongMode"
+    END IF
+    RETURN e.message
+  END TRAP
+END FUNC
+
+FUNC attempt() AS String
+  RETURN load("no-such-file.png") & "," & load("project.json") & "," & load("") & "," & load("fixture.png")
+END FUNC
+
+FUNC main() AS Nothing
+  app::setMode(app::Mode.None)
+  LET none AS String = attempt()
+  app::setMode(app::Mode.Console)
+  io::print(none)
+  io::print(attempt())
+END FUNC
+"#;
+
+#[test]
+fn load_image_outside_canvas_mode_is_wrong_mode_first() {
+    // The mode is checked before the file is touched, so a missing file, one that is
+    // not a PNG, an empty path and a good image all answer the same way.
+    let name = "canvas_load_wrong_mode";
+    let project = common::temp_project(name, WRONG_MODE);
+    let px = truth();
+    let good = png(W, H, 6, 8, &filtered_rgba(&px, W, H, 0), None, None, 0);
+    std::fs::write(project.join("fixture.png"), good).expect("write the fixture");
+    let binary = common::build_app_debug(&project, name);
+    let run = Command::new(&binary)
+        .current_dir(&project)
+        .env("MFB_HEADLESS", "1")
+        .env("MFB_CANVAS_SYNC", "1")
+        .output()
+        .unwrap_or_else(|e| panic!("run {}: {e}", binary.display()));
+    let stdout = String::from_utf8_lossy(&run.stdout).to_string();
+    assert!(
+        run.status.success(),
+        "program {}:\n{stdout}\n{}",
+        common::exit_description(&run.status),
+        String::from_utf8_lossy(&run.stderr),
+    );
+    let _ = std::fs::remove_dir_all(&project);
+    let expected = "wrongMode,wrongMode,wrongMode,wrongMode";
+    assert_eq!(
+        stdout.lines().collect::<Vec<_>>(),
+        [expected, expected],
+        "bug-1804: Mode.None then Mode.Console"
+    );
+}

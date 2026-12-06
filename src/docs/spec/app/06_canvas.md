@@ -3092,6 +3092,14 @@ Every `canvas::` call that touches the surface requires `Mode.Canvas` and raises
 the trappable `ErrWrongMode` elsewhere, on the same seam `term::` uses.
 [[src/codegen/app/hook/app.rs:ModeRequirement]]
 
+The gate answers before the call does anything. A call written in MFBASIC whose
+first work comes ahead of the native member that carries the gate tests the mode
+itself (`canvas::requireCanvasMode`): `canvas::loadImage` before it opens the
+file, so a missing or malformed file reports `ErrWrongMode` outside Canvas, and
+`canvas::waitFrame` before it could start a render thread.
+[[src/codegen/builtins/canvas/func_load_image.rs:LOAD_IMAGE]]
+[[src/codegen/builtins/canvas/func_graphics.rs:lower_require_canvas_mode]]
+
 The **value constructors are exempt**: `canvas::fill`, `canvas::stroke` and
 `canvas::fillStroke` build a `canvas::Paint` and touch no surface, so a program may
 assemble its paints before it presents anything. Gating them would buy no safety and
