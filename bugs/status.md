@@ -431,8 +431,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1752   | LOW      | the Linux TLS server resumes TLS 1.3 sessions (python `session_reused=True`) while `mfb man tls` says there is no session resumption and macOS does not resume (no `SSL_CTX_set_num_tickets`/`SSL_OP_NO_TICKET`) |
 | [ ]  | 1753   | LOW      | on macOS `tls::read` reports a forged or corrupt record (bad MAC) as ErrConnectionClosed where Linux reports ErrTlsFailed: every receive-side protocol failure on macOS is classified as a peer close |
+| [ ]  | 2580   | LOW      | the Windows (Schannel) TLS listener's session resumption was never measured or switched off; `mfb man tls` promises none (bug-1752 fixed the OpenSSL and Network.framework listeners; a guess until run on the Windows box) |
 
 ## Networking and HTTP
 

@@ -316,6 +316,18 @@ plus a handshake and a peer identity.
 * **The server presents, and does not request.** `tls::listen` loads a
   certificate chain and private key into a server context that every accepted
   connection borrows; it does not request or verify a client certificate.
+* **A TLS server never resumes a session.** Each backend's default resumes, so the
+  listener turns it off explicitly, for TLS 1.3 and TLS 1.2 alike: no ticket is
+  issued and a presented one is ignored, so every connection runs a full
+  handshake. On Linux the server context sets `SSL_CTX_set_num_tickets(ctx, 0)`
+  (no TLS 1.3 NewSessionTicket records), `SSL_OP_NO_TICKET` (no TLS 1.2 tickets)
+  and `SSL_SESS_CACHE_OFF` (no session-ID cache), and a missing symbol fails the
+  listen rather than leaving a resuming server. On macOS the listener's configure
+  block calls `sec_protocol_options_set_tls_resumption_enabled(options, false)`
+  after installing the identity; Network.framework's default resumes TLS 1.2
+  sessions. The Schannel listener's session cache is not set by this contract.
+  [[src/codegen/builtins/tls/gen_openssl/listen.rs:lower_tls_listen_openssl]]
+  [[src/target/macos_aarch64/tls.rs:server_cfg_invoke_function]]
 * **The supported server keys are the same on every target**: RSA, any modulus
   size, as PKCS#1 (`-----BEGIN RSA PRIVATE KEY-----`) or PKCS#8
   (`-----BEGIN PRIVATE KEY-----`); and EC on P-256 or P-384, as SEC1

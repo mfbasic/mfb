@@ -78,6 +78,13 @@ pub(crate) const RECV_POLL_INVOKE: &str = "_mfb_tls_nw_recv_poll_invoke";
 // (sec_identity, nw_tls_copy_sec_protocol_options,
 // sec_protocol_options_set_local_identity) instead.
 pub(crate) const CFG_INVOKE: &str = "_mfb_tls_nw_cfg_invoke";
+// The listener's configure-TLS block invoke (bug-1752): installs the local
+// identity like the shared one does, then switches TLS session resumption off,
+// so the macOS server matches the documented (and Linux/Windows) behaviour for
+// TLS 1.2 as well as 1.3. It reuses the shared block layout and descriptor
+// (`CFG_CAP_*`), with `SRV_CAP_NORESUMEFN` in the slot the client uses for its
+// verify block.
+pub(crate) const SERVER_CFG_INVOKE: &str = "_mfb_tls_nw_server_cfg_invoke";
 // New-connection handler invoke for `tls::listen`: retains the inbound
 // nw_connection into the listener context's ring and signals the semaphore.
 pub(crate) const LCONN_INVOKE: &str = "_mfb_tls_nw_lconn_invoke";
@@ -269,6 +276,10 @@ pub(crate) const CFG_CAP_VBLOCK: usize = 64;
 pub(crate) const CFG_CAP_SETVERIFYFN: usize = 72;
 pub(crate) const CFG_CAP_QUEUE: usize = 80;
 pub(crate) const CFG_BLOCK_SIZE: usize = 88;
+// bug-1752: `SERVER_CFG_INVOKE`'s one extra capture,
+// `sec_protocol_options_set_tls_resumption_enabled`, in the (client-only)
+// verify-block slot of the shared layout.
+pub(crate) const SRV_CAP_NORESUMEFN: usize = 64;
 
 // --- bug-477 `allowSelfSigned` (client-side verify block) -------------------
 //
@@ -404,6 +415,8 @@ const SERVER_SYMBOLS: &[&str] = &[
     "nw_retain",
     "sec_identity_create",
     "sec_protocol_options_set_local_identity",
+    // bug-1752: the listener turns session resumption off.
+    "sec_protocol_options_set_tls_resumption_enabled",
     "SecItemImport",
     "SecIdentityCreate",
     "CFDataCreate",

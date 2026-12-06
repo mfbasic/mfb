@@ -1171,3 +1171,45 @@ fn data_objects_define_each_symbol_once() {
         }
     }
 }
+
+/// bug-1752: `mfb man tls` promises a server with no session resumption, and
+/// Network.framework's default resumes TLS 1.2 sessions (measured with
+/// `openssl s_client -tls1_2 -sess_out/-sess_in`: "Reused"). The listener's
+/// configure-TLS block must therefore run the invoke that switches resumption
+/// off, and that invoke must call the resolved
+/// `sec_protocol_options_set_tls_resumption_enabled` with `false` (x1 = 0).
+#[test]
+fn listener_configure_block_switches_session_resumption_off() {
+    use crate::codegen::builtins::tls::gen_macos::{SERVER_CFG_INVOKE, SRV_CAP_NORESUMEFN};
+    mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
+    let imports = HashMap::new();
+    let (_ins, rel, _slots) = lower_tls_listen_macos("t_listen", &imports, &TlsReadTestPlatform)
+        .expect("lower macos tls::listen");
+    assert!(
+        rel.iter().any(|r| r.to == SERVER_CFG_INVOKE),
+        "the listener must install the resumption-disabling configure invoke"
+    );
+    assert!(
+        rel.iter().any(|r| r
+            .to
+            .contains("sec_protocol_options_set_tls_resumption_enabled")),
+        "the listener must resolve sec_protocol_options_set_tls_resumption_enabled"
+    );
+    let invoke = crate::target::macos_aarch64::tls::block_trampolines(true)
+        .into_iter()
+        .find(|f| f.symbol == SERVER_CFG_INVOKE)
+        .expect("the server configure invoke is emitted for a server module");
+    assert!(
+        invoke
+            .instructions
+            .iter()
+            .any(|i| i.get("offset").as_deref() == Some(&SRV_CAP_NORESUMEFN.to_string())),
+        "the invoke must load the captured resumption setter"
+    );
+    assert!(
+        crate::target::macos_aarch64::tls::block_trampolines(false)
+            .iter()
+            .all(|f| f.symbol != SERVER_CFG_INVOKE),
+        "a client-only module carries no server configure invoke"
+    );
+}

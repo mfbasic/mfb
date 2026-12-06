@@ -16,8 +16,8 @@ use crate::codegen::builtins::tls::gen_macos::{
     CFG_CAP_SETFN, CFG_CAP_SETVERIFYFN, CFG_CAP_SNAME, CFG_CAP_VBLOCK, CFG_INVOKE, CTX_EDOM,
     CTX_EDOMFN, CTX_ERROR, CTX_PCONTENT, CTX_PERROR, CTX_PSEM, CTX_RETAIN, CTX_SEM, CTX_SIGNAL,
     CTX_STATE, LCONN_INVOKE, LCTX_CANCEL, LCTX_HEAD, LCTX_QUEUE, LCTX_RING, LCTX_RING_CAP,
-    LCTX_SETQ, LCTX_TAIL, RECV_POLL_INVOKE, SEND_INVOKE, STATE_INVOKE, VERIFY_CAP_SNAME,
-    VERIFY_FNS_SYMBOL, VERIFY_INVOKE,
+    LCTX_SETQ, LCTX_TAIL, RECV_POLL_INVOKE, SEND_INVOKE, SERVER_CFG_INVOKE, SRV_CAP_NORESUMEFN,
+    STATE_INVOKE, VERIFY_CAP_SNAME, VERIFY_FNS_SYMBOL, VERIFY_INVOKE,
 };
 use crate::codegen::engine::types::CodeFrame;
 use crate::codegen::engine::types::CodeFunction;
@@ -325,6 +325,65 @@ fn cfg_invoke_function() -> CodeFunction {
     CodeFunction {
         name: format!("runtime.{CFG_INVOKE}"),
         symbol: CFG_INVOKE.to_string(),
+        params: Vec::new(),
+        returns: "Nothing".to_string(),
+        frame: frame(64),
+        stack_slots: Vec::new(),
+        instructions,
+        relocations: Vec::new(),
+    }
+}
+
+/// bug-1752: the listener's configure-TLS block `void(block @x0, nw_protocol_options_t tls @x1)`.
+/// It copies the TLS protocol's `sec_protocol_options`, installs the local identity
+/// (`sec_protocol_options_set_local_identity(options, identity)`), and switches session
+/// resumption off (`sec_protocol_options_set_tls_resumption_enabled(options, false)`):
+/// `mfb man tls` promises a server with no session resumption, and Network.framework's
+/// default resumes TLS 1.2 sessions. The captures are the shared configure block's
+/// (identity in `CFG_CAP_SNAME`, the copy/set/release functions) plus
+/// `SRV_CAP_NORESUMEFN`.
+fn server_cfg_invoke_function() -> CodeFunction {
+    let instructions = vec![
+        abi::label("entry"),
+        abi::subtract_stack(64),
+        abi::store_u64(abi::link_register(), abi::stack_pointer(), 0),
+        abi::store_u64(abi::LOCAL[0], abi::stack_pointer(), 8),
+        abi::store_u64(abi::LOCAL[1], abi::stack_pointer(), 16),
+        abi::store_u64(abi::LOCAL[2], abi::stack_pointer(), 40),
+        // x0 = block, x1 = tls_options. The block pointer is kept in LOCAL[2]
+        // across the calls; the identity and the identity setter in LOCAL[0..1];
+        // nw_release is stashed to a stack slot (x0 is clobbered by the copy).
+        abi::move_register(abi::LOCAL[2], abi::c_arg(0)),
+        abi::load_u64(abi::LOCAL[0], abi::c_arg(0), CFG_CAP_SNAME), // sec_identity
+        abi::load_u64(abi::LOCAL[1], abi::c_arg(0), CFG_CAP_SETFN), // sec_protocol_options_set_local_identity
+        abi::load_u64(abi::SCRATCH[0], abi::c_arg(0), CFG_CAP_RELEASEFN), // nw_release
+        abi::store_u64(abi::SCRATCH[0], abi::stack_pointer(), 32),
+        abi::load_u64(abi::SCRATCH[0], abi::c_arg(0), CFG_CAP_COPYFN), // nw_tls_copy_sec_protocol_options
+        abi::move_register(abi::c_arg(0), abi::c_arg(1)),
+        abi::branch_link_register(abi::SCRATCH[0]), // x0 = sec_options (+1)
+        abi::store_u64(abi::c_arg(0), abi::stack_pointer(), 24), // survive the setter calls
+        // set_local_identity(sec_options, identity)
+        abi::move_register(abi::c_arg(1), abi::LOCAL[0]),
+        abi::branch_link_register(abi::LOCAL[1]),
+        // set_tls_resumption_enabled(sec_options, false)
+        abi::load_u64(abi::LOCAL[1], abi::LOCAL[2], SRV_CAP_NORESUMEFN),
+        abi::load_u64(abi::c_arg(0), abi::stack_pointer(), 24),
+        abi::move_immediate(abi::c_arg(1), "Integer", "0"),
+        abi::branch_link_register(abi::LOCAL[1]),
+        // Balance the copy fn's +1 retain: nw_release(sec_options).
+        abi::load_u64(abi::c_arg(0), abi::stack_pointer(), 24),
+        abi::load_u64(abi::SCRATCH[0], abi::stack_pointer(), 32),
+        abi::branch_link_register(abi::SCRATCH[0]),
+        abi::load_u64(abi::LOCAL[2], abi::stack_pointer(), 40),
+        abi::load_u64(abi::LOCAL[1], abi::stack_pointer(), 16),
+        abi::load_u64(abi::LOCAL[0], abi::stack_pointer(), 8),
+        abi::load_u64(abi::link_register(), abi::stack_pointer(), 0),
+        abi::add_stack(64),
+        abi::return_(),
+    ];
+    CodeFunction {
+        name: format!("runtime.{SERVER_CFG_INVOKE}"),
+        symbol: SERVER_CFG_INVOKE.to_string(),
         params: Vec::new(),
         returns: "Nothing".to_string(),
         frame: frame(64),
@@ -649,6 +708,7 @@ pub(crate) fn block_trampolines(server: bool) -> Vec<CodeFunction> {
     ];
     if server {
         trampolines.push(lconn_invoke_function());
+        trampolines.push(server_cfg_invoke_function());
     }
     trampolines
 }
