@@ -1,0 +1,27 @@
+$ mfb build -ast -ir tests/rt-behavior/datetime/datetime-integer-edge-rt
+Wrote AST to tests/rt-behavior/datetime/datetime-integer-edge-rt/datetime-integer-edge-rt.ast
+Wrote IR to tests/rt-behavior/datetime/datetime-integer-edge-rt/datetime-integer-edge-rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/datetime/datetime-integer-edge-rt
+Wrote executable to tests/rt-behavior/datetime/datetime-integer-edge-rt/build/datetime-integer-edge-rt.out
+[exit 0]
+$ tests/rt-behavior/datetime/datetime-integer-edge-rt/build/datetime-integer-edge-rt.out
+A1: OK 292277026596-12-04T00:00:00.000Z epoch=9223372036854720000
+A2: OK 292277026596-12-03T00:00:00.000Z epoch=9223372036854633600
+A3: OK -292277022657-01-27T08:29:52.000Z epoch=-9223372036854775808
+A4: OK 292277026596-12-04T15:30:07.000Z epoch=9223372036854775807
+A5: ERR 77050010
+B1: OK 292277026596-12-04T15:30:07.000Z back=9223372036854775807
+B2: OK -292277022657-01-27T08:29:52.000Z back=-9223372036854775808
+B3: OK -292277022657-01-27T08:29:53.000Z back=-9223372036854775807
+B4: OK -292277022657-01-28T05:33:20.000Z back=-9223372036854700000
+B5: OK 1970-01-01T00:00:00.000Z back=0
+C1: OK 9223372036854775807
+C2: OK -9223372036854775808
+C3: OK -1
+C4: OK 1700000000123
+D1: OK -9223372036854775808
+D2: OK 9223372036854775807
+D3: OK -1
+D4: ERR 77050010
+[exit 0]

@@ -426,7 +426,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1602   | LOW      | `civil` (unconditional ±86400 `resolveLocal` probe), `resolve` (`days*86400`) and `toMillis`/`toNanos` raise `ErrOverflow` for results that fit, within one day/second of the `Integer` edges |
 | [ ]  | 1607   | LOW      | on linux glibc builds a `TZ` change made with `os::setEnv` after the first local-time query is ignored (`localtime_r` without `tzset`); musl and macOS builds follow it |
 | [ ]  | 1782   | LOW      | `datetime::format`, `parse` and `parseIso` are quadratic in pattern/value length via per-scalar `strings::mid` (4x per doubling), the bug-1503 idiom |
 
