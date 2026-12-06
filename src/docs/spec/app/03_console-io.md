@@ -27,7 +27,11 @@ diverge and are flagged.
 | `io::terminalSize` | Not part of `io::`. The transcript-viewport sizing helper was retargeted to the `term::` backend; see *term-backend*. | n/a |
 
 The fallback is the console family's own loop, shared rather than restated, on
-every app backend (`WriteFile` on Windows, where there is no `EPIPE` re-raise).
+every app backend (`WriteFile` on Windows, where there is no `EPIPE` re-raise). A line
+of up to `FD_WRITE_STAGE_BYTES - 1` (2047) bytes is copied with its LF into a staging
+buffer the member's frame reserves, so `print` and `printError` issue it as one
+write (bug-1615); a longer line writes its text and then its LF.
+[[src/codegen/builtins/io/gen_write_family.rs:FD_WRITE_STAGE_BYTES]]
 [[src/codegen/builtins/io/gen_write_family.rs:emit_fd_write_all]]
 
 The read helpers (`readLine`, `input` and the four keystroke readers) are **not**

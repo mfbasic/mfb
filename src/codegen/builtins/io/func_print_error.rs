@@ -35,6 +35,11 @@ Standard error is **never buffered** by `io::setBuffered`, which controls standa
 output only, so there is no flush for standard error. In a console program, error
 output is written immediately and is not captured by `term::` TUI mode, so an error
 message written while a TUI frame is being composed goes straight to the terminal.
+A line of up to 2047 bytes leaves in a single write, text and line feed together, so
+lines printed by several threads do not run into each other when the system accepts
+the write whole (a pipe does for a line up to its atomic-write size); a longer line is
+written as its text and then its line feed, and another thread's output can land
+between the two.
 In app mode, error output is handed to the application window, and while TUI mode
 is active it is drawn on the TUI surface like standard output.
 

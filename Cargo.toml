@@ -1598,6 +1598,10 @@ name = "rt_thread_huge_timeout_waits"
 path = "tests/runtime/rt_thread_huge_timeout_waits.rs"
 
 [[test]]
+name = "rt_io_print_lines_whole"
+path = "tests/runtime/rt_io_print_lines_whole.rs"
+
+[[test]]
 name = "rt_process_send_timeout"
 path = "tests/runtime/rt_process_send_timeout.rs"
 

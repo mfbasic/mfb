@@ -43,7 +43,11 @@ With standard-output buffering enabled by `io::setBuffered(TRUE)` the text is
 appended to a per-thread 4 KiB buffer instead of being written immediately; it is
 drained before an append would exceed the buffer, on `io::flush`, before any standard-input read, and
 at program exit. Buffering is off by default, in which case each call writes
-straight through. While the program is in `term::` TUI mode, standard output is
+straight through: a line of up to 2047 bytes leaves in a single write, text and line
+feed together, so lines printed by several threads do not run into each other when the
+system accepts the write whole (a pipe does for a line up to its atomic-write size); a
+longer line is written as its text and then its line feed, and another thread's output
+can land between the two. While the program is in `term::` TUI mode, standard output is
 retained rather than printed and nothing reaches the terminal until `term::sync`
 presents the frame. Output goes to standard output in a console program. In app mode
 (`mfb build --app`) it goes to the transcript window when there is one, to

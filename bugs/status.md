@@ -448,6 +448,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1674   | SECURITY | the server's strict header parse still accepts header names that are not tokens (`Transfer-Encoding\x0b`, `X Transfer-Encoding`) and NUL / bare CR / control bytes in values |
 | [ ]  | 1750   | MED      | over TLS `http::handleRequest` never delivers the documented `400 Bad Request` to a peer that closes mid-request: the response `tls::write` raises after the read-side close, so the client gets a bare close or a `decode_error` alert; TCP delivers the 400 |
 | [ ]  | 1949   | LOW      | `tls::connect` to a port with no listener raises `ErrTlsFailed` ("TLS handshake … failed") on macOS; the man page lists `ErrNetworkFailed` for exactly this, and the transports spec reserves `ErrTlsFailed` for handshake, certificate and protocol failures |
+| [ ]  | 2590   | LOW      | `tls::listen` with an embedded NUL in `keyPath` raises `ErrTlsFailed` (the key read refuses it) while the same NUL in `host` or `certPath` raises `ErrInvalidArgument` (bug-2583); the three Strings of one call answer two codes |
 
 ## File system, I/O and OS
 
@@ -471,7 +472,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1470   | LOW      | built-ins that wait with no `timeoutMs` at all: 57 public members listed in `planning/timeout.md` (spec §18.4 says every waiting built-in takes one; needs an owner ruling) |
 | [ ]  | 1471   | LOW      | `process::send`/`sendBytes`'s `timeoutMs` bounds each write chunk on Unix and nothing on Windows, not the whole call |
 | [ ]  | 1472   | LOW      | `tcp::connect`/`tls::connect`/`net::ping`'s `timeoutMs` does not bound the DNS lookup that runs before the deadline |
-| [ ]  | 1615   | LOW      | `io::print`/`printError` write the text and its newline as two `write` calls, so output from several threads tears lines (2427 of 12000 torn on a pipe) |
 | [ ]  | 1632   | LOW      | `io::readLine`/`io::input` strip a trailing CR from an unterminated final line (`printf 'abc\r'` → `abc`): `finish` tests "last byte is CR" instead of "ended at LF"; `fs::readLine` keeps the CR |
 | [ ]  | 2051   | LOW      | the plain `process::spawn(args)` and `process::shell` fork without the env lock, and the fork child's `execvp`/`posix_spawnp` PATH search reads `environ` (bug-1608 left these forms as a Non-goal; not measured) |
 

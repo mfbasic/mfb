@@ -2788,6 +2788,8 @@ pub(super) fn emit_app_io_write(
             &v_str,
             newline,
             NL_BYTE,
+            newline
+                .then_some(crate::codegen::builtins::io::gen_write_family::APP_WRITE_STAGE_OFFSET),
             None,
             "std_write_error",
             &mut vregs,

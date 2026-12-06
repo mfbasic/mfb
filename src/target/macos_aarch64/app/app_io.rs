@@ -145,6 +145,8 @@ pub(crate) fn emit_app_io_write(
             &v_str,
             newline,
             0,
+            newline
+                .then_some(crate::codegen::builtins::io::gen_write_family::APP_WRITE_STAGE_OFFSET),
             epipe,
             "fd_write_error",
             &mut vregs,

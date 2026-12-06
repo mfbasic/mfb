@@ -7,7 +7,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Footgun (concurrency)
 
-Status: Open
+Status: Fixed (phase 54, bug-staging-73 agent A)
 Regression Test: (proposed) tests/rt-behavior/io/io-print-lines-whole-across-threads-rt (four workers each `io::print` a 300-byte line 3000 times to a pipe; every output line must be exactly one worker's 300 bytes)
 Found by: bug hunt 2026-11-11 (c6)
 
@@ -122,3 +122,41 @@ Two syscalls per call leave a window for another thread's write.
 - `io::write`/`io::writeError` — one string, one write loop; unaffected (a caller that writes text
   and newline as two calls owns the gap).
 - `fs::writeAll` and other file writers — a `File` is owned by one thread; unaffected.
+
+## Resolution
+
+Re-measured with the bug's own program (`L=300`, 4 workers x 3000 prints, stdout into an awk filter) before fixing:
+macOS aarch64, reference compiler: `12000 bad=9771` (stdout pipe) — worse than the bug's 2427 (the machine was
+saturated, which widens the window); box 2226 (Debian aarch64, glibc): `12000 bad=267` (stdout pipe), `12000
+bad=431` (stderr pipe). After: `bad=0` on both, stdout and stderr, `12000` lines each (`rt_io_print_lines_whole`; box
+2226 run by hand with the same program).
+
+`emit_fd_write_all` (`builtins/io/gen_write_family.rs`) writes the text with one loop and then the LF with a second
+`write`. With a staging buffer (`stage = Some(offset)`, `FD_WRITE_STAGE_BYTES` = 2048 bytes of the caller's frame) a
+line of up to 2047 bytes is copied there with its LF after it, and the existing partial-write / `EINTR` / `EPIPE` loop
+writes those bytes — one `write` syscall whenever the host takes the line whole. A longer line, or a caller with no
+staging area, keeps the text-then-LF pair (past the pipe's atomic size on macOS, 512, a single write is not atomic
+either; Linux's is 4096). The console helper's frame grows by 2 KiB for `print`/`printError` only (the helper is
+`_mfb_rt_io_io_print`, not inlined into callers), and app mode's member frame by the same (`APP_WRITE_SCRATCH`),
+because the three app-mode headless fallbacks (macOS, GTK, Win32) call the same function; those fallbacks were not run
+(they run only when no window exists), the console helper's emitted loop is what the tests above exercise, and
+`emit_fd_write_all` is the one emitter of all of them.
+
+**Decision for the owner to confirm:** a 2 KiB cap. A line of 2048 bytes or more still tears across threads (one
+write for the text, one for the LF). The cap exists because a staging copy needs frame space and every target has no
+`writev` hook; the alternatives are a per-call arena allocation (a new `ErrOutOfMemory` for `print` and an allocation
+per line) or a `writev` emitter on five platforms. 2 KiB is below one page (no stack probe on Windows) and above the
+512-byte pipe-atomic size macOS gives.
+
+Documented in the `io::print` / `io::printError` man pages and `mfb spec language builtin-functions`, `mfb spec app
+console-io`.
+
+Goldens expected to move: measured, `scripts/artifact-gate.sh target/release/mfb io` -> 5 diffs, all one fixture:
+`byte-identity/io/io_codegen_cover_rt.{linux-aarch64,linux-riscv64,linux-x86_64,macos-aarch64,windows-x86_64}.ncode`.
+Not measured (the full gate is the coordinator's): every other fixture whose `.ncodesum` / `.app.ncodesum` golden
+builds `_mfb_rt_io_io_print` or `_mfb_rt_io_io_printError`, and every app-mode golden (the member frame grew). A guess
+from `grep` over `tests/` — 47 of the 48 fixtures with a `macos-aarch64[.app].ncodesum` golden mention an
+`io::print` — puts the upper bound near 47 fixtures per target. `net`, `os`, `tls`, `thread` are untouched by this
+change (their gates were last run with the other bugs' fixes).
+
+Found while probing: `tls::listen`'s `keyPath` with a NUL answers `ErrTlsFailed` (bug-2590, filed, not fixed).

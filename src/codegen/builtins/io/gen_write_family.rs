@@ -25,6 +25,22 @@ use crate::target::shared::abi;
 use crate::target::shared::abi::Reg;
 use crate::types::ParameterType;
 
+/// bug-1615: the staging buffer [`emit_fd_write_all`] copies a line and its LF into so the
+/// two leave in ONE `write`. A line of up to `FD_WRITE_STAGE_BYTES - 1` bytes is staged;
+/// a longer one keeps the text-then-LF pair of writes (such a line is past the 4096-byte
+/// pipe-atomicity guarantee only a little later, and past macOS's 512 already). The buffer
+/// is a frame region the caller reserves; it stays below one page so no stack probe is
+/// needed on any target.
+pub(crate) const FD_WRITE_STAGE_BYTES: usize = 2048;
+
+/// The frame offset of the staging buffer in an app-mode member's frame: above the local
+/// scratch the platform bodies address (`APP_WRITE_SCRATCH`'s 0xA0).
+pub(crate) const APP_WRITE_STAGE_OFFSET: usize = 0xA0;
+
+/// The frame offset of the staging buffer in the console helper's frame: above the LF
+/// slot (`sp+8`) and the buffered path's byte (`sp+0`).
+const CONSOLE_WRITE_STAGE_OFFSET: usize = 16;
+
 /// Shared `abi_function` body for `io::{print,write,printError,writeError}`,
 /// selected by `stderr` (target stream) and `newline` (append a trailing LF) and
 /// labeled `text`.
@@ -45,7 +61,8 @@ pub(crate) fn lower_write_family(
         // fd-fallback newline byte uses `sp+0`, and macOS uses a read-only data
         // object and leaves it unused. One value covers all three (only one
         // platform's body is emitted per build); rounded to 16.
-        const APP_WRITE_SCRATCH: usize = 0xA0;
+        // bug-1615: the staging buffer sits above that scratch (`APP_WRITE_STAGE_OFFSET`).
+        const APP_WRITE_SCRATCH: usize = APP_WRITE_STAGE_OFFSET + FD_WRITE_STAGE_BYTES;
         builder.stack_size = APP_WRITE_SCRATCH;
         ctx.platform
             .emit_app_io_write(
@@ -192,6 +209,7 @@ pub(crate) fn lower_write_family(
         abi::return_register(),
         append_newline,
         8,
+        append_newline.then_some(CONSOLE_WRITE_STAGE_OFFSET),
         stdout_epipe_label(platform, platform_imports, &epipe),
         &write_error,
         &mut vregs,
@@ -246,7 +264,11 @@ pub(crate) fn lower_write_family(
     instructions.push(abi::return_());
     builder.instructions.extend(instructions);
     builder.relocations.extend(relocations);
-    builder.stack_size = 16;
+    builder.stack_size = if append_newline {
+        CONSOLE_WRITE_STAGE_OFFSET + FD_WRITE_STAGE_BYTES
+    } else {
+        16
+    };
     Ok(ValueResult {
         origin: None,
         type_: ParameterType::Nothing,
@@ -262,6 +284,13 @@ pub(crate) fn lower_write_family(
 /// entry; the LF is staged at `sp + newline_slot`. Shared by the console write
 /// family and every app-mode fd fallback (bug-799), so a write that fails or
 /// short-counts behaves the same in both builds.
+///
+/// bug-1615: with `stage = Some(offset)` (a [`FD_WRITE_STAGE_BYTES`] frame region at
+/// `sp + offset`) a line of up to `FD_WRITE_STAGE_BYTES - 1` bytes is copied there with
+/// its LF after it, and that is what the write loop writes: one `write` syscall
+/// whenever the host takes the line whole, so another thread's write cannot land between
+/// the text and its newline. A longer line, or `stage = None`, writes the text and then
+/// the LF from `newline_slot`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn emit_fd_write_all(
     ctx: &mut EmitCtx,
@@ -269,6 +298,7 @@ pub(crate) fn emit_fd_write_all(
     str_obj: impl Into<Reg>,
     append_newline: bool,
     newline_slot: usize,
+    stage: Option<usize>,
     epipe: Option<&str>,
     write_error: &str,
     vregs: &mut Vregs,
@@ -287,9 +317,46 @@ pub(crate) fn emit_fd_write_all(
     // lifetimes) — the pointer/count are never read from a caller-saved register.
     let v14 = vregs.next();
     let v13 = vregs.next();
+    // 1 once the LF is inside the bytes the loop below writes.
+    let staged = stage.filter(|_| append_newline).map(|_| vregs.next());
     ctx.instructions.extend([
         abi::load_u64(&v14, str_obj.clone(), 0),
         abi::add_immediate(&v13, str_obj, 8),
+    ]);
+    if let (Some(stage_offset), Some(staged)) = (stage, staged.as_ref()) {
+        let stage_skip = format!("{symbol}_stage_skip");
+        let stage_copy = format!("{symbol}_stage_copy");
+        let stage_copied = format!("{symbol}_stage_copied");
+        let src = vregs.next();
+        let dst = vregs.next();
+        let index = vregs.next();
+        let byte = vregs.next();
+        ctx.instructions.extend([
+            abi::move_immediate(staged, "Integer", "0"),
+            abi::compare_immediate(&v14, &(FD_WRITE_STAGE_BYTES - 1).to_string()),
+            abi::branch_gt(&stage_skip),
+            abi::move_register(&src, &v13),
+            abi::add_immediate(&dst, abi::stack_pointer(), stage_offset),
+            abi::move_immediate(&index, "Integer", "0"),
+            abi::label(&stage_copy),
+            abi::compare_registers(&index, &v14),
+            abi::branch_eq(&stage_copied),
+            abi::load_u8(&byte, &src, 0),
+            abi::store_u8(&byte, &dst, 0),
+            abi::add_immediate(&src, &src, 1),
+            abi::add_immediate(&dst, &dst, 1),
+            abi::add_immediate(&index, &index, 1),
+            abi::branch(&stage_copy),
+            abi::label(&stage_copied),
+            abi::move_immediate(&byte, "Integer", "10"),
+            abi::store_u8(&byte, &dst, 0),
+            abi::add_immediate(&v13, abi::stack_pointer(), stage_offset),
+            abi::add_immediate(&v14, &v14, 1),
+            abi::move_immediate(staged, "Integer", "1"),
+            abi::label(&stage_skip),
+        ]);
+    }
+    ctx.instructions.extend([
         abi::label(&direct_loop),
         abi::compare_immediate(&v14, "0"),
         abi::branch_eq(&direct_written),
@@ -313,6 +380,13 @@ pub(crate) fn emit_fd_write_all(
         let newline_loop = format!("{symbol}_newline_loop");
         let newline_written = format!("{symbol}_newline_written");
         let v9 = vregs.next();
+        if let Some(staged) = staged.as_ref() {
+            // The LF went out with the text.
+            ctx.instructions.extend([
+                abi::compare_immediate(staged, "0"),
+                abi::branch_ne(&newline_written),
+            ]);
+        }
         ctx.instructions.extend([
             abi::move_immediate(&v9, "Integer", "10"),
             abi::store_u64(&v9, abi::stack_pointer(), newline_slot),
