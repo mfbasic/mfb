@@ -310,6 +310,39 @@ FUNC main() AS Integer
 END FUNC
 "#;
 
+/// bug-2500: the executable's own file name is not part of `os::appResourcePath`'s result,
+/// so an ill-formed file name in a well-formed directory must not matter, to the copying
+/// call or to the in-place `s = os::appResourcePath(s)` (which used to take the whole
+/// path through `os::executablePath`'s validation and raise `ErrEncoding`).
+const EXE_NAME_PROGRAM: &str = r#"IMPORT io
+IMPORT os
+
+FUNC copy() AS String
+  RETURN os::appResourcePath("k")
+  TRAP(e)
+    RETURN "copy ERR " & toString(e.code)
+  END TRAP
+END FUNC
+
+FUNC inPlace() AS String
+  MUT s AS String = "k"
+  s = os::appResourcePath(s)
+  RETURN s
+  TRAP(e)
+    RETURN "in place ERR " & toString(e.code) & " " & s
+  END TRAP
+END FUNC
+
+FUNC main() AS Integer
+  LET c AS String = copy()
+  LET p AS String = inPlace()
+  io::print("copy " & c)
+  io::print("in place " & p)
+  io::print("same " & toString(c = p))
+  RETURN 0
+END FUNC
+"#;
+
 /// Build `source` for where the test's programs run (this host, or the
 /// `MFB_TEST_REMOTE` box) and return the executable for that machine's libc.
 fn build_for_run_target(name: &str, source: &str) -> std::path::PathBuf {
@@ -379,5 +412,44 @@ fn a_non_utf8_file_name_raises_err_encoding_on_linux() {
             "appResourcePath in place ERR 77020004 k",
         ],
         "no String may hold a non-UTF-8 host file-name byte"
+    );
+}
+
+#[test]
+fn a_non_utf8_executable_file_name_in_a_good_directory_does_not_matter_on_linux() {
+    if !common::remote::run_target().starts_with("linux") {
+        eprintln!("skipped: only a Linux filesystem stores a non-UTF-8 file name");
+        return;
+    }
+    let name = "host_utf8_exe_name";
+    let exe = build_for_run_target(name, EXE_NAME_PROGRAM);
+    // `R` is a well-formed directory; the probe is copied into it under a file name that
+    // holds byte 0xFF (`a\xffb`) and run from there. The resource base is `$R`, which holds
+    // none of the file name's bytes, so both forms answer `$R/k`.
+    let nonce = common::unique_nonce();
+    let prefix = format!(
+        "R=\"/tmp/mfb_rt_ok_{nonce}\"; \
+         run() {{ [ \"$1\" = exec ] && shift; \
+         rm -rf \"$R\" && mkdir -p \"$R\" && \
+         cp \"$1\" \"$R/$(printf 'a\\377b')\" && cd \"$R\" && \"$R/$(printf 'a\\377b')\"; \
+         s=$?; cd / && rm -rf \"$R\"; return $s; }}; run"
+    );
+    let output = common::remote::output_in_shell(&exe, &prefix);
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(
+        output.status.success(),
+        "{name}: {stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let base = format!("/tmp/mfb_rt_ok_{nonce}/k");
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(
+        lines,
+        [
+            format!("copy {base}").as_str(),
+            format!("in place {base}").as_str(),
+            "same TRUE",
+        ],
+        "the executable's file name is no part of the resource base"
     );
 }

@@ -744,10 +744,6 @@ pub(crate) struct CodeBuilder<'a> {
     /// closure-environment word holding the address of the OWNER's capacity shadow,
     /// per captured local (`string_shadow_captures`). Empty everywhere else.
     pub(crate) string_shadow_env: std::collections::HashMap<String, usize>,
-    /// plan-146-D: the module (project) name, which `os::appResourcePath`'s app-mode
-    /// resource suffix embeds (`share/<module>`). Empty in a synthesized function,
-    /// which lowers no NIR statement and so no self-update.
-    pub(crate) module_name: String,
     /// bug-1743: whether this is a `--debug` build, whose `FAIL` of a fresh `Error`
     /// calls [`FAIL_HOOK_SYMBOL`] for the debugger's `breakerror`. `false` in every
     /// other build and in a synthesized function, so release code is untouched.
@@ -893,7 +889,6 @@ impl<'a> CodeBuilder<'a> {
             string_app_resource_base: None,
             string_shadow_env: std::collections::HashMap::new(),
             string_app_resource_base_env: None,
-            module_name: String::new(),
             debug_hooks: false,
         }
     }

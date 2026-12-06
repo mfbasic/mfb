@@ -32,7 +32,6 @@ mod gen_introspect;
 mod gen_paths;
 mod gen_user_dirs;
 pub(crate) use gen_host_base::BASE_ILL_FORMED;
-pub(crate) use gen_paths::resource_base_offset;
 mod gen_shared;
 pub(crate) use gen_env::{
     emit_env_lock, emit_env_unlock, module_uses_env_lock, os_env_lock_init_hex,

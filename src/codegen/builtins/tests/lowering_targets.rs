@@ -174,14 +174,18 @@ fn the_host_path_self_updates_scan_for_the_windows_separator_only_on_windows() {
 
 /// An app build joins the module's resource suffix (`Resources` in a macOS bundle,
 /// `share/<module>` in a Linux AppImage) onto the executable's directory, as
-/// immediates written after the directory bytes, so its `main` is longer than the
-/// console build's. (A Windows app `.exe` sits beside its resources like a console
-/// build: no suffix.)
+/// immediates written after the directory bytes, so its resource-path helper is longer
+/// than the console build's. (A Windows app `.exe` sits beside its resources like a
+/// console build: no suffix.) bug-2500: the in-place arm in `main` no longer writes the
+/// suffix itself — it asks this same helper for the bare base — so the suffix is read
+/// off the helper, which `main`'s self-update keeps alive.
 #[test]
 fn an_app_build_joins_the_resource_suffix_onto_the_executable_directory() {
     use crate::testutil::code_for_src_mode;
     let length = |plan: &crate::codegen::engine::types::NativeCodePlan| {
-        code_function(plan, "main").instructions.len()
+        code_function(plan, "runtime.os.appResourcePath")
+            .instructions
+            .len()
     };
     for target in [CodeTarget::MacosAarch64, CodeTarget::LinuxX86_64] {
         let console = code_for_src_mode(HOST_PATHS, target, Console);
@@ -192,7 +196,7 @@ fn an_app_build_joins_the_resource_suffix_onto_the_executable_directory() {
         );
         assert!(
             length(&app) > length(&console),
-            "{}: the app build's `appResourcePath` writes the suffix and its trailing `/`",
+            "{}: the app build's `appResourcePath` helper writes the suffix and its trailing `/`",
             target.name()
         );
     }

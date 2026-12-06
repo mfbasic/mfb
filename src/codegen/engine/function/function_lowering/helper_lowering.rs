@@ -276,7 +276,6 @@ pub(crate) fn lower_abi_function_helper(
         string_app_resource_base: None,
         string_shadow_env: std::collections::HashMap::new(),
         string_app_resource_base_env: None,
-        module_name: String::new(),
         debug_hooks: false,
     };
 
@@ -537,7 +536,6 @@ pub(crate) fn helper_code_builder<'a>(
         string_app_resource_base: None,
         string_shadow_env: std::collections::HashMap::new(),
         string_app_resource_base_env: None,
-        module_name: String::new(),
         debug_hooks: false,
     }
 }

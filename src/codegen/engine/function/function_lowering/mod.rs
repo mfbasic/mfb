@@ -96,7 +96,6 @@ pub(crate) fn lower_function<'f>(
     // plan-118-D: the record types with their own `construct.T` function.
     synthesized_constructors: &HashSet<ParameterType>,
     type_model: TypeModel,
-    module_name: &str,
     // plan-147-D: `None` is the base lowering (every parameter lent).
     variant: Option<&OwnedVariant>,
     // bug-781: receives the environment layout of every capturing `LAMBDA` the
@@ -262,7 +261,6 @@ pub(crate) fn lower_function<'f>(
         string_app_resource_base: None,
         string_shadow_env: std::collections::HashMap::new(),
         string_app_resource_base_env: None,
-        module_name: module_name.to_string(),
         debug_hooks,
     };
     // bug-789: a function that can recurse checks the stack at entry, before its

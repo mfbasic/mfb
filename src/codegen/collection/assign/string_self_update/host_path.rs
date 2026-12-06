@@ -5,20 +5,25 @@
 use super::*;
 
 impl CodeBuilder<'_> {
-    /// plan-146-D: the `os::appResourcePath` prefix — `<executable dir>[/<suffix>]/` —
-    /// written into a frame buffer once per call of the function holding the
-    /// self-update, and its byte length returned in a slot.
+    /// plan-146-D: the `os::appResourcePath` prefix — `<resource base>/` — written into a
+    /// frame buffer once per call of the function holding the self-update, and its byte
+    /// length returned in a slot.
     ///
-    /// The copying lowering acquires the executable path from the host on every
-    /// call (`os/func_app_resource_path.rs:lower_app_resource_path`); an arm may not (that
-    /// is an allocation per statement), and a running process's own executable path
-    /// cannot change, so the arm asks `os::executablePath()` once and caches the
-    /// block it returns in `string_app_resource_base` (freed by the function's scope
-    /// drop, `prescan_string_app_resource_base`). The prefix is then the same
-    /// computation the helper does: strip `strip` components off the end of that
-    /// path, append `/`, and — in an app build — the mode's resource suffix and a
-    /// second `/` (`os/gen_paths.rs:resource_base_offset`). Those suffix bytes are
-    /// compile-time constants, written as immediates rather than a data object.
+    /// bug-2500: the resource base is the copying call's own. The arm calls the copying
+    /// helper (`os/func_app_resource_path.rs:lower_app_resource_path`) with an empty
+    /// `relative`, which answers the bare base — the executable path stripped of its
+    /// last components, plus the build mode's resource suffix — and validates exactly
+    /// the bytes it keeps (`gen_host_paths.rs:emit_join_result`), so an executable whose
+    /// own file name is ill-formed UTF-8 in a well-formed directory answers alike in
+    /// both forms. The arm used to take the whole path from `os::executablePath`, which
+    /// validates every byte, and strip it afterwards.
+    ///
+    /// The copying lowering acquires the executable path from the host on every call;
+    /// an arm may not (that is an allocation per statement), and a running process's own
+    /// executable path cannot change, so the arm asks once and caches the block it
+    /// returns in `string_app_resource_base` (freed by the function's scope drop,
+    /// `prescan_string_app_resource_base`). The prefix is that base plus the joining `/`
+    /// the helper adds only for a non-empty `relative`.
     ///
     /// Returns `(prefix_ptr_slot, prefix_len_slot)`.
     pub(super) fn emit_app_resource_prefix(&mut self) -> Result<(usize, usize), String> {
@@ -60,10 +65,14 @@ impl CodeBuilder<'_> {
         self.emit(abi::load_u64(&block, abi::stack_pointer(), slot));
         self.emit(abi::compare_immediate(&block, "0"));
         self.emit(abi::branch_ne(&have));
-        let helper = crate::target::shared::runtime::catalog::spec_for_call("os.executablePath")
-            .ok_or("os.executablePath has no runtime helper spec")?
+        let helper = crate::target::shared::runtime::catalog::spec_for_call("os.appResourcePath")
+            .ok_or("os.appResourcePath has no runtime helper spec")?
             .helper;
-        let base = self.lower_runtime_helper_call(helper, "os.executablePath", &[], false)?;
+        let bare = NirValue::Const {
+            type_: ParameterType::String,
+            value: String::new(),
+        };
+        let base = self.lower_runtime_helper_call(helper, "os.appResourcePath", &[bare], false)?;
         // The helper's result is a fresh block the statement scope would free at the
         // end of this statement; the cache slot takes it over instead, and the
         // function's scope drop frees it (`prescan_string_app_resource_base`). Without
@@ -81,64 +90,17 @@ impl CodeBuilder<'_> {
         }
         self.emit(abi::label(&have));
 
-        let module_name = self.module_name.clone();
-        let (strip, suffix) =
-            crate::codegen::builtins::os::resource_base_offset(self.build_mode, &module_name);
-        // The prefix buffer: the executable path's directory part, plus `/`, plus
-        // the suffix and a second `/` in an app build.
-        let extra = if suffix.is_empty() {
-            1
-        } else {
-            suffix.len() + 2
-        };
         let ptr_slot = self.allocate_stack_object("inplace_str_respath_prefix_ptr", 8);
         let len_slot = self.allocate_stack_object("inplace_str_respath_prefix_len", 8);
         let scratch_need = self.allocate_stack_object("inplace_str_respath_need", 8);
 
         let path = self.temporary_vreg();
-        let path_len = self.temporary_vreg();
-        let bytes = self.temporary_vreg();
-        let scan = self.temporary_vreg();
-        let left = self.temporary_vreg();
-        let byte = self.temporary_vreg();
         let need = self.temporary_vreg();
-        let scan_loop = self.label("inplace_str_respath_scan");
-        let scan_hit = self.label("inplace_str_respath_scan_hit");
-        let prefix_ready = self.label("inplace_str_respath_prefix_ready");
-        let fail = self.label("inplace_str_respath_fail");
-
         self.emit(abi::load_u64(&path, abi::stack_pointer(), slot));
-        self.emit(abi::load_u64(&path_len, &path, 0));
-        self.emit(abi::add_immediate(&bytes, &path, 8));
-        // Scan back for the `strip`-th separator. The executable path uses the
-        // host's separator: `/` everywhere but Windows, where it is `\`.
-        let separator = if self.platform.target().starts_with("windows") {
-            "92"
-        } else {
-            "47"
-        };
-        self.emit(abi::move_register(&scan, &path_len));
-        self.emit(abi::move_immediate(&left, "Integer", &strip.to_string()));
-        self.emit(abi::label(&scan_loop));
-        self.emit(abi::compare_immediate(&scan, "0"));
-        self.emit(abi::branch_eq(&fail));
-        self.emit(abi::subtract_immediate(&scan, &scan, 1));
-        self.emit(abi::add_registers(&byte, &bytes, &scan));
-        self.emit(abi::load_u8(&byte, &byte, 0));
-        self.emit(abi::compare_immediate(&byte, separator));
-        self.emit(abi::branch_eq(&scan_hit));
-        self.emit(abi::branch(&scan_loop));
-        self.emit(abi::label(&scan_hit));
-        self.emit(abi::subtract_immediate(&left, &left, 1));
-        self.emit(abi::compare_immediate(&left, "0"));
-        self.emit(abi::branch_eq(&prefix_ready));
-        self.emit(abi::branch(&scan_loop));
-        self.emit(abi::label(&fail));
-        self.raise_error("os.appResourcePath", "ErrUnsupported")?;
-        self.emit(abi::label(&prefix_ready));
-        // The prefix is `scan` directory bytes plus `extra` joined bytes; build it
-        // in the function's self-update scratch, which is reused across statements.
-        self.emit(abi::add_immediate(&need, &scan, extra));
+        // The prefix is the base's bytes plus the joining `/`; build it in the
+        // function's self-update scratch, which is reused across statements.
+        self.emit(abi::load_u64(&need, &path, 0));
+        self.emit(abi::add_immediate(&need, &need, 1));
         self.emit(abi::store_u64(&need, abi::stack_pointer(), len_slot));
         self.emit(abi::store_u64(&need, abi::stack_pointer(), scratch_need));
         let dest = self.emit_reserve_self_update_scratch(scratch_need)?;
@@ -149,21 +111,13 @@ impl CodeBuilder<'_> {
         self.emit(abi::store_u64(&out, abi::stack_pointer(), ptr_slot));
         self.emit(abi::load_u64(&path, abi::stack_pointer(), slot));
         self.emit(abi::add_immediate(&src, &path, 8));
-        self.emit(abi::load_u64(&count, abi::stack_pointer(), len_slot));
-        self.emit(abi::subtract_immediate(&count, &count, extra));
+        self.emit(abi::load_u64(&count, &path, 0));
         self.emit_copy_bytes(&out, &src, &count, "inplace_str_respath_dir");
-        // `out` now points just past the directory bytes: write `/`, the suffix and
-        // its `/` as immediates (a compile-time constant, so no data object).
-        let mut joined = String::from("/");
-        if !suffix.is_empty() {
-            joined.push_str(&suffix);
-            joined.push('/');
-        }
+        // `out` now points just past the base's bytes: write the joining `/` as an
+        // immediate (a compile-time constant, so no data object).
         let literal = self.temporary_vreg();
-        for (i, b) in joined.bytes().enumerate() {
-            self.emit(abi::move_immediate(&literal, "Byte", &b.to_string()));
-            self.emit(abi::store_u8(&literal, &out, i));
-        }
+        self.emit(abi::move_immediate(&literal, "Byte", "47"));
+        self.emit(abi::store_u8(&literal, &out, 0));
         Ok((ptr_slot, len_slot))
     }
 

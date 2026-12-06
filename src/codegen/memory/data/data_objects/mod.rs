@@ -348,6 +348,15 @@ pub(crate) fn string_symbols(
     ) {
         push_string_value(&mut values, err_msg("ErrUnsupported"));
     }
+    // bug-2500: `s = os::appResourcePath(s)` asks the copying helper for the bare resource
+    // base, a call with an empty `relative` that no NIR op spells, so the literal the
+    // argument loads must have its data object.
+    if crate::codegen::collection::assign::self_update::module_self_updates_with(
+        module,
+        "appResourcePath",
+    ) {
+        push_string_value(&mut values, String::new());
+    }
     // plan-55-B: `os.appResourcePath` additionally raises ErrInvalidPath when the
     // `relative` argument contains a `.`/`..` path component; and, like its siblings,
     // ErrEncoding when the host's base is not valid UTF-8 (bug-2250), which the

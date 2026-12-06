@@ -47,14 +47,15 @@ pub(super) fn runtime_symbols(module: &NirModule) -> Vec<String> {
     for function in &module.functions {
         collect_runtime_symbols_from_ops(&function.body, &mut symbols);
     }
-    // plan-146-D: `s = os::appResourcePath(s)` lowers in place, and the arm asks the
-    // host for the executable path once per call through `os.executablePath` —
-    // a runtime call no NIR op names, so it would otherwise not be emitted.
+    // plan-146-D / bug-2500: `s = os::appResourcePath(s)` lowers in place, and the arm
+    // asks the copying helper for the resource base once per call through
+    // `os.appResourcePath("")` — a runtime call no NIR op names, so it would otherwise
+    // not be emitted.
     if crate::codegen::collection::assign::self_update::module_self_updates_with(
         module,
         "appResourcePath",
     ) {
-        if let Some(spec) = runtime::spec_for_call("os.executablePath") {
+        if let Some(spec) = runtime::spec_for_call("os.appResourcePath") {
             push_unique(
                 &mut symbols,
                 runtime::symbol_for_call(spec.helper, spec.call),
