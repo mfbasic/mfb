@@ -36,12 +36,18 @@ impl<'a> Monomorphizer<'a> {
     }
 
     /// The imported overload set a `binding.member` callee names, with that
-    /// binding: a base name the package exports ≥2 functions under. A sole
-    /// export is no set — the call keeps its bare name.
+    /// binding: the exports of base name `member` a call must be resolved through
+    /// to name its member. That is every base name the package exports ≥2 functions
+    /// under, and a sole export whose name is not the base name — a template
+    /// instantiation is exported mangled (`identity$Integer`, bug-1493), so a call
+    /// keeping the bare name would name no export. A sole export under its own name
+    /// is no set: the call keeps its bare name (bug-653).
     fn imported_overload_set(&self, callee: &str) -> Option<(String, &Vec<ImportedFunction>)> {
         let (binding, member) = callee.split_once('.')?;
         self.imported_function_group(binding, member)
-            .filter(|set| set.len() > 1)
+            .filter(|set| {
+                set.len() > 1 || set.iter().any(|function| function.export_name != member)
+            })
             .map(|set| (binding.to_string(), set))
     }
 
@@ -78,7 +84,9 @@ impl<'a> Monomorphizer<'a> {
     /// name: the member [`Self::select_call_overload`] selects — the rule a
     /// same-project set follows — compared through the package-qualified
     /// signatures. Returns `None` for a non-imported call, a non-overloaded
-    /// import, or an unresolved match.
+    /// import, or an unresolved match; a call no member accepts is reported here
+    /// (bug-1492), by the call rule's own rules, because the bare name it would
+    /// keep is no export and types `Unknown`, so no later pass could name it.
     ///
     /// Parameters compare after stripping built-in package qualifiers, and
     /// `Unknown` (from an untyped `[]` literal) is a wildcard, so `f([])` matches
@@ -89,6 +97,7 @@ impl<'a> Monomorphizer<'a> {
     pub(super) fn resolve_imported_overload(
         &mut self,
         callee: &str,
+        arguments: &[HirCallArg],
         arg_types: &[ParameterType],
         expected: Option<&ParameterType>,
         line: usize,
@@ -116,30 +125,46 @@ impl<'a> Monomorphizer<'a> {
         // compatible, and a stateful parameter's clause must be the argument's,
         // qualifiers aside — the relation a same-project member's parameter
         // uses (`state_param_accepts`).
-        let chosen = self
-            .select_call_overload(
-                &signatures,
-                |this, declared, actual| {
-                    let (wanted, given) =
-                        (this.normalize_type(declared), this.normalize_type(actual));
-                    (this.types_compatible(&wanted, &given)
-                        || untyped_argument_fits(&wanted, &given))
-                        && this
-                            .normalize_qualifiers(declared)
-                            .state()
-                            .is_none_or(|state| {
-                                this.normalize_qualifiers(actual).state().as_ref() == Some(&state)
-                            })
-                },
-                arg_types,
-                expected,
-                callee,
-                line,
-            )
-            // An imported set's no-match is `ir::verify`'s call rule, which checks the
-            // call against the package's signatures (`TYPE_CALL_ARITY_MISMATCH`,
-            // `TYPE_CALL_ARGUMENT_MISMATCH` naming the accepted types).
-            .ok()?;
+        let chosen = match self.select_call_overload(
+            &signatures,
+            |this, declared, actual| {
+                let (wanted, given) = (this.normalize_type(declared), this.normalize_type(actual));
+                (this.types_compatible(&wanted, &given) || untyped_argument_fits(&wanted, &given))
+                    && this
+                        .normalize_qualifiers(declared)
+                        .state()
+                        .is_none_or(|state| {
+                            this.normalize_qualifiers(actual).state().as_ref() == Some(&state)
+                        })
+            },
+            arg_types,
+            expected,
+            callee,
+            line,
+        ) {
+            Ok(chosen) => chosen,
+            Err(NoOverload::NoneAccepts) => {
+                // No member accepts the call: the call rule's count form when no
+                // member takes that many arguments, its type form otherwise.
+                let display = callee.replacen('.', "::", 1);
+                let rule = if signatures
+                    .iter()
+                    .any(|(params, _)| params.len() == arg_types.len())
+                {
+                    "TYPE_CALL_ARGUMENT_MISMATCH"
+                } else {
+                    "TYPE_CALL_ARITY_MISMATCH"
+                };
+                let members = signatures
+                    .iter()
+                    .map(|(params, returns)| plain_member(&display, params, returns))
+                    .collect::<Vec<_>>();
+                self.note_refusal_inputs(arguments, arg_types);
+                self.report_call_no_match(rule, &display, &members, arg_types, line);
+                return None;
+            }
+            Err(NoOverload::Ambiguous) => return None,
+        };
         symbols.into_iter().nth(chosen)
     }
 
@@ -218,39 +243,29 @@ impl<'a> Monomorphizer<'a> {
         Err(NoOverload::Ambiguous)
     }
 
-    /// bug-836: `TYPE_OVERLOAD_NO_MATCH` for a call no member of the project's
-    /// overload set `display` accepts, naming the argument types and every member.
-    /// Reported here, where the members are still visible: left unrevised, the bare
-    /// name reads as undeclared once every member is mangled ("is not a top-level
-    /// function").
+    /// bug-836, bug-1461, bug-1492: `rule` for a call no member of the overload set
+    /// `display` accepts — `TYPE_OVERLOAD_NO_MATCH` for a project set, the call rule's
+    /// `TYPE_CALL_ARITY_MISMATCH` / `TYPE_CALL_ARGUMENT_MISMATCH` for an imported
+    /// one —  naming the argument types and every
+    /// member — plain and template alike, each as its declaration spells it (see
+    /// [`plain_member`], [`template_member`]). Reported here, where the members are
+    /// still visible: left unrevised, the bare name reads as undeclared once every
+    /// member is mangled ("is not a top-level function").
     fn report_call_no_match(
         &mut self,
+        rule: &str,
         display: &str,
-        signatures: &[(Vec<ParameterType>, Option<ParameterType>)],
+        members: &[String],
         arg_types: &[ParameterType],
         line: usize,
     ) {
-        let render = |types: &[ParameterType]| {
-            types
-                .iter()
-                .map(|type_| type_.name().into_owned())
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
-        let overloads = signatures
-            .iter()
-            .map(|(params, returns)| match returns {
-                Some(returns) => format!("`{display}({}) AS {}`", render(params), returns.name()),
-                None => format!("`{display}({})`", render(params)),
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
         self.report(
-            "TYPE_OVERLOAD_NO_MATCH",
+            rule,
             &format!(
                 "No overload of `{display}` accepts the argument types ({}); its overloads \
-                 are {overloads}.",
-                render(arg_types)
+                 are {}.",
+                render_types(arg_types),
+                members.join(", ")
             ),
             line,
         );
@@ -437,6 +452,38 @@ impl<'a> Monomorphizer<'a> {
         walk(type_, &strip)
     }
 
+    /// The target of a call no template member took ([`TemplateCall::Declined`]):
+    /// a built-in override, the name's plain overloads, or an imported set — and,
+    /// when none of them takes it, the public callee, so the later passes name the
+    /// call (bug-443).
+    pub(super) fn resolve_declined_call(
+        &mut self,
+        callee: &str,
+        public_callee: &str,
+        arguments: &[HirCallArg],
+        arg_types: &[ParameterType],
+        expected: Option<&ParameterType>,
+        line: usize,
+    ) -> String {
+        if let Some(target) = self.resolve_general_builtin_override(callee, arg_types) {
+            target
+        } else if let Some(target) =
+            self.resolve_overload(callee, public_callee, arg_types, expected, line)
+        {
+            target
+        } else if let Some(target) =
+            self.resolve_imported_overload(callee, arguments, arg_types, expected, line)
+        {
+            target
+        } else {
+            // Overload resolution failed (wrong arity/argument types): keep the
+            // PUBLIC callee, not the mangled `#name`, so the second resolver pass
+            // resolves it and the former source checker emits the proper argument
+            // diagnostic naming the public call (bug-443).
+            public_callee.to_string()
+        }
+    }
+
     pub(super) fn resolve_overload(
         &mut self,
         name: &str,
@@ -451,7 +498,19 @@ impl<'a> Monomorphizer<'a> {
             return None;
         }
         let candidates = self.function_overloads.get(name)?;
-        if candidates.len() <= 1 {
+        // The template members of the set (bug-1461): the call reaches here only
+        // once none of them took it, but the name's no-match is the whole set's.
+        let templates = self
+            .function_templates
+            .get(self.template_name(name))
+            .map(|templates| {
+                templates
+                    .iter()
+                    .map(|(template, _)| template_member(display, template))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        if candidates.len() <= 1 && templates.is_empty() {
             return self.sole_file_sibling(name);
         }
         let signatures = candidates
@@ -506,12 +565,33 @@ impl<'a> Monomorphizer<'a> {
                 // A project set's members are mangled by then, so only here can
                 // its no-match be named.
                 if !builtin_set {
-                    self.report_call_no_match(display, &signatures, arg_types, line);
+                    let members = signatures
+                        .iter()
+                        .map(|(params, returns)| plain_member(display, params, returns))
+                        .chain(templates)
+                        .collect::<Vec<_>>();
+                    self.report_call_no_match(
+                        "TYPE_OVERLOAD_NO_MATCH",
+                        display,
+                        &members,
+                        arg_types,
+                        line,
+                    );
+                    return None;
                 }
-                return None;
+                return if signatures.len() <= 1 {
+                    self.sole_file_sibling(name)
+                } else {
+                    None
+                };
             }
             Err(NoOverload::Ambiguous) => return None,
         };
+        // A sole plain member beside templates is declared under its own name and
+        // needs no rewrite, as when it stands alone.
+        if signatures.len() <= 1 {
+            return self.sole_file_sibling(name);
+        }
         self.overload_names.get(&keys[chosen_index]).cloned()
     }
 
@@ -821,6 +901,51 @@ impl<'a> Monomorphizer<'a> {
 fn overridden_builtin(name: &str) -> Option<&str> {
     let declared = crate::internal_name::private_name_parts(name).map_or(name, |(_, plain)| plain);
     crate::codegen::builtins::general::is_overridable(declared).then_some(declared)
+}
+
+/// A comma-separated list of types, as a signature spells them.
+fn render_types(types: &[ParameterType]) -> String {
+    types
+        .iter()
+        .map(|type_| type_.name().into_owned())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// A plain overload as a `TYPE_OVERLOAD_NO_MATCH` names it: `` `f(Integer) AS String` ``.
+fn plain_member(
+    display: &str,
+    params: &[ParameterType],
+    returns: &Option<ParameterType>,
+) -> String {
+    match returns {
+        Some(returns) => format!(
+            "`{display}({}) AS {}`",
+            render_types(params),
+            returns.name()
+        ),
+        None => format!("`{display}({})`", render_types(params)),
+    }
+}
+
+/// A template overload as `TYPE_OVERLOAD_NO_MATCH` names it, spelled as its
+/// declaration is, with its type parameters: `` `f OF T(List OF T) AS Integer` ``
+/// (`f OF (K, V)(…)` for several).
+fn template_member(display: &str, template: &HirFunction) -> String {
+    let params = match template.template_params.as_slice() {
+        [only] => only.clone(),
+        several => format!("({})", several.join(", ")),
+    };
+    let signature = template
+        .params
+        .iter()
+        .map(HirParam::signature_type)
+        .collect::<Vec<_>>();
+    plain_member(
+        &format!("{display} OF {params}"),
+        &signature,
+        &opt_type(&template.returns),
+    )
 }
 
 /// Why [`Monomorphizer::select_call_overload`] selected no member.

@@ -7,10 +7,9 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (a valid call is refused, and the root diagnostic is missing)
 
-Status: Open
-Regression Test: (proposed) package fixture: package `inst` with `EXPORT FUNC identity OF T`
-used once in-package as `identity(5)`; importer `LET n AS Integer = inst::identity(3)` builds
-and prints `3`
+Status: Fixed (bug-staging-73, agent B)
+Regression Test: tests/runtime/rt_imported_lone_template_export.rs (package `inst` with `EXPORT FUNC identity OF T`
+used once in-package as `identity(5)`; importer `LET n AS Integer = inst::identity(3)` builds and prints `3`)
 
 An `EXPORT FUNC f OF T` is exported once for each instantiation its own package makes
 (`f$Integer`, `f$String`; the open template itself is never exported,
@@ -121,3 +120,38 @@ base of every mangled export to the package's visible surface, so nothing report
   call is rewritten.
 - bug-1492 — the no-match diagnostic for imported sets. This bug's second goal
   depends on it.
+
+## Fix (bug-staging-73, agent B)
+
+### Cause confirmed; shared with bug-1492 only in the place it surfaces
+
+Confirmed: `imported_overload_set` took only a group of ≥2 as a set, so a lone `identity$Integer` export kept the bare call
+target `inst.identity`, which is no export, and the call typed `Unknown`. Measured before either fix (the two cases of
+`rt_imported_lone_template_export`, run with `cargo test --release` on the tree before bug-1492's commit): the valid call
+`inst::identity(3)` FAILED to build, and the non-matching `inst::identity("three")` reported only `TYPE_UNKNOWN_VALUE`
+"Initializer for binding `n` does not have a known type".
+
+The two bugs are two causes in one function pair, fixed separately, one commit each: bug-1492 (no report when no member
+accepts) is `resolve_imported_overload`; this bug (a set of one is never resolved) is `imported_overload_set`.
+`monomorph/lower/resolve.rs` is the one file both touch. They are not one fix: the filter of a set of one does not decide
+what a no-match reports, and the no-match report does not make a lone instantiation resolvable. This bug's second goal (a
+lone instantiation's mismatch is reported) needs both.
+
+### The rule restored
+
+A group is a set to resolve through when its members' export names are not the call's base name: a group of ≥2, or a sole
+export whose name is mangled (`identity$Integer`: a template instantiation is exported mangled). A sole export under its own
+name (a plain `EXPORT FUNC f`, bug-653) keeps its bare name and call path, as before. The call is then rewritten to
+`inst.identity$Integer`, as it already was for a two-instantiation package; `imported_call_return_type` finds that export, so
+the call types `Integer`. A value reference to the lone instantiation (`resolve_function_reference` shares
+`imported_overload_set`) selects it the same way.
+
+### Measured
+
+- GREEN: `cargo test --release --test rt_imported_lone_template_export`: the bug document's importer builds and prints `3`;
+  `inst::identity("three")` reports exactly one `TYPE_CALL_ARGUMENT_MISMATCH` at the call naming `(String)` and
+  `` `inst::identity(Integer) AS Integer` ``, with no `TYPE_UNKNOWN_VALUE`.
+- No existing golden moves: `scripts/test-accept.sh` over the 58 `tests/syntax` fixtures whose manifests name a package
+  `source` (all pass), plus the imported-overload runtime binaries in the landing run.
+
+Spec: `architecture monomorphization` (imported overloads across the package boundary; function-value reference set).

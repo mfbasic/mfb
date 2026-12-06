@@ -198,6 +198,13 @@ For a call to a template function: [[src/monomorph/lower/instantiate.rs:instanti
    the parameter's concrete type as the expected type (bug-1514), so a template call
    in a default is instantiated before the post-monomorph resolve sees it.
    [[src/monomorph/lower/instantiate.rs:lower_function_inner]]
+   A `STATE` clause is a type position of its own: a parameter's, a function's
+   return, a top-level binding's, and the one wrapping a type nested in another
+   (`List OF RES fs::File STATE Box OF String`, a record field's) are all run
+   through `concrete_type`, so the payload of a clause that names a template
+   record (`STATE Box OF String`) is instantiated like any other use of the type
+   (bug-1924). [[src/monomorph/lower/types.rs:concrete_type]]
+   [[src/monomorph/lower/instantiate.rs:lower_binding]]
 
 ### Types — `instantiate_type`
 
@@ -415,10 +422,24 @@ binding's type is known.
 - No survivor → a project set reports `TYPE_OVERLOAD_NO_MATCH` here, naming the
   call's argument types and every member (`f(Integer)` against `` `f(Integer,
   Integer) AS Integer` `` and `` `f(String) AS Integer` ``): once its members are
-  mangled the bare name would read as undeclared. A set a built-in package
-  declares (its companion source) and an imported set are left to `ir::verify`'s
-  call rule, which still sees the bare name and names the accepted types
-  (`TYPE_CALL_ARITY_MISMATCH`, `TYPE_CALL_ARGUMENT_MISMATCH`).
+  mangled the bare name would read as undeclared. The set is the name's whole
+  set: its template members take part, each spelled with its type parameters
+  (`` `f OF T(List OF T) AS Integer` ``), whether the plain members are one or
+  several. A template member gets the call first
+  (`TemplateCall::Declined` hands it on when none binds); a template refusal
+  already reported (`TemplateCall::Refused`) resolves the call no further, so
+  it is not reported twice.
+  [[src/monomorph/lower/instantiate.rs:TemplateCall]] A set a built-in package
+  declares (its companion source) is left to `ir::verify`'s call rule, which
+  still sees the bare name and names the accepted types
+  (`TYPE_CALL_ARITY_MISMATCH`, `TYPE_CALL_ARGUMENT_MISMATCH`). An imported set is
+  reported here too, in the call rule's own words, because the bare name its call
+  would keep is no export (the exports are `pick$Integer`, `pick$String`): the call
+  would type `Unknown` and no later pass could name it (bug-1492). It is
+  `TYPE_CALL_ARITY_MISMATCH` when no member takes that many arguments and
+  `TYPE_CALL_ARGUMENT_MISMATCH` otherwise, at the call, naming the argument types
+  and every exported member (`ov::pick(Integer) AS Integer`); the build stops
+  there, with no `TYPE_UNKNOWN_VALUE` for the binding the call initializes.
   [[src/monomorph/lower/resolve.rs:report_call_no_match]]
 - One survivor → that overload's mangled symbol via the `overload_key`.
 - Several survivors → a **return-type overload set** (identical parameter types,
@@ -470,7 +491,8 @@ selects. [[src/monomorph/lower/resolve.rs:resolve_function_reference]]
 
 - The set is the one a direct call resolves against: the project's declarations
   of the name with ≥2 members (`function_overloads`), or an imported package's
-  `EXPORT` members of `binding.name` (an `imported_functions` group of ≥2). A single
+  `EXPORT` members of `binding.name` (an `imported_functions` group of ≥2, or a sole
+  mangled export). A single
   declaration, an unknown name, or a name a local binding shadows is left
   unchanged.
 - An overridable built-in name follows the gap-fill rule instead
@@ -555,8 +577,10 @@ imported package (under whichever binding a file imports it) it:
 3. Keeps only `Func` exports, groups them by base name (split on `$`).
 4. Records `(param_types, mangledName, return_type, isolated)` under
    `package.base` for every export. A group of ≥2 is an overload set
-   (`imported_overload_set`); a sole export is no set, and a call to it keeps its
-   bare name. A call selects from a set by `param_types`, then by `return_type`
+   (`imported_overload_set`), and so is a sole export whose name is not its base
+   name — a template instantiation is exported mangled (`identity$Integer`), so a
+   call keeping the bare name would name no export (bug-1493); a sole export under
+   its own name is no set, and a call to it keeps its bare name. A call selects from a set by `param_types`, then by `return_type`
    against its expected type; a value reference to the set (`LET f AS FUNC(…) AS … =
    pkg::name`) also needs the return type and isolation (see "Function-value
    references").
@@ -569,12 +593,13 @@ initializer is lowered in its own file), and the rewrite target is
 `binding.mangledName` with that same binding, which the post-monomorph resolver
 maps per file. [[src/monomorph/lower/resolve.rs:imported_overload_set]]
 
-`resolve_imported_overload(callee, arg_types, expected)` then selects the
+`resolve_imported_overload(callee, arguments, arg_types, expected)` then selects the
 candidate with `select_call_overload`, exactly as `resolve_overload` does: the
 candidates whose arity and per-position `types_compatible` match, then — when
 several remain — the one whose declared return type the call's expected type is
 (bug-1038: `LET s AS String = rp::pick(1)` picks the package's `String` member of
-a return-type overload set), returning that `binding.mangledName` target.
+a return-type overload set), returning that `binding.mangledName` target. A call no
+candidate accepts is reported there (see "No survivor" above).
 [[src/monomorph/lower/resolve.rs:resolve_imported_overload]] `types_compatible` is token-wise
 equality with `Unknown` as a wildcard on either side.
 [[src/monomorph/lower/resolve.rs:types_compatible]] A partly-unknown argument also

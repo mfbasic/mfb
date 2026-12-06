@@ -271,13 +271,25 @@ fn an_untyped_empty_collection_makes_an_imported_overload_ambiguous() {
     // A concretely-typed argument selects exactly one overload.
     assert_eq!(
         monomorphizer
-            .resolve_imported_overload("pkg.f", &[ParameterType::parse("List OF Integer")], None, 1)
+            .resolve_imported_overload(
+                "pkg.f",
+                &[],
+                &[ParameterType::parse("List OF Integer")],
+                None,
+                1,
+            )
             .as_deref(),
         Some("pkg.f$ListOFInteger")
     );
     assert_eq!(
         monomorphizer
-            .resolve_imported_overload("pkg.f", &[ParameterType::parse("List OF String")], None, 1)
+            .resolve_imported_overload(
+                "pkg.f",
+                &[],
+                &[ParameterType::parse("List OF String")],
+                None,
+                1,
+            )
             .as_deref(),
         Some("pkg.f$ListOFString")
     );
@@ -288,6 +300,7 @@ fn an_untyped_empty_collection_makes_an_imported_overload_ambiguous() {
     assert_eq!(
         monomorphizer.resolve_imported_overload(
             "pkg.f",
+            &[],
             &[ParameterType::parse("List OF Unknown")],
             None,
             7
@@ -298,11 +311,11 @@ fn an_untyped_empty_collection_makes_an_imported_overload_ambiguous() {
 
     // An unrelated callee and a wrong arity still resolve to nothing.
     assert_eq!(
-        monomorphizer.resolve_imported_overload("pkg.other", &[], None, 1),
+        monomorphizer.resolve_imported_overload("pkg.other", &[], &[], None, 1),
         None
     );
     assert_eq!(
-        monomorphizer.resolve_imported_overload("pkg.f", &[], None, 1),
+        monomorphizer.resolve_imported_overload("pkg.f", &[], &[], None, 1),
         None
     );
 }

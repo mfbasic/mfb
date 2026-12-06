@@ -1,0 +1,80 @@
+IMPORT io
+IMPORT fs
+IMPORT thread
+IMPORT collections
+
+' bug-1924: a template record instantiation (`Box OF String`) is a STATE type at every
+' position a STATE clause can be written, not only on a local `RES` binding: a parameter,
+' a return, a thread's worker view and parent view, a collection element, a map value, a
+' record field and a top-level binding. Each position reads back what its owner wrote.
+
+TYPE Box OF T
+  item AS T
+  hits AS Integer
+END TYPE
+
+' parameter
+FUNC readItem(f AS fs::File STATE Box OF String) AS String
+  RETURN f.state.item
+END FUNC
+
+' return
+FUNC make() AS RES fs::File STATE Box OF String
+  RES f AS fs::File STATE Box OF String = fs::createTempFile()
+  f.state.item = "made"
+  RETURN f
+END FUNC
+
+' thread worker view
+ISOLATED FUNC work(worker AS ThreadWorker OF Integer TO Integer STATE Box OF String, n AS Integer) AS Integer
+  worker.state.item = "worker"
+  worker.state.hits = n * 2
+  RETURN worker.state.hits
+END FUNC
+
+' record field
+TYPE Holder
+  label AS String
+  handle AS RES fs::File STATE Box OF String
+END TYPE
+
+' top-level binding
+RES topFile AS fs::File STATE Box OF String = fs::createTempFile()
+
+FUNC main AS Integer
+  RES g AS fs::File STATE Box OF String = make()
+  io::print(readItem(g))
+  g.state.item = "changed"
+  io::print(readItem(g))
+
+  ' collection element
+  MUT files AS List OF RES fs::File STATE Box OF String = []
+  RES e AS fs::File STATE Box OF String = make()
+  e.state.item = "element"
+  files = collections::append(files, e)
+  RES first AS fs::File STATE Box OF String = collections::get(files, 0)
+  io::print(first.state.item)
+
+  ' record field
+  RES h AS fs::File STATE Box OF String = make()
+  h.state.item = "field"
+  LET holder = Holder["held", h]
+  io::print(holder.handle.state.item)
+
+  ' map value
+  MUT m AS Map OF String TO RES fs::File STATE Box OF String = Map OF String TO RES fs::File STATE Box OF String {}
+  RES c AS fs::File STATE Box OF String = make()
+  c.state.item = "mapped"
+  m = collections::set(m, "k", c)
+  RES d AS fs::File STATE Box OF String = collections::get(m, "k")
+  io::print(d.state.item)
+
+  io::print("top=" & topFile.state.item & toString(topFile.state.hits))
+
+  ' thread parent view over the same template, a different instantiation
+  RES t AS Thread OF Integer TO Integer STATE Box OF Integer = thread::start(work, 5)
+  t.state.item = 41
+  io::print(toString(thread::waitFor(t)))
+  io::print(toString(t.state.item))
+  RETURN 0
+END FUNC

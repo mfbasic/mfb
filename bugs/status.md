@@ -465,6 +465,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2550   | LOW      | `collections::add` on a `Set` takes a tight copy then raises `ErrOutOfMemory` from the grow with nothing dropping it, the shape bug-1543 fixed for `repeat`; unreproduced (the probe's failures landed at the copy) |
 | [ ]  | 2570   | LOW      | `common::run_bounded` and `run_bounded_with_rss` (39 test files) still kill a launched program at a WALL deadline, the bug-2540 shape; convert them to `cpu_deadline::wait_within` with a per-caller wall backstop |
 | [ ]  | 2571   | LOW      | `datetime::parse` with a month-name token lowers the whole value, so after a scalar whose lowercase is longer (`İ`) every position is off by one and a valid value (`parse("2024 İ Mar", "yyyy 'İ' MMM")`) raises `ErrInvalidFormat` |
+| [ ]  | 2600   | LOW      | an overload set whose members take instantiations of a template record (`show(Box OF String)` beside `show(Box OF Integer)`, or differing only by a `STATE Box OF …` clause) never matches a call: every call is `TYPE_OVERLOAD_NO_MATCH`, the members compared in generic spelling against `Box$String` |
+| [ ]  | 2601   | LOW      | a template parameter named only in a parameter's `STATE` clause (`FUNC peek OF T(f AS fs::File STATE Box OF T)`) is never bound: "cannot infer template argument `T`" |
 | [ ]  | 893    | LOW      | Windows half: fs::canonicalPath / fs::isWithin on `file\`, `file\.`, `file\..` unmeasured (POSIX fixed in phase 21; box 206 unreachable) |
 | [ ]  | 1123   | LOW      | Windows half: `fs::readAll`/`fs::readAllBytes` on a write-only `File` unmeasured (POSIX fixed in phase 21; box 206 unreachable) |
 | [ ]  | 1127   | LOW      | Windows half: `process::poll` follows the timeout convention (optional trailing `timeoutMs`, omitted = unbounded, `< 0` rejected) unmeasured (macOS fixed in phase 22; box 206 unreachable) |
@@ -488,12 +490,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2270   | MED      | a template parameter cannot be bound through a MEMBER of a template union: `d(Some[1])` for `FUNC d OF T(o AS Opt OF T)` and `Cell[Some[1]]` for a field `slot AS Opt OF T` are rejected without an annotation (binder `unify_at` UserOf arm; owner question on the bug-1022 rule) |
 | [ ]  | 1761   | MED      | a thread entry declared `AS Nothing` (`ThreadWorker OF Msg TO Nothing`) is rejected by `thread::start`/`waitFor` with a `TYPE_CALL_ARGUMENT_MISMATCH` whose printed signature matches (`unify.rs` refuses `Nothing` at the result slots; owner decision: templates spec vs threads spec) |
 | [ ]  | 1460   | LOW      | a template's `AS RES T` return gets `TYPE_RES_REQUIRES_RESOURCE` once per instantiation, naming each concrete type, never `T` |
-| [ ]  | 1461   | LOW      | a call no member of a template-plus-plain overload set accepts reports `TYPE_CALL_ARGUMENT_MISMATCH` against the plain member only, never the set |
-| [ ]  | 1492   | LOW      | a call no member of an IMPORTED overload set accepts reports only `TYPE_UNKNOWN_VALUE` (or an `Unknown` argument mismatch), never the spec'd call-rule `TYPE_CALL_ARGUMENT_MISMATCH` naming the members (found by plan-170) |
-| [ ]  | 1493   | LOW      | a package's lone exported template instantiation (`identity$Integer`) is not callable: `pkg::identity(3)` types `Unknown` with no root diagnostic, while two instantiations form a working set (found by plan-170) |
 | [ ]  | 1566   | LOW      | two template FUNCs differing only by return type are accepted as an overload set but every call is `TYPE_OVERLOAD_AMBIGUOUS`, even with an expected type |
 | [ ]  | 1763   | LOW      | naming a template FUNC as a value (a `thread::start` entry `ISOLATED FUNC first OF T`, a `transform` callback) reports `SYMBOL_UNKNOWN_IDENTIFIER` "is not declared in this scope" |
-| [ ]  | 1924   | LOW      | a template record as a `STATE` type (`STATE Box OF String`) is `SYMBOL_UNKNOWN_TYPE` at a parameter, return, worker view, element and record field; it works only at a local `RES` binding (`monomorph::concrete_type` has no `Stateful` arm) |
 | [ ]  | 1970   | LOW      | `typeName` of a template instance returns the mangled symbol (`Box$Integer`, `List OF Pair$String$List$OF$Integer`) instead of the source spelling the man page promises |
 
 ## Modules, visibility and entry point
