@@ -44,7 +44,7 @@ pub(super) fn emit_listen_endpoint(
         abi::store_u64(&v9, abi::stack_pointer(), CFGBLOCK + BLK_ISA),
         abi::store_u64(abi::ZERO, abi::stack_pointer(), CFGBLOCK + BLK_FLAGS),
     ]);
-    emit_data_address(symbol, &v9, SERVER_CFG_INVOKE, &mut *ins, &mut *rel);
+    emit_data_address(symbol, v9, SERVER_CFG_INVOKE, &mut *ins, &mut *rel);
     ins.push(abi::store_u64(
         &v9,
         abi::stack_pointer(),
@@ -128,8 +128,8 @@ pub(super) fn emit_listen_endpoint(
         &env.load_fail,
     )?;
     ins.extend([
-        abi::load_u64(&v9, abi::stack_pointer(), FNPTR),
-        abi::store_u64(&v9, abi::stack_pointer(), CFGBLOCK + SRV_CAP_NORESUMEFN),
+        abi::load_u64(v9, abi::stack_pointer(), FNPTR),
+        abi::store_u64(v9, abi::stack_pointer(), CFGBLOCK + SRV_CAP_NORESUMEFN),
     ]);
     // cfg = *_nw_parameters_configure_protocol_default_configuration
     dlsym(

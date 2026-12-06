@@ -299,8 +299,8 @@ pub(crate) fn lower_tls_read_macos(
     // gate is loaded by load-acquire (the pairing `tls::write` documents).
     ins.extend([
         abi::load_u64(&v9, abi::stack_pointer(), CTX),
-        abi::add_immediate(&v10, &v9, CTX_STATE),
-        abi::load_acquire_u32(&v10, &v10),
+        abi::add_immediate(v10, v9, CTX_STATE),
+        abi::load_acquire_u32(v10, v10),
         abi::compare_immediate(&v10, "4"),
         abi::branch_ge(&peer_closed),
     ]);
@@ -433,9 +433,9 @@ pub(crate) fn lower_tls_read_macos(
         // raises `ErrTlsFailed` like the OpenSSL backend's `SSL_ERROR_SSL`. A
         // clean `close_notify`, a FIN and a reset record no TLS-domain error and
         // stay `ErrConnectionClosed`. Later writes raise either way (RXEOF above).
-        abi::load_u64(&v9, abi::stack_pointer(), CTX),
-        abi::load_u32(&v10, &v9, CTX_EDOM),
-        abi::compare_immediate(&v10, NW_ERROR_DOMAIN_TLS),
+        abi::load_u64(v9, abi::stack_pointer(), CTX),
+        abi::load_u32(v10, v9, CTX_EDOM),
+        abi::compare_immediate(v10, NW_ERROR_DOMAIN_TLS),
         abi::branch_eq(&protocol_failed),
     ]);
     emit_fail(symbol, "ErrConnectionClosed", &mut ins, &mut rel, &done);

@@ -368,8 +368,8 @@ pub(crate) fn lower_tls_listen_openssl(
     instructions.extend([
         abi::load_u64(abi::return_register(), abi::stack_pointer(), CTX_OFFSET),
         abi::move_immediate(abi::c_arg(1), "Integer", "0"),
-        abi::load_u64(&v9, abi::stack_pointer(), FNPTR_OFFSET),
-        abi::branch_link_register(&v9),
+        abi::load_u64(v9, abi::stack_pointer(), FNPTR_OFFSET),
+        abi::branch_link_register(v9),
         abi::compare_immediate(abi::c_return(0), "1"),
         abi::branch_ne(&ctx_fail),
     ]);
@@ -392,8 +392,8 @@ pub(crate) fn lower_tls_listen_openssl(
     instructions.extend([
         abi::load_u64(abi::return_register(), abi::stack_pointer(), CTX_OFFSET),
         abi::move_immediate(abi::c_arg(1), "Integer", SSL_OP_NO_TICKET),
-        abi::load_u64(&v9, abi::stack_pointer(), FNPTR_OFFSET),
-        abi::branch_link_register(&v9),
+        abi::load_u64(v9, abi::stack_pointer(), FNPTR_OFFSET),
+        abi::branch_link_register(v9),
     ]);
     // SSL_CTX_ctrl(ctx, SSL_CTRL_SET_SESS_CACHE_MODE, SSL_SESS_CACHE_OFF, NULL): the
     // server session cache (TLS 1.2 session-ID resumption). The return is the
@@ -416,8 +416,8 @@ pub(crate) fn lower_tls_listen_openssl(
         abi::move_immediate(abi::c_arg(1), "Integer", SSL_CTRL_SET_SESS_CACHE_MODE),
         abi::move_immediate(abi::c_arg(2), "Integer", SSL_SESS_CACHE_OFF),
         abi::move_immediate(abi::c_arg(3), "Integer", "0"),
-        abi::load_u64(&v9, abi::stack_pointer(), FNPTR_OFFSET),
-        abi::branch_link_register(&v9),
+        abi::load_u64(v9, abi::stack_pointer(), FNPTR_OFFSET),
+        abi::branch_link_register(v9),
     ]);
     // SSL_CTX_use_certificate_chain_file(ctx, certCstr) == 1
     emit_dlsym(

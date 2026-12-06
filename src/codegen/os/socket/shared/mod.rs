@@ -371,17 +371,17 @@ pub(crate) fn emit_cstring(
     // Refuse an embedded NUL before the allocation, so the exit leaks nothing (the
     // scratch pointer is still the helper's null-initialised one when `done` frees it).
     instructions.extend([
-        abi::load_u64(&v9, abi::stack_pointer(), str_off),
-        abi::load_u64(&v10, &v9, 0),
-        abi::add_immediate(&v11, &v9, 8),
-        abi::move_immediate(&v12, "Integer", "0"),
+        abi::load_u64(v9, abi::stack_pointer(), str_off),
+        abi::load_u64(v10, v9, 0),
+        abi::add_immediate(v11, v9, 8),
+        abi::move_immediate(v12, "Integer", "0"),
     ]);
     crate::codegen::builtins::fs::gen_shared::emit_cstring_nul_scan(
         instructions,
-        &v10,
-        &v11,
-        &v12,
-        &v13,
+        v10,
+        v11,
+        v12,
+        v13,
         &nul_scan,
         &nul_scanned,
         &nul_found,
