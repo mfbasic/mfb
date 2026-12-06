@@ -1,0 +1,20 @@
+$ mfb build -ast -ir tests/syntax/resources/map-literal-state-mismatch-invalid
+  11 | FUNC otherState(path AS String) AS Integer
+  12 |   RES f AS fs::File STATE P = fs::openFile(path)
+  13 |   LET m AS Map OF String TO RES fs::File STATE Q = Map OF String TO RES fs::File STATE Q { "f" := f }
+     |   ^^^
+tests/syntax/resources/map-literal-state-mismatch-invalid/src/lib.mfb:13 error[2-203-0053 TYPE_MAP_VALUE_MISMATCH]: map value type does not match the declared value type
+               Map value has type fs.File STATE P, expected RES fs.File STATE Q.
+  17 | FUNC bareIntoStateful(path AS String) AS Integer
+  18 |   RES f AS fs::File = fs::openFile(path)
+  19 |   LET m AS Map OF String TO RES fs::File STATE P = Map OF String TO RES fs::File STATE P { "f" := f }
+     |   ^^^
+tests/syntax/resources/map-literal-state-mismatch-invalid/src/lib.mfb:19 error[2-203-0053 TYPE_MAP_VALUE_MISMATCH]: map value type does not match the declared value type
+               Map value has type fs.File, expected RES fs.File STATE P.
+  23 | FUNC statefulIntoBare(path AS String) AS Integer
+  24 |   RES f AS fs::File STATE P = fs::openFile(path)
+  25 |   LET m AS Map OF String TO RES fs::File = Map OF String TO RES fs::File { path := f }
+     |   ^^^
+tests/syntax/resources/map-literal-state-mismatch-invalid/src/lib.mfb:25 error[2-203-0053 TYPE_MAP_VALUE_MISMATCH]: map value type does not match the declared value type
+               Map value has type fs.File STATE P, expected RES fs.File.
+[exit 1]

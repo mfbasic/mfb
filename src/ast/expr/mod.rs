@@ -666,15 +666,7 @@ impl<'a> FileParser<'a> {
                         return None;
                     }
                     self.advance();
-                    // A `Map OF K TO RES File { … }` literal carries the resource
-                    // ownership-axis marker on its value type (§15.6).
-                    let value_res = self.match_keyword(Keyword::Res);
-                    let value_type = self.parse_type_name()?;
-                    let value_type = if value_res {
-                        format!("RES {value_type}")
-                    } else {
-                        value_type
-                    };
+                    let value_type = self.parse_collection_element_type()?;
                     return self.parse_map_literal(key_type, value_type);
                 }
                 if value.eq_ignore_ascii_case("Set") && self.check_identifier_ci("OF") {

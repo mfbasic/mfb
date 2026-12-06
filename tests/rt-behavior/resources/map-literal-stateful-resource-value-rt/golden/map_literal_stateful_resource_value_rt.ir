@@ -1,0 +1,111 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "map_literal_stateful_resource_value_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 5,
+    "visibility": "public",
+    "name": "Cursor",
+    "fields": [
+    { "visibility": null, "line": 6, "name": "n", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "main",
+    "line": 12,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 13, "mutable": false, "name": "path", "type": "String", "value": { "kind": "const", "type": "String", "value": "tests/rt-behavior/resources/map-literal-stateful-resource-value-rt/src/main.mfb" } },
+    { "op": "bind", "line": 14, "mutable": false, "name": "f", "type": "fs.File STATE Cursor", "value": { "kind": "call", "type": "fs.File", "target": "fs.openFile", "args": [{ "kind": "local", "name": "path" }] } },
+    { "op": "bind", "line": 15, "mutable": false, "name": "g", "type": "fs.File STATE Cursor", "value": { "kind": "call", "type": "fs.File", "target": "fs.openFile", "args": [{ "kind": "local", "name": "path" }] } },
+    { "op": "stateAssign", "line": 16, "resource": "f", "value": { "kind": "with", "type": "Cursor", "target": { "kind": "memberAccess", "type": "Cursor", "target": { "kind": "local", "name": "f" }, "member": "state" }, "updates": [{ "field": "n", "value": { "kind": "const", "type": "Integer", "value": "5" } }] } },
+    { "op": "stateAssign", "line": 17, "resource": "g", "value": { "kind": "with", "type": "Cursor", "target": { "kind": "memberAccess", "type": "Cursor", "target": { "kind": "local", "name": "g" }, "member": "state" }, "updates": [{ "field": "n", "value": { "kind": "const", "type": "Integer", "value": "6" } }] } },
+    { "op": "bind", "line": 19, "mutable": true, "name": "empty", "type": "Map OF String TO RES fs.File STATE Cursor", "value": { "kind": "map", "type": "Map OF String TO RES fs.File STATE Cursor", "entries": [] } },
+    { "op": "eval", "line": 20, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "empty=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "empty" }] }] } }] } },
+    { "op": "assign", "line": 21, "name": "empty", "value": { "kind": "call", "type": "Map OF String TO RES fs.File STATE Cursor", "target": "collections.set", "args": [{ "kind": "local", "name": "empty" }, { "kind": "const", "type": "String", "value": "h" }, { "kind": "local", "name": "f" }] } },
+    { "op": "eval", "line": 22, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "set=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "Cursor", "target": { "kind": "call", "type": "fs.File STATE Cursor", "target": "collections.get", "args": [{ "kind": "local", "name": "empty" }, { "kind": "const", "type": "String", "value": "h" }] }, "member": "state" }, "member": "n" }] } }] } },
+    { "op": "bind", "line": 24, "mutable": false, "name": "fixed", "type": "Map OF String TO RES fs.File STATE Cursor", "value": { "kind": "map", "type": "Map OF String TO RES fs.File STATE Cursor", "entries": [{ "key": { "kind": "const", "type": "String", "value": "f" }, "value": { "kind": "local", "name": "f" } }, { "key": { "kind": "const", "type": "String", "value": "g" }, "value": { "kind": "local", "name": "g" } }] } },
+    { "op": "eval", "line": 25, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "fixed=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "Cursor", "target": { "kind": "call", "type": "fs.File STATE Cursor", "target": "collections.get", "args": [{ "kind": "local", "name": "fixed" }, { "kind": "const", "type": "String", "value": "f" }] }, "member": "state" }, "member": "n" }] } }, "right": { "kind": "const", "type": "String", "value": "," } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "Cursor", "target": { "kind": "call", "type": "fs.File STATE Cursor", "target": "collections.get", "args": [{ "kind": "local", "name": "fixed" }, { "kind": "const", "type": "String", "value": "g" }] }, "member": "state" }, "member": "n" }] } }] } },
+    { "op": "bind", "line": 27, "mutable": false, "name": "inferred", "type": "Map OF String TO RES fs.File STATE Cursor", "value": { "kind": "map", "type": "Map OF String TO RES fs.File STATE Cursor", "entries": [{ "key": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "path" }, "right": { "kind": "const", "type": "String", "value": "f" } }, "value": { "kind": "local", "name": "f" } }, { "key": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "path" }, "right": { "kind": "const", "type": "String", "value": "g" } }, "value": { "kind": "local", "name": "g" } }] } },
+    { "op": "stateAssign", "line": 28, "resource": "f", "value": { "kind": "with", "type": "Cursor", "target": { "kind": "memberAccess", "type": "Cursor", "target": { "kind": "local", "name": "f" }, "member": "state" }, "updates": [{ "field": "n", "value": { "kind": "const", "type": "Integer", "value": "7" } }] } },
+    { "op": "eval", "line": 29, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "computed=" }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "Cursor", "target": { "kind": "call", "type": "fs.File STATE Cursor", "target": "collections.get", "args": [{ "kind": "local", "name": "inferred" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "path" }, "right": { "kind": "const", "type": "String", "value": "f" } }] }, "member": "state" }, "member": "n" }] } }, "right": { "kind": "const", "type": "String", "value": "," } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "Cursor", "target": { "kind": "call", "type": "fs.File STATE Cursor", "target": "collections.get", "args": [{ "kind": "local", "name": "inferred" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "path" }, "right": { "kind": "const", "type": "String", "value": "g" } }] }, "member": "state" }, "member": "n" }] } }] } },
+    { "op": "return", "line": 30, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

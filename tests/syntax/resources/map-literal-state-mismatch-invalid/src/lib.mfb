@@ -1,0 +1,27 @@
+IMPORT fs
+
+TYPE P
+  n AS Integer
+END TYPE
+
+TYPE Q
+  s AS String
+END TYPE
+
+FUNC otherState(path AS String) AS Integer
+  RES f AS fs::File STATE P = fs::openFile(path)
+  LET m AS Map OF String TO RES fs::File STATE Q = Map OF String TO RES fs::File STATE Q { "f" := f }
+  RETURN len(m)
+END FUNC
+
+FUNC bareIntoStateful(path AS String) AS Integer
+  RES f AS fs::File = fs::openFile(path)
+  LET m AS Map OF String TO RES fs::File STATE P = Map OF String TO RES fs::File STATE P { "f" := f }
+  RETURN len(m)
+END FUNC
+
+FUNC statefulIntoBare(path AS String) AS Integer
+  RES f AS fs::File STATE P = fs::openFile(path)
+  LET m AS Map OF String TO RES fs::File = Map OF String TO RES fs::File { path := f }
+  RETURN len(m)
+END FUNC

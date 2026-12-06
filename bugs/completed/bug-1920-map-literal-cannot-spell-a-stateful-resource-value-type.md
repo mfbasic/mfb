@@ -2,13 +2,13 @@
 
 # bug-1920: a `Map OF K TO RES R STATE T { … }` literal does not parse, so a map of stateful resources cannot be built from a literal, even an empty one
 
-Last updated: 2026-11-11
+Last updated: 2026-12-05
 Effort: small (<1h)
 Severity: LOW
 Class: Correctness (valid program rejected; parse-error cascade)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/resources/map-literal-stateful-resource-value-rt — `MUT c AS Map OF String TO RES fs::File STATE P = Map OF String TO RES fs::File STATE P {}` and a one-entry `{ "h" := f }` literal, then `collections::get(c, "h").state.n` prints the owner's write
+Status: Fixed (2026-12-05, bug-staging-70)
+Regression Test: `tests/rt-behavior/resources/map-literal-stateful-resource-value-rt` (empty, constant-key and computed-key literals; prints `empty=0 set=5 fixed=5,6 computed=7,6`); `tests/syntax/resources/map-literal-state-mismatch-invalid`; `tests/syntax/resources/map-literal-state-requires-res-invalid`
 Found by: bug hunt 2026-11-11 (V)
 
 The spec lets a map value carry a resource's `STATE` (`Map OF K TO RES fs::File STATE
@@ -110,3 +110,21 @@ does not, so `STATE` is left as the next token and `parse_map_literal` reports
   resources).
 - `mfb spec language grammar` `mapLit`/`type` productions should show the `RES`/`STATE`
   value form the parser accepts.
+
+## Resolution (2026-12-05)
+
+`src/ast/expr/type_names.rs:parse_collection_element_type` is the one parser of a
+`[RES] type [STATE T]` element position; the `List` and `Map` annotation arms and the
+`Map` literal all call it. Spec: `language grammar` (`elementType`, `mapLit`) and
+`language resource-management` §15.6.
+
+**One departure from the Goal.** A literal entry whose resource's STATE disagrees reports
+`TYPE_MAP_VALUE_MISMATCH` ("Map value has type fs.File STATE P, expected RES fs.File
+STATE Q"), not `TYPE_STATE_MISMATCH`. That is the existing check every map literal value
+goes through, and the same answer the sibling literal and constructor give: a list literal
+reports `TYPE_LIST_ELEMENT_MISMATCH` and a record constructor
+`TYPE_CONSTRUCTOR_ARGUMENT_MISMATCH` for the same element (measured with the compiler
+before this change). Giving only the map literal `TYPE_STATE_MISMATCH` would make it the
+odd one out; changing all three is a diagnostics decision for the owner.
+
+Goldens: only the three new fixtures' own.

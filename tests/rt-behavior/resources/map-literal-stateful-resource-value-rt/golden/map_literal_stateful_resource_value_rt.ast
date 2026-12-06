@@ -1,0 +1,51 @@
+{
+  "project": "map_literal_stateful_resource_value_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "collections", "line": 1 },
+    { "module": "fs", "line": 2 },
+    { "module": "io", "line": 3 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Cursor",
+      "line": 5,
+      "fields": [
+      { "visibility": null, "name": "n", "type": "Integer", "line": 6 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 12,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "path", "type": "String", "value": { "kind": "string", "value": "tests/rt-behavior/resources/map-literal-stateful-resource-value-rt/src/main.mfb" }, "line": 13 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": "Cursor", "name": "f", "type": "fs.File", "value": { "kind": "call", "callee": "fs.openFile", "arguments": [{ "kind": "identifier", "value": "path" }] }, "line": 14 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": "Cursor", "name": "g", "type": "fs.File", "value": { "kind": "call", "callee": "fs.openFile", "arguments": [{ "kind": "identifier", "value": "path" }] }, "line": 15 },
+      { "kind": "stateAssignment", "resource": "f", "value": { "kind": "with", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "f" }, "member": "state" }, "updates": [{ "field": "n", "value": { "kind": "number", "value": "5" } }] }, "line": 16 },
+      { "kind": "stateAssignment", "resource": "g", "value": { "kind": "with", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "g" }, "member": "state" }, "updates": [{ "field": "n", "value": { "kind": "number", "value": "6" } }] }, "line": 17 },
+      { "kind": "binding", "mutable": true, "name": "empty", "type": "Map OF String TO RES fs.File STATE Cursor", "value": { "kind": "map", "keyType": "String", "valueType": "RES fs.File STATE Cursor", "entries": [] }, "line": 19 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "empty=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "len", "arguments": [{ "kind": "identifier", "value": "empty" }] }] } }] }, "line": 20 },
+      { "kind": "assignment", "name": "empty", "value": { "kind": "call", "callee": "collections.set", "arguments": [{ "kind": "identifier", "value": "empty" }, { "kind": "string", "value": "h" }, { "kind": "identifier", "value": "f" }] }, "line": 21 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "set=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "empty" }, { "kind": "string", "value": "h" }] }, "member": "state" }, "member": "n" }] } }] }, "line": 22 },
+      { "kind": "binding", "mutable": false, "name": "fixed", "type": "Map OF String TO RES fs.File STATE Cursor", "value": { "kind": "map", "keyType": "String", "valueType": "RES fs.File STATE Cursor", "entries": [{ "key": { "kind": "string", "value": "f" }, "value": { "kind": "identifier", "value": "f" } }, { "key": { "kind": "string", "value": "g" }, "value": { "kind": "identifier", "value": "g" } }] }, "line": 24 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "fixed=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "fixed" }, { "kind": "string", "value": "f" }] }, "member": "state" }, "member": "n" }] } }, "right": { "kind": "string", "value": "," } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "fixed" }, { "kind": "string", "value": "g" }] }, "member": "state" }, "member": "n" }] } }] }, "line": 25 },
+      { "kind": "binding", "mutable": false, "name": "inferred", "type": null, "value": { "kind": "map", "keyType": "String", "valueType": "RES fs.File STATE Cursor", "entries": [{ "key": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "path" }, "right": { "kind": "string", "value": "f" } }, "value": { "kind": "identifier", "value": "f" } }, { "key": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "path" }, "right": { "kind": "string", "value": "g" } }, "value": { "kind": "identifier", "value": "g" } }] }, "line": 27 },
+      { "kind": "stateAssignment", "resource": "f", "value": { "kind": "with", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "f" }, "member": "state" }, "updates": [{ "field": "n", "value": { "kind": "number", "value": "7" } }] }, "line": 28 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "computed=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "inferred" }, { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "path" }, "right": { "kind": "string", "value": "f" } }] }, "member": "state" }, "member": "n" }] } }, "right": { "kind": "string", "value": "," } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "call", "callee": "collections.get", "arguments": [{ "kind": "identifier", "value": "inferred" }, { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "path" }, "right": { "kind": "string", "value": "g" } }] }, "member": "state" }, "member": "n" }] } }] }, "line": 29 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 30 }
+      ]
+    }
+    ]
+  }
+  ]
+}

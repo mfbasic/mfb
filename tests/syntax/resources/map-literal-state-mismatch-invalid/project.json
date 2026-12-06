@@ -1,0 +1,8 @@
+{
+  "name": "map_literal_state_mismatch_invalid",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "package",
+  "description": "bug-1920: a map literal spells `RES T STATE S` for its value type, and each entry's resource must agree with it (TYPE_STATE_MISMATCH), as for `collections::set`.",
+  "sources": [{ "root": "src", "role": "package", "include": ["**/*.mfb"] }]
+}

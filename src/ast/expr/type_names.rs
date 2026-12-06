@@ -296,41 +296,17 @@ impl<'a> FileParser<'a> {
                     return None;
                 }
                 self.advance();
-                // A `RES` value marks a resource-transfer collection
-                // (`Map OF K TO RES File`, §15.6): the value is a resource pointer
-                // whose scope-ownership transfers across a function boundary.
-                let value_res = self.match_keyword(Keyword::Res);
-                let second = self.parse_type_name()?;
-                // A stateful resource-union value carries a uniform `STATE T`
-                // clause on the element (`Map OF K TO RES Stream STATE S`,
-                // bug-427), folded into the value type string exactly as the
-                // thread resource plane does (`parse_resource_plane_type`).
-                let second = self.parse_optional_element_state(second, value_res)?;
+                let second = self.parse_collection_element_type()?;
                 name.push_str(" OF ");
                 name.push_str(&first);
                 name.push_str(" TO ");
-                if value_res {
-                    name.push_str("RES ");
-                }
                 name.push_str(&second);
                 return Some(name);
             }
 
             if name.eq_ignore_ascii_case("List") {
-                // `List OF RES File` (§15.6): a resource-transfer list whose
-                // element is a pointer whose scope-ownership transfers across a
-                // function boundary.
-                let element_res = self.match_keyword(Keyword::Res);
-                let arg = self.parse_type_name()?;
-                // A stateful resource-union element carries a uniform `STATE T`
-                // clause (`List OF RES Stream STATE S`, bug-427), folded into the
-                // element type string exactly as the thread resource plane does
-                // (`parse_resource_plane_type`).
-                let arg = self.parse_optional_element_state(arg, element_res)?;
+                let arg = self.parse_collection_element_type()?;
                 name.push_str(" OF ");
-                if element_res {
-                    name.push_str("RES ");
-                }
                 name.push_str(&arg);
                 return Some(name);
             }
@@ -472,6 +448,22 @@ impl<'a> FileParser<'a> {
             Some(state) => Some(format!("{resource} STATE {state}")),
             None => Some(resource),
         }
+    }
+
+    /// A `List` element or `Map` value type, as every spelling of one writes it —
+    /// an annotation and a `Map` literal's own value type alike (bug-1920):
+    /// `[RES] type [STATE T]`. `RES` marks a resource collection (`List OF RES
+    /// File`, `Map OF K TO RES File`, §15.6), whose entries are pointers to
+    /// resources; `STATE` is theirs and needs it (bug-427).
+    pub(super) fn parse_collection_element_type(&mut self) -> Option<String> {
+        let element_res = self.match_keyword(Keyword::Res);
+        let element = self.parse_type_name()?;
+        let element = self.parse_optional_element_state(element, element_res)?;
+        Some(if element_res {
+            format!("RES {element}")
+        } else {
+            element
+        })
     }
 
     /// Fold an optional `STATE T` clause into a collection element/value type

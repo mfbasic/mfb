@@ -138,11 +138,13 @@ typeList       = type { "," type } ;
    production: `#` cannot appear in a user identifier, and `Result OF type` in
    source is an ordinary user template type. *)
 templateType
-               = ( "Map" | "MapEntry" ) "OF" type "TO" [ "RES" ] type
-               | ( "List" ) "OF" [ "RES" ] type
+               = ( "Map" | "MapEntry" ) "OF" type "TO" elementType
+               | ( "List" ) "OF" elementType
                | ( "Set" ) "OF" type                       (* elements comparable; no RES *)
                | ( "Thread" | "ThreadWorker" ) "OF" threadBody
                | (ident | qualifiedIdent) "OF" ( type | "(" type { "," type } ")" ) ;
+elementType    = type | "RES" type [ "STATE" type ] ;
+               (* a list element or map value; a STATE clause needs RES (§15.6) *)
 threadBody     = [ type ] [ "RES" type [ "STATE" type ] ] "TO" type [ "STATE" type ] ;
                (* message defaults to Nothing; a trailing STATE is the view's own,
                   never the output's (§15) *)
@@ -270,7 +272,7 @@ fieldAssign    = ident ":=" expr ;
 listLit        = "[" [ exprList ] "]" ;
 exprList       = expr { "," expr } ;
 setLit         = "Set" "OF" type "{" [ exprList ] "}" ;
-mapLit         = "Map" "OF" type "TO" type "{" [ mapEntries ] "}" ;
+mapLit         = "Map" "OF" type "TO" elementType "{" [ mapEntries ] "}" ;
 mapEntries     = mapEntry { "," mapEntry } ;
 mapEntry       = expr ":=" expr ;
 ```

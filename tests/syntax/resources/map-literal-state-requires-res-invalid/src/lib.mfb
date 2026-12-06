@@ -1,0 +1,10 @@
+IMPORT fs
+
+TYPE P
+  n AS Integer
+END TYPE
+
+FUNC noRes() AS Integer
+  LET m = Map OF String TO fs::File STATE P {}
+  RETURN len(m)
+END FUNC

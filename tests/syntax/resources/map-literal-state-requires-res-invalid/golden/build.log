@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/resources/map-literal-state-requires-res-invalid
+   6 | 
+   7 | FUNC noRes() AS Integer
+   8 |   LET m = Map OF String TO fs::File STATE P {}
+     |                                     ^^^^^
+tests/syntax/resources/map-literal-state-requires-res-invalid/src/lib.mfb:8 error[1-102-0005 MFB_PARSE_UNEXPECTED_TOKEN]: parser found an unexpected token
+               A `STATE` clause requires a `RES` collection element; a non-resource element cannot carry state.
+[exit 1]

@@ -1,0 +1,31 @@
+IMPORT collections
+IMPORT fs
+IMPORT io
+
+TYPE Cursor
+  n AS Integer
+END TYPE
+
+' bug-1920: a map literal's value type is spelled as an annotation's is,
+' `RES fs::File STATE Cursor` included (§15.6): empty, with constant keys, and with
+' computed keys. Each entry points at the owner's resource, so it reads the owner's STATE.
+FUNC main AS Integer
+  LET path AS String = "tests/rt-behavior/resources/map-literal-stateful-resource-value-rt/src/main.mfb"
+  RES f AS fs::File STATE Cursor = fs::openFile(path)
+  RES g AS fs::File STATE Cursor = fs::openFile(path)
+  f.state.n = 5
+  g.state.n = 6
+
+  MUT empty AS Map OF String TO RES fs::File STATE Cursor = Map OF String TO RES fs::File STATE Cursor {}
+  io::print("empty=" & toString(len(empty)))
+  empty = collections::set(empty, "h", f)
+  io::print("set=" & toString(collections::get(empty, "h").state.n))
+
+  LET fixed AS Map OF String TO RES fs::File STATE Cursor = Map OF String TO RES fs::File STATE Cursor { "f" := f, "g" := g }
+  io::print("fixed=" & toString(collections::get(fixed, "f").state.n) & "," & toString(collections::get(fixed, "g").state.n))
+
+  LET inferred = Map OF String TO RES fs::File STATE Cursor { path & "f" := f, path & "g" := g }
+  f.state.n = 7
+  io::print("computed=" & toString(collections::get(inferred, path & "f").state.n) & "," & toString(collections::get(inferred, path & "g").state.n))
+  RETURN 0
+END FUNC
