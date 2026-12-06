@@ -47,3 +47,42 @@ END FUNC
   already substituted. bug-1032 fixed the same shape for a `STATE` clause on `T` (decided on the generic HIR in
   `hir::resource_params::take_stray_state`, reported once per declaration by `ir::shape`); the `RES` marker on a
   type variable has no such generic-HIR decision.
+
+## Stopped (bug-staging-73, agent B): the doc's expected behavior rejects a program that builds and runs today
+
+Not fixed. The Cause note's rule ("a template parameter is never a resource, so `RES T` is refused by the declaration,
+naming `T`") was implemented and measured (generic-HIR move-aside of the marker beside `take_stray_state`, reported
+once by `ir::shape`; it gave exactly one `TYPE_RES_REQUIRES_RESOURCE` at line 2 naming `T` for the repro and for
+`AS RES List OF T`). It was reverted because it changes an observable contract the doc does not settle:
+
+- Main's compiler (`/tmp/main-dbg-target/release/mfb build -q`) BUILDS AND RUNS (prints `ok`, exit 0) this program,
+  where `RES T` is instantiated only with a resource:
+
+  ```
+  FUNC r OF T(x AS T) AS RES T
+    RETURN x
+  END FUNC
+  FUNC main AS Integer
+    RES f AS fs::File = fs::createTempFile()
+    RES g AS fs::File = r(f)
+    io::print("ok")
+    RETURN 0
+  END FUNC
+  ```
+
+  `AS RES T` is legal whenever every instantiation binds a resource, and `ir::verify` rejects it only for the
+  instantiations that bind data. The spec says so: `language templates` "Template predicates such as comparability,
+  copyability, defaultability, or resource restrictions are checked against each concrete instantiation".
+- Refusing `RES T` at the declaration rejects that program, and (marker moved aside) the `fs::File` instantiation
+  then also reports `TYPE_RESOURCE_REQUIRES_RES` ("Function `r` return type `fs.File` is a resource; return it
+  `AS RES fs.File`") beside the declaration error: a cascade the move-aside cannot suppress.
+
+Owner decision needed, one of:
+
+1. Keep the per-instantiation rule (a template returning `RES T` is valid for resource arguments) and change only the
+   reporting: one `TYPE_RES_REQUIRES_RESOURCE` per declaration (deduplicated by declaration file and line in
+   `ir::verify`'s return check, `check_declared_res_marker`), naming the first offending instantiation's type.
+   This leaves every accepted program accepted.
+2. Adopt the doc's rule (`RES T` is never legal, refused at the declaration, naming `T`) as a language change: then the
+   spec line above gets an exception, `RES T` templates with resource arguments stop building, and the instantiation
+   cascade needs its own suppression.
