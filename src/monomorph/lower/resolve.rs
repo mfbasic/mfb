@@ -36,12 +36,18 @@ impl<'a> Monomorphizer<'a> {
     }
 
     /// The imported overload set a `binding.member` callee names, with that
-    /// binding: a base name the package exports ≥2 functions under. A sole
-    /// export is no set — the call keeps its bare name.
+    /// binding: the exports of base name `member` a call must be resolved through
+    /// to name its member. That is every base name the package exports ≥2 functions
+    /// under, and a sole export whose name is not the base name — a template
+    /// instantiation is exported mangled (`identity$Integer`, bug-1493), so a call
+    /// keeping the bare name would name no export. A sole export under its own name
+    /// is no set: the call keeps its bare name (bug-653).
     fn imported_overload_set(&self, callee: &str) -> Option<(String, &Vec<ImportedFunction>)> {
         let (binding, member) = callee.split_once('.')?;
         self.imported_function_group(binding, member)
-            .filter(|set| set.len() > 1)
+            .filter(|set| {
+                set.len() > 1 || set.iter().any(|function| function.export_name != member)
+            })
             .map(|set| (binding.to_string(), set))
     }
 

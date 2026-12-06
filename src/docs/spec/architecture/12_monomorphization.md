@@ -484,7 +484,8 @@ selects. [[src/monomorph/lower/resolve.rs:resolve_function_reference]]
 
 - The set is the one a direct call resolves against: the project's declarations
   of the name with ≥2 members (`function_overloads`), or an imported package's
-  `EXPORT` members of `binding.name` (an `imported_functions` group of ≥2). A single
+  `EXPORT` members of `binding.name` (an `imported_functions` group of ≥2, or a sole
+  mangled export). A single
   declaration, an unknown name, or a name a local binding shadows is left
   unchanged.
 - An overridable built-in name follows the gap-fill rule instead
@@ -569,8 +570,10 @@ imported package (under whichever binding a file imports it) it:
 3. Keeps only `Func` exports, groups them by base name (split on `$`).
 4. Records `(param_types, mangledName, return_type, isolated)` under
    `package.base` for every export. A group of ≥2 is an overload set
-   (`imported_overload_set`); a sole export is no set, and a call to it keeps its
-   bare name. A call selects from a set by `param_types`, then by `return_type`
+   (`imported_overload_set`), and so is a sole export whose name is not its base
+   name — a template instantiation is exported mangled (`identity$Integer`), so a
+   call keeping the bare name would name no export (bug-1493); a sole export under
+   its own name is no set, and a call to it keeps its bare name. A call selects from a set by `param_types`, then by `return_type`
    against its expected type; a value reference to the set (`LET f AS FUNC(…) AS … =
    pkg::name`) also needs the return type and isolation (see "Function-value
    references").

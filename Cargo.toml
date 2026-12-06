@@ -1330,6 +1330,10 @@ name = "rt_gtk_term_utf8_grid"
 path = "tests/runtime/rt_gtk_term_utf8_grid.rs"
 
 [[test]]
+name = "rt_imported_lone_template_export"
+path = "tests/runtime/rt_imported_lone_template_export.rs"
+
+[[test]]
 name = "rt_imported_overload_no_match"
 path = "tests/runtime/rt_imported_overload_no_match.rs"
 
