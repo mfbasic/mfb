@@ -23423,104 +23423,105 @@
     ],
     "returns": "canvas.Image",
     "body": [
-    { "op": "bind", "line": 11927, "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "fs.readBytes", "args": [{ "kind": "local", "name": "path" }] } },
-    { "op": "bind", "line": 11928, "mutable": false, "name": "size", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#canvas_pngSize", "args": [{ "kind": "local", "name": "bytes" }] } },
+    { "op": "eval", "line": 11927, "value": { "kind": "call", "type": "Nothing", "target": "canvas.requireCanvasMode", "args": [] } },
+    { "op": "bind", "line": 11928, "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "fs.readBytes", "args": [{ "kind": "local", "name": "path" }] } },
+    { "op": "bind", "line": 11929, "mutable": false, "name": "size", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#canvas_pngSize", "args": [{ "kind": "local", "name": "bytes" }] } },
     {
       "op": "if",
-      "line": 11929,
+      "line": 11930,
       "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "size" }] }, "right": { "kind": "const", "type": "Integer", "value": "2" } },
       "then": [
-      { "op": "fail", "line": 11932, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050023" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "not an image this build can decode: " }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11932" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 11933, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050023" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "not an image this build can decode: " }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11933" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 11934, "mutable": false, "name": "pixels", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#canvas_pngDecode", "args": [{ "kind": "local", "name": "bytes" }] } },
+    { "op": "bind", "line": 11935, "mutable": false, "name": "pixels", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#canvas_pngDecode", "args": [{ "kind": "local", "name": "bytes" }] } },
     {
       "op": "if",
-      "line": 11935,
+      "line": 11936,
       "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "pixels" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "fail", "line": 11936, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050023" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "image file is malformed: " }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11936" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 11937, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050023" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "image file is malformed: " }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11937" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 11938, "value": { "kind": "call", "type": "canvas.Image", "target": "canvas.createImage", "args": [{ "kind": "call", "type": "Integer", "target": "collections.getOr", "args": [{ "kind": "local", "name": "size" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }] }, { "kind": "call", "type": "Integer", "target": "collections.getOr", "args": [{ "kind": "local", "name": "size" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "0" }] }, { "kind": "local", "name": "pixels" }] } }
+    { "op": "return", "line": 11939, "value": { "kind": "call", "type": "canvas.Image", "target": "canvas.createImage", "args": [{ "kind": "call", "type": "Integer", "target": "collections.getOr", "args": [{ "kind": "local", "name": "size" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }] }, { "kind": "call", "type": "Integer", "target": "collections.getOr", "args": [{ "kind": "local", "name": "size" }, { "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "Integer", "value": "0" }] }, { "kind": "local", "name": "pixels" }] } }
     ]
   },
   {
     "name": "#canvas_loadFont",
-    "line": 11941,
+    "line": 11942,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "path", "line": 11941, "type": "String", "default": null }
+    { "name": "path", "line": 11942, "type": "String", "default": null }
     ],
     "returns": "canvas.Font",
     "body": [
-    { "op": "bind", "line": 11942, "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "fs.readBytes", "args": [{ "kind": "local", "name": "path" }] } },
-    { "op": "bind", "line": 11943, "mutable": true, "name": "dir", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 11943, "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "fs.readBytes", "args": [{ "kind": "local", "name": "path" }] } },
+    { "op": "bind", "line": 11944, "mutable": true, "name": "dir", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
     {
       "op": "if",
-      "line": 11944,
+      "line": 11945,
       "condition": { "kind": "call", "type": "Boolean", "target": "#canvas_isCollection", "args": [{ "kind": "local", "name": "bytes" }] },
       "then": [
-      { "op": "bind", "line": 11945, "mutable": false, "name": "faces", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#canvas_sfntFaces", "args": [{ "kind": "local", "name": "bytes" }] } },
+      { "op": "bind", "line": 11946, "mutable": false, "name": "faces", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#canvas_sfntFaces", "args": [{ "kind": "local", "name": "bytes" }] } },
       {
         "op": "if",
-        "line": 11946,
+        "line": 11947,
         "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "faces" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
         "then": [
-        { "op": "fail", "line": 11949, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050022" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "font collection holds no faces: " }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11949" }, { "kind": "const", "type": "Integer", "value": "12" }] }] } }
+        { "op": "fail", "line": 11950, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050022" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "font collection holds no faces: " }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11950" }, { "kind": "const", "type": "Integer", "value": "12" }] }] } }
         ],
         "else": [
         ]
       },
-      { "op": "assign", "line": 11951, "name": "dir", "value": { "kind": "call", "type": "Integer", "target": "collections.getOr", "args": [{ "kind": "local", "name": "faces" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }] } }
+      { "op": "assign", "line": 11952, "name": "dir", "value": { "kind": "call", "type": "Integer", "target": "collections.getOr", "args": [{ "kind": "local", "name": "faces" }, { "kind": "const", "type": "Integer", "value": "0" }, { "kind": "const", "type": "Integer", "value": "0" }] } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 11953, "value": { "kind": "call", "type": "canvas.Font", "target": "#canvas_loadFontBytes", "args": [{ "kind": "local", "name": "path" }, { "kind": "local", "name": "bytes" }, { "kind": "local", "name": "dir" }] } }
+    { "op": "return", "line": 11954, "value": { "kind": "call", "type": "canvas.Font", "target": "#canvas_loadFontBytes", "args": [{ "kind": "local", "name": "path" }, { "kind": "local", "name": "bytes" }, { "kind": "local", "name": "dir" }] } }
     ]
   },
   {
     "name": "#canvas_loadFontBytes",
-    "line": 11956,
+    "line": 11957,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "path", "line": 11956, "type": "String", "default": null },
-    { "name": "bytes", "line": 11956, "type": "List OF Byte", "default": null },
-    { "name": "dir", "line": 11956, "type": "Integer", "default": null }
+    { "name": "path", "line": 11957, "type": "String", "default": null },
+    { "name": "bytes", "line": 11957, "type": "List OF Byte", "default": null },
+    { "name": "dir", "line": 11957, "type": "Integer", "default": null }
     ],
     "returns": "canvas.Font",
     "body": [
-    { "op": "bind", "line": 11957, "mutable": false, "name": "face", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#canvas_extractFace", "args": [{ "kind": "local", "name": "path" }, { "kind": "local", "name": "bytes" }, { "kind": "local", "name": "dir" }] } },
+    { "op": "bind", "line": 11958, "mutable": false, "name": "face", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "#canvas_extractFace", "args": [{ "kind": "local", "name": "path" }, { "kind": "local", "name": "bytes" }, { "kind": "local", "name": "dir" }] } },
     {
       "op": "if",
-      "line": 11958,
+      "line": 11959,
       "condition": { "kind": "unary", "type": "Boolean", "op": "NOT", "operand": { "kind": "call", "type": "Boolean", "target": "#canvas_isTrueType", "args": [{ "kind": "local", "name": "face" }] } },
       "then": [
-      { "op": "fail", "line": 11962, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050022" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "not a TrueType font: " }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11962" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 11963, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050022" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "not a TrueType font: " }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11963" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 11969, "mutable": false, "name": "head", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#canvas_fontTable", "args": [{ "kind": "local", "name": "face" }, { "kind": "const", "type": "String", "value": "head" }] } },
+    { "op": "bind", "line": 11970, "mutable": false, "name": "head", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#canvas_fontTable", "args": [{ "kind": "local", "name": "face" }, { "kind": "const", "type": "String", "value": "head" }] } },
     {
       "op": "if",
-      "line": 11970,
+      "line": 11971,
       "condition": { "kind": "binary", "type": "Boolean", "op": ">=", "left": { "kind": "local", "name": "head" }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "bind", "line": 11971, "mutable": false, "name": "upem", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#canvas_beU16", "args": [{ "kind": "local", "name": "face" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "head" }, "right": { "kind": "const", "type": "Integer", "value": "18" } }] } },
+      { "op": "bind", "line": 11972, "mutable": false, "name": "upem", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "#canvas_beU16", "args": [{ "kind": "local", "name": "face" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "head" }, "right": { "kind": "const", "type": "Integer", "value": "18" } }] } },
       {
         "op": "if",
-        "line": 11972,
+        "line": 11973,
         "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "upem" }, "right": { "kind": "const", "type": "Integer", "value": "16" } }, "right": { "kind": "binary", "type": "Boolean", "op": ">", "left": { "kind": "local", "name": "upem" }, "right": { "kind": "const", "type": "Integer", "value": "16384" } } },
         "then": [
-        { "op": "fail", "line": 11973, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050022" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "font unitsPerEm is outside 16..16384: " }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11973" }, { "kind": "const", "type": "Integer", "value": "12" }] }] } }
+        { "op": "fail", "line": 11974, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050022" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "font unitsPerEm is outside 16..16384: " }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11974" }, { "kind": "const", "type": "Integer", "value": "12" }] }] } }
         ],
         "else": [
         ]
@@ -23529,44 +23530,44 @@
       "else": [
       ]
     },
-    { "op": "bind", "line": 11978, "mutable": false, "name": "index", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#canvas_faceIndex", "args": [{ "kind": "local", "name": "face" }] } },
-    { "op": "eval", "line": 11979, "value": { "kind": "call", "type": "Nothing", "target": "#canvas_faceDump", "args": [{ "kind": "local", "name": "index" }] } },
-    { "op": "return", "line": 11980, "value": { "kind": "call", "type": "canvas.Font", "target": "canvas.fontFromBytes", "args": [{ "kind": "local", "name": "face" }, { "kind": "local", "name": "index" }] } }
+    { "op": "bind", "line": 11979, "mutable": false, "name": "index", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#canvas_faceIndex", "args": [{ "kind": "local", "name": "face" }] } },
+    { "op": "eval", "line": 11980, "value": { "kind": "call", "type": "Nothing", "target": "#canvas_faceDump", "args": [{ "kind": "local", "name": "index" }] } },
+    { "op": "return", "line": 11981, "value": { "kind": "call", "type": "canvas.Font", "target": "canvas.fontFromBytes", "args": [{ "kind": "local", "name": "face" }, { "kind": "local", "name": "index" }] } }
     ]
   },
   {
     "name": "#canvas_loadFontNamed",
-    "line": 11983,
+    "line": 11984,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "path", "line": 11983, "type": "String", "default": null },
-    { "name": "face", "line": 11983, "type": "String", "default": null }
+    { "name": "path", "line": 11984, "type": "String", "default": null },
+    { "name": "face", "line": 11984, "type": "String", "default": null }
     ],
     "returns": "canvas.Font",
     "body": [
-    { "op": "bind", "line": 11984, "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "fs.readBytes", "args": [{ "kind": "local", "name": "path" }] } },
-    { "op": "bind", "line": 11985, "mutable": false, "name": "faces", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#canvas_sfntFaces", "args": [{ "kind": "local", "name": "bytes" }] } },
+    { "op": "bind", "line": 11985, "mutable": false, "name": "bytes", "type": "List OF Byte", "value": { "kind": "call", "type": "List OF Byte", "target": "fs.readBytes", "args": [{ "kind": "local", "name": "path" }] } },
+    { "op": "bind", "line": 11986, "mutable": false, "name": "faces", "type": "List OF Integer", "value": { "kind": "call", "type": "List OF Integer", "target": "#canvas_sfntFaces", "args": [{ "kind": "local", "name": "bytes" }] } },
     {
       "op": "forEach",
-      "line": 11986,
+      "line": 11987,
       "name": "nameId",
       "type": "Integer",
       "iterable": { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "6" }, { "kind": "const", "type": "Integer", "value": "4" }] },
       "body": [
       {
         "op": "forEach",
-        "line": 11987,
+        "line": 11988,
         "name": "dir",
         "type": "Integer",
         "iterable": { "kind": "local", "name": "faces" },
         "body": [
         {
           "op": "if",
-          "line": 11988,
+          "line": 11989,
           "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "String", "target": "#canvas_faceName", "args": [{ "kind": "local", "name": "bytes" }, { "kind": "local", "name": "dir" }, { "kind": "local", "name": "nameId" }] }, "right": { "kind": "local", "name": "face" } },
           "then": [
-          { "op": "return", "line": 11989, "value": { "kind": "call", "type": "canvas.Font", "target": "#canvas_loadFontBytes", "args": [{ "kind": "local", "name": "path" }, { "kind": "local", "name": "bytes" }, { "kind": "local", "name": "dir" }] } }
+          { "op": "return", "line": 11990, "value": { "kind": "call", "type": "canvas.Font", "target": "#canvas_loadFontBytes", "args": [{ "kind": "local", "name": "path" }, { "kind": "local", "name": "bytes" }, { "kind": "local", "name": "dir" }] } }
           ],
           "else": [
           ]
@@ -23575,73 +23576,73 @@
       }
       ]
     },
-    { "op": "fail", "line": 11993, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050004" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "no face named " }, "right": { "kind": "local", "name": "face" } }, "right": { "kind": "const", "type": "String", "value": " in " } }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11993" }, { "kind": "const", "type": "Integer", "value": "8" }] }] } }
+    { "op": "fail", "line": 11994, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050004" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "no face named " }, "right": { "kind": "local", "name": "face" } }, "right": { "kind": "const", "type": "String", "value": " in " } }, "right": { "kind": "local", "name": "path" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "11994" }, { "kind": "const", "type": "Integer", "value": "8" }] }] } }
     ]
   },
   {
     "name": "#canvas_listSystemFonts",
-    "line": 11996,
+    "line": 11997,
     "visibility": "public",
     "kind": "func",
     "params": [
     ],
     "returns": "List OF String",
     "body": [
-    { "op": "bind", "line": 11997, "mutable": false, "name": "fields", "type": "List OF String", "value": { "kind": "call", "type": "List OF String", "target": "#canvas_systemFontFields", "args": [] } },
-    { "op": "bind", "line": 11998, "mutable": true, "name": "names", "type": "List OF String", "value": { "kind": "list", "type": "List OF String", "values": [] } },
-    { "op": "bind", "line": 11999, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 11998, "mutable": false, "name": "fields", "type": "List OF String", "value": { "kind": "call", "type": "List OF String", "target": "#canvas_systemFontFields", "args": [] } },
+    { "op": "bind", "line": 11999, "mutable": true, "name": "names", "type": "List OF String", "value": { "kind": "list", "type": "List OF String", "values": [] } },
+    { "op": "bind", "line": 12000, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
     {
       "op": "while",
-      "line": 12000,
+      "line": 12001,
       "loop": "while",
       "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "2" } }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "fields" }] } },
       "body": [
-      { "op": "assign", "line": 12001, "name": "names", "value": { "kind": "call", "type": "List OF String", "target": "collections.append", "args": [{ "kind": "local", "name": "names" }, { "kind": "call", "type": "String", "target": "collections.getOr", "args": [{ "kind": "local", "name": "fields" }, { "kind": "local", "name": "i" }, { "kind": "const", "type": "String", "value": "" }] }] } },
-      { "op": "assign", "line": 12002, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "3" } } }
+      { "op": "assign", "line": 12002, "name": "names", "value": { "kind": "call", "type": "List OF String", "target": "collections.append", "args": [{ "kind": "local", "name": "names" }, { "kind": "call", "type": "String", "target": "collections.getOr", "args": [{ "kind": "local", "name": "fields" }, { "kind": "local", "name": "i" }, { "kind": "const", "type": "String", "value": "" }] }] } },
+      { "op": "assign", "line": 12003, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "3" } } }
       ]
     },
-    { "op": "return", "line": 12004, "value": { "kind": "call", "type": "List OF String", "target": "#canvas_sortedUnique", "args": [{ "kind": "local", "name": "names" }] } }
+    { "op": "return", "line": 12005, "value": { "kind": "call", "type": "List OF String", "target": "#canvas_sortedUnique", "args": [{ "kind": "local", "name": "names" }] } }
     ]
   },
   {
     "name": "#canvas_loadSystemFont",
-    "line": 12007,
+    "line": 12008,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "name", "line": 12007, "type": "String", "default": null }
+    { "name": "name", "line": 12008, "type": "String", "default": null }
     ],
     "returns": "canvas.Font",
     "body": [
-    { "op": "bind", "line": 12008, "mutable": false, "name": "fields", "type": "List OF String", "value": { "kind": "call", "type": "List OF String", "target": "#canvas_systemFontFields", "args": [] } },
-    { "op": "bind", "line": 12009, "mutable": true, "name": "found", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
-    { "op": "bind", "line": 12010, "mutable": true, "name": "bestKey", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
-    { "op": "bind", "line": 12011, "mutable": true, "name": "bestPath", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
-    { "op": "bind", "line": 12012, "mutable": true, "name": "bestFace", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
-    { "op": "bind", "line": 12013, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    { "op": "bind", "line": 12009, "mutable": false, "name": "fields", "type": "List OF String", "value": { "kind": "call", "type": "List OF String", "target": "#canvas_systemFontFields", "args": [] } },
+    { "op": "bind", "line": 12010, "mutable": true, "name": "found", "type": "Boolean", "value": { "kind": "const", "type": "Boolean", "value": "false" } },
+    { "op": "bind", "line": 12011, "mutable": true, "name": "bestKey", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    { "op": "bind", "line": 12012, "mutable": true, "name": "bestPath", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    { "op": "bind", "line": 12013, "mutable": true, "name": "bestFace", "type": "String", "value": { "kind": "const", "type": "String", "value": "" } },
+    { "op": "bind", "line": 12014, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
     {
       "op": "while",
-      "line": 12014,
+      "line": 12015,
       "loop": "while",
       "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "2" } }, "right": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "fields" }] } },
       "body": [
       {
         "op": "if",
-        "line": 12015,
+        "line": 12016,
         "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "String", "target": "collections.getOr", "args": [{ "kind": "local", "name": "fields" }, { "kind": "local", "name": "i" }, { "kind": "const", "type": "String", "value": "" }] }, "right": { "kind": "local", "name": "name" } },
         "then": [
-        { "op": "bind", "line": 12016, "mutable": false, "name": "postScript", "type": "String", "value": { "kind": "call", "type": "String", "target": "collections.getOr", "args": [{ "kind": "local", "name": "fields" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "const", "type": "String", "value": "" }] } },
-        { "op": "bind", "line": 12017, "mutable": false, "name": "path", "type": "String", "value": { "kind": "call", "type": "String", "target": "collections.getOr", "args": [{ "kind": "local", "name": "fields" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "2" } }, { "kind": "const", "type": "String", "value": "" }] } },
-        { "op": "bind", "line": 12018, "mutable": false, "name": "key", "type": "String", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "path" }, "right": { "kind": "const", "type": "String", "value": "/" } }, "right": { "kind": "local", "name": "postScript" } } },
+        { "op": "bind", "line": 12017, "mutable": false, "name": "postScript", "type": "String", "value": { "kind": "call", "type": "String", "target": "collections.getOr", "args": [{ "kind": "local", "name": "fields" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } }, { "kind": "const", "type": "String", "value": "" }] } },
+        { "op": "bind", "line": 12018, "mutable": false, "name": "path", "type": "String", "value": { "kind": "call", "type": "String", "target": "collections.getOr", "args": [{ "kind": "local", "name": "fields" }, { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "2" } }, { "kind": "const", "type": "String", "value": "" }] } },
+        { "op": "bind", "line": 12019, "mutable": false, "name": "key", "type": "String", "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "local", "name": "path" }, "right": { "kind": "const", "type": "String", "value": "/" } }, "right": { "kind": "local", "name": "postScript" } } },
         {
           "op": "if",
-          "line": 12019,
+          "line": 12020,
           "condition": { "kind": "binary", "type": "Boolean", "op": "OR", "left": { "kind": "unary", "type": "Boolean", "op": "NOT", "operand": { "kind": "local", "name": "found" } }, "right": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "key" }, "right": { "kind": "local", "name": "bestKey" } } },
           "then": [
-          { "op": "assign", "line": 12020, "name": "found", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
-          { "op": "assign", "line": 12021, "name": "bestKey", "value": { "kind": "local", "name": "key" } },
-          { "op": "assign", "line": 12022, "name": "bestPath", "value": { "kind": "local", "name": "path" } },
-          { "op": "assign", "line": 12023, "name": "bestFace", "value": { "kind": "local", "name": "postScript" } }
+          { "op": "assign", "line": 12021, "name": "found", "value": { "kind": "const", "type": "Boolean", "value": "true" } },
+          { "op": "assign", "line": 12022, "name": "bestKey", "value": { "kind": "local", "name": "key" } },
+          { "op": "assign", "line": 12023, "name": "bestPath", "value": { "kind": "local", "name": "path" } },
+          { "op": "assign", "line": 12024, "name": "bestFace", "value": { "kind": "local", "name": "postScript" } }
           ],
           "else": [
           ]
@@ -23650,207 +23651,207 @@
         "else": [
         ]
       },
-      { "op": "assign", "line": 12026, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "3" } } }
+      { "op": "assign", "line": 12027, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "3" } } }
       ]
     },
     {
       "op": "if",
-      "line": 12028,
+      "line": 12029,
       "condition": { "kind": "unary", "type": "Boolean", "op": "NOT", "operand": { "kind": "local", "name": "found" } },
       "then": [
-      { "op": "fail", "line": 12031, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050004" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "no system font named: " }, "right": { "kind": "local", "name": "name" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "12031" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 12032, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050004" }, { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "no system font named: " }, "right": { "kind": "local", "name": "name" } }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "12032" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
     {
       "op": "if",
-      "line": 12033,
+      "line": 12034,
       "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "local", "name": "bestFace" }, "right": { "kind": "const", "type": "String", "value": "" } },
       "then": [
-      { "op": "assign", "line": 12034, "name": "bestFace", "value": { "kind": "local", "name": "name" } }
+      { "op": "assign", "line": 12035, "name": "bestFace", "value": { "kind": "local", "name": "name" } }
       ],
       "else": [
       ]
     },
-    { "op": "return", "line": 12036, "value": { "kind": "call", "type": "canvas.Font", "target": "#canvas_loadFontNamed", "args": [{ "kind": "local", "name": "bestPath" }, { "kind": "local", "name": "bestFace" }] } }
+    { "op": "return", "line": 12037, "value": { "kind": "call", "type": "canvas.Font", "target": "#canvas_loadFontNamed", "args": [{ "kind": "local", "name": "bestPath" }, { "kind": "local", "name": "bestFace" }] } }
     ]
   },
   {
     "name": "#canvas_measureText",
-    "line": 12039,
+    "line": 12040,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "font", "line": 12039, "type": "canvas.Font", "default": null },
-    { "name": "size", "line": 12039, "type": "Float", "default": null },
-    { "name": "text", "line": 12039, "type": "String", "default": null },
-    { "name": "letterSpacing", "line": 12039, "type": "Float", "default": null }
+    { "name": "font", "line": 12040, "type": "canvas.Font", "default": null },
+    { "name": "size", "line": 12040, "type": "Float", "default": null },
+    { "name": "text", "line": 12040, "type": "String", "default": null },
+    { "name": "letterSpacing", "line": 12040, "type": "Float", "default": null }
     ],
     "returns": "canvas.TextMetrics",
     "body": [
-    { "op": "return", "line": 12040, "value": { "kind": "call", "type": "canvas.TextMetrics", "target": "#canvas_measureHandles", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "call", "type": "Integer", "target": "canvas.fontOpenHandle", "args": [{ "kind": "local", "name": "font" }] }] }, { "kind": "local", "name": "size" }, { "kind": "local", "name": "text" }, { "kind": "local", "name": "letterSpacing" }] } }
+    { "op": "return", "line": 12041, "value": { "kind": "call", "type": "canvas.TextMetrics", "target": "#canvas_measureHandles", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "call", "type": "Integer", "target": "canvas.fontOpenHandle", "args": [{ "kind": "local", "name": "font" }] }] }, { "kind": "local", "name": "size" }, { "kind": "local", "name": "text" }, { "kind": "local", "name": "letterSpacing" }] } }
     ]
   },
   {
     "name": "#canvas_measureTextFonts",
-    "line": 12043,
+    "line": 12044,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "fonts", "line": 12043, "type": "List OF RES canvas.Font", "default": null },
-    { "name": "size", "line": 12043, "type": "Float", "default": null },
-    { "name": "text", "line": 12043, "type": "String", "default": null },
-    { "name": "letterSpacing", "line": 12043, "type": "Float", "default": null }
+    { "name": "fonts", "line": 12044, "type": "List OF RES canvas.Font", "default": null },
+    { "name": "size", "line": 12044, "type": "Float", "default": null },
+    { "name": "text", "line": 12044, "type": "String", "default": null },
+    { "name": "letterSpacing", "line": 12044, "type": "Float", "default": null }
     ],
     "returns": "canvas.TextMetrics",
     "body": [
     {
       "op": "if",
-      "line": 12044,
+      "line": 12045,
       "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "fonts" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "fail", "line": 12045, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "measureText needs at least one font" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "12045" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 12046, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "measureText needs at least one font" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "12046" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 12047, "mutable": true, "name": "handles", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [] } },
+    { "op": "bind", "line": 12048, "mutable": true, "name": "handles", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [] } },
     {
       "op": "forEach",
-      "line": 12048,
+      "line": 12049,
       "name": "f",
       "type": "canvas.Font",
       "iterable": { "kind": "local", "name": "fonts" },
       "body": [
-      { "op": "assign", "line": 12049, "name": "handles", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "handles" }, { "kind": "call", "type": "Integer", "target": "canvas.fontOpenHandle", "args": [{ "kind": "local", "name": "f" }] }] } }
+      { "op": "assign", "line": 12050, "name": "handles", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "handles" }, { "kind": "call", "type": "Integer", "target": "canvas.fontOpenHandle", "args": [{ "kind": "local", "name": "f" }] }] } }
       ]
     },
-    { "op": "return", "line": 12051, "value": { "kind": "call", "type": "canvas.TextMetrics", "target": "#canvas_measureHandles", "args": [{ "kind": "local", "name": "handles" }, { "kind": "local", "name": "size" }, { "kind": "local", "name": "text" }, { "kind": "local", "name": "letterSpacing" }] } }
+    { "op": "return", "line": 12052, "value": { "kind": "call", "type": "canvas.TextMetrics", "target": "#canvas_measureHandles", "args": [{ "kind": "local", "name": "handles" }, { "kind": "local", "name": "size" }, { "kind": "local", "name": "text" }, { "kind": "local", "name": "letterSpacing" }] } }
     ]
   },
   {
     "name": "#canvas_caretStops",
-    "line": 12054,
+    "line": 12055,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "font", "line": 12054, "type": "canvas.Font", "default": null },
-    { "name": "size", "line": 12054, "type": "Float", "default": null },
-    { "name": "text", "line": 12054, "type": "String", "default": null },
-    { "name": "letterSpacing", "line": 12054, "type": "Float", "default": null }
+    { "name": "font", "line": 12055, "type": "canvas.Font", "default": null },
+    { "name": "size", "line": 12055, "type": "Float", "default": null },
+    { "name": "text", "line": 12055, "type": "String", "default": null },
+    { "name": "letterSpacing", "line": 12055, "type": "Float", "default": null }
     ],
     "returns": "List OF canvas.CaretStop",
     "body": [
-    { "op": "return", "line": 12055, "value": { "kind": "call", "type": "List OF canvas.CaretStop", "target": "#canvas_caretStopsHandles", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "call", "type": "Integer", "target": "canvas.fontOpenHandle", "args": [{ "kind": "local", "name": "font" }] }] }, { "kind": "local", "name": "size" }, { "kind": "local", "name": "text" }, { "kind": "local", "name": "letterSpacing" }] } }
+    { "op": "return", "line": 12056, "value": { "kind": "call", "type": "List OF canvas.CaretStop", "target": "#canvas_caretStopsHandles", "args": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "call", "type": "Integer", "target": "canvas.fontOpenHandle", "args": [{ "kind": "local", "name": "font" }] }] }, { "kind": "local", "name": "size" }, { "kind": "local", "name": "text" }, { "kind": "local", "name": "letterSpacing" }] } }
     ]
   },
   {
     "name": "#canvas_caretStopsFonts",
-    "line": 12058,
+    "line": 12059,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "fonts", "line": 12058, "type": "List OF RES canvas.Font", "default": null },
-    { "name": "size", "line": 12058, "type": "Float", "default": null },
-    { "name": "text", "line": 12058, "type": "String", "default": null },
-    { "name": "letterSpacing", "line": 12058, "type": "Float", "default": null }
+    { "name": "fonts", "line": 12059, "type": "List OF RES canvas.Font", "default": null },
+    { "name": "size", "line": 12059, "type": "Float", "default": null },
+    { "name": "text", "line": 12059, "type": "String", "default": null },
+    { "name": "letterSpacing", "line": 12059, "type": "Float", "default": null }
     ],
     "returns": "List OF canvas.CaretStop",
     "body": [
     {
       "op": "if",
-      "line": 12059,
+      "line": 12060,
       "condition": { "kind": "binary", "type": "Boolean", "op": "=", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "fonts" }] }, "right": { "kind": "const", "type": "Integer", "value": "0" } },
       "then": [
-      { "op": "fail", "line": 12060, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "caretStops needs at least one font" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "12060" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
+      { "op": "fail", "line": 12061, "error": { "kind": "constructor", "type": "Error", "args": [{ "kind": "const", "type": "Integer", "value": "77050002" }, { "kind": "const", "type": "String", "value": "caretStops needs at least one font" }, { "kind": "constructor", "type": "ErrorLoc", "args": [{ "kind": "const", "type": "String", "value": "builtins/canvas.mfb" }, { "kind": "const", "type": "Integer", "value": "12061" }, { "kind": "const", "type": "Integer", "value": "10" }] }] } }
       ],
       "else": [
       ]
     },
-    { "op": "bind", "line": 12062, "mutable": true, "name": "handles", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [] } },
+    { "op": "bind", "line": 12063, "mutable": true, "name": "handles", "type": "List OF Integer", "value": { "kind": "list", "type": "List OF Integer", "values": [] } },
     {
       "op": "forEach",
-      "line": 12063,
+      "line": 12064,
       "name": "f",
       "type": "canvas.Font",
       "iterable": { "kind": "local", "name": "fonts" },
       "body": [
-      { "op": "assign", "line": 12064, "name": "handles", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "handles" }, { "kind": "call", "type": "Integer", "target": "canvas.fontOpenHandle", "args": [{ "kind": "local", "name": "f" }] }] } }
+      { "op": "assign", "line": 12065, "name": "handles", "value": { "kind": "call", "type": "List OF Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "handles" }, { "kind": "call", "type": "Integer", "target": "canvas.fontOpenHandle", "args": [{ "kind": "local", "name": "f" }] }] } }
       ]
     },
-    { "op": "return", "line": 12066, "value": { "kind": "call", "type": "List OF canvas.CaretStop", "target": "#canvas_caretStopsHandles", "args": [{ "kind": "local", "name": "handles" }, { "kind": "local", "name": "size" }, { "kind": "local", "name": "text" }, { "kind": "local", "name": "letterSpacing" }] } }
+    { "op": "return", "line": 12067, "value": { "kind": "call", "type": "List OF canvas.CaretStop", "target": "#canvas_caretStopsHandles", "args": [{ "kind": "local", "name": "handles" }, { "kind": "local", "name": "size" }, { "kind": "local", "name": "text" }, { "kind": "local", "name": "letterSpacing" }] } }
     ]
   },
   {
     "name": "#canvas_getSurfaceSize",
-    "line": 12069,
+    "line": 12070,
     "visibility": "public",
     "kind": "func",
     "params": [
     ],
     "returns": "canvas.Size",
     "body": [
-    { "op": "return", "line": 12070, "value": { "kind": "call", "type": "canvas.Size", "target": "#canvas_surfaceSize", "args": [] } }
+    { "op": "return", "line": 12071, "value": { "kind": "call", "type": "canvas.Size", "target": "#canvas_surfaceSize", "args": [] } }
     ]
   },
   {
     "name": "#canvas_nurbsToBeziers",
-    "line": 12073,
+    "line": 12074,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "controlPoints", "line": 12073, "type": "List OF vector.Float2", "default": null },
-    { "name": "weights", "line": 12073, "type": "List OF Float", "default": null },
-    { "name": "knots", "line": 12073, "type": "List OF Float", "default": null },
-    { "name": "degree", "line": 12073, "type": "Integer", "default": null }
+    { "name": "controlPoints", "line": 12074, "type": "List OF vector.Float2", "default": null },
+    { "name": "weights", "line": 12074, "type": "List OF Float", "default": null },
+    { "name": "knots", "line": 12074, "type": "List OF Float", "default": null },
+    { "name": "degree", "line": 12074, "type": "Integer", "default": null }
     ],
     "returns": "List OF canvas.BezierCurve",
     "body": [
-    { "op": "return", "line": 12074, "value": { "kind": "call", "type": "List OF canvas.BezierCurve", "target": "#canvas_nurbsImpl", "args": [{ "kind": "local", "name": "controlPoints" }, { "kind": "local", "name": "weights" }, { "kind": "local", "name": "knots" }, { "kind": "local", "name": "degree" }] } }
+    { "op": "return", "line": 12075, "value": { "kind": "call", "type": "List OF canvas.BezierCurve", "target": "#canvas_nurbsImpl", "args": [{ "kind": "local", "name": "controlPoints" }, { "kind": "local", "name": "weights" }, { "kind": "local", "name": "knots" }, { "kind": "local", "name": "degree" }] } }
     ]
   },
   {
     "name": "#canvas_flatten",
-    "line": 12077,
+    "line": 12078,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "curve", "line": 12077, "type": "canvas.BezierCurve", "default": null },
-    { "name": "tolerance", "line": 12077, "type": "Float", "default": null }
+    { "name": "curve", "line": 12078, "type": "canvas.BezierCurve", "default": null },
+    { "name": "tolerance", "line": 12078, "type": "Float", "default": null }
     ],
     "returns": "List OF vector.Float2",
     "body": [
-    { "op": "return", "line": 12078, "value": { "kind": "call", "type": "List OF vector.Float2", "target": "#canvas_flattenImpl", "args": [{ "kind": "local", "name": "curve" }, { "kind": "local", "name": "tolerance" }] } }
+    { "op": "return", "line": 12079, "value": { "kind": "call", "type": "List OF vector.Float2", "target": "#canvas_flattenImpl", "args": [{ "kind": "local", "name": "curve" }, { "kind": "local", "name": "tolerance" }] } }
     ]
   },
   {
     "name": "#canvas_setBytes",
-    "line": 12081,
+    "line": 12082,
     "visibility": "public",
     "kind": "func",
     "params": [
-    { "name": "image", "line": 12081, "type": "canvas.Image", "default": null },
-    { "name": "pixels", "line": 12081, "type": "List OF Byte", "default": null }
+    { "name": "image", "line": 12082, "type": "canvas.Image", "default": null },
+    { "name": "pixels", "line": 12082, "type": "List OF Byte", "default": null }
     ],
     "returns": "Nothing",
     "body": [
-    { "op": "eval", "line": 12082, "value": { "kind": "call", "type": "Nothing", "target": "canvas.setBytesRaw", "args": [{ "kind": "local", "name": "image" }, { "kind": "local", "name": "pixels" }] } },
-    { "op": "bind", "line": 12083, "mutable": false, "name": "handle", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "canvas.imageHandle", "args": [{ "kind": "local", "name": "image" }] } },
-    { "op": "bind", "line": 12084, "mutable": true, "name": "live", "type": "Boolean", "value": { "kind": "call", "type": "Boolean", "target": "#canvas_anythingNamesImage", "args": [{ "kind": "call", "type": "List OF canvas.DrawItem", "target": "canvas.installedItems", "args": [] }, { "kind": "local", "name": "handle" }] } },
+    { "op": "eval", "line": 12083, "value": { "kind": "call", "type": "Nothing", "target": "canvas.setBytesRaw", "args": [{ "kind": "local", "name": "image" }, { "kind": "local", "name": "pixels" }] } },
+    { "op": "bind", "line": 12084, "mutable": false, "name": "handle", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "canvas.imageHandle", "args": [{ "kind": "local", "name": "image" }] } },
+    { "op": "bind", "line": 12085, "mutable": true, "name": "live", "type": "Boolean", "value": { "kind": "call", "type": "Boolean", "target": "#canvas_anythingNamesImage", "args": [{ "kind": "call", "type": "List OF canvas.DrawItem", "target": "canvas.installedItems", "args": [] }, { "kind": "local", "name": "handle" }] } },
     {
       "op": "forEach",
-      "line": 12085,
+      "line": 12086,
       "name": "layer",
       "type": "canvas.DrawLayer",
       "iterable": { "kind": "call", "type": "List OF canvas.DrawLayer", "target": "canvas.installedLayers", "args": [] },
       "body": [
       {
         "op": "if",
-        "line": 12086,
+        "line": 12087,
         "condition": { "kind": "call", "type": "Boolean", "target": "#canvas_listNamesImage", "args": [{ "kind": "memberAccess", "type": "List OF canvas.DrawItem", "target": { "kind": "local", "name": "layer" }, "member": "items" }, { "kind": "local", "name": "handle" }] },
         "then": [
-        { "op": "assign", "line": 12087, "name": "live", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
+        { "op": "assign", "line": 12088, "name": "live", "value": { "kind": "const", "type": "Boolean", "value": "true" } }
         ],
         "else": [
         ]
@@ -23859,12 +23860,12 @@
     },
     {
       "op": "if",
-      "line": 12090,
+      "line": 12091,
       "condition": { "kind": "local", "name": "live" },
       "then": [
-      { "op": "eval", "line": 12091, "value": { "kind": "call", "type": "Nothing", "target": "#canvas_ensureGraphics", "args": [] } },
-      { "op": "eval", "line": 12092, "value": { "kind": "call", "type": "Nothing", "target": "canvas.signalRedraw", "args": [{ "kind": "const", "type": "Boolean", "value": "false" }] } },
-      { "op": "eval", "line": 12093, "value": { "kind": "call", "type": "Nothing", "target": "canvas.syncFrame", "args": [] } }
+      { "op": "eval", "line": 12092, "value": { "kind": "call", "type": "Nothing", "target": "#canvas_ensureGraphics", "args": [] } },
+      { "op": "eval", "line": 12093, "value": { "kind": "call", "type": "Nothing", "target": "canvas.signalRedraw", "args": [{ "kind": "const", "type": "Boolean", "value": "false" }] } },
+      { "op": "eval", "line": 12094, "value": { "kind": "call", "type": "Nothing", "target": "canvas.syncFrame", "args": [] } }
       ],
       "else": [
       ]
