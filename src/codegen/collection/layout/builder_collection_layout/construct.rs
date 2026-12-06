@@ -167,8 +167,8 @@ impl CodeBuilder<'_> {
     pub(super) fn emit_set_literal_tag(&mut self) -> usize {
         let true_slot = self.allocate_stack_object("set_lit_true", 8);
         let true_reg = self.temporary_vreg();
-        self.emit(abi::move_immediate(&true_reg, "Boolean", "true"));
-        self.emit(abi::store_u64(&true_reg, abi::stack_pointer(), true_slot));
+        self.emit(abi::move_immediate(true_reg, "Boolean", "true"));
+        self.emit(abi::store_u64(true_reg, abi::stack_pointer(), true_slot));
         true_slot
     }
 
