@@ -24,7 +24,13 @@ mod common;
 #[cfg(target_os = "macos")]
 #[path = "cli_dbg/breakerror_fail.rs"]
 mod breakerror_fail;
-#[cfg(target_os = "macos")]
+#[cfg(any(
+    target_os = "macos",
+    all(
+        target_os = "linux",
+        any(target_arch = "aarch64", target_arch = "riscv64")
+    )
+))]
 #[path = "cli_dbg/breakpoint_refusal.rs"]
 mod breakpoint_refusal;
 #[cfg(target_os = "macos")]

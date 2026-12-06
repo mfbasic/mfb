@@ -7,8 +7,8 @@ Effort: small (<1h) once a Linux AArch64 or riscv64 box is at hand
 Severity: MED
 Class: Correctness (the debugger changes the program's data; no check that the address is code)
 
-Status: Open (unmeasured: filed from reading the code during the bug-1926 fix, which had no Linux session)
-Regression Test: (proposed) `tests/cli/cli_dbg/breakpoint_refusal.rs` widened from macOS to the three debugger hosts: `a_breakpoint_on_the_stack_is_refused_and_the_stack_is_untouched` (its `sp` register and message are host-neutral)
+Status: Fixed (bug-staging-70; measured on Linux AArch64, box 2226, Debian 12 glibc)
+Regression Test: `tests/cli/cli_dbg/breakpoint_refusal.rs`, now built on the three debugger hosts: `a_breakpoint_on_the_stack_is_refused_and_the_stack_is_untouched`, `a_breakpoint_on_a_string_literal_is_refused_and_the_literal_is_untouched` (AArch64 hosts) and `a_breakpoint_in_a_system_library_is_still_set` (the non-goal: a library's code is still code)
 
 Found by: bug-1926 fix (bug-staging-65)
 
@@ -25,3 +25,17 @@ written after the command reported failure.
 Fix sketch: `Mapping` (`src/debugger/linux/mod.rs`) gains `executable`, read from the permission field of `/proc/<pid>/maps`
 (`Tracee::mappings`, `src/debugger/linux/images.rs`, which already splits that line and skips the field); `insert_breakpoint`
 refuses an address no executable mapping holds. Reproduce first with `bp <sp value>` then `show mem <sp value> 8` on the box.
+
+## Resolution
+
+Measured on box 2226 before the fix: both refusal tests failed, the debugger answering
+`Set a breakpoint at 0x0000fffff0ce0270.` for `bp <sp>` and `Set a breakpoint at
+0x0000aaaaccc26000.` for `bp <literal>`; the library test passed. After it, all three pass.
+
+`Mapping` records `executable` from the permission field of `/proc/<pid>/maps`
+(`Tracee::mappings`), and `Tracee::insert_breakpoint` calls `Tracee::require_code` before
+reading or writing anything (`src/debugger/linux/images.rs`). riscv64 shares that code; it was
+not run on a riscv64 box. A riscv64 step's own breakpoints are written at decoded
+successor addresses, not through `insert_breakpoint`, and are unchanged.
+
+No golden moves (the debugger emits no program code).

@@ -361,8 +361,14 @@ trace its own children, and others as `kernel.yama.ptrace_scope` allows.
   the page a private copy. On AArch64 it is `brk #0`; on riscv64 `c.ebreak`
   over a 2-byte instruction and `ebreak` over a 4-byte one (the size read from
   the instruction's first two bytes), either stopping the thread with `pc` on
-  it. A breakpoint keeps the bytes it replaced, however many.
+  it. A breakpoint keeps the bytes it replaced, however many. A breakpoint
+  goes only on code: `/proc/<pid>/mem` writes a data or stack page without
+  complaint (copying a read-only one), so `insert_breakpoint` first reads
+  `/proc/<pid>/maps` and refuses an address no mapping with the `x`
+  permission holds, with the macOS backend's `0x<address> is not code: a
+  breakpoint goes on an instruction`, before anything is read or written.
   [[src/debugger/linux/aarch64.rs:breakpoint]] [[src/debugger/linux/riscv64.rs:breakpoint]]
+  [[src/debugger/linux/images.rs:require_code]]
 - **Symbols.** The executable is read by `super::elf`, with the processor's
   `ElfArch` (its `e_machine`, 183 or 243, and relocation types): `.symtab`'s
   functions and objects (a `--debug` build); each undefined dynamic symbol, an

@@ -307,11 +307,12 @@ struct Tracee {
     step_traps: Vec<(u64, Vec<u8>)>,
 }
 
-/// One line of `/proc/<pid>/maps`: `[start, end)`, the file offset mapped
-/// there, and the file (empty for none).
+/// One line of `/proc/<pid>/maps`: `[start, end)`, whether it is mapped
+/// executable, the file offset mapped there, and the file (empty for none).
 struct Mapping {
     start: u64,
     end: u64,
+    executable: bool,
     offset: u64,
     path: String,
 }

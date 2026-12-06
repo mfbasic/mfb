@@ -281,6 +281,7 @@ impl Inferior for Tracee {
         if self.breakpoints.contains_key(&address) {
             return Err(format!("there is already a breakpoint at 0x{address:016x}"));
         }
+        self.require_code(address)?;
         // The instruction's size is in its first two bytes.
         let length = (cpu::ARCH.length)(&self.read(address, 2)?);
         let original = self.read(address, length)?;
