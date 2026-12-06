@@ -1,0 +1,189 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "bug1924_state_template_record_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "bindings": [
+  { "name": "topFile", "line": 42, "visibility": "public", "mutable": false, "type": "fs.File STATE Box$String", "value": { "kind": "call", "type": "fs.File", "target": "fs.createTempFile", "args": [] } }
+  ],
+  "types": [
+  {
+    "kind": "type",
+    "line": 36,
+    "visibility": "public",
+    "name": "Holder",
+    "fields": [
+    { "visibility": null, "line": 37, "name": "label", "type": "String" },
+    { "visibility": null, "line": 38, "name": "handle", "type": "RES fs.File STATE Box$String" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 11,
+    "visibility": "public",
+    "name": "Box$Integer",
+    "fields": [
+    { "visibility": null, "line": 12, "name": "item", "type": "Integer" },
+    { "visibility": null, "line": 13, "name": "hits", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 11,
+    "visibility": "public",
+    "name": "Box$String",
+    "fields": [
+    { "visibility": null, "line": 12, "name": "item", "type": "String" },
+    { "visibility": null, "line": 13, "name": "hits", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "readItem",
+    "line": 17,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "f", "line": 17, "type": "fs.File STATE Box$String", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "return", "line": 18, "value": { "kind": "memberAccess", "type": "String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "local", "name": "f" }, "member": "state" }, "member": "item" } }
+    ]
+  },
+  {
+    "name": "make",
+    "line": 22,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "fs.File STATE Box$String",
+    "body": [
+    { "op": "bind", "line": 23, "mutable": false, "name": "f", "type": "fs.File STATE Box$String", "value": { "kind": "call", "type": "fs.File", "target": "fs.createTempFile", "args": [] } },
+    { "op": "stateAssign", "line": 24, "resource": "f", "value": { "kind": "with", "type": "Box$String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "local", "name": "f" }, "member": "state" }, "updates": [{ "field": "item", "value": { "kind": "const", "type": "String", "value": "made" } }] } },
+    { "op": "return", "line": 25, "value": { "kind": "local", "name": "f" } }
+    ]
+  },
+  {
+    "name": "work",
+    "line": 29,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "worker", "line": 29, "type": "ThreadWorker OF Integer TO Integer STATE Box$String", "default": null },
+    { "name": "n", "line": 29, "type": "Integer", "default": null }
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "stateAssign", "line": 30, "resource": "worker", "value": { "kind": "with", "type": "Box$String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "local", "name": "worker" }, "member": "state" }, "updates": [{ "field": "item", "value": { "kind": "const", "type": "String", "value": "worker" } }] } },
+    { "op": "stateAssign", "line": 31, "resource": "worker", "value": { "kind": "with", "type": "Box$String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "local", "name": "worker" }, "member": "state" }, "updates": [{ "field": "hits", "value": { "kind": "binary", "type": "Integer", "op": "*", "left": { "kind": "local", "name": "n" }, "right": { "kind": "const", "type": "Integer", "value": "2" } } }] } },
+    { "op": "return", "line": 32, "value": { "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "local", "name": "worker" }, "member": "state" }, "member": "hits" } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 44,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 45, "mutable": false, "name": "g", "type": "fs.File STATE Box$String", "value": { "kind": "call", "type": "fs.File STATE Box$String", "target": "make", "args": [] } },
+    { "op": "eval", "line": 46, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "readItem", "args": [{ "kind": "local", "name": "g" }] }] } },
+    { "op": "stateAssign", "line": 47, "resource": "g", "value": { "kind": "with", "type": "Box$String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "local", "name": "g" }, "member": "state" }, "updates": [{ "field": "item", "value": { "kind": "const", "type": "String", "value": "changed" } }] } },
+    { "op": "eval", "line": 48, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "readItem", "args": [{ "kind": "local", "name": "g" }] }] } },
+    { "op": "bind", "line": 51, "mutable": true, "name": "files", "type": "List OF RES fs.File STATE Box$String", "value": { "kind": "list", "type": "List OF RES fs.File STATE Box$String", "values": [] } },
+    { "op": "bind", "line": 52, "mutable": false, "name": "e", "type": "fs.File STATE Box$String", "value": { "kind": "call", "type": "fs.File STATE Box$String", "target": "make", "args": [] } },
+    { "op": "stateAssign", "line": 53, "resource": "e", "value": { "kind": "with", "type": "Box$String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "local", "name": "e" }, "member": "state" }, "updates": [{ "field": "item", "value": { "kind": "const", "type": "String", "value": "element" } }] } },
+    { "op": "assign", "line": 54, "name": "files", "value": { "kind": "call", "type": "List OF RES fs.File STATE Box$String", "target": "collections.append", "args": [{ "kind": "local", "name": "files" }, { "kind": "local", "name": "e" }] } },
+    { "op": "bind", "line": 55, "mutable": false, "name": "first", "type": "fs.File STATE Box$String", "value": { "kind": "call", "type": "fs.File STATE Box$String", "target": "collections.get", "args": [{ "kind": "local", "name": "files" }, { "kind": "const", "type": "Integer", "value": "0" }] } },
+    { "op": "eval", "line": 56, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "memberAccess", "type": "String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "local", "name": "first" }, "member": "state" }, "member": "item" }] } },
+    { "op": "bind", "line": 59, "mutable": false, "name": "h", "type": "fs.File STATE Box$String", "value": { "kind": "call", "type": "fs.File STATE Box$String", "target": "make", "args": [] } },
+    { "op": "stateAssign", "line": 60, "resource": "h", "value": { "kind": "with", "type": "Box$String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "local", "name": "h" }, "member": "state" }, "updates": [{ "field": "item", "value": { "kind": "const", "type": "String", "value": "field" } }] } },
+    { "op": "bind", "line": 61, "mutable": false, "name": "holder", "type": "Holder", "value": { "kind": "constructor", "type": "Holder", "args": [{ "kind": "const", "type": "String", "value": "held" }, { "kind": "local", "name": "h" }] } },
+    { "op": "eval", "line": 62, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "memberAccess", "type": "String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "memberAccess", "type": "fs.File STATE Box$String", "target": { "kind": "local", "name": "holder" }, "member": "handle" }, "member": "state" }, "member": "item" }] } },
+    { "op": "bind", "line": 65, "mutable": true, "name": "m", "type": "Map OF String TO RES fs.File STATE Box$String", "value": { "kind": "map", "type": "Map OF String TO RES fs.File STATE Box$String", "entries": [] } },
+    { "op": "bind", "line": 66, "mutable": false, "name": "c", "type": "fs.File STATE Box$String", "value": { "kind": "call", "type": "fs.File STATE Box$String", "target": "make", "args": [] } },
+    { "op": "stateAssign", "line": 67, "resource": "c", "value": { "kind": "with", "type": "Box$String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "local", "name": "c" }, "member": "state" }, "updates": [{ "field": "item", "value": { "kind": "const", "type": "String", "value": "mapped" } }] } },
+    { "op": "assign", "line": 68, "name": "m", "value": { "kind": "call", "type": "Map OF String TO RES fs.File STATE Box$String", "target": "collections.set", "args": [{ "kind": "local", "name": "m" }, { "kind": "const", "type": "String", "value": "k" }, { "kind": "local", "name": "c" }] } },
+    { "op": "bind", "line": 69, "mutable": false, "name": "d", "type": "fs.File STATE Box$String", "value": { "kind": "call", "type": "fs.File STATE Box$String", "target": "collections.get", "args": [{ "kind": "local", "name": "m" }, { "kind": "const", "type": "String", "value": "k" }] } },
+    { "op": "eval", "line": 70, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "memberAccess", "type": "String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "local", "name": "d" }, "member": "state" }, "member": "item" }] } },
+    { "op": "eval", "line": 72, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "top=" }, "right": { "kind": "memberAccess", "type": "String", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "global", "name": "topFile" }, "member": "state" }, "member": "item" } }, "right": { "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "Box$String", "target": { "kind": "global", "name": "topFile" }, "member": "state" }, "member": "hits" }] } }] } },
+    { "op": "bind", "line": 75, "mutable": false, "name": "t", "type": "Thread OF Integer TO Integer STATE Box$Integer", "value": { "kind": "call", "type": "Thread OF Integer TO Integer", "target": "thread.start", "args": [{ "kind": "functionRef", "name": "work", "type": "ISOLATED FUNC(ThreadWorker OF Integer TO Integer STATE Box$String, Integer) AS Integer" }, { "kind": "const", "type": "Integer", "value": "5" }] } },
+    { "op": "stateAssign", "line": 76, "resource": "t", "value": { "kind": "with", "type": "Box$Integer", "target": { "kind": "memberAccess", "type": "Box$Integer", "target": { "kind": "local", "name": "t" }, "member": "state" }, "updates": [{ "field": "item", "value": { "kind": "const", "type": "Integer", "value": "41" } }] } },
+    { "op": "eval", "line": 77, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "call", "type": "Integer", "target": "thread.waitFor", "args": [{ "kind": "local", "name": "t" }] }] }] } },
+    { "op": "eval", "line": 78, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "toString", "args": [{ "kind": "memberAccess", "type": "Integer", "target": { "kind": "memberAccess", "type": "Box$Integer", "target": { "kind": "local", "name": "t" }, "member": "state" }, "member": "item" }] }] } },
+    { "op": "return", "line": 79, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  }
+  ]
+}

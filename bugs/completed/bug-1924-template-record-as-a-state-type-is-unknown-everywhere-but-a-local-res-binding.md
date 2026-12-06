@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (valid program rejected with a wrong diagnostic)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/resources/state-template-record-rt — `TYPE Box OF T`, then `STATE Box OF String` on a parameter, a `AS RES fs::File STATE Box OF String` return, a `ThreadWorker … STATE Box OF String` entry, a `List OF RES fs::File STATE Box OF String` element and a record `RES` field; each reads back the owner's write
+Status: Fixed (bug-staging-73, agent B)
+Regression Test: tests/rt-behavior/resources/bug1924_state_template_record_rt (was proposed as state-template-record-rt) — `TYPE Box OF T`, then `STATE Box OF String` on a parameter, a `AS RES fs::File STATE Box OF String` return, a `ThreadWorker … STATE Box OF String` entry, a `List OF RES fs::File STATE Box OF String` element and a record `RES` field; each reads back the owner's write
 Found by: bug hunt 2026-11-11 (V)
 
 A `STATE` type must be a copyable, defaultable record `TYPE`. A template record
@@ -116,3 +116,29 @@ type. `param.type_` and `function.returns` go through `concrete_type`, which dro
   file has the same arm list (worth checking for the same gap).
 - Imported-package template records cannot be exported open (`mfb spec language
   templates`), so only in-compilation templates are affected.
+
+## Fix (bug-staging-73, agent B)
+
+### Cause re-measured: the Cause note's arm is half of it
+
+`concrete_type` had no `Stateful` (nor `Res`) arm, as the Cause note says; adding the arms fixed the nested positions (a collection
+element, a map value, a record field: `types.rs:concrete_type`), measured with the new fixture's program before the second change: only the parameter, the
+return and the worker view stayed `SYMBOL_UNKNOWN_TYPE`. Those carry their clause in a separate field (`HirParam::state_type`,
+`HirFunction::return_state_type`; a top-level binding's `HirTopLevelBinding::state_type`), which `lower_function_inner` and `lower_binding` never ran through
+`concrete_type` (the local binding's was, in `body.rs`, the bug-671 comment). The rule restored: every type position of a declaration is instantiated, the clause's
+payload included, wherever the clause is carried. `template_view` (the inverse used for diagnostic spellings) got the same `Stateful` arm.
+
+### Measured
+
+- RED, main's compiler over the new fixture's program (`/tmp/main-dbg-target/release/mfb build -q`): five `SYMBOL_UNKNOWN_TYPE` "Type `Box OF String` is not a
+  built-in or top-level project type", at the parameter, the return, the worker view, the record field and the collection element (the bug's table). With only the
+  `concrete_type` arms the field and element errors were gone and the parameter, return and worker view remained; the top-level binding and the map value
+  were measured after the arms (the map value then worked; the top-level binding needed `lower_binding`).
+- GREEN: `tests/rt-behavior/resources/bug1924_state_template_record_rt` (golden `build.log` holds the program's output): the parameter, the return, the local
+  `RES` binding, a collection element, a map value, a record field, a top-level binding, a worker view (`STATE Box OF String`) beside the parent view
+  (`STATE Box OF Integer`) each read back what its owner wrote (`made changed element field mapped top=0 10 41`).
+- Not fixed, filed: bug-2600 (overload sets over template-record parameters, `STATE`-distinguished ones included, never match: pre-existing, reproduced on main
+  without any `STATE`), bug-2601 (a template parameter named only in a `STATE` clause is never bound). The bug-1200 non-goal (overload mangling that spells the `STATE`
+  clause) is unchanged and unreachable for a template record until bug-2600 is fixed.
+
+Spec: `language resource-management` (STATE type), `architecture monomorphization` (instantiation of a `STATE` clause).

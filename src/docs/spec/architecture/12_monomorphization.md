@@ -198,6 +198,13 @@ For a call to a template function: [[src/monomorph/lower/instantiate.rs:instanti
    the parameter's concrete type as the expected type (bug-1514), so a template call
    in a default is instantiated before the post-monomorph resolve sees it.
    [[src/monomorph/lower/instantiate.rs:lower_function_inner]]
+   A `STATE` clause is a type position of its own: a parameter's, a function's
+   return, a top-level binding's, and the one wrapping a type nested in another
+   (`List OF RES fs::File STATE Box OF String`, a record field's) are all run
+   through `concrete_type`, so the payload of a clause that names a template
+   record (`STATE Box OF String`) is instantiated like any other use of the type
+   (bug-1924). [[src/monomorph/lower/types.rs:concrete_type]]
+   [[src/monomorph/lower/instantiate.rs:lower_binding]]
 
 ### Types — `instantiate_type`
 

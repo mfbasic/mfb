@@ -1,0 +1,20 @@
+{
+  "name": "bug1924_state_template_record_rt",
+  "version": "0.1.0",
+  "mfb": "1.0",
+  "kind": "executable",
+  "description": "bug-1924: a template record instantiation (Box OF String) is a STATE type at every position a STATE clause can be written, and each position reads back its owner's write.",
+  "sources": [
+    {
+      "root": "src",
+      "role": "main",
+      "include": [
+        "**/*.mfb"
+      ]
+    }
+  ],
+  "entry": "main",
+  "targets": [
+    "native"
+  ]
+}

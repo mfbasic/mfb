@@ -125,8 +125,19 @@ impl<'a> Monomorphizer<'a> {
                     .collect::<Vec<_>>();
                 self.instantiate_type(name.resolve(), &args)
             }
-            // A scalar, a concrete nominal, `RES`, `Unknown`, `Arg` — identity, as
-            // the cascade's fall-through was.
+            // bug-1924: a `RES` marker and a `STATE` clause wrap types of their own.
+            // The clause's payload is a type like any other — `STATE Box OF String`
+            // names a template record that must be INSTANTIATED here, or the
+            // post-monomorph resolve cannot find a type spelled `Box OF String`.
+            ParameterType::Res(inner) => {
+                ParameterType::res(self.concrete_type(inner, substitutions))
+            }
+            ParameterType::Stateful { base, state } => ParameterType::stateful(
+                self.concrete_type(base, substitutions),
+                self.concrete_type(state, substitutions),
+            ),
+            // A scalar, a concrete nominal, `Unknown`, `Arg` — identity, as the
+            // cascade's fall-through was.
             other => other.clone(),
         }
     }
@@ -208,6 +219,10 @@ impl<'a> Monomorphizer<'a> {
                 args.iter().map(|arg| self.template_view(arg)).collect(),
             ),
             ParameterType::Res(inner) => ParameterType::Res(Box::new(self.template_view(inner))),
+            // bug-1924: the clause's payload is a type to show as the user wrote it.
+            ParameterType::Stateful { base, state } => {
+                ParameterType::stateful(self.template_view(base), self.template_view(state))
+            }
             other => {
                 if let Some((template, args)) = self.type_instantiations.get(other) {
                     // plan-111-B: the recorded instantiation arguments are types,

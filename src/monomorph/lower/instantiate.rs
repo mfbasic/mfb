@@ -79,6 +79,11 @@ impl<'a> Monomorphizer<'a> {
             let declared = binding.type_.clone();
             binding.type_ = self.concrete_type(&declared, &HashMap::new());
         }
+        // bug-1924: the binding's `STATE` clause is a type position of its own
+        // (`STATE Box OF String`), instantiated like the type it rides.
+        if let Some(state) = binding.state_type.take() {
+            binding.state_type = Some(self.concrete_type(&state, &HashMap::new()));
+        }
         if let Some(value) = binding.value.take() {
             let mut context = FunctionContext::default();
             let expected = binding.explicit_type.then(|| binding.type_.clone());
@@ -139,6 +144,12 @@ impl<'a> Monomorphizer<'a> {
                 let declared = param.type_.clone();
                 param.type_ = self.concrete_type(&declared, substitutions);
             }
+            // bug-1924: a `STATE` clause is a type position of the declaration like
+            // the type it rides, carried in its own field: its payload
+            // (`STATE Box OF String`) is instantiated too.
+            if let Some(state) = param.state_type.take() {
+                param.state_type = Some(self.concrete_type(&state, substitutions));
+            }
         }
         // bug-1514: a default is an expression of the declaring file, so a call in it
         // is instantiated and an overload resolved like any other. It sees no
@@ -161,6 +172,9 @@ impl<'a> Monomorphizer<'a> {
         if !matches!(function.returns, ParameterType::Unknown) {
             let declared = function.returns.clone();
             function.returns = self.concrete_type(&declared, substitutions);
+        }
+        if let Some(state) = function.return_state_type.take() {
+            function.return_state_type = Some(self.concrete_type(&state, substitutions));
         }
 
         let mut context = FunctionContext::default();
