@@ -26,7 +26,7 @@ pub(super) struct ModuleLayout {
     pub(super) arena_global_slots: usize,
     pub(super) link_init_symbol: Option<&'static str>,
     pub(super) closure_init_symbol: Option<&'static str>,
-    pub(super) register_signal_handlers: bool,
+    pub(super) console_signals: crate::codegen::os::syscall::ConsoleSignals,
 }
 
 /// `lower_module_for_platform`'s data objects: the string table and every fixed data object the
@@ -241,6 +241,13 @@ pub(super) fn module_data_objects(
             && crate::codegen::io::input::program_uses_input_buffer(&native_plan.runtime_symbols)
         {
             data_objects.extend(term::kitty_data_objects());
+        }
+        // bug-1786: the stop/continue handlers' state, which `io::readLine`'s
+        // line-mode window also marks.
+        if !module.build_mode.is_app()
+            && platform.family() != crate::codegen::engine::types::PlatformFamily::Windows
+        {
+            data_objects.extend(term::job_control_data_objects());
         }
     }
     // plan-94-B: the mouse-tracking escapes and the injection variable's name.
@@ -639,14 +646,20 @@ pub(super) fn plan_arena_layout(
         ));
         Some(CLOSURE_DESC_INIT_SYMBOL)
     };
-    // Install SIGINT/SIGTERM handlers for console programs only. App-mode builds
-    // keep their window-driven finish path (the worker has no Ctrl-C semantics),
-    // but still share `_mfb_shutdown` for their normal-exit cleanup. Windows has
-    // no POSIX `signal()` (and this build links only kernel32, no CRT); Ctrl-C
+    // Install signal handlers for console programs only. App-mode builds keep
+    // their window-driven finish path (the worker has no Ctrl-C semantics), but
+    // still share `_mfb_shutdown` for their normal-exit cleanup. Windows has no
+    // POSIX `signal()` (and this build links only kernel32, no CRT); Ctrl-C
     // handling there is `SetConsoleCtrlHandler`, deferred past the machine floor.
-    let register_signal_handlers = module.entry.is_some()
+    // bug-1786: a program with `term::` state also catches the stop and continue.
+    let catches_signals = module.entry.is_some()
         && !module.build_mode.is_app()
         && platform.family() != PlatformFamily::Windows;
+    let console_signals = match (catches_signals, uses_term) {
+        (false, _) => crate::codegen::os::syscall::ConsoleSignals::Default,
+        (true, false) => crate::codegen::os::syscall::ConsoleSignals::Teardown,
+        (true, true) => crate::codegen::os::syscall::ConsoleSignals::TeardownAndJobControl,
+    };
     ModuleLayout {
         module_teardown_symbol,
         skip_entry_arena_destroy,
@@ -667,7 +680,7 @@ pub(super) fn plan_arena_layout(
         arena_global_slots,
         link_init_symbol,
         closure_init_symbol,
-        register_signal_handlers,
+        console_signals,
     }
 }
 
@@ -693,7 +706,7 @@ pub(super) fn emit_program_entries(
         arena_global_slots,
         link_init_symbol,
         closure_init_symbol,
-        register_signal_handlers,
+        console_signals,
         ..
     } = *layout;
     // plan-130: the active `--debug` features; the program entry runs each one's
@@ -759,7 +772,7 @@ pub(super) fn emit_program_entries(
                     global_slot_count: entry_global_slots,
                     emit_cleanup_failure_audit: module_may_record_cleanup_failure(module),
                     seed_rng: uses_rng,
-                    register_signal_handlers,
+                    console_signals,
                     capture_args: module_captures_args(module),
                     // App mode reads the window input pipe, not fd 0 — no broadcast log.
                     subscribe_stdin: false,
@@ -835,7 +848,7 @@ pub(super) fn emit_program_entries(
                     global_slot_count: entry_global_slots,
                     emit_cleanup_failure_audit: module_may_record_cleanup_failure(module),
                     seed_rng: uses_rng,
-                    register_signal_handlers,
+                    console_signals,
                     capture_args: module_captures_args(module),
                     subscribe_stdin: module_uses_any_call(
                         module,

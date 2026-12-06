@@ -6,6 +6,7 @@ use super::*;
 
 use super::module_layout::ModuleLayout;
 use crate::codegen::memory::arena::closure_ops::ClosureHelperTables;
+use crate::codegen::os::syscall::ConsoleSignals;
 
 /// What [`lower_core_runtime_helpers`] decided that the runtime helpers after it read.
 #[derive(Clone, Copy)]
@@ -226,8 +227,10 @@ pub(super) fn lower_core_runtime_helpers(
     let ModuleLayout {
         skip_entry_arena_destroy,
         uses_term,
+        term_state_offset,
+        mouse_state_offset,
         input_state_offset,
-        register_signal_handlers,
+        console_signals,
         ..
     } = *layout;
     // plan-130-B: the arena hot path times itself exactly when the `--debug` perf
@@ -438,8 +441,26 @@ pub(super) fn lower_core_runtime_helpers(
             platform,
         )?);
     }
-    if register_signal_handlers {
+    if console_signals != ConsoleSignals::Default {
         code_functions.push(lower_signal_handler(platform)?);
+    }
+    if console_signals == ConsoleSignals::TeardownAndJobControl {
+        let state = term::JobControlState {
+            term_state_offset: term_state_offset
+                .ok_or("a program with term:: state reserves it before its handlers")?,
+            mouse_state_offset,
+            keyboard_protocol: input_state_offset.is_some(),
+        };
+        code_functions.push(term::lower_term_stop_handler(
+            state,
+            platform_imports,
+            platform,
+        )?);
+        code_functions.push(term::lower_term_continue_handler(
+            state,
+            platform_imports,
+            platform,
+        )?);
     }
     // The macOS AudioQueue callbacks (plan-33-B §3.2): the output callback when an
     // output stream is built and the input callback when an input stream is,

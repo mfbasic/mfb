@@ -194,7 +194,7 @@ impl crate::codegen::engine::types::CodegenPlatform for Platform {
             self,
             spec.emit_cleanup_failure_audit,
             spec.seed_rng,
-            spec.register_signal_handlers,
+            spec.console_signals,
             spec.capture_args,
             spec.subscribe_stdin,
             spec.entry_called_as_function,

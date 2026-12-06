@@ -392,7 +392,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1786   | LOW      | only SIGINT/SIGTERM run the term teardown: SIGHUP, SIGQUIT (Ctrl+\) and SIGTSTP (Ctrl+Z) leave the tty in single-key no-echo mode on the alternate screen (no restore on CONT), against `mfb man term off`'s exception list |
 | [ ]  | 1787   | LOW      | the 25 ms `INPUT_DELAY_MS` escape timer also finalises a half-arrived UTF-8 key: `\xe6` then `\x97\xa5` 20–60 ms later is skipped as ill-formed by `readKey`/`readGrapheme`/`readScalar`; the same bytes from a pipe decode `日` |
 | [ ]  | 1788   | LOW      | `term::measureText`/`drawText` give an emoji presentation sequence (`U+2764 U+FE0F`) and a keycap (`1 U+FE0F U+20E3`) one cell (`lower_cell_cluster_helper` takes the first non-zero `charwidth`) where terminals give two, so the next cluster lands in the emoji's second cell |
 | [ ]  | 1801   | LOW      | `term::sync` re-emits every multi-scalar grapheme cell (é, flags, ZWJ emoji) every frame even when nothing changed (`present.rs` force-emits pooled cells), against "only the cells that changed" |

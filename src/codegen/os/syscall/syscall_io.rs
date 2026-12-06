@@ -35,12 +35,54 @@ pub(crate) const SIGPIPE_SIGNO: &str = "13";
 pub(crate) const SIG_DFL: &str = "0";
 pub(crate) const SIG_IGN: &str = "1";
 
-/// The signals a console program catches with `_mfb_rt_signal_handler`:
-/// `SIGINT` (`2`) and `SIGTERM` (`15`), the same numbers on Linux, macOS/BSD and
-/// Android. The program entry installs the handler for exactly these, and a
-/// `process::spawn` fork child resets exactly these (bug-1613), so the list lives
-/// once.
+/// The signals a console program catches with `_mfb_rt_signal_handler` whatever
+/// it inherited: `SIGINT` (`2`) and `SIGTERM` (`15`), the same numbers on Linux,
+/// macOS/BSD and Android.
 pub(crate) const HANDLED_SIGNALS: [u32; 2] = [2, 15];
+
+/// `SIGHUP` (`1`) and `SIGQUIT` (`3`), caught by the same handler (bug-1786)
+/// unless the program was started with them ignored (`nohup`, a background job
+/// of a shell without job control): an inherited `SIG_IGN` is kept.
+pub(crate) const HANGUP_QUIT_SIGNALS: [u32; 2] = [1, 3];
+
+/// The stop and continue signals, which differ between Linux and Darwin.
+pub(crate) struct JobControlSignals {
+    /// `SIGTSTP`.
+    pub(crate) stop: u32,
+    /// `SIGCONT`.
+    pub(crate) cont: u32,
+}
+
+/// A console program with `term::` state catches these to give the terminal back
+/// around a stop (bug-1786); `SIGTSTP` only unless inherited ignored.
+pub(crate) fn job_control_signals(linux: bool) -> JobControlSignals {
+    if linux {
+        JobControlSignals { stop: 20, cont: 18 }
+    } else {
+        JobControlSignals { stop: 18, cont: 19 }
+    }
+}
+
+/// Every signal a console program may catch: a `process::spawn` fork child blocks
+/// and resets exactly these (bug-1613).
+pub(crate) fn caught_signals(linux: bool) -> impl Iterator<Item = u32> {
+    let job = job_control_signals(linux);
+    HANDLED_SIGNALS
+        .into_iter()
+        .chain(HANGUP_QUIT_SIGNALS)
+        .chain([job.stop, job.cont])
+}
+
+/// Which signals a program's entry takes over from their kernel defaults.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ConsoleSignals {
+    /// None: an app-mode program, a Windows one, a module with no entry.
+    Default,
+    /// A POSIX console program: the signals that end it run its teardown.
+    Teardown,
+    /// One with `term::` state also gives the terminal back around a stop.
+    TeardownAndJobControl,
+}
 
 /// Emit `signal(SIGPIPE, SIG_DFL); raise(SIGPIPE);` at `label` (bug-467).
 ///

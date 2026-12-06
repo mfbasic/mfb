@@ -20,6 +20,16 @@ pub(super) fn module_uses_mouse(module: &NirModule) -> bool {
     })
 }
 
+/// bug-1786: whether the entry installs the terminal's stop and continue handlers —
+/// a console program with `term::` state — so each POSIX platform adds the libc
+/// calls they make (`signal` is an entry import already).
+pub(crate) fn installs_term_job_control(module: &NirModule) -> bool {
+    !module.build_mode.is_app()
+        && runtime_symbols(module)
+            .iter()
+            .any(|symbol| symbol.starts_with("_mfb_rt_term_"))
+}
+
 /// The runtime calls the app toolkit code of `module` branches to by symbol, which the
 /// plan emits although no NIR call names them.
 fn app_toolkit_calls(module: &NirModule) -> &'static [&'static str] {

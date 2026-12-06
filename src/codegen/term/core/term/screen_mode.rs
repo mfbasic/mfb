@@ -250,6 +250,15 @@ pub(super) fn emit_off(
     if input_state_offset.is_some() {
         emit_kitty_disable(ctx, vregs);
     }
+    // bug-1786: inactive before the alternate screen is left, so that a stop
+    // delivered as that write returns does not re-enter it on the continue.
+    ctx.instructions
+        .push(abi::move_immediate(&v9, "Integer", "0"));
+    ctx.instructions.push(abi::store_u64(
+        &v9,
+        ARENA_STATE_REGISTER,
+        term_state_offset + TERM_STATE_ACTIVE_OFFSET,
+    ));
     emit_write_const(
         &mut EmitCtx {
             symbol,
@@ -261,13 +270,6 @@ pub(super) fn emit_off(
         ESC_OFF_SYMBOL,
         ESC_OFF.len(),
     )?;
-    ctx.instructions
-        .push(abi::move_immediate(&v9, "Integer", "0"));
-    ctx.instructions.push(abi::store_u64(
-        &v9,
-        ARENA_STATE_REGISTER,
-        term_state_offset + TERM_STATE_ACTIVE_OFFSET,
-    ));
     // plan-35-B: free the shadow-grid block and zero its slot (no-op if null).
     term_grid::emit_grid_free(
         symbol,

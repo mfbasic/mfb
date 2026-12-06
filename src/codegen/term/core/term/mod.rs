@@ -25,12 +25,18 @@ use std::collections::HashMap;
 
 mod attributes;
 mod draw;
+mod job_control;
 mod kitty;
 mod mouse;
 mod screen_mode;
 mod text;
 use attributes::*;
 use draw::*;
+pub(crate) use job_control::{
+    emit_line_window_mark, job_control_data_objects, lower_term_continue_handler,
+    lower_term_stop_handler, JobControlState, TERM_CONTINUE_HANDLER_SYMBOL,
+    TERM_STOP_HANDLER_SYMBOL,
+};
 pub(crate) use kitty::emit_kitty_line_window;
 use kitty::*;
 use mouse::*;

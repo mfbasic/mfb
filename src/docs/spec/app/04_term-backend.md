@@ -96,6 +96,47 @@ before the *first* `term::on`. Before bug-728 the second call saved the raw
 discipline over the cooked one, and the program exited with the user's terminal in
 single-key, no-echo mode. [[src/codegen/term/core/term/screen_mode.rs:emit_on]]
 
+### Stop and continue (console, bug-1786)
+
+A console POSIX program with `term::` state gives the terminal back around a job
+stop. Its entry catches `SIGTSTP` (unless inherited ignored) and `SIGCONT`
+(`./mfb spec memory program-startup`); app mode and Windows have neither.
+`SIGHUP`, `SIGINT`, `SIGQUIT` and `SIGTERM` need nothing here: they end the
+program through `_mfb_shutdown`, which runs `term::off`.
+
+The stop handler, on the interrupted thread:
+
+1. suspends the terminal half of `term::on`, in `term::off`'s order, without
+   presenting or freeing anything: mouse reporting off if on; and while TUI mode is
+   active, the current `termios` read into the job-control block and the saved
+   cooked one restored (if the raw-active flag is set), the keyboard-protocol flags
+   popped if pushed, and the leave-screen sequence written;
+2. sets `SIGTSTP` to `SIG_DFL`, unblocks it (`pthread_sigmask`) and raises it, so
+   the process stops there and the shell sees an ordinary `SIGTSTP` stop (a stop
+   the kernel discards, in an orphaned process group, falls straight through);
+3. reinstalls itself and resumes: the `termios` read at the suspend put back
+   first (a program continued in the background stops there with `SIGTTOU`,
+   before writing on the shell's screen), the enter-screen sequence (and
+   `ESC[?25l` if the cursor was hidden), the grid's `dirty` word set so the next
+   `term::sync` repaints every cell, the keyboard flags pushed if the suspend popped
+   them, and mouse reporting on if the mode word asks for it.
+
+The `SIGCONT` handler returns at once when it ends a stop the stop handler is
+running; otherwise (`SIGSTOP`, which nothing catches) it re-establishes the modes
+the term state asks for: the raw `termios` if the raw-active flag is set, the
+enter-screen sequence, the repaint mark and mouse reporting — never the keyboard
+flags, which were never popped.
+
+`io::readLine`/`io::input` under TUI mode mark their line-mode window in the
+job-control block; inside it neither handler pops, pushes or writes what the window
+has withdrawn, and the resume after a suspend restores the line-mode `termios` the
+suspend read. Both handlers save and restore `errno`; the blocking calls they can
+interrupt (`poll`, `nanosleep`) already retry `EINTR`. The block is the
+process-global `_mfb_term_job_control`; the term state is reached through the main
+arena's global. [[src/codegen/term/core/term/job_control.rs:lower_term_stop_handler]]
+[[src/codegen/term/core/term/job_control.rs:lower_term_continue_handler]]
+[[src/codegen/term/core/term/job_control.rs:emit_line_window_mark]]
+
 `term::setForeground`/`setBackground` take a `color::Color` and
 `term::getForeground`/`getBackground` return one. **The term-state slot itself is
 unchanged**: it stays the packed `0xBBGGRR` the emitters have always written, which
@@ -534,7 +575,8 @@ offset            field
   8   cols       u64
  16   cursorRow  u64
  24   cursorCol  u64
- 32   dirty      u64   (1 forces a full repaint: first present after on/resize)
+ 32   dirty      u64   (1 forces a full repaint: first present after on/resize,
+                       a line read, a stop; the present takes it as it starts)
  40   back cells   rows*cols * 16   (the frame being drawn)
  ...  front cells  rows*cols * 16   (the last presented frame)
  ...  out buffer   rows*cols * 72 + 64   (escape-stream scratch + trailer slack)

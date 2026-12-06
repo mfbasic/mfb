@@ -306,6 +306,10 @@ pub(crate) fn emit_grid_present(
         abi::load_u64(rows, gp, H_ROWS),
         abi::load_u64(cols, gp, H_COLS),
         abi::load_u64(dirty, gp, H_DIRTY),
+        // bug-1786: taken here, not cleared once the frame is built, so a full
+        // repaint asked for meanwhile (a signal handler, after a stop) is kept
+        // for the next present.
+        abi::store_u64(abi::ZERO, gp, H_DIRTY),
         abi::multiply_registers(ncells, rows, cols),
         abi::add_immediate(back, gp, HDR_SIZE),
         abi::shift_left_immediate(off, ncells, 4),
@@ -573,9 +577,6 @@ pub(crate) fn emit_grid_present(
     instrs.push(abi::label(&cur_hide));
     append_const(buf, b"\x1b[?25l", tmp, instrs);
     instrs.push(abi::label(&cur_after));
-    // Clear the dirty flag; the next present diffs from the now-synced front.
-    instrs.push(abi::move_immediate(tmp, "Integer", "0"));
-    instrs.push(abi::store_u64(tmp, gp, H_DIRTY));
     // Batched write(fd=1, outbuf, buf - outbuf), looped until every byte lands.
     //
     // bug-314 H3: the result used to be discarded. That is uniquely damaging here

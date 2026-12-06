@@ -237,8 +237,9 @@ protocol (<https://sw.kovidgoyal.net/kitty/keyboard-protocol/>) to it:
    the console readers turn into the decoder's `EVENTS` flag.
 
 `term::off` pops the flags (`CSI < u`) and clears the word; the exit teardown
-calls `term::off`, so an uncaught error or a SIGINT/SIGTERM leaves the terminal
-clean. `readLine`/`input` under `term::on` pop the flags before the cooked line
+calls `term::off`, so an uncaught error or a `SIGHUP`/`SIGINT`/`SIGQUIT`/`SIGTERM`
+leaves the terminal clean, and a `SIGTSTP` stop pops them until the program
+continues (`./mfb spec app term-backend`, *Stop and continue*). `readLine`/`input` under `term::on` pop the flags before the cooked line
 read and push them after single-key mode is re-applied.
 [[src/codegen/term/core/term/kitty.rs:emit_kitty_enable]]
 [[src/codegen/term/core/term/kitty.rs:emit_kitty_disable]]

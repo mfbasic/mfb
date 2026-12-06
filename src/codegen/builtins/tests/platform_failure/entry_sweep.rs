@@ -38,7 +38,7 @@ fn lower_entry(
         platform,
         true,
         true,
-        true,
+        crate::codegen::os::syscall::ConsoleSignals::TeardownAndJobControl,
         true,
         true,
         called,

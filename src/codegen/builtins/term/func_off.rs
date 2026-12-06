@@ -50,11 +50,19 @@ over with a fresh surface and the default state; nothing drawn before
 
 You do not have to reach `term::off` before the program ends: when a program that
 uses `term::` exits — by returning from `main`, by an unhandled error, or on
-Ctrl-C or `SIGTERM` — the runtime calls `term::off` for it, so the terminal is
-restored. Call it explicitly when you want to print ordinary output after the
-TUI part of the program, or to leave and re-enter TUI mode. A `kill -9`, or a
-crash the runtime cannot intercept, still leaves the terminal on the alternate
-screen in single-key mode; `reset` at the shell recovers it. In an `mfb build --app` program, `term::off` — like every other `term::` call — raises `ErrWrongMode` unless the program is in `app::Mode.Console`; see `mfb man app`."#;
+Ctrl-C, `SIGTERM`, `SIGHUP` (the terminal closing) or `SIGQUIT` — the runtime
+calls `term::off` for it, so the terminal is restored; a hang-up exits with status
+129 and `SIGQUIT` with 131. Call it explicitly when you want to print ordinary
+output after the TUI part of the program, or to leave and re-enter TUI mode.
+
+A program that is stopped — by `kill -TSTP`, or by Ctrl+Z while `io::input` or
+`io::readLine` waits for a line — gives the terminal back while it is stopped:
+ordinary line input and the screen you had before `term::on`. When it continues
+(`fg`), single-key mode, the TUI screen and mouse reporting come back, and the next
+`term::sync` repaints the whole surface. A program started with `SIGHUP`,
+`SIGQUIT` or `SIGTSTP` ignored (under `nohup`, for example) keeps ignoring it. A
+`kill -9`, or a crash the runtime cannot intercept, still leaves the terminal on
+the alternate screen in single-key mode; `reset` at the shell recovers it. In an `mfb build --app` program, `term::off` — like every other `term::` call — raises `ErrWrongMode` unless the program is in `app::Mode.Console`; see `mfb man app`."#;
 
 const EX: &str = r#"Draw one frame and restore the terminal:
 

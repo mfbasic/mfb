@@ -77,6 +77,23 @@ impl plan::NativePlanPlatform for Platform {
                 required_by: "_main".to_string(),
             });
         }
+        // bug-1786: the terminal stop and continue handlers.
+        if plan::installs_term_job_control(module) {
+            for symbol in [
+                "_raise",
+                "_tcgetattr",
+                "_tcsetattr",
+                "_write",
+                "___error",
+                "_pthread_sigmask",
+            ] {
+                imports.push(PlatformImport {
+                    library: "libSystem".to_string(),
+                    symbol: symbol.to_string(),
+                    required_by: "_main".to_string(),
+                });
+            }
+        }
         imports
     }
 
