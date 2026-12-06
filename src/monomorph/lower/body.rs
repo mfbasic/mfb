@@ -543,6 +543,7 @@ impl<'a> Monomorphizer<'a> {
                         TemplateCall::Declined => self.resolve_declined_call(
                             callee,
                             &public_callee,
+                            arguments,
                             &arg_types,
                             expected_type,
                             line,

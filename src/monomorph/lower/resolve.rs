@@ -78,7 +78,9 @@ impl<'a> Monomorphizer<'a> {
     /// name: the member [`Self::select_call_overload`] selects — the rule a
     /// same-project set follows — compared through the package-qualified
     /// signatures. Returns `None` for a non-imported call, a non-overloaded
-    /// import, or an unresolved match.
+    /// import, or an unresolved match; a call no member accepts is reported here
+    /// (bug-1492), by the call rule's own rules, because the bare name it would
+    /// keep is no export and types `Unknown`, so no later pass could name it.
     ///
     /// Parameters compare after stripping built-in package qualifiers, and
     /// `Unknown` (from an untyped `[]` literal) is a wildcard, so `f([])` matches
@@ -89,6 +91,7 @@ impl<'a> Monomorphizer<'a> {
     pub(super) fn resolve_imported_overload(
         &mut self,
         callee: &str,
+        arguments: &[HirCallArg],
         arg_types: &[ParameterType],
         expected: Option<&ParameterType>,
         line: usize,
@@ -116,30 +119,46 @@ impl<'a> Monomorphizer<'a> {
         // compatible, and a stateful parameter's clause must be the argument's,
         // qualifiers aside — the relation a same-project member's parameter
         // uses (`state_param_accepts`).
-        let chosen = self
-            .select_call_overload(
-                &signatures,
-                |this, declared, actual| {
-                    let (wanted, given) =
-                        (this.normalize_type(declared), this.normalize_type(actual));
-                    (this.types_compatible(&wanted, &given)
-                        || untyped_argument_fits(&wanted, &given))
-                        && this
-                            .normalize_qualifiers(declared)
-                            .state()
-                            .is_none_or(|state| {
-                                this.normalize_qualifiers(actual).state().as_ref() == Some(&state)
-                            })
-                },
-                arg_types,
-                expected,
-                callee,
-                line,
-            )
-            // An imported set's no-match is `ir::verify`'s call rule, which checks the
-            // call against the package's signatures (`TYPE_CALL_ARITY_MISMATCH`,
-            // `TYPE_CALL_ARGUMENT_MISMATCH` naming the accepted types).
-            .ok()?;
+        let chosen = match self.select_call_overload(
+            &signatures,
+            |this, declared, actual| {
+                let (wanted, given) = (this.normalize_type(declared), this.normalize_type(actual));
+                (this.types_compatible(&wanted, &given) || untyped_argument_fits(&wanted, &given))
+                    && this
+                        .normalize_qualifiers(declared)
+                        .state()
+                        .is_none_or(|state| {
+                            this.normalize_qualifiers(actual).state().as_ref() == Some(&state)
+                        })
+            },
+            arg_types,
+            expected,
+            callee,
+            line,
+        ) {
+            Ok(chosen) => chosen,
+            Err(NoOverload::NoneAccepts) => {
+                // No member accepts the call: the call rule's count form when no
+                // member takes that many arguments, its type form otherwise.
+                let display = callee.replacen('.', "::", 1);
+                let rule = if signatures
+                    .iter()
+                    .any(|(params, _)| params.len() == arg_types.len())
+                {
+                    "TYPE_CALL_ARGUMENT_MISMATCH"
+                } else {
+                    "TYPE_CALL_ARITY_MISMATCH"
+                };
+                let members = signatures
+                    .iter()
+                    .map(|(params, returns)| plain_member(&display, params, returns))
+                    .collect::<Vec<_>>();
+                self.note_refusal_inputs(arguments, arg_types);
+                self.report_call_no_match(rule, &display, &members, arg_types, line);
+                return None;
+            }
+            Err(NoOverload::Ambiguous) => return None,
+        };
         symbols.into_iter().nth(chosen)
     }
 
@@ -218,21 +237,24 @@ impl<'a> Monomorphizer<'a> {
         Err(NoOverload::Ambiguous)
     }
 
-    /// bug-836, bug-1461: `TYPE_OVERLOAD_NO_MATCH` for a call no member of the
-    /// project's overload set `display` accepts, naming the argument types and every
+    /// bug-836, bug-1461, bug-1492: `rule` for a call no member of the overload set
+    /// `display` accepts — `TYPE_OVERLOAD_NO_MATCH` for a project set, the call rule's
+    /// `TYPE_CALL_ARITY_MISMATCH` / `TYPE_CALL_ARGUMENT_MISMATCH` for an imported
+    /// one —  naming the argument types and every
     /// member — plain and template alike, each as its declaration spells it (see
     /// [`plain_member`], [`template_member`]). Reported here, where the members are
     /// still visible: left unrevised, the bare name reads as undeclared once every
     /// member is mangled ("is not a top-level function").
     fn report_call_no_match(
         &mut self,
+        rule: &str,
         display: &str,
         members: &[String],
         arg_types: &[ParameterType],
         line: usize,
     ) {
         self.report(
-            "TYPE_OVERLOAD_NO_MATCH",
+            rule,
             &format!(
                 "No overload of `{display}` accepts the argument types ({}); its overloads \
                  are {}.",
@@ -432,6 +454,7 @@ impl<'a> Monomorphizer<'a> {
         &mut self,
         callee: &str,
         public_callee: &str,
+        arguments: &[HirCallArg],
         arg_types: &[ParameterType],
         expected: Option<&ParameterType>,
         line: usize,
@@ -443,7 +466,7 @@ impl<'a> Monomorphizer<'a> {
         {
             target
         } else if let Some(target) =
-            self.resolve_imported_overload(callee, arg_types, expected, line)
+            self.resolve_imported_overload(callee, arguments, arg_types, expected, line)
         {
             target
         } else {
@@ -541,7 +564,13 @@ impl<'a> Monomorphizer<'a> {
                         .map(|(params, returns)| plain_member(display, params, returns))
                         .chain(templates)
                         .collect::<Vec<_>>();
-                    self.report_call_no_match(display, &members, arg_types, line);
+                    self.report_call_no_match(
+                        "TYPE_OVERLOAD_NO_MATCH",
+                        display,
+                        &members,
+                        arg_types,
+                        line,
+                    );
                     return None;
                 }
                 return if signatures.len() <= 1 {

@@ -7,10 +7,9 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (diagnostic missing; root cause replaced by a downstream `Unknown`)
 
-Status: Open
-Regression Test: (proposed) tests/cli or tests/runtime package fixture: package `ov` exporting
-`pick(Integer)` and `pick(String)`; importer `LET out AS Item = ov::pick(Item[1])` expects one
-`TYPE_CALL_ARGUMENT_MISMATCH` at the call naming `(Item)` and both accepted signatures
+Status: Fixed (bug-staging-73, agent B)
+Regression Test: tests/runtime/rt_imported_overload_no_match.rs (package `ov` exporting `pick(Integer)` and
+`pick(String)`; importer `LET out AS Item = ov::pick(Item[1])`)
 
 A call to an imported package's overload set whose arguments match no member is
 reported only as `TYPE_UNKNOWN_VALUE` on the binding the call initializes (or as a
@@ -129,3 +128,37 @@ Not yet localized past the selection step (hypothesis, ordered by likelihood):
   `Unknown` call to a bare imported base name. Its cause is different (a group of
   one is never rewritten) and it is fixed there. Once both are fixed, an argument
   that matches no member of a lone instantiation should get this bug's diagnostic.
+
+## Fix (bug-staging-73, agent B)
+
+### Hypothesis confirmed
+
+Hypothesis 1 holds. `resolve_imported_overload` ended in `.ok()?` on a no-survivor selection, so the call kept its
+bare target `ov.pick`, which is no export (`pick$Integer` / `pick$String`); the call typed `Unknown` and the call rule
+(`ir::shape`) has no signature for a target that is no export. Measured (before the fix, `cargo test --release --test
+rt_imported_overload_no_match`, the three no-match cases): the only diagnostic was `TYPE_UNKNOWN_VALUE` "Initializer
+for binding `out` does not have a known type" (binding case), and `TYPE_CALL_ARGUMENT_MISMATCH` "Call to `toString` has
+argument type(s) (Unknown)" (call as an argument and wrong count). Hypothesis 2 is the reason nothing upstream
+reported it, as the doc says.
+
+### The rule restored
+
+A no-survivor selection of an imported set is reported where the members are still visible (the same place and the same
+`report_call_no_match` a project set uses), in the call rule's own rules, as the spec has always said it is reported
+(`architecture monomorphization`, "No survivor"): `TYPE_CALL_ARITY_MISMATCH` when no member takes that many arguments,
+`TYPE_CALL_ARGUMENT_MISMATCH` otherwise, at the call, naming the argument types and every exported member
+(`` `ov::pick(Integer) AS Integer` ``). The build stops at monomorphization (a reported monomorph diagnostic ends the
+front end), so the `Unknown` call never reaches a later pass and `TYPE_UNKNOWN_VALUE` does not follow. An argument
+whose type only the later checks can judge (an `Unknown` part, a lambda) still lets the rest of the program be checked
+(`note_refusal_inputs`, as for a refused template call). Project sets keep `TYPE_OVERLOAD_NO_MATCH` (bug-836),
+value-reference selection is untouched.
+
+### Measured
+
+- GREEN: `cargo test --release --test rt_imported_overload_no_match`: the binding case, the call-as-argument case
+  and the arity case each report exactly one diagnostic (`error[` counted), located at the call (`main.mfb:9`), naming
+  `(Item)` and both members; the matching-members control (`ov::pick(3)`, `ov::pick("x")` prints `3 x`) passes.
+- No existing golden moves (see bug-1461's run: the 30 template fixtures; the imported-overload cases are runtime tests,
+  which passed).
+
+Spec: `architecture monomorphization` (No survivor).

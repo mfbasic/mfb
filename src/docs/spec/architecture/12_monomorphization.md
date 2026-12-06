@@ -423,9 +423,16 @@ binding's type is known.
   already reported (`TemplateCall::Refused`) resolves the call no further, so
   it is not reported twice.
   [[src/monomorph/lower/instantiate.rs:TemplateCall]] A set a built-in package
-  declares (its companion source) and an imported set are left to `ir::verify`'s
-  call rule, which still sees the bare name and names the accepted types
-  (`TYPE_CALL_ARITY_MISMATCH`, `TYPE_CALL_ARGUMENT_MISMATCH`).
+  declares (its companion source) is left to `ir::verify`'s call rule, which
+  still sees the bare name and names the accepted types
+  (`TYPE_CALL_ARITY_MISMATCH`, `TYPE_CALL_ARGUMENT_MISMATCH`). An imported set is
+  reported here too, in the call rule's own words, because the bare name its call
+  would keep is no export (the exports are `pick$Integer`, `pick$String`): the call
+  would type `Unknown` and no later pass could name it (bug-1492). It is
+  `TYPE_CALL_ARITY_MISMATCH` when no member takes that many arguments and
+  `TYPE_CALL_ARGUMENT_MISMATCH` otherwise, at the call, naming the argument types
+  and every exported member (`ov::pick(Integer) AS Integer`); the build stops
+  there, with no `TYPE_UNKNOWN_VALUE` for the binding the call initializes.
   [[src/monomorph/lower/resolve.rs:report_call_no_match]]
 - One survivor → that overload's mangled symbol via the `overload_key`.
 - Several survivors → a **return-type overload set** (identical parameter types,
@@ -576,12 +583,13 @@ initializer is lowered in its own file), and the rewrite target is
 `binding.mangledName` with that same binding, which the post-monomorph resolver
 maps per file. [[src/monomorph/lower/resolve.rs:imported_overload_set]]
 
-`resolve_imported_overload(callee, arg_types, expected)` then selects the
+`resolve_imported_overload(callee, arguments, arg_types, expected)` then selects the
 candidate with `select_call_overload`, exactly as `resolve_overload` does: the
 candidates whose arity and per-position `types_compatible` match, then — when
 several remain — the one whose declared return type the call's expected type is
 (bug-1038: `LET s AS String = rp::pick(1)` picks the package's `String` member of
-a return-type overload set), returning that `binding.mangledName` target.
+a return-type overload set), returning that `binding.mangledName` target. A call no
+candidate accepts is reported there (see "No survivor" above).
 [[src/monomorph/lower/resolve.rs:resolve_imported_overload]] `types_compatible` is token-wise
 equality with `Unknown` as a wildcard on either side.
 [[src/monomorph/lower/resolve.rs:types_compatible]] A partly-unknown argument also

@@ -554,7 +554,11 @@ impl<'a> Monomorphizer<'a> {
     /// `ir::verify` judges and may reject. The front end then checks the rest of
     /// the program too, because the error behind such a refusal is `ir::verify`'s
     /// and would otherwise never be reported (bug-1544, bug-1769).
-    fn note_refusal_inputs(&mut self, arguments: &[HirCallArg], arg_types: &[ParameterType]) {
+    pub(super) fn note_refusal_inputs(
+        &mut self,
+        arguments: &[HirCallArg],
+        arg_types: &[ParameterType],
+    ) {
         let lambda = |argument: &HirCallArg| {
             let (HirCallArg::Positional(value) | HirCallArg::Named { value, .. }) = argument;
             matches!(value, HirExpression::Lambda { .. })
