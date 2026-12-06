@@ -100,14 +100,14 @@ pub(crate) fn emit_thread_deadline(
     ]);
     emit_thread_external_call(ctx, "clock_gettime")?;
     ctx.instructions.extend([
-        abi::load_u64(&r.v9, abi::stack_pointer(), timeout_stack_offset),
-        abi::move_immediate(&r.v10, "Integer", &THREAD_TIMEOUT_MAX_MS.to_string()),
-        abi::compare_registers(&r.v9, &r.v10),
+        abi::load_u64(r.v9, abi::stack_pointer(), timeout_stack_offset),
+        abi::move_immediate(r.v10, "Integer", &THREAD_TIMEOUT_MAX_MS.to_string()),
+        abi::compare_registers(r.v9, r.v10),
         abi::branch_le(&clamped),
-        abi::move_register(&r.v9, &r.v10),
+        abi::move_register(r.v9, r.v10),
         abi::label(&clamped),
-        abi::move_immediate(&r.v10, "Integer", "1000"),
-        abi::signed_divide_registers(&r.v11, &r.v9, &r.v10),
+        abi::move_immediate(r.v10, "Integer", "1000"),
+        abi::signed_divide_registers(r.v11, r.v9, r.v10),
         abi::multiply_subtract_registers(&r.v12, &r.v11, &r.v10, &r.v9),
         abi::move_immediate(&r.v13, "Integer", "1000000"),
         abi::multiply_registers(&r.v12, &r.v12, &r.v13),
