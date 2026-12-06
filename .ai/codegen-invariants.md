@@ -796,6 +796,21 @@ new walker over nested blocks must do one of the two; `Scope::to_map` is for a o
 Still copying per block (separate bugs): `codegen::memory::data::data_objects::string_values`
 (`collect_string_values_from_function`) and `target::shared::validate::body::validate_ops`.
 
+## A walk down a nested type must not copy, hash or render the rest of it at each level (bug-2460)
+
+`ParameterType` is a by-value tree: `wrap(wrap(...))` D deep instantiates types `List OF ... Integer`
+nested 1..D collections deep, so a clone, a `HashMap` lookup or a `name()` of one costs O(its depth).
+A recursion down such a type that does any of those at every level is O(depth^2) per type, and one such
+walk per instantiation was D^3 in `verify rules`, `lower to IR`, `shape` and `merge packages` (D = 200:
+2.3 s of user CPU, 0.64 s after). Ask the borrowed forms inside a per-level walk: `ParameterType::base_ref`
+(`without_state` without the clone; `ir::verify::resource_base` is it with the `RES` marker stripped,
+`ir::lower::construct::bare_variant_ref` the lowering's), and answer the "is it a record / union / resource /
+variant" questions with `ParameterType::is_structural` first: a collection or `Result` is none of those, the
+tables are keyed on declared types, so there is nothing to hash. `without_state`, `resource_base_type` and
+`bare_variant` stay for callers that need an owned value. The measure is
+`tests/codegen/codegen_nested_generic_depth_linear.rs` (five spans, D 100 -> 200); the types themselves are
+O(D) each, so x4 per doubling is the floor for any pass that touches every instantiation.
+
 ## A classifier's fall-through default is a decision nobody made (bug-546, bug-479)
 
 `ParameterType` has 24 variants. A classifier written as an `if`/`else if` chain

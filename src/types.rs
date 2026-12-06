@@ -974,7 +974,36 @@ impl ParameterType {
     /// This type with its top-level ` STATE T` clause removed — the structural
     /// twin of `codegen::resource::base_resource_name`.
     pub(crate) fn without_state(&self) -> ParameterType {
-        self.split_state().0
+        self.base_ref().clone()
+    }
+
+    /// [`without_state`](Self::without_state) borrowed: this type with its top-level
+    /// ` STATE T` clause removed, as a reference into `self` instead of a clone.
+    ///
+    /// The owned form copies the whole tree, and a type nested `d` collections deep
+    /// is `d` nodes, so a walk that asks the question at every level pays for the
+    /// copy `d` times over. Ask this wherever the answer is only read.
+    pub(crate) fn base_ref(&self) -> &ParameterType {
+        match self {
+            ParameterType::Stateful { base, .. } => base,
+            other => other,
+        }
+    }
+
+    /// Whether this is a collection or a `Result`: a type built from subtrees of its
+    /// own rather than declared by name. It is never a record, an enum, a union or a
+    /// resource, so a table keyed on declared types has no entry for it, and a rule that
+    /// asks "is this a resource / a variant / a union" is answered `false` here without
+    /// hashing or rendering the tree.
+    pub(crate) fn is_structural(&self) -> bool {
+        matches!(
+            self,
+            ParameterType::ListOf(_)
+                | ParameterType::MapOf(..)
+                | ParameterType::SetOf(_)
+                | ParameterType::MapEntryOf(..)
+                | ParameterType::ResultOf(_)
+        )
     }
 
     /// Whether a ` STATE T` clause appears ANYWHERE in this type's rendered

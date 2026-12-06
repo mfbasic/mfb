@@ -80,9 +80,14 @@ pub(super) fn wrap_union_value(
 /// The type a union's variant table knows a value by: without the `RES` alias
 /// marker and without a `STATE` clause.
 pub(super) fn bare_variant(type_: &ParameterType) -> ParameterType {
+    bare_variant_ref(type_).clone()
+}
+
+/// [`bare_variant`] borrowed, for the questions that only read it.
+pub(super) fn bare_variant_ref(type_: &ParameterType) -> &ParameterType {
     match type_ {
-        ParameterType::Res(inner) => inner.without_state(),
-        other => other.without_state(),
+        ParameterType::Res(inner) => inner.base_ref(),
+        other => other.base_ref(),
     }
 }
 

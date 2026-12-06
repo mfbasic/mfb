@@ -106,9 +106,11 @@ impl<'a> Walker<'a> {
         }
         // The `RES` marker and a resource's ` STATE T` clause are both
         // ownership-axis annotations the checker compared without.
-        let expected = strip_res(expected).without_state();
-        let actual = strip_res(actual).without_state();
-        match (&expected, &actual) {
+        // Borrowed: this recurses down a nested collection, and copying the rest of the
+        // tree at every level made the walk quadratic in its depth (bug-2460).
+        let expected = strip_res(expected).base_ref();
+        let actual = strip_res(actual).base_ref();
+        match (expected, actual) {
             (ParameterType::ListOf(expected), ParameterType::ListOf(actual))
             | (ParameterType::SetOf(expected), ParameterType::SetOf(actual))
             | (ParameterType::ResultOf(expected), ParameterType::ResultOf(actual)) => {
@@ -177,7 +179,7 @@ impl<'a> Walker<'a> {
                     crate::codegen::builtins::builtin_qualified_bare_leaf(&actual_name);
                 let expected_info = self
                     .types
-                    .get(&expected)
+                    .get(expected)
                     .or_else(|| self.types.get(&ParameterType::declared(expected_bare)));
                 // A union accepts any of its variant values; a variant may be
                 // spelled qualified (`fs.File`) or bare.
@@ -196,7 +198,7 @@ impl<'a> Walker<'a> {
                 // built-in nominal such as `net.Url`).
                 let actual_info = self
                     .types
-                    .get(&actual)
+                    .get(actual)
                     .or_else(|| self.types.get(&ParameterType::declared(actual_bare)));
                 match (expected_info, actual_info) {
                     (Some(expected_info), Some(actual_info)) => expected_info.id == actual_info.id,

@@ -208,7 +208,7 @@ impl TypeEnv {
     /// functions, results, resources, and unions no; a record only if every
     /// field is comparable. `Unknown` is comparable (never a false rejection).
     pub(super) fn is_comparable(&self, type_: &ParameterType) -> bool {
-        self.is_comparable_seen(&resource_base_type(type_), &mut HashSet::new())
+        self.is_comparable_seen(resource_base(type_), &mut HashSet::new())
     }
 
     /// Every `Map OF K TO V` nested anywhere in `type_` must have a comparable
@@ -252,7 +252,7 @@ impl TypeEnv {
         } else {
             self.check_map_key_comparable(type_);
         }
-        self.check_collection_res_axis(&resource_base_type(type_));
+        self.check_collection_res_axis(resource_base(type_));
         self.check_thread_sendability(&type_.without_state());
         if let Some(state) = type_.state() {
             self.check_thread_sendability(&state);
@@ -271,8 +271,8 @@ impl TypeEnv {
         comparable: bool,
         ownership: bool,
     ) {
-        let t = resource_base_type(type_);
-        match &t {
+        let t = resource_base(type_);
+        match t {
             ParameterType::ListOf(inner) => {
                 self.check_map_key_rules(inner, comparable, ownership);
                 // A `List` element may be a resource pointer (§15.6), a parent
@@ -321,7 +321,7 @@ impl TypeEnv {
         | IrValue::SetLiteral { type_, .. }
         | IrValue::MapLiteral { type_, .. } = value
         {
-            if resource_base_type(type_) == resource_base_type(declared) {
+            if resource_base(type_) == resource_base(declared) {
                 self.judged_literals
                     .borrow_mut()
                     .push(value as *const IrValue);
@@ -449,7 +449,6 @@ impl TypeEnv {
         type_: &ParameterType,
         seen: &mut HashSet<ParameterType>,
     ) -> bool {
-        let name = type_.name();
         if is_comparable_defaultable_primitive(type_) {
             return true;
         }
@@ -467,7 +466,7 @@ impl TypeEnv {
         // bug-851: every resource, a `RESOURCE`-declared (LINK) one included. The
         // built-in close table alone let two native handles compare, and a record
         // holding one reach codegen with a field it cannot compare.
-        if self.is_resource_base(&resource_base_type(type_)) {
+        if self.is_resource_base(resource_base(type_)) {
             return false;
         }
         if self.unions.contains_key(type_) {
@@ -479,7 +478,7 @@ impl TypeEnv {
         // `AttributedString` wraps a list overlay (like `List`): not comparable
         // (the former source checker's rule; without it an `=` on two attributed strings
         // reached codegen, which cannot compare a `List OF AttrSpan`).
-        if name == "AttributedString" {
+        if type_.name() == "AttributedString" {
             return false;
         }
         if !seen.insert(type_.clone()) {
@@ -488,7 +487,7 @@ impl TypeEnv {
         if let Some(fields) = self.field_types.get(type_) {
             let all = fields
                 .values()
-                .all(|ft| self.is_comparable_seen(&resource_base_type(ft), seen));
+                .all(|ft| self.is_comparable_seen(resource_base(ft), seen));
             seen.remove(type_);
             return all;
         }
@@ -504,7 +503,7 @@ impl TypeEnv {
 /// `ThreadWorker` element, so the collection around it does not report it again.
 fn walk_descends_into(type_: &ParameterType) -> bool {
     matches!(
-        resource_base_type(type_),
+        resource_base(type_),
         ParameterType::ListOf(_) | ParameterType::SetOf(_) | ParameterType::MapOf(..)
     )
 }

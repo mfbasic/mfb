@@ -104,11 +104,13 @@ fn is_comparable_defaultable_primitive(type_: &ParameterType) -> bool {
     // retires it), so membership still renders; the three deltas are nominal
     // questions. `Unknown` keeps both forms — the variant, and a decoded-IR
     // `Named("Unknown")` — which is what the name compare accepted.
-    PRIMITIVE_TYPES.contains(&type_.name().as_ref())
-        || matches!(type_, ParameterType::Unknown)
-        || type_.is_named("Unknown")
-        || type_.is_named("Error")
-        || type_.is_named("ErrorLoc")
+    // A collection or `Result` is none of these; saying so first spares a deep one the render.
+    !type_.is_structural()
+        && (PRIMITIVE_TYPES.contains(&type_.name().as_ref())
+            || matches!(type_, ParameterType::Unknown)
+            || type_.is_named("Unknown")
+            || type_.is_named("Error")
+            || type_.is_named("ErrorLoc"))
 }
 
 /// Collect every semantic-verification diagnostic for a merged `IrProject`, in
@@ -1211,7 +1213,13 @@ fn resource_base_type(type_: &ParameterType) -> ParameterType {
     // this no longer renders the type and re-parses the base out of the spelling.
     // It keeps the same top-level guard, which leaves a `STATE` nested inside a
     // thread plane intact (plan-54).
-    strip_res(type_).without_state()
+    resource_base(type_).clone()
+}
+
+/// [`resource_base_type`] borrowed. A walk down a nested collection asks this at every
+/// level, so it must not copy the rest of the tree each time (bug-2460).
+fn resource_base(type_: &ParameterType) -> &ParameterType {
+    strip_res(type_).base_ref()
 }
 
 /// Whether a type is a thread handle — structurally, **or** by a spelling that
