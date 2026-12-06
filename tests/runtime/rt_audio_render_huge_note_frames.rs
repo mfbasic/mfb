@@ -13,7 +13,7 @@ mod common;
 
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Renders one note of `$FRAMES` frames and prints `len=<n>` or
 /// `raised <code>: <message>`.
@@ -55,7 +55,7 @@ fn renderer() -> Renderer {
     Renderer { project, binary }
 }
 
-/// One run: the program's last line, failing the test if it outlives `timeout`.
+/// One run: the program's last line, failing the test if it spends more than `timeout` of CPU time.
 fn render(r: &Renderer, frames: i64, timeout: Duration) -> String {
     let mut child = Command::new(&r.binary)
         .env("FRAMES", frames.to_string())
@@ -63,18 +63,9 @@ fn render(r: &Renderer, frames: i64, timeout: Duration) -> String {
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn renderer");
-    let start = Instant::now();
-    while child.try_wait().expect("try_wait").is_none() {
-        if start.elapsed() > timeout {
-            let _ = child.kill();
-            let _ = child.wait();
-            panic!(
-                "noteFrames = {frames}: still running after {timeout:?} — render did not \
-                 bound the note before rendering it"
-            );
-        }
-        std::thread::sleep(Duration::from_millis(25));
-    }
+    common::cpu_deadline::wait_within_cpu_budget(&mut child, timeout)
+        .exit_status(timeout, "render did not bound the note before rendering it")
+        .unwrap_or_else(|why| panic!("noteFrames = {frames}: {why}"));
     let output = child.wait_with_output().expect("collect output");
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     assert!(

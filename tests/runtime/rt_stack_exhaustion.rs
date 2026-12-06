@@ -23,17 +23,9 @@ fn run(name: &str, source: &str) -> (Option<i32>, String, String) {
         .stderr(std::process::Stdio::piped())
         .spawn()
         .expect("spawn the probe");
-    let deadline = std::time::Instant::now() + Duration::from_secs(60);
-    loop {
-        if child.try_wait().expect("poll the probe").is_some() {
-            break;
-        }
-        if std::time::Instant::now() > deadline {
-            let _ = child.kill();
-            panic!("{name} did not finish within 60 s");
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    common::cpu_deadline::wait_within_cpu_budget(&mut child, Duration::from_secs(60))
+        .exit_status(Duration::from_secs(60), "the probe did not finish")
+        .unwrap_or_else(|why| panic!("{name}: {why}"));
     let output = child.wait_with_output().expect("collect the probe");
     #[cfg(unix)]
     {

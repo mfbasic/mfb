@@ -830,7 +830,8 @@ fn a_map_reclaim_terminates_when_moved_values_pack_tighter() {
     let _ = std::fs::remove_dir_all(&project);
 }
 
-/// Run `exe args` with a deadline; return its stderr, or panic naming a hang.
+/// Run `exe args` under a CPU-time budget of `seconds`; return its output, or panic naming
+/// the overrun.
 fn run_with_deadline(exe: &Path, args: &[String], seconds: u64) -> (String, String) {
     let mut child = Command::new(exe)
         .args(args)
@@ -838,18 +839,10 @@ fn run_with_deadline(exe: &Path, args: &[String], seconds: u64) -> (String, Stri
         .stderr(Stdio::piped())
         .spawn()
         .expect("run the program");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(seconds);
-    loop {
-        if child.try_wait().expect("poll the program").is_some() {
-            break;
-        }
-        if std::time::Instant::now() > deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            panic!("{args:?} did not finish within {seconds}s");
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
+    let budget = std::time::Duration::from_secs(seconds);
+    common::cpu_deadline::wait_within_cpu_budget(&mut child, budget)
+        .exit_status(budget, "the program did not finish")
+        .unwrap_or_else(|why| panic!("{args:?}: {why}"));
     let output = child.wait_with_output().expect("collect the output");
     assert!(output.status.success(), "{args:?} failed");
     (

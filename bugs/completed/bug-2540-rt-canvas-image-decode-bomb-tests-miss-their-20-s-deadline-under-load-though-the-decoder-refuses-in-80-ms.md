@@ -6,8 +6,8 @@ Last updated: 2026-12-05
 Severity: LOW
 Class: Test (wall-clock deadline measures process start-up on a loaded machine)
 
-Status: Open
-Regression Test: the tests themselves (`a_header_the_file_is_too_small_to_fill_is_refused_without_reading_the_pixels`, `an_ihdr_declaring_more_pixels_than_any_image_may_have_is_refused_before_allocating`; a third, `idat_accumulation_is_linear_in_the_chunk_count`, failed once under load 50)
+Status: Fixed (bs72-agent-a)
+Regression Test: `child_cpu_deadline` (a spinning child is cut off at its CPU budget, a slow-starting child is waited for, a blocked child ends at the wall backstop); the tests themselves (`a_header_the_file_is_too_small_to_fill_is_refused_without_reading_the_pixels`, `an_ihdr_declaring_more_pixels_than_any_image_may_have_is_refused_before_allocating`; a third, `idat_accumulation_is_linear_in_the_chunk_count`, failed once under load 50)
 
 Found by: the full suite after phases 48, 50 and 51 (coordinator).
 
@@ -28,3 +28,13 @@ Expected: the test fails when the decoder is slow (the bug-509 cases: seconds to
 
 The same shape failed in two more binaries in a run whose load stayed under 13: `rt_canvas_font::loading_and_measure::a_glyph_whose_bitmap_would_exceed_the_raster_cap_is_skipped` ("canvas_glyph_bomb: still running after 30s") and `rt_canvas_golden::huge_angles` (two tests, 20 s). All three pass alone at load 11 (9.1 s and 16.5 s for the binaries' filtered runs). Every wall-clock deadline test that builds and launches a canvas app inside a many-test binary is exposed; the fix should be one shared helper (a CPU-time or start-up-handshake deadline) used by all of them.
 
+
+## Fix (bs72-agent-a)
+
+One helper, `tests/common/cpu_deadline.rs` (`wait_within_cpu_budget`, `ChildWait`): the budget is the child's user + system CPU time over every thread (Linux `/proc/<pid>/stat`, macOS `proc_pidinfo(PROC_PIDTASKINFO)` scaled by the Mach timebase, Windows `GetProcessTimes`), and a wall backstop of 10x the budget ends a BLOCKED child, which spends no CPU. Every constant is unchanged (20 s / 30 s / 60 s are now CPU seconds; CPU time never exceeds the wall clock of a single-thread child, so a test can only get stricter about slow work).
+
+Converted, all with the same shape (a launched app/program with a "still running" kill): `rt_canvas_image_decode::decode_bounded`, `rt_canvas_font::loading_and_measure::run_fonts_bounded`, `rt_canvas_golden::huge_angles::render_within_deadline`, `rt_audio_mml_bounds::play`, `rt_audio_render_huge_note_frames::render`, `rt_stack_exhaustion::run`, `rt_self_update_cost::run_with_deadline`.
+
+RED (helper measuring wall time, the old behaviour, `cargo test --release --test child_cpu_deadline`): the spinning child is cut off, and so is the slow-starting one (`a slow-starting child must be waited for, got CpuBudgetSpent { cpu: 316.56475ms }`, `2 passed; 2 failed`). GREEN (CPU time): `4 passed`.
+
+Not converted: `common::run_bounded` / `run_bounded_with_rss` (39 test files; some callers rely on a short wall timeout to catch a deliberately blocked child): filed as bug-2570.

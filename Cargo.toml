@@ -722,6 +722,10 @@ name = "architecture_guards"
 path = "tests/guards/architecture_guards.rs"
 
 [[test]]
+name = "child_cpu_deadline"
+path = "tests/guards/child_cpu_deadline.rs"
+
+[[test]]
 name = "example_project_names"
 path = "tests/guards/example_project_names.rs"
 

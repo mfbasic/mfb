@@ -389,22 +389,12 @@ fn run_fonts_bounded(
     let mut child = command
         .spawn()
         .unwrap_or_else(|e| panic!("run {}: {e}", binary.display()));
-    let start = Instant::now();
-    let status = loop {
-        if let Some(status) = child.try_wait().expect("try_wait") {
-            break status;
-        }
-        if start.elapsed() > timeout {
-            let _ = child.kill();
-            let _ = child.wait();
+    let status = common::cpu_deadline::wait_within_cpu_budget(&mut child, timeout)
+        .exit_status(timeout, "a font-derived size the renderer did not bound")
+        .unwrap_or_else(|why| {
             let _ = std::fs::remove_dir_all(&project);
-            panic!(
-                "{name}: still running after {timeout:?} — a font-derived size the \
-                 renderer did not bound"
-            );
-        }
-        std::thread::sleep(Duration::from_millis(25));
-    };
+            panic!("{name}: {why}");
+        });
     let mut stdout = String::new();
     if let Some(mut pipe) = child.stdout.take() {
         pipe.read_to_string(&mut stdout).ok();

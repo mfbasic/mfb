@@ -76,20 +76,12 @@ fn play(binary: &Path, tune: &str, timeout: Duration) -> Option<(String, Duratio
         .spawn()
         .unwrap_or_else(|e| panic!("run {}: {e}", binary.display()));
     let start = Instant::now();
-    let status = loop {
-        if let Some(status) = child.try_wait().expect("try_wait") {
-            break status;
-        }
-        if start.elapsed() > timeout {
-            let _ = child.kill();
-            let _ = child.wait();
-            panic!(
-                "`{tune}`: still running after {timeout:?} — an MML expansion or render \
-                 the sequencer did not bound"
-            );
-        }
-        std::thread::sleep(Duration::from_millis(25));
-    };
+    let status = common::cpu_deadline::wait_within_cpu_budget(&mut child, timeout)
+        .exit_status(
+            timeout,
+            "an MML expansion or render the sequencer did not bound",
+        )
+        .unwrap_or_else(|why| panic!("`{tune}`: {why}"));
     let elapsed = start.elapsed();
     let mut stdout = String::new();
     if let Some(mut pipe) = child.stdout.take() {

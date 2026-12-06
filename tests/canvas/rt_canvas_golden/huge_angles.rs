@@ -5,13 +5,14 @@
 //! regression fails instead of hanging the suite.
 
 use super::*;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-/// Long enough for a debug app to start, draw one frame and dump it on a loaded machine;
-/// far short of the `1e10` row's ~30 s (debug) and of the `1e17` row's forever.
+/// CPU time (not wall time: `common::cpu_deadline`) a debug app may spend starting, drawing
+/// one frame and dumping it; far short of the `1e10` row's ~30 s (debug) and of the `1e17`
+/// row's forever.
 const DEADLINE: Duration = Duration::from_secs(20);
 
-/// `render`, but the program is killed and the test fails once `DEADLINE` passes.
+/// `render`, but the program is killed and the test fails once it has spent `DEADLINE` of CPU.
 fn render_within_deadline(name: &str, source: &str) -> Frame {
     let project = common::temp_project(name, source);
     let frame_path = project.join("frame.rgba");
@@ -25,18 +26,9 @@ fn render_within_deadline(name: &str, source: &str) -> Frame {
         .stderr(std::process::Stdio::null())
         .spawn()
         .unwrap_or_else(|e| panic!("run {}: {e}", binary.display()));
-    let started = Instant::now();
-    let status = loop {
-        if let Some(status) = child.try_wait().expect("poll the program") {
-            break status;
-        }
-        if started.elapsed() > DEADLINE {
-            let _ = child.kill();
-            let _ = child.wait();
-            panic!("{name}: the frame did not finish within {DEADLINE:?}");
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    };
+    let status = common::cpu_deadline::wait_within_cpu_budget(&mut child, DEADLINE)
+        .exit_status(DEADLINE, "the frame did not finish")
+        .unwrap_or_else(|why| panic!("{name}: {why}"));
     assert!(
         status.success(),
         "{name}: {}",

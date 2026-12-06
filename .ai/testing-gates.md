@@ -436,6 +436,20 @@ This class does not reproduce locally on an idle machine — 40/40 and then 25/2
 saturating CPU load, both green, before *and* after. A single CI red with a working program
 and empty captured output is the tell; treat it as this bug, not as flake to re-run.
 
+## A deadline on a launched child measures its CPU time, not the wall clock
+
+A "still decoding / still running / draws in bounded time" test (a decompression bomb, a
+glyph bomb, a huge-angle arc) kills the child when it overruns. A wall-clock deadline
+measures the host as much as the program: the first launch of a freshly built binary on a
+saturated machine spent 20 s before the program's first instruction while the decoder itself
+refused the file in 80 ms (bug-2540). Use `common::cpu_deadline::wait_within_cpu_budget`:
+the budget is the child's user + system CPU time (every thread), so a slow START spends none
+of it and a looping or allocating decoder spends it at once. Pass the number you would have
+used as a wall deadline; never raise it. CPU time cannot see a BLOCKED child, so a wall
+backstop (10x the budget) still ends the wait and reports "blocked", not "slow work".
+`tests/guards/child_cpu_deadline.rs` pins both children (a spinning one is cut off, a
+slow-starting one is waited for). `common::run_bounded` still uses a wall deadline (bug-2570).
+
 ## Never interpolate a host path into MFB source raw
 
 A test that builds an MFB program around a host path — a port file, a scratch
