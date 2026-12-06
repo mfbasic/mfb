@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 51).** The entry installs `lower_signal_handler` for SIGINT and SIGTERM only (`engine/builder/module_layout.rs`, `process_lifecycle.rs`), so SIGHUP, SIGQUIT and SIGTSTP take kernel defaults with the tty still in the program's mode. Fix: the terminal teardown runs on every signal that ends or stops the program, with a SIGCONT re-entry (doc's design; SIGQUIT exits 131, its recommendation).
+
 # bug-1786: `SIGHUP`, `SIGQUIT` and `SIGTSTP` bypass the `term::off` teardown — a TUI program that is hung up, quit (Ctrl+\) or suspended (Ctrl+Z, `kill -TSTP`) leaves the user's tty in single-key no-echo mode on the alternate screen, and after `SIGCONT` the program resumes drawing into whatever mode the shell left
 
 Last updated: 2026-11-11

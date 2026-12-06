@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 51).** `debugger/linux/inferior.rs:insert_breakpoint` writes the trap through `/proc/<pid>/mem` without asking whether the address is code: `Tracee::mappings` (`linux/images.rs`) drops the maps permission field. Rule: bug-1926's (macOS). Fix: `Mapping` records `executable` and `insert_breakpoint` refuses an address no executable mapping holds. Reproduce on a Linux box first.
+
 # bug-2430: the Linux debugger's `bp <address>` on memory that is not code writes the trap instruction into the program's data and leaves it there (the same hazard bug-1926 fixed on macOS)
 
 Last updated: 2026-11-22

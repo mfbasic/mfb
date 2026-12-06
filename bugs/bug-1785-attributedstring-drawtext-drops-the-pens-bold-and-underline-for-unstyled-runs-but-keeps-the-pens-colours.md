@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 51).** `term/helper_astrings_bridge.rs:__term_drawTextAttr` applies a run's `st.bold`/`st.underline` as absolute values, though `__term_styleAt` only ever turns them on: the pen's flags are lost where the colours (which have an unset value) fall back. Fix: compose flags with the saved pen (`saveBold OR st.bold`).
+
 # bug-1785: the `AttributedString` overload of `term::drawText` draws every run without the pen's bold/underline unless the string itself carries them, while it does inherit the pen's foreground and background — with `term::setBold(TRUE)` in effect, `drawText(r, c, astrings::fromString("abc"))` is not bold but `drawText(r, c, "abc")` is
 
 Last updated: 2026-11-11

@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 51).** The map-literal arm in `ast/expr/mod.rs` reads the value type as `RES` + `parse_type_name` and never calls `parse_optional_element_state`, which the annotation path (`ast/expr/type_names.rs`) does. Fix: one value-type parser for both spellings, not a second copy of the rule.
+
 # bug-1920: a `Map OF K TO RES R STATE T { … }` literal does not parse, so a map of stateful resources cannot be built from a literal, even an empty one
 
 Last updated: 2026-11-11

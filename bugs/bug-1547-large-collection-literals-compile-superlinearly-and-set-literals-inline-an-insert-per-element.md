@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 51).** Cause 1 (coloring) is fixed (bug-2470). What remains: `construct.rs:lower_set_literal` inlines `lower_map_set_in_place` (probe, grow, insert) once per element, about 3.1 KB of code each, where a distinct-constant `Map` literal is packed data (`lower_map_literal`); `lower_checked_map_literal` has the same shape. Fix: constant literals become packed data and the rest share ONE emitted insert (a loop or a call), so code per element is bounded; semantics (order, duplicate collapse, bug-847's collision raise) unchanged; no size cut-offs.
+
 # bug-1547: large collection literals compile superlinearly (register-allocation coloring), and a `Set` literal inlines a full hash insert per element (~3 KB of code each)
 
 Last updated: 2026-11-22

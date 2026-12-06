@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 51).** The mouse-inject affordance in `term::enableMouse`/`canvas::enableMouse` calls `getenv` and walks the value without the env lock. Rule: bug-1608/1609/1611 (`mfb spec stdlib os`, Concurrency): every runtime path that reads the environment holds `emit_env_lock` and is listed in `env_lock_call`. Fix: route it through the shared locked read.
+
 # bug-2050: the mouse-inject test affordance in `term::enableMouse`/`canvas::enableMouse` reads its environment variable with a bare `getenv` and walks the value outside the runtime env lock
 
 Last updated: 2026-11-14

@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 51).** `term/grid/term_grid/present.rs` force-emits every pooled cell because the pool slot's bytes are outside the 16-byte cell the diff compares. Fix: make the diff see a pool write (a dirty bit the grid writer sets and present clears, per the doc), so a pooled cell is emitted only when its cell or its bytes changed.
+
 # bug-1801: `term::sync` re-emits every multi-scalar grapheme cell (combining marks, flags, ZWJ emoji) on every frame, even when nothing changed
 
 Last updated: 2026-11-11

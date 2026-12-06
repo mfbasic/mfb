@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 51).** `canvas/func_load_image.rs:__canvas_loadImage` reads, sizes and decodes the file before `canvas::createImage`, which carries the only mode gate. Fix: the mode gate every canvas surface call uses is applied first; precedence inside `Mode.Canvas` is unchanged.
+
 # bug-1804: `canvas::loadImage` outside `app::Mode.Canvas` reads and decodes the whole file first, and reports a file error instead of `ErrWrongMode`
 
 Last updated: 2026-11-11

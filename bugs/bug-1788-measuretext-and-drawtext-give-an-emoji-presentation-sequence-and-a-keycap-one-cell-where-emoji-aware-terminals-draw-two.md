@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 51).** `term/cluster.rs:lower_cell_cluster_helper` takes the width of the cluster's first non-zero-width scalar; its only sequence rule is the regional-indicator pair, so VS16 never promotes an `Emoji` base or keycap to two cells. Fix: that rule, driven by the Unicode property table (not a hand list of scalars).
+
 # bug-1788: `term::measureText`/`term::drawText` give an emoji presentation sequence (`U+2764 U+FE0F` ❤️, `U+263A U+FE0F` ☺️) and a keycap sequence (`1 U+FE0F U+20E3`) one cell, where emoji-aware terminals (kitty, iTerm2, WezTerm, foot; the reference `wcwidth` 0.9.4) draw two — so the next cluster is stamped into the cell the emoji occupies
 
 Last updated: 2026-11-11

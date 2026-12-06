@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 51).** `io/input/reader.rs:emit_engine` arms the 25 ms escape timer for every "need more" and finalises with `FLAG_FINAL`; the decoder does not say whether the incomplete token is an ambiguous escape or an incomplete UTF-8 scalar. Fix: the decoder reports which, and only the ambiguous kind is timed.
+
 # bug-1787: a multi-byte UTF-8 key whose bytes reach the terminal more than ~25 ms apart is dropped by `io::readKey`/`readGrapheme`/`readScalar` — the 25 ms escape disambiguation delay is applied to an incomplete UTF-8 sequence, which is never ambiguous
 
 Last updated: 2026-11-11
