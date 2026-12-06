@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (silent key loss on slow or chunked terminal links)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_readkey_split_utf8_waits.rs — pty harness writes `\xe6`, sleeps 60 ms, writes `\x97\xa5`, then `q`; assert `readKey` returns `日` then `q` (today it returns only `q`)
+Status: Fixed (bug-staging-70)
+Regression Test: `tests/runtime/rt_readkey_split_utf8_waits.rs` (pty): `a_character_split_past_the_escape_delay_is_read_whole` (`日` in pieces 80 ms apart, `😀` in three pieces 80 and 150 ms apart, then `q`; with the reference compiler the characters are lost and only `q` is read) and `a_lone_escape_is_still_reported_after_the_delay`; engine tests in `src/codegen/io/input/reader_tests.rs` (`a_character_split_past_the_delay_is_one_key`, `the_pieces_of_a_four_byte_character_each_wait`, `half_a_character_that_never_completes_times_out_and_is_kept`, `an_escape_is_still_decided_after_the_delay`) and the decoder corpus (`src/codegen/io/input/corpus.rs`: every truncated-scalar prefix answers `NeedScalar` without `FINAL` and is dropped with it)
 Found by: bug hunt 2026-11-11 (g6)
 
 The read engine applies one timer to every "need more" answer from the decoder on a
@@ -130,39 +130,13 @@ finalised early) while the escape/combining arms keep `NEED_MORE`. The engine ar
 25 ms timer only for the latter. Rejected: raising the constant — any constant loses keys
 on a slower link and makes Escape slower.
 
-## Phases
+## Resolution
 
-### Phase 1 — failing test + audit (no behavior change)
+The decoder has a second "need more" answer, `STATUS_NEED_SCALAR` (the model's `Outcome::NeedScalar`): the front of the buffer is a valid lead byte and some of its continuation bytes. `emit_text`'s truncated exit returns it (also behind Alt prefixes, as the model's `alt_prefixed` does); the ambiguous prefixes (a lone ESC, an introducer, a base character a combining mark may follow, a CR) keep `STATUS_NEED_MORE`. The engine (`reader.rs:emit_engine`) sends `NeedScalar` straight to the call-deadline wait on every source, so the 25 ms timer is never armed for it and `FINAL` is only set at the end of the input, which drops the fragment as before. The cluster case is unchanged: a base character followed by half a mark is still `NeedMore` (the mark may or may not join), and once the delay ends the base is delivered and the fragment waits as `NeedScalar`.
 
-- [ ] Decoder corpus case: `\xe6` with `FINAL` set must not skip when the prefix is a
-      valid lead (RED today); pty test with the 60 ms gap (RED today).
+One existing corpus case changed expectation, with its reason: `split euro waits` (`\xe2\x82`, no `FINAL`) expected `NeedMore`; it still expects "wait, do not decide", but the answer is now the specific `NeedScalar`. It was written for bug-699 phase 1 to pin that a truncated scalar is not decided without `FINAL`, the model and the emitted decoder both run it, and nothing else reads it; the bug's own Fix Design ("the decoder reports which") is the proof.
 
-Acceptance: both fail as described.
-Commit: —
-
-### Phase 2 — the fix
-
-- [ ] Decoder/engine change above.
-
-Acceptance: Phase 1 tests pass; the Escape-timing tests in `reader_tests.rs` still pass.
-Commit: —
-
-### Phase 3 — regenerate expected outputs + full validation
-
-- [ ] `cargo test` for `src/codegen/io/input`; `scripts/artifact-gate.sh <mfb> all`
-      (pipe-fed acceptance goldens must not shift).
-
-Acceptance: gates green; repro passes at 60 ms.
-Commit: —
-
-## Validation Plan
-
-- Regression test(s): corpus case + pty test.
-- Runtime proof: `split.py` at 60 ms prints `日`, `😀`, `q`.
-- Doc sync: `mfb spec stdlib io-input` "The input delay" — state that the delay applies to
-  ambiguous prefixes only; `mfb man io readKey` "Escape needs a moment" unchanged.
-- Landing gate: input unit tests + artifact gate.
-- Full tier: the scheduled background run.
+Specs `stdlib io-input` (*The input delay*) and the `io::readKey` man prose say the delay is for the ambiguous prefixes only. No existing golden moves except the input decoder's emitted code in programs that decode keys: every fixture using `io::readKey`/`readGrapheme`/`readScalar`/`readLine`/`input` on the four POSIX targets (and Windows, whose console reader shares the decoder) changes its `.ncode`/`.ncodesum`/`.nobj`/`.mir`; `.ir`/`.ast`/`.nir`/`.nplan` do not.
 
 ## Open Decisions
 

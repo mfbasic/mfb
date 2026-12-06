@@ -502,13 +502,51 @@ pub(crate) fn cases() -> Vec<Case> {
         FINAL,
         skip(3),
     ));
+    // bug-1787: half a character is not an ambiguous prefix. Only more bytes, or the
+    // end of the input, settle it, so it answers `NeedScalar`, which no delay
+    // finalises.
     c.push(single(
         "split euro waits",
         b"\xe2\x82",
         0,
-        Outcome::NeedMore,
+        Outcome::NeedScalar,
     ));
     c.push(single("split euro abandoned", b"\xe2\x82", FINAL, skip(2)));
+    for (name, prefix) in [
+        ("a lead byte alone", &b"\xe6"[..]),
+        ("a four-byte lead alone", b"\xf0"),
+        ("two bytes of a four-byte character", b"\xf0\x9f"),
+        ("three bytes of a four-byte character", b"\xf0\x9f\x98"),
+        ("one byte of a two-byte character", b"\xc3"),
+        ("half a character after Alt", b"\x1b\xe6\x97"),
+    ] {
+        for flags in [0, EVENTS, CLUSTER] {
+            c.push(single(
+                &format!("{name} waits for the rest ({flags})"),
+                prefix,
+                flags,
+                Outcome::NeedScalar,
+            ));
+        }
+        c.push(single(
+            &format!("{name} is dropped when the input ends"),
+            prefix,
+            FINAL,
+            if prefix[0] == 0x1b {
+                // ESC before bytes that are not a key: the Escape key.
+                k(1, Escape, NS, 0)
+            } else {
+                skip(prefix.len())
+            },
+        ));
+    }
+    c.push(single(
+        "the rest of the character completes it",
+        b"\xe6\x97\xa5",
+        0,
+        u(3, "\u{65e5}", NS, 0),
+    ));
+
     c.push(stream(
         "sequence then text",
         b"\x1b[1;5Dx",

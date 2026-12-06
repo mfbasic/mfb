@@ -56,6 +56,9 @@ struct Process {
     tty: bool,
     /// How many `tcsetattr` calls the reader made.
     set_attrs: usize,
+    /// Bytes that reach the terminal later: `(arrival in ns, bytes)`. A `poll`
+    /// whose timeout reaches the arrival moves the clock there and finds them.
+    late: Vec<(u64, Vec<u8>)>,
 }
 
 impl Externals for Process {
@@ -103,12 +106,18 @@ impl Externals for Process {
             }
             // x2 = the timeout in milliseconds.
             "_poll" => {
-                if self.source.is_empty() {
-                    self.now += m.arg(2) * 1_000_000;
-                    Some(0)
-                } else {
-                    Some(1)
+                if !self.source.is_empty() {
+                    return Some(1);
                 }
+                let waited = self.now.saturating_add(m.arg(2).saturating_mul(1_000_000));
+                if let Some(next) = self.late.iter().position(|(at, _)| *at <= waited) {
+                    let (at, bytes) = self.late.remove(next);
+                    self.now = self.now.max(at);
+                    self.source.extend(bytes);
+                    return Some(1);
+                }
+                self.now = waited;
+                Some(0)
             }
             "_pthread_mutex_lock" | "_pthread_mutex_unlock" => Some(0),
             "___error" => {
@@ -152,6 +161,7 @@ impl Run {
                 now: 1_000_000_000,
                 tty: false,
                 set_attrs: 0,
+                late: Vec::new(),
             },
             region,
         }
@@ -298,6 +308,65 @@ fn a_lone_escape_from_a_keyboard_is_decided_after_the_delay() {
     let (tag, record) = run.call(READ_KEY, &[0]);
     assert_eq!(tag, 0, "the delay has passed");
     assert_eq!(run.key(record), (14, b"\x1b".to_vec(), 3, 0), "Escape");
+}
+
+/// bug-1787: a character whose bytes reach the terminal further apart than the delay
+/// (a network link, a multiplexer) is one key: the delay is for an Escape and for a
+/// base character a combining mark may follow, never for half a scalar.
+#[test]
+fn a_character_split_past_the_delay_is_one_key() {
+    let mut run = Run::new(b"", b"\xe6");
+    run.process.tty = true;
+    run.process.late = vec![(run.process.now + 60_000_000, b"\x97\xa5".to_vec())];
+    let (tag, record) = run.call(READ_KEY, &[500]);
+    assert_eq!(tag, 0, "the call had 500 ms");
+    assert_eq!(run.key(record), (0, "日".as_bytes().to_vec(), 3, 0));
+    assert_eq!(run.buffered(), b"");
+}
+
+#[test]
+fn the_pieces_of_a_four_byte_character_each_wait() {
+    let mut run = Run::new(b"", b"\xf0\x9f");
+    run.process.tty = true;
+    let t0 = run.process.now;
+    run.process.late = vec![
+        (t0 + 40_000_000, b"\x98".to_vec()),
+        (t0 + 120_000_000, b"\x80".to_vec()),
+    ];
+    let (tag, block) = run.call(READ_GRAPHEME, &[1000]);
+    assert_eq!(tag, 0);
+    assert_eq!(run.string(block), "😀".as_bytes());
+}
+
+/// The call's own deadline still ends the wait, and the fragment is kept for the
+/// next read.
+#[test]
+fn half_a_character_that_never_completes_times_out_and_is_kept() {
+    let mut run = Run::new(b"", b"\xe6\x97");
+    run.process.tty = true;
+    let (tag, code) = run.call(READ_KEY, &[200]);
+    assert_eq!((tag != 0, code), (true, error_code("ErrTimeout")));
+    assert_eq!(run.buffered(), b"\xe6\x97");
+    run.process.source.extend(b"\xa5");
+    let (tag, record) = run.call(READ_KEY, &[200]);
+    assert_eq!(tag, 0);
+    assert_eq!(run.key(record).1, "日".as_bytes());
+}
+
+/// An Escape still decides itself after the delay, with a character half-arrived
+/// behind it or not.
+#[test]
+fn an_escape_is_still_decided_after_the_delay() {
+    let mut run = Run::new(b"", b"\x1b");
+    run.process.tty = true;
+    run.process.late = vec![(run.process.now + 60_000_000, b"\xe6".to_vec())];
+    let (tag, record) = run.call(READ_KEY, &[100]);
+    assert_eq!(tag, 0);
+    assert_eq!(
+        run.key(record).0,
+        14,
+        "Escape, not Alt plus half a character"
+    );
 }
 
 #[test]

@@ -37,11 +37,18 @@
 //! the rest of the sequence is already on its way (bug-699 Decision 3). The
 //! start of that wait is kept in the buffer region, so a program polling with
 //! `timeoutMs = 0` sees a lone Escape once the delay has passed.
+//!
+//! When it answers "need scalar" (the start of one UTF-8 character: a lead byte and
+//! some of its continuation bytes), no delay applies on any source: the character
+//! can only be completed by its own remaining bytes, which a network link or a
+//! multiplexer may deliver tens of milliseconds late, so the engine waits for them
+//! until the call's deadline or the end of the input, and only then (with `FINAL`)
+//! drops the fragment (bug-1787).
 
 use super::buffer::emit_consume;
 use super::decode::{
-    FLAG_EVENTS, FLAG_FINAL, INPUT_DECODE_SYMBOL, STATUS_SKIP, STATUS_TOKEN, TOKEN_CONSUMED,
-    TOKEN_GRAPHEME, TOKEN_GRAPHEME_LEN, TOKEN_STATUS, TOKEN_TEXT_SCALAR,
+    FLAG_EVENTS, FLAG_FINAL, INPUT_DECODE_SYMBOL, STATUS_NEED_SCALAR, STATUS_SKIP, STATUS_TOKEN,
+    TOKEN_CONSUMED, TOKEN_GRAPHEME, TOKEN_GRAPHEME_LEN, TOKEN_STATUS, TOKEN_TEXT_SCALAR,
 };
 use super::{
     GRAPHEME_CAP, INPUT_BUFFER_CAPACITY, INPUT_DELAY_MS, INPUT_STATE_BUF_OFFSET,
@@ -356,6 +363,9 @@ pub(crate) fn emit_engine(
         abi::load_u64(status, r, INPUT_STATE_TOKEN_OFFSET + TOKEN_STATUS),
         abi::compare_immediate(status, &STATUS_SKIP.to_string()),
         abi::branch_eq(&skip),
+        // The rest of a character: wait for it as a pipe does, whatever the source.
+        abi::compare_immediate(status, &STATUS_NEED_SCALAR.to_string()),
+        abi::branch_eq(&fill_deadline),
         abi::compare_immediate(status, &STATUS_TOKEN.to_string()),
         abi::branch_ne(&need_more),
     ]);

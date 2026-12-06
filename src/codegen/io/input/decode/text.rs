@@ -186,9 +186,10 @@ pub(super) fn emit_text(d: &mut Dec, exits: &Exits) {
     let cons = d.cons;
     d.push(abi::move_register(&cons, &bad));
     d.goto(&exits.skip);
-    // Truncated at the end of what arrived: wait, or (FINAL) drop it.
+    // Truncated at the end of what arrived: wait for the rest of the scalar (no
+    // delay settles it), or (FINAL: the input ended) drop it.
     d.at(&truncated);
-    d.unless_flag(FLAG_FINAL, &exits.need_more);
+    d.unless_flag(FLAG_FINAL, &exits.need_scalar);
     let len = d.len;
     d.push(abi::subtract_registers(&cons, &len, &p));
     d.goto(&exits.skip);

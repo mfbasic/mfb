@@ -75,6 +75,10 @@ sequence. From a pipe or a file there is no timer: a key is complete once the
 input after it has arrived or the input has ended, so a timed call on a pipe can
 time out while the last key to arrive is still undecided.
 
+The Escape wait is the only one of its kind: a character whose bytes arrive in
+separate pieces — over a slow link, say — is read whole, however far apart the
+pieces are, as long as the call allows.
+
 Keys `io::KeyName` has no name for — a modifier key on its own, F13 and above,
 media keys — are read and skipped, as are bytes that are not valid UTF-8.
 
