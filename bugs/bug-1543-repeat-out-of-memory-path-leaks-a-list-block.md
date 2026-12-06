@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 52).** `collections/func_repeat.rs:lower_repeat` builds `copy = copy_collection_tight(..)` and `list_repeat.rs:lower_list_repeat_in_place` raises `ErrOutOfMemory` (size overflow or failed alloc) with nothing dropping that copy. Fix: size-check before the copy is made, or drop the copy on the raise path; the self-update form's leaked block is not yet pinned: find it first. Every failing row reads `live_bytes 0`.
+
 # bug-1543: `collections::repeat` that fails with `ErrOutOfMemory` leaks a list-sized block per call
 
 Last updated: 2026-11-11

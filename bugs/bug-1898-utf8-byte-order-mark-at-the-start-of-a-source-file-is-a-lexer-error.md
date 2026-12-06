@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 52).** `lexer/mod.rs:lex` starts at offset 0 and never strips a UTF-8 BOM, so U+FEFF is an unexpected character; `mfb fmt` accepts the same file. Fix: the source reader drops one leading BOM, in the one place every consumer (build, fmt, test, spec) reads source; a BOM elsewhere stays an error; line/column numbering is unchanged.
+
 # bug-1898: a UTF-8 byte-order mark at the start of a `.mfb` file is rejected as `MFB_LEX_UNEXPECTED_CHARACTER` (`\u{feff}`), while `mfb fmt --check` calls the same file formatted
 
 Last updated: 2026-11-11

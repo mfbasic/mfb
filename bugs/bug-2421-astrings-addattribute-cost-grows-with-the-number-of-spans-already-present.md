@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 52).** `astrings::addAttribute` rebuilds the value's whole span list per call, so k spans cost O(k^2), independent of text length. Measure where the rebuild is first (list copy vs normalisation walk), then fix at that place; if the value model forces the copy, document the cost in `mfb spec stdlib astrings` instead and say so.
+
 # bug-2421: `astrings::addAttribute` costs time proportional to the spans already on the value, so building a value with `k` spans is quadratic in `k`
 
 Last updated: 2026-11-22

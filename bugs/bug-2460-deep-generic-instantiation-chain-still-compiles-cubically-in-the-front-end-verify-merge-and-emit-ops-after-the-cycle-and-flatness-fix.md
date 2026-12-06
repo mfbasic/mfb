@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 52).** Generic instantiation chains are still compiled about cubically in `verify rules`, `lower to IR`, `shape` and `merge`: a per-instantiation walk over every instantiated function (bug-1727 removed one such term). Re-measure per span, find the term that grows with D x D x D, and restore linear work there; output byte-identical.
+
 # bug-2460: a deep generic instantiation chain (`wrap(wrap(...wrap(1)...))`) still compiles about cubically in `verify rules`, `lower to IR`, `shape`, `merge packages` and `emit ops` once bug-1727's cycle and flatness walks are fixed (D = 200 takes 2.8 s, x5.5 per doubling)
 
 Last updated: 2026-11-22

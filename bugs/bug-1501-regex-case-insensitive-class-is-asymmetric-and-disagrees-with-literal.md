@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 52).** `regex/helper_class_match.rs:__regex_classMatch` and `helper_ascii_class_bitset.rs` test a class against the subject, `lower(subject)` and `upper(subject)`, never folding the members, while the literal path folds both sides with `caseFold`. Fix: one relation for classes and literals, the simple (C+S) fold of member and subject (a closure table for ranges), the ASCII bitset built from the same relation. Depends on bug-1500's tables: do it after.
+
 # bug-1501: regex `(?i)` character classes fold only through `lower`/`upper` of the subject scalar — `[ς]` misses `Σ` while `[Σ]` matches `ς`, and `[ſ]`/`[K]` disagree with the bare literals
 
 Last updated: 2026-11-11

@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 52).** `datetime/func_add_days.rs` and `func_add_months.rs` take a fixed-offset fast path that builds the result from civil fields alone, so the documented `ErrOverflow` for a second count outside the `Integer` range is skipped and surfaces later. Fix: the checked second-count arithmetic `civil` would do, once, in both fast paths; in-range results byte-identical. Same arithmetic family as bug-1602: land them with one overflow-free form.
+
 # bug-1601: `datetime::addDays`/`addMonths` on a UTC or fixed-offset value return a `DateTime` whose second count is outside the `Integer` range instead of raising `ErrOverflow` as documented; the overflow surfaces later from `resolve`
 
 Last updated: 2026-11-11

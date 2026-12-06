@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 52).** The emitted NFC canonical-ordering stage is an adjacent-swap sort with index decrement, so a run of alternating-class marks costs 1+2+..+n. Fix: a sort that is O(n log n) per run of non-starters (stable, keyed on the class), spec step 3 updated; composition, blocking (bug-795) and the ASCII fast path unchanged.
+
 # bug-1648: `strings::normalizeNfc` canonical ordering is a bubble sort — quadratic in the length of one combining-mark run (32k marks: 0.43 s, 4× per doubling)
 
 Last updated: 2026-11-11

@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 52).** `unicode/runtime_tables.rs:parse_tables` and `unicode/backend.rs` build upper/lower from Rust `char` (Unicode 17) while `casefold.rs` and `range_tables.rs` are 16.0. Rule: one pinned version for every table (`mfb man unicode`). Fix: generate upper/lower from vendored 16.0 UnicodeData + SpecialCasing under `tools/unicode-tables/`, checked by `scripts/check-generated.sh`, read at both the run-time and the compile-time site.
+
 # bug-1500: `strings::upper`/`lower` map 28 Unicode 17 scalars that `caseFold`, the classifiers and regex `(?i)` treat as unassigned (Unicode 16) — caseless comparison disagrees with `lower`
 
 Last updated: 2026-11-11

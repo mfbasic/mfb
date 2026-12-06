@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 52).** `__strings_lbAt` (`strings/func_line_breaks.rs`) decides LB30a by counting RIs back from `k - 1` for every position. Fix: carry the RI-run parity through the verdict loop in `__strings_lineBreaks` and pass it to `__strings_lbAt`; every verdict unchanged (LineBreakTest conformance).
+
 # bug-2420: `strings::lineBreaks` is quadratic in a run of regional indicators — LB30a walks the whole run back from every position
 
 Last updated: 2026-11-22

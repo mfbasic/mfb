@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 52).** `datetime/helper_resolve_local.rs` probes `+-86400` for every zone kind and `func_resolve.rs`/`toMillis` form `days*86400` before adding the time of day, so intermediates leave the `Integer` range though the result fits. Fix: skip the probe unless the zone is local, and order the checked sums so no intermediate exceeds the result (`inZone`'s floorDiv/floorMod split is the model); in-range results byte-identical.
+
 # bug-1602: `datetime::civil`, `resolve` and `toMillis` raise `ErrOverflow` for values whose result fits an `Integer`, because an intermediate (`±86400` probe, `days * 86400`, `seconds * 1000`) leaves the range first
 
 Last updated: 2026-11-11
