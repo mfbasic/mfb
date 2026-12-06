@@ -480,8 +480,8 @@ fn emit_exits(d: &mut Dec, exits: &Exits) {
     d.goto(&ret);
 
     d.at(&exits.need_scalar);
-    d.imm(&status, STATUS_NEED_SCALAR);
-    d.push(abi::store_u64(&status, &out, TOKEN_STATUS));
+    d.imm(status, STATUS_NEED_SCALAR);
+    d.push(abi::store_u64(status, out, TOKEN_STATUS));
     d.goto(&ret);
 
     // Skip: after Alt prefixes, bytes that are not a key make the last prefix
