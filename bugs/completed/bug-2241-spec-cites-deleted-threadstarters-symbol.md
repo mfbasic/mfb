@@ -5,7 +5,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Documentation (stale citation)
 
-Status: Open
+Status: Fixed
 Regression Test: `./scripts/spec-census.sh --citations language` reports `MISS-SYMBOL 0`
 Found by: bs55-agent-a during the end-of-round spec checks for bugs 2030/1971/1850/1846/1847 (2026-11-16)
 
@@ -32,3 +32,7 @@ Per `.ai/spec-content.md` 4.1 (stale by deletion: the claim is suspect): re-veri
 claim against `src/ir/verify/module_init.rs` (`InitializerReach`) and the
 `src/ir/verify/tests/module_init_thread_start.rs` tests, then re-cite both lines to the
 symbol that now implements it, or correct the sentence.
+
+## Resolution
+
+Same defect as bug-2220 (`ThreadStarters` replaced by `InitializerReach`); fixed there, commit 4b4d22e52e: all three citations (`language/13_modules-and-packages.md`, `language/16_threads.md`, `threading/02_isolation.md`) now cite `InitializerReach` and `initializer_starts`; `grep -rn ThreadStarters src` finds nothing.
