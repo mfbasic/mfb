@@ -24,6 +24,9 @@ loop, appending each result, and stop when that error is raised. `tcp::read` end
 a stream exactly the same way, so a protocol written against one transport reads
 the same on the other.
 
+A record that fails TLS authentication (a forged or corrupted record) is not a
+close: `read` raises `ErrTlsFailed` for it.
+
 After a `read` has raised `ErrConnectionClosed`, the TLS socket is finished:
 every later `read` raises the same error at once, and so does every
 `tls::write`, even when the peer is still connected. This part is TLS-only; a

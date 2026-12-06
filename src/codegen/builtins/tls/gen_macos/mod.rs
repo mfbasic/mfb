@@ -211,6 +211,12 @@ pub(crate) const CTX_RXEOF: usize = 128;
 // a function pointer to call.
 pub(crate) const CTX_EDOMFN: usize = 192;
 pub(crate) const CTX_EDOM: usize = 200;
+// bug-1753: `nw_error_domain_tls`, the domain of a record that failed to
+// authenticate or a protocol violation. `tls::read` raises `ErrTlsFailed` when
+// the receive that ended the session recorded it (the receive completion writes
+// `CTX_EDOM` like the send completion does); every other ending stays
+// `ErrConnectionClosed`.
+pub(crate) const NW_ERROR_DOMAIN_TLS: &str = "3";
 // bug-623 D: the connection ctx and the listener ctx live on the C heap
 // (`calloc`/`free`, `emit_ctx_calloc`/`emit_ctx_free`), not in an arena.
 //

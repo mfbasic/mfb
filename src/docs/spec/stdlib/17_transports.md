@@ -135,14 +135,28 @@ recognises them:
 |---|---|
 | OpenSSL | `SSL_read` returns 0; or fails with `SSL_ERROR_SYSCALL` (5), `SSL_ERROR_ZERO_RETURN` (6), or `SSL_ERROR_SSL` (1) whose `ERR_peek_last_error` reason is `SSL_R_UNEXPECTED_EOF_WHILE_READING` (294, OpenSSL 3.x). Any other `SSL_ERROR_SSL` stays `ErrTlsFailed`. |
 | Schannel | `DecryptMessage` returns `SEC_I_CONTEXT_EXPIRED` (a success status with no plaintext); `recv` returns 0; or `recv` fails with `WSAECONNRESET`, `WSAECONNABORTED` or `WSAESHUTDOWN`. |
-| Network.framework | the receive completes with no content, or the connection is already `failed`/`cancelled`. |
+| Network.framework | the receive completes with no content, or the connection is already `failed`/`cancelled`, and the error that ended it was not in the TLS domain. |
 
 [[src/codegen/builtins/tls/gen_openssl/io.rs:lower_tls_read_openssl]]
 [[src/codegen/builtins/tls/gen_schannel.rs:SEC_I_CONTEXT_EXPIRED]]
 [[src/codegen/builtins/tls/gen_schannel_read_close.rs:lower_tls_read]]
 [[src/codegen/builtins/tls/gen_macos/client/read.rs:lower_tls_read_macos]]
 
-A `tls` read that has raised `ErrConnectionClosed` leaves the socket finished in
+A receive-side protocol failure is not a close and raises `ErrTlsFailed`: a record
+that fails authentication (a forged or corrupted record, bad record MAC) is
+`SSL_ERROR_SSL` on OpenSSL, which stays `ErrTlsFailed` above. The Schannel path
+(`DecryptMessage` failing) has not been measured for this event.
+Network.framework reports it as an `nw_error` in `nw_error_domain_tls` (3); the
+receive completion records that domain in `CTX_EDOM` inside the block, because the
+`nw_error` does not outlive it, and `tls::read` raises `ErrTlsFailed` when it finds
+the TLS domain there. A reset and a FIN with no `close_notify` record no TLS-domain
+error and stay `ErrConnectionClosed`
+(`rt-behavior/tls/tls-read-corrupt-record-rt`). Either way the read finishes the
+socket as described next, so every later `write` raises.
+[[src/target/macos_aarch64/tls.rs:recv_invoke_impl]]
+
+A `tls` read that has raised `ErrConnectionClosed` or, on macOS, a protocol-failure
+`ErrTlsFailed` leaves the socket finished in
 both directions. Every later `read` raises it again without touching the transport
 (Schannel would otherwise `recv` on a socket a half-closed peer holds open), and
 every later `write` raises it before creating, encrypting or sending anything,

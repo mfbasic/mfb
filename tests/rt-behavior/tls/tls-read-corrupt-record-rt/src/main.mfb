@@ -1,0 +1,120 @@
+' bug-1753: a receive-side TLS PROTOCOL failure raises `ErrTlsFailed`; a peer that
+' simply went away raises `ErrConnectionClosed`, on every target.
+'
+' `mfb man tls read` lists `ErrConnectionClosed` for "peer closed the connection or
+' the connection is no longer usable" and `ErrTlsFailed` for a "protocol operation"
+' failure. A record that fails authentication is the textbook protocol failure,
+' and OpenSSL reports it that way. macOS folded every receive error and every
+' terminal connection state into the peer-closed exit, so the same forged bytes
+' read as an ordinary disconnect there.
+'
+' The peer is a python3 TLS client (a foreign implementation, so this is not two
+' MFBASIC halves agreeing with each other) that completes the handshake, sends one
+' good record, and then ends the session in the way named by its mode:
+'   forge   a forged application-data record on the raw socket (bad record MAC)
+'   notify  a clean TLS shutdown (close_notify), TCP left open
+'   fin     TCP FIN with no close_notify
+'   reset   TCP RST
+' The three departures are the CONTRAST: they must stay `ErrConnectionClosed`, so
+' a fix that mapped every failed connection to `ErrTlsFailed` is caught here.
+' The server then reports the code its next `tls::read` raised, and that a write
+' after it also raises (a protocol failure ends the session like a close does).
+' The identity is minted at run time, as in the sibling fixtures.
+IMPORT errorCode
+IMPORT fs
+IMPORT io
+IMPORT net
+IMPORT os
+IMPORT process
+IMPORT tls
+
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_bug1753_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "397", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-addext", "extendedKeyUsage=serverAuth", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  MUT script AS String = ""
+  script = script & "import socket, ssl, struct, sys, time\n"
+  script = script & "port, mode = int(sys.argv[1]), sys.argv[2]\n"
+  script = script & "c = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)\n"
+  script = script & "c.check_hostname = False\n"
+  script = script & "c.verify_mode = ssl.CERT_NONE\n"
+  script = script & "t = c.wrap_socket(socket.create_connection(('127.0.0.1', port)), server_hostname='localhost')\n"
+  script = script & "t.sendall(b'first')\n"
+  script = script & "time.sleep(0.3)\n"
+  script = script & "if mode == 'forge':\n"
+  script = script & "    socket.socket.sendall(t, b'\\x17\\x03\\x03\\x00\\x20' + b'\\xde\\xad' * 16)\n"
+  script = script & "elif mode == 'notify':\n"
+  script = script & "    t.settimeout(0.5)\n"
+  script = script & "    try:\n"
+  script = script & "        t.unwrap()\n"
+  script = script & "    except OSError:\n"
+  script = script & "        pass\n"
+  script = script & "else:\n"
+  script = script & "    raw = t.detach()\n"
+  script = script & "    if mode == 'reset':\n"
+  script = script & "        raw.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))\n"
+  script = script & "    raw.close()\n"
+  script = script & "time.sleep(3)\n"
+  fs::writeText(fs::pathJoin([dir, "peer.py"]), script)
+  RETURN dir
+END FUNC
+
+FUNC codeName(code AS Integer) AS String
+  IF code = errorCode::ErrTlsFailed THEN
+    RETURN "ErrTlsFailed"
+  END IF
+  IF code = errorCode::ErrConnectionClosed THEN
+    RETURN "ErrConnectionClosed"
+  END IF
+  IF code = errorCode::ErrTimeout THEN
+    RETURN "ErrTimeout"
+  END IF
+  RETURN "other=" & toString(code)
+END FUNC
+
+' The read under test: what the second `tls::read` raises once the peer is gone.
+FUNC secondRead(conn AS tls::Socket) AS String
+  LET got AS List OF Byte = tls::read(conn, 64)
+  RETURN "returned"
+  TRAP(err)
+    RETURN codeName(err.code)
+  END TRAP
+END FUNC
+
+' Serve one peer in `mode`: read its good record, then report what the next read
+' raises, and what a write after that raises.
+FUNC serve(dir AS String, mode AS String) AS String
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  LET bound = tls::localAddress(server)
+  RES peer = process::spawn(["python3", fs::pathJoin([dir, "peer.py"]), toString(bound.port), mode])
+  RES conn = tls::accept(server, 10000)
+  tls::setReadTimeout(conn, 5000)
+  LET first AS List OF Byte = tls::read(conn, 64)
+  LET outcome AS String = secondRead(conn)
+  LET after AS String = afterwards(conn)
+  LET reaped AS Integer = process::waitFor(peer)
+  RETURN mode & " read=" & outcome & " " & after
+END FUNC
+
+' A write after the session ended must raise. WHICH code is not pinned: after a
+' protocol failure OpenSSL reports the session's error state and macOS reports
+' the recorded end of stream (bug-2581).
+FUNC afterwards(conn AS tls::Socket) AS String
+  tls::write(conn, "x")
+  RETURN "write=returned"
+  TRAP(err)
+    RETURN "write=raised"
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  LET dir AS String = identity()
+  io::print(serve(dir, "forge"))
+  io::print(serve(dir, "notify"))
+  io::print(serve(dir, "fin"))
+  io::print(serve(dir, "reset"))
+  RETURN 0
+END FUNC

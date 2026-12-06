@@ -47,7 +47,8 @@ fn recv_invoke_impl(
     sem_off: usize,
 ) -> CodeFunction {
     let sig = format!("{symbol}_sig");
-    let instructions = vec![
+    let domain_done = format!("{symbol}_domain_done");
+    let instructions: Vec<CodeInstruction> = vec![
         abi::label("entry"),
         abi::subtract_stack(32),
         abi::store_u64(abi::link_register(), abi::stack_pointer(), 0),
@@ -55,6 +56,20 @@ fn recv_invoke_impl(
         abi::move_register(abi::LOCAL[0], abi::c_arg(0)), // x19 = block; reload ctx below
         abi::load_u64(abi::LOCAL[0], abi::LOCAL[0], BLK_CAP), // x19 = ctx (callee-saved across calls)
         abi::store_u64(abi::c_arg(4), abi::LOCAL[0], error_off),
+        // bug-1753: record the error's domain while the borrowed `nw_error` is
+        // alive, so `tls::read` can tell a protocol failure from a departed
+        // peer. The content pointer rides in a frame slot across the call.
+        abi::store_u64(abi::c_arg(1), abi::stack_pointer(), 16),
+    ]
+    .into_iter()
+    .chain({
+        let mut tail = Vec::new();
+        record_error_domain(&mut tail, abi::LOCAL[0], abi::c_arg(4), &domain_done);
+        tail
+    })
+    .chain([
+        abi::label(&domain_done),
+        abi::load_u64(abi::c_arg(1), abi::stack_pointer(), 16),
         abi::compare_immediate(abi::c_arg(1), "0"),
         abi::branch_eq(&sig),
         abi::store_u64(abi::c_arg(1), abi::LOCAL[0], content_off),
@@ -70,7 +85,8 @@ fn recv_invoke_impl(
         abi::load_u64(abi::link_register(), abi::stack_pointer(), 0),
         abi::add_stack(32),
         abi::return_(),
-    ];
+    ])
+    .collect();
     CodeFunction {
         name: format!("runtime.{symbol}"),
         symbol: symbol.to_string(),

@@ -36,6 +36,7 @@ pub(crate) fn lower_tls_read_macos(
     let closed_moved = format!("{symbol}_closed_moved");
     let invalid = format!("{symbol}_invalid");
     let peer_closed = format!("{symbol}_peer_closed");
+    let protocol_failed = format!("{symbol}_protocol_failed");
     let load_fail = format!("{symbol}_load_fail");
     let alloc_fail = format!("{symbol}_alloc_fail");
     let entry_loop = format!("{symbol}_entry_loop");
@@ -292,9 +293,14 @@ pub(crate) fn lower_tls_read_macos(
     // plus the handler close the hang on both sides of the race. CTX_STATE is
     // reset to 0 (invalid, < 4) at ctx setup and only the state handler raises
     // it, so a live/ready connection is never short-circuited.
+    //
+    // bug-1753: the state handler publishes `CTX_EDOM` before `CTX_STATE` by
+    // store-release, and `peer_closed` reads `CTX_EDOM` after this gate, so the
+    // gate is loaded by load-acquire (the pairing `tls::write` documents).
     ins.extend([
         abi::load_u64(&v9, abi::stack_pointer(), CTX),
-        abi::load_u32(&v10, &v9, CTX_STATE),
+        abi::add_immediate(&v10, &v9, CTX_STATE),
+        abi::load_acquire_u32(&v10, &v10),
         abi::compare_immediate(&v10, "4"),
         abi::branch_ge(&peer_closed),
     ]);
@@ -420,8 +426,21 @@ pub(crate) fn lower_tls_read_macos(
         abi::move_immediate(&v10, "Integer", "1"),
         abi::add_immediate(&v9, &v9, CTX_RXEOF),
         abi::store_release_u64(&v10, &v9),
+        // bug-1753: what ended the session decides the code. A receive
+        // completion or state change that recorded a TLS-domain error
+        // (`CTX_EDOM`, written inside the block while the `nw_error` was alive)
+        // is a protocol failure -- a record that failed authentication -- and
+        // raises `ErrTlsFailed` like the OpenSSL backend's `SSL_ERROR_SSL`. A
+        // clean `close_notify`, a FIN and a reset record no TLS-domain error and
+        // stay `ErrConnectionClosed`. Later writes raise either way (RXEOF above).
+        abi::load_u64(&v9, abi::stack_pointer(), CTX),
+        abi::load_u32(&v10, &v9, CTX_EDOM),
+        abi::compare_immediate(&v10, NW_ERROR_DOMAIN_TLS),
+        abi::branch_eq(&protocol_failed),
     ]);
     emit_fail(symbol, "ErrConnectionClosed", &mut ins, &mut rel, &done);
+    ins.push(abi::label(&protocol_failed));
+    emit_fail(symbol, "ErrTlsFailed", &mut ins, &mut rel, &done);
     ins.push(abi::label(&invalid));
     emit_fail(symbol, "ErrInvalidArgument", &mut ins, &mut rel, &done);
     // plan-110-D: the read deadline elapsed. CTX_ARMED is deliberately still 1

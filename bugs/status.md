@@ -431,8 +431,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1753   | LOW      | on macOS `tls::read` reports a forged or corrupt record (bad MAC) as ErrConnectionClosed where Linux reports ErrTlsFailed: every receive-side protocol failure on macOS is classified as a peer close |
 | [ ]  | 2580   | LOW      | the Windows (Schannel) TLS listener's session resumption was never measured or switched off; `mfb man tls` promises none (bug-1752 fixed the OpenSSL and Network.framework listeners; a guess until run on the Windows box) |
+| [ ]  | 2581   | LOW      | `tls::write` after a receive-side protocol failure raises `ErrTlsFailed` on Linux and `ErrConnectionClosed` on macOS (the macOS write takes the `CTX_RXEOF` gate that `tls::read` now also sets); needs an owner ruling |
+| [ ]  | 2582   | LOW      | the Windows (Schannel) `tls::read` classification of a forged or corrupt record (`SEC_E_MESSAGE_ALTERED`/`SEC_E_DECRYPT_FAILURE`) was never run; bug-1753 aligned OpenSSL and macOS (a guess until the fixture runs on the Windows box) |
 
 ## Networking and HTTP
 
