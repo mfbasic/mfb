@@ -230,6 +230,16 @@ freedom is whether a given function is a *readiness query* or a *producing call*
   `> 0` bounds them, `< 0` is `ErrInvalidArgument`. A fresh socket is unbounded;
   the setter can only bound, so unbounded is not restorable through it.
 
+A **thread wait** (`thread::send`, `thread::receive`, `thread::transfer`,
+`thread::accept`, `thread::poll` and a worker's `os::sleep`) turns a positive
+`timeoutMs` into the absolute deadline `now + timeoutMs` for the host's timed
+condition wait, and clamps the distance to `4611686018427` ms (`2^62` ns, about 146
+years). Darwin's `pthread_cond_timedwait` reduces `deadline - now` to a 64-bit
+nanosecond count that wraps past `2^64` ns, so before the clamp a `timeoutMs` of
+`18446744073710` or `9223372036854776` expired at once on macOS (`ErrTimeout`, `FALSE`,
+or a returned sleep). A longer timeout waits the clamped time, which no program
+outlives. [[src/codegen/runtime/thread/runtime_helpers_thread/mod.rs:THREAD_TIMEOUT_MAX_MS]]
+
 Omitting the argument is implemented by padding it with the internal
 "wait unbounded" sentinel (the `i64::MIN` bit pattern); each family's wait helper
 routes that sentinel to its block-forever path and rejects every other negative

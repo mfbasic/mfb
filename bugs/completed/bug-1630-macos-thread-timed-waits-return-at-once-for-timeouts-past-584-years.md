@@ -7,7 +7,7 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (timeout semantics)
 
-Status: Open
+Status: Fixed (phase 54, bug-staging-73 agent A)
 Regression Test: (proposed) tests/runtime/rt_thread_huge_timeout_waits.rs (watchdog: the call must still be blocked after 1 s)
 Found by: bug hunt 2026-11-11 (G)
 
@@ -103,3 +103,34 @@ value (guess, from the measured pattern: the two failing values are those for wh
   asserting the process is still blocked after 1 s.
 - Doc sync: if the fix clamps, `mfb man os sleep` / thread pages state the clamp, as
   §18.4 does.
+
+## Resolution
+
+Re-measured before fixing (macOS aarch64, reference compiler, `MODE`/`MS` probe, 2 s watch): worker `os::sleep` and
+`thread::receive` returned at once for `18446744073710` and `9223372036854776` (sleep: `worker woke 1`, receive:
+`ErrTimeout` 77050008); `thread::poll` answered `FALSE` at once for those AND for `4611686018427387904`, which the
+bug's table had as still waiting for sleep/receive (a poll wraps on a third value). `2147483648`, `7000000000000` and
+`9223372036854775807` kept waiting for poll.
+
+`emit_thread_deadline` (the one place all four wait sites — queue send/receive, poll, the worker sleep — take their
+deadline from) now clamps `ms` to `THREAD_TIMEOUT_MAX_MS = 2^62 / 10^6 = 4611686018427` (2^62 ns, about 146 years)
+before it forms `now + ms`. Darwin's wrap is past 2^64 ns, so the clamp keeps every distance below half of it; a
+timeout longer than the clamp waits the clamp, which is the "effectively unbounded deadline" the bug allows and keeps
+the language's "wait up to ms" meaning without the 24.8-day C-`int` cap (that cap would have turned a 30-day wait into
+a 24.8-day one). `0`, negative and omitted (unbounded) never reach the clamp. Documented in `mfb spec language
+builtin-functions` §18.4 and the `os::sleep` page.
+
+Linux/glibc does NOT share the problem. Box 2226 (Debian aarch64, glibc), reference compiler, `MODE` in
+sleep/receive/poll x `MS` in the three huge values, 2 s watch each: all nine still blocked; the fixed compiler's build:
+the same nine still blocked (the clamp is harmless there). musl and Windows were not measured: the Windows condition
+wait is a translation (`SleepConditionVariableSRW`, `runtime_helpers/windows_call.rs`) whose own millisecond
+narrowing is untested here.
+
+Regression test: `tests/runtime/rt_thread_huge_timeout_waits.rs` (3 modes x 3 values; each must still be blocked 1.5 s
+after the probe prints `ready`, through `common::cpu_deadline::wait_within`). RED: `MFB_TEST_EXE=<reference mfb>`
+fails on the first row (`sleep 18446744073710: the wait ended at once ... "worker woke 1"`); GREEN: passes with the
+fix.
+
+Goldens expected to move (measured: `artifact-gate thread` -> 5 diffs):
+`byte-identity/thread/thread_codegen_cover_rt.{linux-aarch64,linux-riscv64,linux-x86_64,macos-aarch64,windows-x86_64}.ncode`
+— `emit_thread_deadline` gained the clamp. `os` and `process`: 0 diffs. Not regenerated here.

@@ -34,7 +34,8 @@ pub(crate) fn lower_sleep(
 const INTRO: &str = r#"Block the calling thread for a number of milliseconds"#;
 const DESC: &str = r#"`os::sleep(ms)` blocks the *calling* thread — whichever thread that is — for at
 least `ms` milliseconds and returns `Nothing`. A negative `ms` raises
-`ErrInvalidArgument`; `ms` of `0` returns immediately.
+`ErrInvalidArgument`; `ms` of `0` returns immediately. A worker's sleep longer than
+`4611686018427` ms (about 146 years) lasts that long.
 
 On the program's main thread the delay is plain and uninterruptible: it has no
 wakeup path, and the sleep is re-entered if a signal cuts it short, so it never

@@ -472,7 +472,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1471   | LOW      | `process::send`/`sendBytes`'s `timeoutMs` bounds each write chunk on Unix and nothing on Windows, not the whole call |
 | [ ]  | 1472   | LOW      | `tcp::connect`/`tls::connect`/`net::ping`'s `timeoutMs` does not bound the DNS lookup that runs before the deadline |
 | [ ]  | 1615   | LOW      | `io::print`/`printError` write the text and its newline as two `write` calls, so output from several threads tears lines (2427 of 12000 torn on a pipe) |
-| [ ]  | 1630   | LOW      | on macOS, thread waits (`receive`/`poll`, `os::sleep` in a worker) with timeouts beyond about 584 years return at once; the thread side never got bug-1450's clamp |
 | [ ]  | 1632   | LOW      | `io::readLine`/`io::input` strip a trailing CR from an unterminated final line (`printf 'abc\r'` → `abc`): `finish` tests "last byte is CR" instead of "ended at LF"; `fs::readLine` keeps the CR |
 | [ ]  | 2051   | LOW      | the plain `process::spawn(args)` and `process::shell` fork without the env lock, and the fork child's `execvp`/`posix_spawnp` PATH search reads `environ` (bug-1608 left these forms as a Non-goal; not measured) |
 

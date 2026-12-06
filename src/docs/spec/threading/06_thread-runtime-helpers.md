@@ -146,7 +146,9 @@ cancellation-aware wait — and the non-zero value IS the control block that wai
 needs. Both branches validate `ms` first (`< 0` → `ErrInvalidArgument`, `== 0` →
 immediate no-op), so a zero sleep never reads the arena.
 
-The worker branch computes an *absolute* deadline (`emit_thread_deadline`) and
+The worker branch computes an *absolute* deadline (`emit_thread_deadline`, whose
+distance is clamped to `THREAD_TIMEOUT_MAX_MS`, `./mfb spec language builtin-functions`
+§18.4) and
 waits on the worker's inbound-queue not-empty condition variable — the same one
 `thread::cancel` broadcasts — with the block lock. Each wake re-checks the cancel
 flag (`CONTROL_OFFSET_CANCELLED`): if set, it unlocks and returns

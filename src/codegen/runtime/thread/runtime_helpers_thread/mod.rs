@@ -69,6 +69,18 @@ pub(crate) enum ThreadSimpleOp {
     Poll,
 }
 
+/// bug-1630: the longest thread wait, in milliseconds: `2^62` ns, about 146 years. A thread
+/// wait turns a positive `timeoutMs` into the absolute deadline `now + ms` for the host's
+/// timed condition wait, and Darwin's `pthread_cond_timedwait` reduces `deadline - now` to
+/// a 64-bit nanosecond count that wraps past `2^64` ns (about 584.9 years): a `timeoutMs`
+/// of 18446744073710 or 9223372036854776 expired at once, and a poll with 4611686018427387904
+/// answered `FALSE` at once. A longer timeout waits this long, which no program outlives.
+pub(crate) const THREAD_TIMEOUT_MAX_MS: u64 = (1u64 << 62) / 1_000_000;
+
+/// The absolute `CLOCK_REALTIME` deadline `now + ms` in the 16-byte `timespec` slot, for
+/// a positive `ms` in the frame word `timeout_stack_offset`; a value `<= 0` leaves the slot
+/// alone. `ms` is clamped to [`THREAD_TIMEOUT_MAX_MS`] first, so the host never sees a
+/// deadline further away than it can represent (bug-1630).
 pub(crate) fn emit_thread_deadline(
     ctx: &mut EmitCtx,
     r: &ThreadVregs,
@@ -78,6 +90,7 @@ pub(crate) fn emit_thread_deadline(
     let symbol = ctx.symbol;
     let done = format!("{symbol}_deadline_done_{timespec_stack_offset}");
     let nsec_ok = format!("{symbol}_deadline_nsec_ok_{timespec_stack_offset}");
+    let clamped = format!("{symbol}_deadline_clamped_{timespec_stack_offset}");
     ctx.instructions.extend([
         abi::load_u64(&r.v9, abi::stack_pointer(), timeout_stack_offset),
         abi::compare_immediate(&r.v9, "0"),
@@ -88,6 +101,11 @@ pub(crate) fn emit_thread_deadline(
     emit_thread_external_call(ctx, "clock_gettime")?;
     ctx.instructions.extend([
         abi::load_u64(&r.v9, abi::stack_pointer(), timeout_stack_offset),
+        abi::move_immediate(&r.v10, "Integer", &THREAD_TIMEOUT_MAX_MS.to_string()),
+        abi::compare_registers(&r.v9, &r.v10),
+        abi::branch_le(&clamped),
+        abi::move_register(&r.v9, &r.v10),
+        abi::label(&clamped),
         abi::move_immediate(&r.v10, "Integer", "1000"),
         abi::signed_divide_registers(&r.v11, &r.v9, &r.v10),
         abi::multiply_subtract_registers(&r.v12, &r.v11, &r.v10, &r.v9),
