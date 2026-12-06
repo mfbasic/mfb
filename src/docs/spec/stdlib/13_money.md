@@ -158,7 +158,7 @@ thread owns its own arena and therefore its own mode word. A worker thread
 `Commercial`, then the parent's mode is copied in — and thereafter changes
 independently, exactly parallel to the per-thread RNG and other arena state.
 Setting the mode on one thread never disturbs another.
-[[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_start_helper]]
+[[src/codegen/runtime/thread/runtime_helpers/start.rs:lower_thread_start_helper]]
 
 Setting the mode affects **only** `Money` arithmetic. It does not change `Fixed`
 or `Float` rounding, and — importantly — it does **not** change how

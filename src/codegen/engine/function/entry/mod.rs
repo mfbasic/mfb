@@ -224,7 +224,7 @@ pub(crate) fn lower_program_entry(
         // Zero the whole arena state with a loop (allocator-04): the entry
         // frame is live stack, NOT zero-filled, and this initializer must stay
         // in lockstep with the thread-spawn child-state zeroing
-        // (`runtime_helpers.rs` `lower_thread_start_helper`) — both zero
+        // (`runtime_helpers/start.rs` `lower_thread_start_helper`) — both zero
         // exactly `ARENA_STATE_SIZE`, so growing the state (e.g. quick bins)
         // can never leave a field as garbage in one path but not the other.
         // `SCRATCH[0]`/`SCRATCH[1]` are free scratch here; `ARG[0]`/`ARG[1]`

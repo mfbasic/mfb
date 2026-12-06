@@ -80,7 +80,7 @@ exact ratio of the carriers and round it once under the mode before checking the
 destination range; `M * Float` and `M / Float` round a binary64 result. The
 operation formulas and overflow checks are specified in `./mfb spec stdlib money`. Exact representation of a
 stored amount does not imply exact representation of a `Float` or `Fixed` rate.
-[[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_start_helper]]
+[[src/codegen/runtime/thread/runtime_helpers/start.rs:lower_thread_start_helper]]
 [[src/codegen/builtins/money/gen_money_math.rs:emit_money_multiply]]
 
 Fixed > Float > Integer > Byte

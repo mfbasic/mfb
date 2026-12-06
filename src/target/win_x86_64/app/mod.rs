@@ -357,7 +357,7 @@ fn call_internal(
 
 /// Load the address of an internal symbol (a data object or a function) into
 /// `reg` via the `adrp`/`add :lo12:` page pair. The thread-trampoline spawn
-/// (`runtime_helpers.rs`) loads a *function* address with exactly this
+/// (`runtime_helpers/start.rs`) loads a *function* address with exactly this
 /// `DataAddrHi/Lo` + `binding: "data"` shape, so it works for both.
 fn load_addr(
     reg: impl Into<Reg>,

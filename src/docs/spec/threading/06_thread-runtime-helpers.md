@@ -41,7 +41,7 @@ original spelling (see `control-block` § The block arena).
 [[src/codegen/runtime/thread/value_functions.rs:thread_value_fn_symbol]]
 The subscription operations call `_mfb_rt_stdin_subscribe` /
 `_mfb_rt_stdin_unsubscribe`, shared with program startup and worker teardown.
-[[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_stdin_subscription_helper]]
+[[src/codegen/runtime/thread/runtime_helpers/mod.rs:lower_thread_stdin_subscription_helper]]
 [[src/codegen/runtime/thread/control_block.rs:THREAD_FINISH_SYMBOL]]
 The trampoline and finish helper are emitted when a worker start is used; the
 table and block-arena helpers are emitted when start or a reference to block
@@ -130,7 +130,7 @@ the table slot is taken frees everything built so far through
 before the block holds them gives them back directly); an allocation failure is
 `ErrOutOfMemory`, a
 synchronization initialization or OS thread-creation failure `ErrInterrupted`,
-and a queue limit outside `1..=u64::MAX / 8` `ErrInvalidArgument`. [[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_start_helper]]
+and a queue limit outside `1..=u64::MAX / 8` `ErrInvalidArgument`. [[src/codegen/runtime/thread/runtime_helpers/start.rs:lower_thread_start_helper]]
 
 ## Sleeping inside a worker
 
@@ -192,7 +192,7 @@ x1 = input value
   parent that waits observes them closed). The result is the body's own value, never
   a global's block, so the teardown cannot free it. It then hands
   the result to `_mfb_rt_thread_finish` and returns zero to the OS start-routine
-  caller. [[src/codegen/resource/module_owner.rs:lower_module_resource_drain]] [[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_trampoline]]
+  caller. [[src/codegen/resource/module_owner.rs:lower_module_resource_drain]] [[src/codegen/runtime/thread/runtime_helpers/trampoline.rs:lower_thread_trampoline]]
 
 `_mfb_rt_thread_finish` first drains the worker's buffered standard output.
 In an executable, an error result emits the failed-thread report described in

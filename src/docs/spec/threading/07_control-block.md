@@ -47,7 +47,7 @@ with the result stored (`THREAD_STATE_COMPLETED`); it stays there however many
 times `thread::waitFor` reads the result. `state = 2` means the parent view was
 dropped (`THREAD_STATE_CLOSED`); only that drop writes it, and the worker's exit
 then stores no result, since nothing can read it.
-[[src/codegen/runtime/thread/runtime_helpers.rs:THREAD_STATE_RUNNING]]
+[[src/codegen/runtime/thread/runtime_helpers/mod.rs:THREAD_STATE_RUNNING]]
 
 ## Views
 
@@ -83,7 +83,7 @@ a zero `HANDLE`, so no op ever reaches a block through it.
 `thread::isCancelled` instead reads the pinned current-thread register; the
 no-argument stdin subscription operations use the calling arena.
 [[src/codegen/runtime/thread/runtime_helpers_thread/handle.rs:thread_is_cancelled_helper]]
-[[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_stdin_subscription_helper]]
+[[src/codegen/runtime/thread/runtime_helpers/mod.rs:lower_thread_stdin_subscription_helper]]
 [[src/codegen/error/constants/error_constants.rs:RESOURCE_TAG_THREAD]]
 [[src/codegen/runtime/thread/control_block.rs:emit_control_block_of]]
 [[src/codegen/resource/mod.rs:builtin_resource_close_function]]
@@ -240,7 +240,7 @@ offset  field
 176     last read                     (the message the last read handed out, or 0)
 184     drop function                 (the message type's; 0 = word-sized values)
 ```
-[[src/codegen/runtime/thread/runtime_helpers.rs:THREAD_QUEUE_SIZE]]
+[[src/codegen/runtime/thread/runtime_helpers/mod.rs:THREAD_QUEUE_SIZE]]
 
 A ring entry is the queued value: the block-arena copy the sender's helper made, or
 the word itself. The ring is allocated from the block arena by `thread::start`

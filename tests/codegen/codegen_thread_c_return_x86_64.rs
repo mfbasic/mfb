@@ -1,7 +1,7 @@
 //! The `thread::` runtime helpers drive libc's threading primitives
 //! (`pthread_create`, `pthread_mutex_init`, `pthread_cond_init`,
 //! `pthread_cond_timedwait`, `nanosleep`) through `emit_thread_external_call`
-//! (`src/codegen/runtime/thread/runtime_helpers.rs`), then branch on each call's
+//! (`src/codegen/runtime/thread/runtime_helpers/`), then branch on each call's
 //! POSIX status. That helper is a THIRD external-call emission path: it pushes
 //! its own `abi::branch_link(symbol)` + external relocation rather than going
 //! through `emit_external_call`/`emit_linux_c_call`, so it never receives

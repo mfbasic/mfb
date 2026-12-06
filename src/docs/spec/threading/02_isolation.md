@@ -30,7 +30,7 @@ that worker; the parent's copy is untouched, and values cross the boundary only
 through the queues. The same applies to a native `LINK` binding's resolved
 function pointers, which occupy slots in that region and are resolved per worker.
 `./mfb spec threading thread-runtime-helpers` owns the mechanism.
-[[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_trampoline]]
+[[src/codegen/runtime/thread/runtime_helpers/trampoline.rs:lower_thread_trampoline]]
 
 Because every worker reruns them, a module-level initializer cannot start a
 thread: each worker it started would start one more, a chain bounded only by

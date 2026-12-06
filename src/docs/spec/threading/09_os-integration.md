@@ -17,8 +17,8 @@ the worker arena's stack-limit word (`./mfb spec language functions`, recursion)
 every platform's trampoline does the same through
 `CodegenPlatform::emit_stack_limit`. Generated thread helpers call the
 pthread interface, not raw Mach thread creation.
-[[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_start_helper]]
-[[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_trampoline]]
+[[src/codegen/runtime/thread/runtime_helpers/start.rs:lower_thread_start_helper]]
+[[src/codegen/runtime/thread/runtime_helpers/trampoline.rs:lower_thread_trampoline]]
 
 See `./mfb spec linker macos-aarch64` for libSystem imports and relocations.
 
@@ -57,7 +57,7 @@ internal calling convention passes an 8th argument in `rbp` on x86-64, and `rbp`
 is callee-saved to libc. The x86-64 trampoline therefore parks `rbp` in that same
 free slot (offset 72; the frame stays 88 bytes) and restores it before `ret`.
 AArch64 and riscv64 pass the 8th argument in a caller-saved register and park
-nothing for it. [[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_trampoline]]
+nothing for it. [[src/codegen/runtime/thread/runtime_helpers/trampoline.rs:lower_thread_trampoline]]
 
 The trampoline restores the worker arena state, calls the worker function,
 stores the returned result in the control block through `_mfb_rt_thread_finish`,
@@ -68,7 +68,7 @@ worker destroys its own arena before returning.
 Raw Linux thread syscalls such as `clone`, `clone3`, `futex`, `set_tid_address`,
 `gettid`, `tgkill`, and thread-local raw `exit` are not the threading ABI for
 the Linux backend. They may be used by libc internally, but generated
-thread helpers must call the libc/pthread interface. [[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_start_helper]]
+thread helpers must call the libc/pthread interface. [[src/codegen/runtime/thread/runtime_helpers/start.rs:lower_thread_start_helper]]
 
 ## Windows x86-64
 
@@ -82,8 +82,8 @@ calling convention passes the 5th and 6th arguments there (the 8th in `rbp`), so
 the Windows trampoline parks all three for `BaseThreadInitThunk` and restores them
 before `ret`; its frame grows to 104 bytes, keeping the `rsp % 16 == 8` parity the
 x86-64 realign needs.
-[[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_start_helper]]
-[[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_trampoline]]
+[[src/codegen/runtime/thread/runtime_helpers/start.rs:lower_thread_start_helper]]
+[[src/codegen/runtime/thread/runtime_helpers/trampoline.rs:lower_thread_trampoline]]
 
 The common thread helpers express synchronization as pthread operations; the
 Windows emitter translates them to SRW locks and condition variables:
@@ -92,7 +92,7 @@ Windows emitter translates them to SRW locks and condition variables:
 `WakeAllConditionVariable`. Joining uses `WaitForSingleObject` followed by
 `CloseHandle`; detaching closes the OS handle without waiting for the worker.
 Timed waits convert the absolute deadline to a remaining millisecond timeout.
-[[src/codegen/runtime/thread/runtime_helpers.rs:emit_thread_external_call]]
+[[src/codegen/runtime/thread/runtime_helpers/mod.rs:emit_thread_external_call]]
 
 ## Arena Teardown at Process Exit
 
@@ -160,7 +160,7 @@ language error releases its subscription. On process shutdown a worker parked in
 terminated by process exit, exactly as for any other worker (§ arena teardown
 above), so shutdown never hangs on a parked reader.
 [[src/codegen/io/stdin/stdin_broadcast/next_byte.rs:lower_stdin_next_byte]]
-[[src/codegen/runtime/thread/runtime_helpers.rs:lower_thread_trampoline]]
+[[src/codegen/runtime/thread/runtime_helpers/trampoline.rs:lower_thread_trampoline]]
 
 Subscription and unsubscription are idempotent. The subscriber registry holds
 128 entries, including the main thread. If it is full, subscription leaves the
