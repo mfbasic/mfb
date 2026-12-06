@@ -2083,5 +2083,9 @@ name = "codegen_statement_temp_error_exit_budget"
 path = "tests/codegen/codegen_statement_temp_error_exit_budget.rs"
 
 [[test]]
+name = "codegen_collection_literal_budget"
+path = "tests/codegen/codegen_collection_literal_budget.rs"
+
+[[test]]
 name = "rt_statement_temp_error_exit_frees"
 path = "tests/runtime/rt_statement_temp_error_exit_frees.rs"

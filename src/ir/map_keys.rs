@@ -7,7 +7,9 @@
 //! `ErrInvalidArgument` at the literal (owner ruling 2026-10-18).
 //!
 //! This module is the ONE definition of "a constant map key" and of "a literal
-//! whose keys can collide at run time". Each representation the literal passes
+//! whose keys can collide at run time" — and, since a `Set`'s elements have a
+//! map key's identity, of which elements of a `Set` literal are known to be
+//! distinct before run time (`distinct_set_literal_positions`, bug-1547). Each representation the literal passes
 //! through projects its key nodes onto [`MapKeyForm`] and asks here: the
 //! verifier on the IR (duplicates), the fallibility census on the HIR (a function
 //! holding such a literal can fail), the inline-`TRAP` desugar on the IR (the
@@ -121,6 +123,36 @@ pub(crate) fn map_literal_keys_can_collide<'a>(
     count >= 2 && (computed || repeated)
 }
 
+/// The elements a `Set OF T { … }` literal holds, when that is known before run
+/// time: the positions, in source order, of the elements that survive duplicate
+/// collapse. It is known on the line [`map_literal_keys_can_collide`] draws for a
+/// map's keys — fewer than two elements, or every element a constant, whose
+/// repeats are then left out here. `None` when a computed element stands beside
+/// another element: only inserting them can tell which are equal.
+pub(crate) fn distinct_set_literal_positions<'a>(
+    elements: impl IntoIterator<Item = MapKeyForm<'a>>,
+) -> Option<Vec<usize>> {
+    let mut seen: HashSet<MapKeyIdentity> = HashSet::new();
+    let mut positions = Vec::new();
+    let mut count = 0usize;
+    let mut computed = false;
+    for (position, element) in elements.into_iter().enumerate() {
+        count += 1;
+        match constant_map_key(element) {
+            Some(identity) => {
+                if seen.insert(identity) {
+                    positions.push(position);
+                }
+            }
+            None => {
+                computed = true;
+                positions.push(position);
+            }
+        }
+    }
+    (count < 2 || !computed).then_some(positions)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -212,5 +244,26 @@ mod tests {
                 text: "0".into()
             }
         ]));
+    }
+
+    #[test]
+    fn a_set_literal_of_constants_keeps_each_first_occurrence() {
+        let i = ParameterType::Integer;
+        assert_eq!(
+            distinct_set_literal_positions([lit(&i, "2"), lit(&i, "1"), lit(&i, "2")]),
+            Some(vec![0, 1])
+        );
+        assert_eq!(
+            distinct_set_literal_positions([MapKeyForm::Computed]),
+            Some(vec![0])
+        );
+        assert_eq!(
+            distinct_set_literal_positions(std::iter::empty()),
+            Some(Vec::new())
+        );
+        assert_eq!(
+            distinct_set_literal_positions([lit(&i, "2"), MapKeyForm::Computed]),
+            None
+        );
     }
 }

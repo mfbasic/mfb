@@ -2,13 +2,13 @@
 
 # bug-1547: large collection literals compile superlinearly (register-allocation coloring), and a `Set` literal inlines a full hash insert per element (~3 KB of code each)
 
-Last updated: 2026-11-22
+Last updated: 2026-12-05
 Effort: large (3h–1d)
 Severity: MED
 Class: Other (compile-time and code-size performance)
 
-Status: Open
-Regression Test: (proposed) tests/codegen/large_collection_literal_budget.rs — build an N-element `List OF Integer`, `Set OF Integer` and `Map OF Integer TO Integer` literal for N = 1000 and 4000; assert compile time grows ≤ ~2.5× per doubling and the `Set` executable grows by a bounded number of bytes per element
+Status: Fixed (2026-12-05, bug-staging-70)
+Regression Test: `tests/codegen/codegen_collection_literal_budget.rs` — instructions per element of constant and computed `Set` literals and a checked `Map` literal (`-vv` `lower_function` count between 100 and 400 elements), and the values, order, duplicate collapse and collision raise the literals build
 
 Found by: bug hunt 2026-11-11 (C)
 
@@ -103,3 +103,45 @@ Integer` did not finish within 120 s. By contrast 4000 straight-line statements
 - Regression test: the proposed budget test (time ratio + byte-per-element bound).
 - Byte-identity / artifact goldens for small literals will change if the lowering changes;
   that delta is intended (`.ai/testing-gates.md`).
+
+## Resolution (2026-12-05)
+
+Cause 1 was fixed by bug-2470. Cause 2:
+
+- A `Set` literal whose distinct elements are known before run time (every element a
+  constant, or fewer than two elements: `ir::map_keys::distinct_set_literal_positions`, the
+  line `map_literal_keys_can_collide` already draws for a map) is laid out packed by
+  `lower_collection_values`, as a distinct-constant `Map` literal is; constant repeats are
+  left out at compile time.
+- Every other `Set` literal, and the checked `Map` literal, evaluates its operands into one
+  run of frame words and runs ONE emitted insert in a loop
+  (`builder_collection_layout/map_literal.rs:emit_literal_insert_loop`). A computed `Set`
+  literal now also ends with the shrink-to-fit step, so it is exact as
+  `mfb spec memory collections` already said.
+
+Measured on macOS aarch64 (`mfb build -vv`, `big`'s row in the `largest lower_function`
+table, elements 100 -> 400; before = the same test run against the unfixed tree):
+
+| literal | instructions per element, before -> after |
+| --- | --- |
+| `Set OF Integer`, constants | 686 -> 49 (a constant `Map OF Integer TO Integer` is 57) |
+| `Set OF Integer`, computed (`k + i`) | 697 -> 13 |
+| `Set OF String`, computed (`toString(k + i)`) | 774 -> 41 |
+| `Map OF Integer TO Integer`, computed keys | 726 -> 15 |
+
+Executable bytes per element, N 100 -> 400: constant `Set` about 2.9 KB -> 220 B (a constant
+`Map` is 275 B). `/usr/bin/time -p mfb build` at N = 4000 on a machine with load average
+about 30: `user` 1.36 s constant `Set`, 0.34 s computed `Set`, 0.40 s checked `Map`
+(1.79 s for the constant `Map`, whose lowering did not change); the `Set` rows of the table
+above took 10 s and more.
+
+Left as it is: the Goal's "tens of bytes per constant element" is not reached for a
+constant literal (about 220 B for a `Set`, 275 B for a `Map`): the packed layout is still
+written by per-element code. Reaching it means emitting the whole block as read-only data
+for every constant list, map and set literal, which is a separate change.
+
+Goldens: none move. The only fixture with native goldens whose IR holds an affected literal
+is `tests/syntax/app/app-mouse-surface` (two empty `Set OF Integer {}` in canvas functions
+the program does not reach); its four `.app.ncodesum` values are unchanged (built with
+`mfb build -ncode --app` per target and compared by sha256), and
+`scripts/artifact-gate.sh <mfb> collections` reports 0 diffs.

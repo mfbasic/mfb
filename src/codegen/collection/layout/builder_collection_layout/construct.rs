@@ -121,11 +121,12 @@ impl CodeBuilder<'_> {
     }
 
     /// Lower a `Set OF T { … }` literal (plan-63). A `Set` block is Map-shaped
-    /// with a 1-byte `Boolean` value (always TRUE); the literal is built by
-    /// inserting each element into a growing, uniquely-owned buffer so duplicates
-    /// collapse. Mirrors [`lower_set_add`](Self::lower_set_add)'s idioms, but the
-    /// buffer starts empty and is mutated IN PLACE (no per-element copy — the
-    /// literal owns its buffer exclusively).
+    /// with a 1-byte `Boolean` value (always TRUE). A literal whose distinct
+    /// elements are known before run time
+    /// (`ir::map_keys::distinct_set_literal_positions`: every element a constant,
+    /// or only one element) is laid out packed in one allocation, repeats left
+    /// out, as a map literal of distinct constant keys is. Any other literal
+    /// inserts its elements as it runs (`lower_inserted_set_literal`).
     pub(crate) fn lower_set_literal(
         &mut self,
         type_: &ParameterType,
@@ -134,54 +135,57 @@ impl CodeBuilder<'_> {
         let element_type = crate::codegen::engine::types::typed_set_element_type(type_)
             .cloned()
             .ok_or_else(|| format!("lower_set_literal: not a set type '{type_}'"))?;
-        // Start from an empty set and spill its pointer to a stack slot so it can
-        // be reloaded and rewritten after each (possibly reallocating) insert.
-        let result = self.lower_empty_collection(type_)?;
-        let set_slot = self.allocate_stack_object("set_lit", 8);
-        self.emit(abi::store_u64(
-            &result.location,
-            abi::stack_pointer(),
-            set_slot,
-        ));
-        // A reusable 1-byte `Boolean` TRUE — every element maps to it.
+        let Some(positions) = crate::ir::map_keys::distinct_set_literal_positions(
+            values.iter().map(NirValue::map_key_form),
+        ) else {
+            return self.lower_inserted_set_literal(type_, &element_type, values);
+        };
+        let mut tag = None;
+        let mut slots = Vec::with_capacity(positions.len());
+        for position in positions {
+            let true_slot = *tag.get_or_insert_with(|| self.emit_set_literal_tag());
+            let value_node = &values[position];
+            let item = self.lower_value_stored(value_node)?;
+            let item_slot = self.allocate_stack_object("set_lit_item", 8);
+            self.store_literal_word(value_node, item, item_slot)?;
+            slots.push(CollectionValueSlot {
+                key: Some(PayloadSlot {
+                    slot: item_slot,
+                    type_: element_type.clone(),
+                }),
+                value: PayloadSlot {
+                    slot: true_slot,
+                    type_: ParameterType::Boolean,
+                },
+            });
+        }
+        self.lower_collection_values(type_, slots, "set literal")
+    }
+
+    /// The word every `Set` literal entry's value is read from: the 1-byte
+    /// `Boolean` TRUE tag, in a fresh slot.
+    pub(super) fn emit_set_literal_tag(&mut self) -> usize {
         let true_slot = self.allocate_stack_object("set_lit_true", 8);
-        let true_reg = self.allocate_register();
+        let true_reg = self.temporary_vreg();
         self.emit(abi::move_immediate(&true_reg, "Boolean", "true"));
         self.emit(abi::store_u64(&true_reg, abi::stack_pointer(), true_slot));
-        for value_node in values {
-            let item = self.lower_value_stored(value_node)?;
-            // Observation boundary: a `Float` element must be finite (plan-17).
-            self.observe_float(value_node, &item)?;
-            // A `d`-native float element is materialized into a GPR before the
-            // integer-slot store (plan-01 float-dnative).
-            let item = self.materialize_value(item)?;
-            let item_slot = self.allocate_stack_object("set_lit_item", 8);
-            self.store_value_at(&item, abi::stack_pointer(), item_slot);
-            // In-place insert on the uniquely-owned literal buffer, then store the
-            // (possibly reallocated) pointer back.
-            let inserted = self.lower_map_set_in_place(
-                set_slot,
-                item_slot,
-                true_slot,
-                type_,
-                &element_type,
-                &ParameterType::Boolean,
-                None,
-            )?;
-            self.emit(abi::store_u64(
-                &inserted.location,
-                abi::stack_pointer(),
-                set_slot,
-            ));
-        }
-        let register = self.allocate_register();
-        self.emit(abi::load_u64(&register, abi::stack_pointer(), set_slot));
-        Ok(ValueResult {
-            origin: None,
-            type_: type_.clone(),
-            location: Operand::from(register),
-            text: format!("set literal {type_}"),
-        })
+        true_slot
+    }
+
+    /// Store a lowered literal operand as the word at `offset`: the observation
+    /// boundary for a `Float` (a non-finite one is rejected; plan-17), and a
+    /// `d`-native float materialized into a GPR before the integer-slot store
+    /// (plan-01 float-dnative).
+    pub(super) fn store_literal_word(
+        &mut self,
+        node: &NirValue,
+        value: ValueResult,
+        offset: usize,
+    ) -> Result<(), String> {
+        self.observe_float(node, &value)?;
+        let value = self.materialize_value(value)?;
+        self.store_value_at(&value, abi::stack_pointer(), offset);
+        Ok(())
     }
 
     pub(crate) fn lower_map_literal(

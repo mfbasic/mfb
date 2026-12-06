@@ -125,8 +125,9 @@ the live lookup entries otherwise, with the index built lazily on first use and
 [[src/codegen/engine/types/type_utils.rs:collection_has_buckets]]
 The lookup table stays insertion-ordered, so `FOR EACH` over a set and
 `collections::toList` visit the elements in insertion order, and a set literal
-`Set OF T { … }` builds a tight block (`capacity == count`) with each distinct
-element inserted once. A direct shrink-to-fit copy leaves `bucketsReady = 0` for a lazy rebuild,
+`Set OF T { … }` builds a tight block (`capacity == count`) holding each distinct
+element once, in first-occurrence order (see *Capacity Headroom and Growth* for
+how it is built). A direct shrink-to-fit copy leaves `bucketsReady = 0` for a lazy rebuild,
 exactly as for a map; nested whole-block copies follow the rules below.
 
 ### Header Fields
@@ -403,13 +404,19 @@ ordinary value copies leave a tight result:
   slots as payload bytes.
 - Literals and known-size builders allocate exactly (`capacity == count`,
   `dataCapacity == dataLength`) — no headroom where the final size is known up
-  front. A `Map` literal whose keys can collide at run time (two or more keys,
-  not all constants) cannot lay its entries out in one pass: it inserts each
-  entry through the map's key lookup into a growing map, raising
-  `ErrInvalidArgument` on a repeated key after dropping that map, and on success
-  ends with the shrink-to-fit step below, so it too is exact. Every other map
-  literal is laid out packed in one allocation.
+  front. A `Map` or `Set` literal with two or more keys (elements) that are not
+  all constants cannot lay its entries out in one pass. It evaluates every
+  operand into a run of frame words and then inserts them, in source order,
+  through one insert emitted once and run in a loop, into a growing collection,
+  so the literal's code grows with its element count only by the operands' own
+  code. It ends with the shrink-to-fit step below, so it too is exact. In a `Map`
+  a repeated key raises `ErrInvalidArgument` after dropping that map; in a `Set`
+  a repeated element collapses into the entry already present. Every other `Map`
+  or `Set` literal is laid out packed in one allocation, its hash index unbuilt;
+  a `Set` literal of constants leaves each repeat out at compile time.
   [[src/codegen/collection/layout/builder_collection_layout/map_literal.rs:lower_checked_map_literal]]
+  [[src/codegen/collection/layout/builder_collection_layout/map_literal.rs:lower_inserted_set_literal]]
+  [[src/ir/map_keys.rs:distinct_set_literal_positions]]
 - A builder whose input only bounds its result reserves once at that bound and,
   before it returns, shrinks the result to exactly what it holds
   (`capacity == count`, `dataCapacity == dataLength`, and for a map or set a
