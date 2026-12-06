@@ -36,15 +36,19 @@
 //! every scalar in it is zero-width (a lone combining mark still takes a cell).
 //! A pair of regional indicators (GB12/GB13, a flag) is one two-column glyph in
 //! a terminal, though each indicator's own `charwidth` is 1: that pair measures
-//! 2, and a lone indicator keeps its own width 1.
+//! 2, and a lone indicator keeps its own width 1. An emoji presentation sequence
+//! — a base scalar with the Unicode `Emoji` property (the property table's flag,
+//! bug-1788) immediately followed by U+FE0F — is drawn as an emoji, two columns,
+//! though the base's own `charwidth` is 1 (`U+2764`, `U+263A`, `1`: a keycap
+//! `1 U+FE0F U+20E3` starts with one); `U+FE0E` and a bare base keep width 1.
 
 use crate::codegen::engine::types::*;
 use crate::codegen::engine::util::*;
 use crate::codegen::string::unicode_props::{
     emit_grapheme_break_branch_free, emit_grapheme_state_update_free,
-    emit_read_boundclass_icb_charwidth_free, emit_seed_indic_conjunct_state_free,
-    emit_unicode_property_ptr_free, emit_utf8_codepoint_by_len,
-    GRAPHEME_BOUNDCLASS_REGIONAL_INDICATOR,
+    emit_read_boundclass_icb_charwidth_free, emit_read_emoji_flag_free,
+    emit_seed_indic_conjunct_state_free, emit_unicode_property_ptr_free,
+    emit_utf8_codepoint_by_len, GRAPHEME_BOUNDCLASS_REGIONAL_INDICATOR,
 };
 use crate::target::shared::abi;
 
@@ -114,6 +118,7 @@ pub(crate) fn lower_cell_cluster_helper() -> CodeFunction {
     let mut r = || -> abi::Reg { v.next().into() };
     let (ptr, rem, b0, len, cp, prop) = (r(), r(), r(), r(), r(), r());
     let (state_bc, state_icb, width, clen, units) = (r(), r(), r(), r(), r());
+    let emoji_base = r();
     let (avail, pptr, pb0, plen, pcp, pprop) = (r(), r(), r(), r(), r(), r());
     let (pbc, picb, pwidth, sa, sb, packed) = (r(), r(), r(), r(), r(), r());
     let mut ins = vec![
@@ -128,6 +133,7 @@ pub(crate) fn lower_cell_cluster_helper() -> CodeFunction {
     let mut rel = Vec::new();
     emit_unicode_property_ptr_free(symbol, &l("basep"), cp, prop, sa, &mut ins, &mut rel);
     emit_read_boundclass_icb_charwidth_free(prop, state_bc, state_icb, width, sa, &mut ins);
+    emit_read_emoji_flag_free(prop, emoji_base, &mut ins);
     emit_seed_indic_conjunct_state_free(&l("seed"), state_icb, &mut ins);
     ins.push(abi::move_register(clen, len));
     ins.push(abi::move_immediate(units, "Integer", "0"));
@@ -139,6 +145,7 @@ pub(crate) fn lower_cell_cluster_helper() -> CodeFunction {
     let joined = l("joined");
     let first_width = l("first_width");
     let width_set = l("width_set");
+    let not_vs16 = l("not_vs16");
     ins.extend([
         abi::label(&peek),
         abi::subtract_registers(avail, rem, clen),
@@ -172,6 +179,17 @@ pub(crate) fn lower_cell_cluster_helper() -> CodeFunction {
     );
     ins.extend([
         abi::label(&joined),
+        // An emoji presentation sequence: the first scalar after an `Emoji` base is
+        // U+FE0F (the cluster is still only the base, so `clen == len`).
+        abi::compare_registers(clen, len),
+        abi::branch_ne(&not_vs16),
+        abi::compare_immediate(emoji_base, "0"),
+        abi::branch_eq(&not_vs16),
+        abi::compare_immediate(pcp, "65039"),
+        abi::branch_ne(&not_vs16),
+        abi::move_immediate(width, "Integer", "2"),
+        abi::branch(&width_set),
+        abi::label(&not_vs16),
         // GB12/GB13: a second regional indicator joined to the first makes the
         // flag, one two-column glyph.
         abi::compare_immediate(state_bc, GRAPHEME_BOUNDCLASS_REGIONAL_INDICATOR),

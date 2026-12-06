@@ -1,0 +1,34 @@
+' bug-1788: an emoji presentation sequence (an `Emoji` scalar followed by U+FE0F) and a
+' keycap sequence draw as emoji, two columns, where the bare scalar stays one.
+' `measureText` and `drawText` use the one cell-width function, so they agree.
+' Non-tty harness (24x80).
+IMPORT term
+IMPORT io
+
+FUNC main AS Integer
+  term::on()
+  LET vs16 AS Integer = term::measureText("\u{2764}\u{FE0F}")
+  LET heart AS Integer = term::measureText("\u{2764}")
+  LET text AS Integer = term::measureText("\u{2764}\u{FE0E}")
+  LET smile AS Integer = term::measureText("\u{263A}\u{FE0F}")
+  LET keycap AS Integer = term::measureText("1\u{FE0F}\u{20E3}")
+  LET digit AS Integer = term::measureText("1\u{FE0F}")
+  LET bare AS Integer = term::measureText("1")
+  LET face AS Integer = term::measureText("\u{1F600}")
+  LET redundant AS Integer = term::measureText("\u{1F600}\u{FE0F}")
+  LET zwj AS Integer = term::measureText("\u{2764}\u{FE0F}\u{200D}\u{1F525}")
+  LET plain AS Integer = term::measureText("e\u{FE0F}")
+  LET marked AS Integer = term::measureText("\u{2764}\u{301}\u{FE0F}")
+  ' One drawn row: the heart is two cells wide, so the bar lands on column 2, and
+  ' the cell after the heart is its trailing half, not the next cluster.
+  term::drawText(0, 0, "\u{2764}\u{FE0F}|\u{2764}|")
+  term::drawText(1, 0, "abcd")
+  term::drawText(1, 0, "\u{263A}\u{FE0F}")
+  term::sync()
+  term::off()
+  io::print("vs16=" & toString(vs16) & " heart=" & toString(heart) & " text=" & toString(text))
+  io::print("smile=" & toString(smile) & " keycap=" & toString(keycap) & " digit=" & toString(digit) & " bare=" & toString(bare))
+  io::print("face=" & toString(face) & " redundant=" & toString(redundant) & " zwj=" & toString(zwj))
+  io::print("plain=" & toString(plain) & " marked=" & toString(marked))
+  RETURN 0
+END FUNC

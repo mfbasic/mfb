@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: LOW
 Class: Correctness (cell-width table disagrees with the terminals the surface targets; man page silent on VS16)
 
-Status: Open
-Regression Test: tests/rt-behavior/term/func_term_measure_vs16_valid — `measureText("\u{2764}\u{FE0F}")` = 2, `measureText("\u{2764}")` = 1, `measureText("1\u{FE0F}\u{20E3}")` = 2, `measureText("\u{263A}\u{FE0F}")` = 2; and a `drawText(0, 0, "\u{2764}\u{FE0F}|")` golden with `|` on column 2
+Status: Fixed (bug-staging-70)
+Regression Test: `tests/rt-behavior/term/func_term_measure_vs16_valid` (`vs16=2 heart=1 text=1`, `smile=2 keycap=2 digit=2 bare=1`, `face=2 redundant=2 zwj=2`, `plain=1 marked=1`, and the drawn row `❤️|❤|`, whose bar is column 2; with the main compiler the first three groups read 1 for the VS16 and keycap cases and `build.log` differs); `src/unicode/runtime_tables.rs:every_codepoint_emoji_flag_matches_the_vendored_ucd`
 Found by: bug hunt 2026-11-11 (g6)
 
 `term::measureText` and `term::drawText` share one cell-width function ("the function
@@ -137,38 +137,15 @@ the cluster is `[0-9#*] U+FE0F U+20E3`, use 2. Rejected: making `U+FE0F` itself 
 that double-counts `Emoji_Presentation` bases that also carry a redundant VS16 (e.g.
 `😀️` is still 2, not 3).
 
-## Phases
+## Resolution
 
-### Phase 1 — failing test + audit (no behavior change)
+The rule is driven by the Unicode property table, not by a scalar list: `parse_tables` lays the vendored `emoji-data.txt`'s (17.0.0, the release utf8proc tracks) `Emoji` property over the trie as a new `flags` bit (bit 7, `PackedProperty::EMOJI`), through the same overlay as bug-906's boundary classes (`with_ucd_overlay`, now one pass over (class, emoji) pairs). `_mfb_rt_cell_cluster` reads the base scalar's bit (`emit_read_emoji_flag_free`) and, when the first scalar joined to the base is U+FE0F, the cluster is two columns. So the whole TR51 emoji presentation set follows from the data: `U+2764 U+FE0F`, `U+263A U+FE0F`, `©️`, and the keycap bases (the digits, `#` and `*` are `Emoji`), whose keycap sequence `1 U+FE0F U+20E3` and bare `1 U+FE0F` both measure 2. Unchanged by construction: a bare base, `U+FE0E`, a base followed by a mark and then U+FE0F (the selector must follow the base), a non-`Emoji` base (`e U+FE0F` is 1), `Emoji_Presentation` bases with a redundant VS16 (already 2, stay 2), flags, ZWJ sequences (a ZWJ sequence that starts with a text-default emoji, `U+2764 U+FE0F U+200D U+1F525`, is now 2 where the first scalar alone gave 1).
 
-- [ ] Add the fixture; its golden is RED today (1 vs 2).
+Open decision answered as recommended: ambiguous-width characters without a selector stay 1. Not changed (a separate question, not filed): an emoji modifier on a text-default base without VS16 (`U+261D U+1F3FD`) still measures by its first scalar.
 
-Acceptance: fixture fails on the five values.
-Commit: —
+`strings::` width functions are scalar/grapheme counts, unchanged; the string padders that measure columns (`padLeftToWidth` and its siblings) inherit the rule. App-mode surfaces take their widths from the same function, so a macOS/GTK/Windows grid now gives the sequence two cells too.
 
-### Phase 2 — the fix
-
-- [ ] Width function change + table.
-- [ ] `mfb man term measureText`: add the VS16/keycap sentence.
-
-Acceptance: fixture passes; existing term fixtures unchanged (none use VS16 — grep
-`FE0F` in `tests/rt-behavior/term`).
-Commit: —
-
-### Phase 3 — regenerate expected outputs + full validation
-
-- [ ] `scripts/artifact-gate.sh <mfb> all`; any padding golden with VS16 shifts.
-
-Acceptance: deltas only where VS16/keycap text is measured.
-Commit: —
-
-## Validation Plan
-
-- Regression test(s): the fixture.
-- Runtime proof: the program prints 2/1/2/2/2 and `|` is at column 2 in the byte dump.
-- Doc sync: `mfb man term measureText`, `mfb spec app term-backend` §"Cell clusters".
-- Landing gate: term fixtures + artifact gate.
-- Full tier: the scheduled background run.
+Existing goldens expected to move (the coordinator regenerates): every fixture that embeds `_mfb_unicode_properties` — the table gains one bit and 'EMOJI'-derived records — moves in `.ncode`/`.nobj`/`.ncodesum`/`.mir` on all five targets (see `.ai/testing-gates.md`, *What churns the goldens #1*: byte-identity `strings`, `regex`, `crypto`, `csv`, `datetime`, `encoding`, `http`, `json`, `net`, `term` and `rt-behavior/crypto/crypto-ec-valid`, the app-mode `macos-app-mode-term`, and any fixture whose program reaches `_mfb_rt_cell_cluster`). No `.ir`, `.ast`, `.nir` or `.nplan` golden moves. Two pinned table sizes in `src/unicode/runtime_tables.rs:parses_utf8proc_runtime_tables` (`stage2` and `properties` length) changed with the overlay and are corrected in this commit: they pin the shipped trie's size, which the new bit and its derived records necessarily change; the new values are measured by that test.
 
 ## Open Decisions
 

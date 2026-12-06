@@ -552,7 +552,16 @@ UTF-16 index by).
 - **The width** is that of the first scalar with a non-zero `charwidth`, or 1 when
   every scalar is zero-width. A pair of regional indicators joined by GB12/GB13 (a
   flag) is one two-column glyph in a terminal though each indicator's own
-  `charwidth` is 1, so the pair is 2; a lone indicator keeps 1.
+  `charwidth` is 1, so the pair is 2; a lone indicator keeps 1. An **emoji
+  presentation sequence** — a base scalar with the Unicode `Emoji` property (the
+  property table's `EMOJI` flag) whose first following scalar in the cluster is
+  U+FE0F — is drawn as an emoji, so it is 2 although the base's own `charwidth` is
+  1 (`U+2764 U+FE0F`, `U+263A U+FE0F`, and `1 U+FE0F`, which starts a keycap
+  `1 U+FE0F U+20E3`). The selector must follow the base immediately: a base alone,
+  U+FE0E, a base then a mark then U+FE0F, and a base without the `Emoji` property
+  (`e U+FE0F`) keep the first-scalar rule. No scalar is listed in the emitter; the
+  rule reads the flag.
+  [[src/codegen/string/unicode_props/free_mirrors.rs:emit_read_emoji_flag_free]]
 
 A surface whose own storage is smaller than the cluster keeps what fits and still
 gives the cell the cluster's width: GTK's 32-byte pool slot keeps the longest

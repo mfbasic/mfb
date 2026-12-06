@@ -16,8 +16,9 @@ mod properties;
 use free_mirrors::*;
 pub(crate) use free_mirrors::{
     emit_grapheme_break_branch_free, emit_grapheme_state_update_free, emit_load_data_address_free,
-    emit_read_boundclass_icb_charwidth_free, emit_seed_indic_conjunct_state_free,
-    emit_unicode_property_ptr_free, emit_utf8_codepoint_by_len,
+    emit_read_boundclass_icb_charwidth_free, emit_read_emoji_flag_free,
+    emit_seed_indic_conjunct_state_free, emit_unicode_property_ptr_free,
+    emit_utf8_codepoint_by_len,
 };
 const UNICODE_PROPERTY_SIZE: usize = 12;
 const UNICODE_PROPERTY_OFFSET_COMBINING_CLASS: usize = 0;

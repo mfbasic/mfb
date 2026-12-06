@@ -54,6 +54,10 @@ impl PackedProperty {
     const CHARWIDTH_SHIFT: u16 = 4;
     const CHARWIDTH_MASK: u16 = 0b11 << 4;
     const AMBIGUOUS: u16 = 1 << 6;
+    /// bug-1788: the Unicode `Emoji` property (`emoji-data.txt`), which utf8proc's
+    /// data does not carry. It is what lets a following U+FE0F make a base
+    /// character an emoji presentation sequence (`_mfb_rt_cell_cluster`).
+    const EMOJI: u16 = 1 << 7;
 
     /// The terminal display width (0/1/2 columns) of this codepoint, from the
     /// utf8proc `charwidth` field packed into `flags` bits 4–5. This is retained
@@ -185,7 +189,7 @@ fn parse_tables() -> UnicodeRuntimeTables {
             .map(|ch| ch as u32)
             .collect()
     });
-    let (stage1, stage2, properties) = with_ucd_boundclasses(
+    let (stage1, stage2, properties) = with_ucd_overlay(
         parse_numeric_array("utf8proc_stage1table")
             .into_iter()
             .map(to_u16)
@@ -319,24 +323,27 @@ fn parse_properties() -> Vec<PackedProperty> {
         .collect()
 }
 
-/// bug-906: the utf8proc trie with every code point's boundary class set to its
-/// [`ucd_boundclasses`] value. utf8proc gives an unassigned code point its default
-/// record, whose class is OTHER, while the UCD gives reserved Default_Ignorable
-/// code points `Control` and reserved emoji-block ones Extended_Pictographic.
+/// bug-906, bug-1788: the utf8proc trie with every code point's boundary class set
+/// to its [`ucd_boundclasses`] value and its `EMOJI` flag set to the vendored
+/// `emoji-data.txt`'s `Emoji` property ([`ucd_emoji`]). utf8proc gives an unassigned
+/// code point its default record, whose class is OTHER, while the UCD gives reserved
+/// Default_Ignorable code points `Control` and reserved emoji-block ones
+/// Extended_Pictographic; and utf8proc carries no `Emoji` property at all.
 ///
-/// A code point whose record carries another class gets a copy of that record with
-/// the UCD class, added once per (record, class) pair. A 256-entry stage2 block
-/// that changes is appended (shared between stage1 slots when identical), never
-/// rewritten in place: utf8proc shares blocks between stage1 slots, so an in-place
-/// edit would reach code points the overlay does not name. Blocks that do not
-/// change keep their utf8proc offsets.
-fn with_ucd_boundclasses(
+/// A code point whose record carries another class or flag gets a copy of that
+/// record with the UCD values, added once per (record, class, emoji) triple. A
+/// 256-entry stage2 block that changes is appended (shared between stage1 slots when
+/// identical), never rewritten in place: utf8proc shares blocks between stage1
+/// slots, so an in-place edit would reach code points the overlay does not name.
+/// Blocks that do not change keep their utf8proc offsets.
+fn with_ucd_overlay(
     stage1: Vec<u16>,
     mut stage2: Vec<u16>,
     mut properties: Vec<PackedProperty>,
 ) -> (Vec<u16>, Vec<u16>, Vec<PackedProperty>) {
     let ucd = ucd_boundclasses();
-    let mut derived: HashMap<(u16, u16), u16> = HashMap::new();
+    let emoji = ucd_emoji();
+    let mut derived: HashMap<(u16, u16, bool), u16> = HashMap::new();
     let mut appended: HashMap<Vec<u16>, u16> = HashMap::new();
     let mut new_stage1 = Vec::with_capacity(stage1.len());
     for (high, &base) in stage1.iter().enumerate() {
@@ -347,13 +354,19 @@ fn with_ucd_boundclasses(
             .enumerate()
             .map(|(low, &index)| {
                 let class = ucd[(high << 8) | low];
+                let is_emoji = emoji[(high << 8) | low];
                 let record = properties[index as usize];
-                if record.boundclass == class {
+                if record.boundclass == class
+                    && (record.flags & PackedProperty::EMOJI != 0) == is_emoji
+                {
                     return index;
                 }
-                *derived.entry((index, class)).or_insert_with(|| {
+                *derived.entry((index, class, is_emoji)).or_insert_with(|| {
+                    let flags = (record.flags & !PackedProperty::EMOJI)
+                        | if is_emoji { PackedProperty::EMOJI } else { 0 };
                     properties.push(PackedProperty {
                         boundclass: class,
+                        flags,
                         ..record
                     });
                     to_u16((properties.len() - 1) as i64)
@@ -372,6 +385,20 @@ fn with_ucd_boundclasses(
         new_stage1.push(offset);
     }
     (new_stage1, stage2, properties)
+}
+
+/// Whether each code point U+0000..=U+10FFFF has the Unicode `Emoji` property, from
+/// the vendored `emoji-data.txt` (the release utf8proc's data tracks).
+fn ucd_emoji() -> Vec<bool> {
+    let mut emoji = vec![false; 0x110000];
+    for (range, value) in ucd_records(EMOJI_DATA) {
+        if value == "Emoji" {
+            for codepoint in range {
+                emoji[codepoint] = true;
+            }
+        }
+    }
+    emoji
 }
 
 /// The UAX #29 boundary class of every code point U+0000..=U+10FFFF, in
@@ -571,11 +598,11 @@ mod tests {
         assert_eq!(parse_numeric_array("utf8proc_stage2table").len(), 46336);
         assert_eq!(parse_properties().len(), 8385);
         // The shipped trie: utf8proc's, plus the stage2 blocks and records the UCD
-        // boundary-class overlay adds (bug-906).
+        // boundary-class and `Emoji` overlay adds (bug-906, bug-1788).
         let tables = tables();
         assert_eq!(tables.stage1.len(), 4352);
-        assert_eq!(tables.stage2.len(), 49920);
-        assert_eq!(tables.properties.len(), 8387);
+        assert_eq!(tables.stage2.len(), 53760);
+        assert_eq!(tables.properties.len(), 8427);
         assert_eq!(
             tables.combinations_second.len(),
             tables.combinations_combined.len()
@@ -623,6 +650,33 @@ mod tests {
                 "U+{codepoint:04X}"
             );
         }
+    }
+
+    /// bug-1788: the `EMOJI` flag of every code point is the vendored `emoji-data.txt`'s
+    /// `Emoji` property, and no other flag bit moved.
+    #[test]
+    fn every_codepoint_emoji_flag_matches_the_vendored_ucd() {
+        let ucd = ucd_emoji();
+        for codepoint in 0..=0x10ffff_u32 {
+            assert_eq!(
+                property_for_codepoint(codepoint).flags & PackedProperty::EMOJI != 0,
+                ucd[codepoint as usize],
+                "U+{codepoint:04X}"
+            );
+        }
+        for emoji in [0x23, 0x2a, 0x31, 0xa9, 0x263a, 0x2764, 0x1f3f3, 0x1f600] {
+            assert!(ucd[emoji], "U+{emoji:X} is an Emoji");
+        }
+        for plain in [
+            0x20, 0x41, 0x65, 0x301, 0x200d, 0xfe0e, 0xfe0f, 0x20e3, 0x65e5,
+        ] {
+            assert!(!ucd[plain], "U+{plain:X} is not an Emoji");
+        }
+        // The overlay only adds the flag: the width, the ambiguity and the
+        // composition bits are utf8proc's.
+        assert_eq!(property_for_codepoint(0x2764).charwidth(), 1);
+        assert_eq!(property_for_codepoint(0x1f600).charwidth(), 2);
+        assert_eq!(property_for_codepoint(0xfe0f).charwidth(), 0);
     }
 
     #[test]
