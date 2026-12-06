@@ -1146,6 +1146,13 @@ count)`. `Map` and `Set` have no overload.
 - **Value path.** `lower_repeat` takes a tight copy of `value`
   (`copy_collection_tight`) and runs the in-place core on the copy, the `set`
   shape. [[src/codegen/builtins/collections/func_repeat.rs:lower_repeat]]
+- **Failure (`ErrOutOfMemory`).** The reservation's size arithmetic overflowing
+  or its allocation failing raises `ErrOutOfMemory` before any write. The core
+  releases what only the call owns, so a trapped failure leaves
+  `arena.0.live_bytes` where it was: the value path's tight copy (the core's
+  `private_buffer`) is freed, as is the in-place path's private `count`-copy list
+  (below); `x` itself, which the caller owns, is left unchanged.
+  [[src/codegen/collection/list/list_repeat.rs:lower_list_repeat_in_place]]
 - **One grow.** The core reserves for the whole call before its first write:
   `target = max(len(value), start + count)` entries, and a data region of `target × width` for
   a fixed-width element or `align(dataLength) + count × align(itemLength)` for a

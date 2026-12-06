@@ -882,6 +882,10 @@ name = "rt_merge_fast_path_frees"
 path = "tests/runtime/rt_merge_fast_path_frees.rs"
 
 [[test]]
+name = "rt_repeat_oom_path_frees"
+path = "tests/runtime/rt_repeat_oom_path_frees.rs"
+
+[[test]]
 name = "rt_reserved_result_shrinks"
 path = "tests/runtime/rt_reserved_result_shrinks.rs"
 

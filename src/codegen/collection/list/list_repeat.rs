@@ -80,6 +80,13 @@ impl CodeBuilder<'_> {
     /// write (`try_inplace_repeat_assign`); `item_slot` then only sizes the
     /// reservation. `inline` is the owner record's `InlineGrow` for a list inlined
     /// in a record or `STATE` field, which the one grow reallocates instead.
+    ///
+    /// `private_buffer` says the block in `buffer_slot` is owned by no one but this
+    /// call (the value path's copy, the self-update arm's empty copies list): the
+    /// `ErrOutOfMemory` raise frees it, so a failed call leaves nothing behind. A
+    /// borrowed buffer — the owner's own list — is left unchanged, the failure
+    /// atomicity every arm keeps. `elements`, when `Some`, is always private to the
+    /// call (its graphs are not yet anyone's): the raise drops that list whole.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn lower_list_repeat_in_place(
         &mut self,
@@ -91,6 +98,7 @@ impl CodeBuilder<'_> {
         list_type: &ParameterType,
         element_type: &ParameterType,
         owned: bool,
+        private_buffer: bool,
         inline: Option<InlineGrow>,
     ) -> Result<ValueResult, String> {
         let entry_stride = list_entry_stride(element_type);
@@ -305,6 +313,19 @@ impl CodeBuilder<'_> {
         self.emit_arena_alloc_call();
         self.emit(abi::branch_eq(&alloc_ok));
         self.emit(abi::label(&size_overflow));
+        // Failure-atomic: nothing was written. What this call owns alone goes.
+        if private_buffer {
+            self.emit_free_pre_grow_buffer(buffer_slot, list_type)?;
+        }
+        if let Some(list_slot) = elements {
+            self.emit_owned_value_drop(&OwnedValueCleanup {
+                type_: list_type.clone(),
+                stack_offset: list_slot,
+                capacity_slot: None,
+                loop_alias_slot: None,
+                result_wrapper: None,
+            })?;
+        }
         self.raise_error_bare("ErrOutOfMemory")?;
         self.emit(abi::label(&alloc_ok));
         self.emit(abi::store_u64(

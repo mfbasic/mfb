@@ -1032,6 +1032,7 @@ impl CodeBuilder<'_> {
                 &list_type,
                 &element_type,
                 false,
+                true,
                 None,
             )?;
             let copies = self.own_collection_payload_edges(copies)?;
@@ -1053,6 +1054,7 @@ impl CodeBuilder<'_> {
             &list_type,
             &element_type,
             true,
+            false,
             grow,
         )?;
         if let Some(copies_slot) = elements {

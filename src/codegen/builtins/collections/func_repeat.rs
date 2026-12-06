@@ -205,6 +205,7 @@ pub(crate) fn lower_repeat(
         &collection.type_,
         &element_type,
         false,
+        true,
         None,
     )
 }

@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Memory-safety (leak on an error path)
 
-Status: Open
-Regression Test: (proposed) tests/runtime/rt_repeat_oom_path_frees.rs — `--debug` build looping a trapped oversized `repeat`, copying and self-update forms, asserting `arena.0.live_bytes 0`
+Status: Fixed (bug-staging-71)
+Regression Test: `tests/runtime/rt_repeat_oom_path_frees.rs` — `--debug` builds looping a trapped oversized `repeat` (copying, trapped self-update, in-place arm over ints / strings / a recursive union), asserting `arena.0.live_bytes 0`; with the main compiler the seven copying/trapped rows and the recursive in-place-arm row read non-zero, after the fix every row reads 0
 
 Found by: bug hunt 2026-11-11 (C)
 
@@ -78,9 +78,13 @@ function's `list_repeat_size_overflow` label (reached from `emit_checked_size_mu
 `emit_checked_size_add` and from a failed `emit_arena_alloc_call`) does
 `raise_error_bare("ErrOutOfMemory")` with nothing dropping the copy, which no one else owns.
 
-Self-update form: also leaks one list-sized block per failure; which block (a grow buffer or
-the scratch copy the self-update arm makes) is not pinned — guess: the same raise skips a
-drop the success path does.
+Self-update form, pinned: `xs = collections::repeat(xs, …) TRAP(e) RECOVER xs` does not take
+the in-place arm at all (the TRAP makes it a value expression), so its rows are the copying
+form's leak. The in-place arm (`try_inplace_repeat_assign`, reached when the call propagates
+out of the function) leaks only for an element type that reaches a type cycle: it builds the
+`count` graph copies first as a private list, and the failing second call dropped neither
+that list nor, in the first call, its empty list (measured at main: `fillNodes` with
+`repeat(nodes, nd, mx - 2, 1)` trapped by the caller, 2400 bytes over 50 iterations).
 
 ## Goal
 
@@ -93,6 +97,16 @@ drop the success path does.
   private copy (`insert`/`append` copying forms) — not measured: their OOM is hard to reach
   from source without a size overflow; an audit of `raise_error_bare("ErrOutOfMemory")`
   sites in `src/codegen/collection/list/**` should confirm each frees the copy first.
+
+## Fix (as landed)
+
+`lower_list_repeat_in_place` takes `private_buffer`: the block in `buffer_slot` is owned by
+the call alone (the value path's copy, the arm's empty copies list), and the
+`ErrOutOfMemory` raise (`list_repeat_size_overflow`) frees it with
+`emit_free_pre_grow_buffer` first. An `elements` list is always private to the call and the
+raise drops it whole. The borrowed buffer (`x` itself) stays untouched, the failure
+atomicity every arm keeps. No existing golden moved (`scripts/test-fast.sh --artifact
+collections` green).
 
 ## Fix Design
 

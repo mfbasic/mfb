@@ -402,7 +402,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1974   | MED      | a map loop's `MapEntry` cannot be a List element or Map value (`[kv]`, `append([kv], kv)`): native lowering fails unlocated ("packed payload does not support type 'MapEntry OF …'") |
 | [ ]  | 2200   | MED      | a record with a `MapEntry OF K TO V` field never frees the entry copy it holds (32 B per record for a `String` key, `live_bytes 64` for two): a record holding one is classified flat; decide with 1974 |
 | [ ]  | 2251   | MED      | a successful inline `TRAP` on a `MapEntry`-returning call leaks the returned entry (64 B per call for a 32-byte key): `Result OF MapEntry` is classified flat so its wrapper is freed shallow; same root as 2200, decide with 1974 |
-| [ ]  | 1543   | LOW      | `collections::repeat` failing with ErrOutOfMemory (oversized count) leaks a list-sized block per call, in both the copying and self-update forms |
 
 ## Strings and Unicode
 
