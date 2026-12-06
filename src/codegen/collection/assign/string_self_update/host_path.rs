@@ -96,28 +96,28 @@ impl CodeBuilder<'_> {
 
         let path = self.temporary_vreg();
         let need = self.temporary_vreg();
-        self.emit(abi::load_u64(&path, abi::stack_pointer(), slot));
+        self.emit(abi::load_u64(path, abi::stack_pointer(), slot));
         // The prefix is the base's bytes plus the joining `/`; build it in the
         // function's self-update scratch, which is reused across statements.
-        self.emit(abi::load_u64(&need, &path, 0));
-        self.emit(abi::add_immediate(&need, &need, 1));
-        self.emit(abi::store_u64(&need, abi::stack_pointer(), len_slot));
-        self.emit(abi::store_u64(&need, abi::stack_pointer(), scratch_need));
+        self.emit(abi::load_u64(need, path, 0));
+        self.emit(abi::add_immediate(need, need, 1));
+        self.emit(abi::store_u64(need, abi::stack_pointer(), len_slot));
+        self.emit(abi::store_u64(need, abi::stack_pointer(), scratch_need));
         let dest = self.emit_reserve_self_update_scratch(scratch_need)?;
         let out = self.temporary_vreg();
         let src = self.temporary_vreg();
         let count = self.temporary_vreg();
-        self.emit(abi::load_u64(&out, abi::stack_pointer(), dest));
-        self.emit(abi::store_u64(&out, abi::stack_pointer(), ptr_slot));
-        self.emit(abi::load_u64(&path, abi::stack_pointer(), slot));
-        self.emit(abi::add_immediate(&src, &path, 8));
-        self.emit(abi::load_u64(&count, &path, 0));
-        self.emit_copy_bytes(&out, &src, &count, "inplace_str_respath_dir");
+        self.emit(abi::load_u64(out, abi::stack_pointer(), dest));
+        self.emit(abi::store_u64(out, abi::stack_pointer(), ptr_slot));
+        self.emit(abi::load_u64(path, abi::stack_pointer(), slot));
+        self.emit(abi::add_immediate(src, path, 8));
+        self.emit(abi::load_u64(count, path, 0));
+        self.emit_copy_bytes(out, src, count, "inplace_str_respath_dir");
         // `out` now points just past the base's bytes: write the joining `/` as an
         // immediate (a compile-time constant, so no data object).
         let literal = self.temporary_vreg();
-        self.emit(abi::move_immediate(&literal, "Byte", "47"));
-        self.emit(abi::store_u8(&literal, &out, 0));
+        self.emit(abi::move_immediate(literal, "Byte", "47"));
+        self.emit(abi::store_u8(literal, out, 0));
         Ok((ptr_slot, len_slot))
     }
 
