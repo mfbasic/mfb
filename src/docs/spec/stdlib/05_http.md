@@ -151,7 +151,9 @@ and a body section.
 raw            = *interim-response  head-section  CRLF CRLF  body-section
 interim-response = head-section  CRLF CRLF   ; status 100..199 except 101
 head-section   = status-line  *( CRLF header-line )
-status-line    = "HTTP/" version SP status [ SP reason ]
+status-line    = http-version SP status [ SP reason ]
+http-version   = "HTTP/" DIGIT "." DIGIT
+status         = 3DIGIT                       ; 100..599
 header-line    = field-name ":" field-value
 ```
 
@@ -167,13 +169,25 @@ The same decode feeds `frameComplete`, the interim walk, and the parse.
 
 [[src/codegen/builtins/http/helper_head_text.rs:__http_headText]] [[src/codegen/builtins/http/helper_line_text.rs:__http_lineText]]
 
-Status-line parsing: the token before the first space must start with `HTTP/`;
-the remaining prefix after `HTTP/` becomes `httpVersion`. The text after the
-first space is split at its first space into the numeric status and the reason
-phrase (reason is `""` when there is no second space). Status digits are parsed
-in base 10; any non-digit fails (`77050003`).
+Status-line parsing (RFC 9112 §4): the first line of the head is read by one
+grammar, `__http_statusLineStatus`, which returns the status or `-1` and never
+raises. The token before the first space must be `HTTP/` followed by two single
+ASCII digits separated by a dot (`__http_isHttpVersion`; the rest after `HTTP/`
+becomes `httpVersion`); the text after the first space is split at its first
+space into the status and the reason phrase (`""` when there is no second
+space). The status is exactly three ASCII digits in `100..599`, so `99999`, `0`,
+`20`, `0200`, `099`, `600`, a signed or padded number and a doubled separator
+space are all refused; the reason phrase holds no control byte other than HTAB
+(a bare CR, LF or NUL in the status line of a head that does end is refused).
+`__http_parseStatusLine` raises `ErrInvalidFormat` (`77050003`) when the line
+is not a status line; `__http_statusOfHead`, the frame walk's status read,
+asks the same grammar, so a malformed `1xx` head is never skipped as interim
+and then missed by the parse. A response framed with bare LF has no `CRLF CRLF`:
+its head never ends, so a peer that closes there raises `ErrConnectionClosed`
+(a header block with no blank line, bug-1660), not a status line holding the
+whole message as its reason phrase.
 
-[[src/codegen/builtins/http/helper_parse_status_line.rs:__http_parseStatusLine]] [[src/codegen/builtins/http/helper_dec_to_int.rs:__http_decToInt]]
+[[src/codegen/builtins/http/helper_status_line_status.rs:__http_statusLineStatus]] [[src/codegen/builtins/http/helper_is_http_version.rs:__http_isHttpVersion]] [[src/codegen/builtins/http/helper_parse_status_line.rs:__http_parseStatusLine]] [[src/codegen/builtins/http/helper_dec_to_int.rs:__http_decToInt]]
 
 ## Body Decoding
 

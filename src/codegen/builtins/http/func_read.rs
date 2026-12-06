@@ -71,7 +71,9 @@ connection before the response is complete — a body shorter than its
 `Content-Length`, a `chunked` body without its last chunk, a header block with
 no blank line after it — raises `ErrConnectionClosed`, so a cut-off download is
 never returned as a short body; a bad argument (such as a header or URL
-with a control byte) raises `ErrInvalidArgument`; a malformed response raises
+with a control byte) raises `ErrInvalidArgument`; a malformed response — including a status line whose version is
+not `HTTP/` and two single digits, or whose status is not three digits from `100` to
+`599` — raises
 `ErrInvalidFormat`; a socket-level failure raises `ErrNetworkFailed`; exceeding
 the 64 MiB response cap raises `ErrOverflow`; a moved or already-closed resource
 raises `ErrResourceClosed`/`ErrResourceMoved`; a deadline expiring raises

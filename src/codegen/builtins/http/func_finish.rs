@@ -32,7 +32,9 @@ before the response was complete — before any response byte arrived, inside th
 header block, or with a body shorter than its `Content-Length` or a `chunked`
 body without its last chunk — raises `ErrConnectionClosed`; a response without
 `Content-Length` or `chunked` framing ends at the peer's close and is complete
-then. Parsing a malformed response raises
+then. Parsing a malformed response — including a status line whose version is not
+`HTTP/` and two single digits, or whose status is not three digits from `100` to
+`599` — raises
 `ErrInvalidFormat`, and reading its status line or headers can also raise
 `ErrIndexOutOfRange`/`ErrNotFound`. `ErrOutOfMemory` means the program ran out
 of memory."#;
