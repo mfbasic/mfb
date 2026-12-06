@@ -448,7 +448,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1674   | SECURITY | the server's strict header parse still accepts header names that are not tokens (`Transfer-Encoding\x0b`, `X Transfer-Encoding`) and NUL / bare CR / control bytes in values |
 | [ ]  | 1750   | MED      | over TLS `http::handleRequest` never delivers the documented `400 Bad Request` to a peer that closes mid-request: the response `tls::write` raises after the read-side close, so the client gets a bare close or a `decode_error` alert; TCP delivers the 400 |
 | [ ]  | 1949   | LOW      | `tls::connect` to a port with no listener raises `ErrTlsFailed` ("TLS handshake … failed") on macOS; the man page lists `ErrNetworkFailed` for exactly this, and the transports spec reserves `ErrTlsFailed` for handshake, certificate and protocol failures |
-| [ ]  | 2583   | LOW      | `tls::connect`/`tls::listen` hosts and `tls::connect`'s `serverName` still truncate at an embedded NUL (the `tls` copy of the host marshalling lacks the bug-1981 scan) |
 
 ## File system, I/O and OS
 

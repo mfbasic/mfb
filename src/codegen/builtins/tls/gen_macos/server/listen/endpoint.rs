@@ -206,6 +206,7 @@ pub(super) fn emit_listen_endpoint(
         HOST,
         HOSTCSTR,
         &env.alloc_fail,
+        &env.done,
         &scratch.host_scratch_until_the_listener_owns_it,
         &mut *ins,
         &mut *rel,

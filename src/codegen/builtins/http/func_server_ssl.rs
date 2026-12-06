@@ -123,13 +123,13 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
         implementations: vec![Implementation {
             params: vec![
                 super::req("port", "The local TCP port to bind. Only the low 16 bits are used (values outside `0..65535` truncate modulo 65536).", &[], ParameterType::Integer),
-                super::req("certPath", "Filesystem path to a PEM file holding the server certificate chain, leaf certificate first.", &[], ParameterType::String),
+                super::req("certPath", "Filesystem path to a PEM file holding the server certificate chain, leaf certificate first. A path containing a NUL byte raises `ErrInvalidArgument`.", &[], ParameterType::String),
                 super::req("keyPath", "Filesystem path to a PEM file holding the private key matching the leaf certificate.", &[], ParameterType::String),
-                super::fill("host", "Optional local IPv4 interface to bind, as a textual address or a resolvable name. `\"0.0.0.0\"` or `\"\"` bind every IPv4 interface. Defaults to `\"0.0.0.0\"`.", ParameterType::String, "0.0.0.0"),
+                super::fill("host", "Optional local IPv4 interface to bind, as a textual address or a resolvable name. `\"0.0.0.0\"` or `\"\"` bind every IPv4 interface. A host containing a NUL byte raises `ErrInvalidArgument`. Defaults to `\"0.0.0.0\"`.", ParameterType::String, "0.0.0.0"),
                 super::fill("backlog", "Optional pending-connection queue hint passed to `listen()`. Defaults to `128`. Ignored on macOS, where the listener holds up to 16 waiting connections and closes any more at once.", ParameterType::Integer, "128"),
             ],
             return_type: ParameterType::named(super::TLS_LISTENER_TYPE),
-            errors: vec!["ErrAddressInvalid", "ErrNetworkFailed", "ErrOutOfMemory", "ErrTlsFailed", "ErrUnsupported"],
+            errors: vec!["ErrAddressInvalid", "ErrInvalidArgument", "ErrNetworkFailed", "ErrOutOfMemory", "ErrTlsFailed", "ErrUnsupported"],
             body: Body::mfb(BODY, "__http_serverSSL"),
         }],
     });

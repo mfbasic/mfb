@@ -96,6 +96,17 @@ pub(crate) fn lower_tls_listen_openssl(
         &mut instructions,
         &mut vregs,
     );
+    // bug-2583: the certificate path is marshalled after the listening socket is bound
+    // (fd held), so its embedded-NUL refusal is made here, before anything is acquired.
+    emit_refuse_embedded_nul(
+        symbol,
+        "cert_arg",
+        CERT_OFFSET,
+        &done,
+        &mut instructions,
+        &mut relocations,
+        &mut vregs,
+    );
     // Zero a 48-byte hints block; ai_flags = AI_PASSIVE, ai_family = AF_INET,
     // ai_socktype = SOCK_STREAM — the bind/listen resolution mirrors
     // net::listenTcp (an empty host binds all interfaces via a NULL node).
@@ -125,6 +136,7 @@ pub(crate) fn lower_tls_listen_openssl(
         HOST_OFFSET,
         HOSTCSTR_OFFSET,
         &alloc_fail,
+        &done,
         &host_scratch,
         &mut instructions,
         &mut relocations,
@@ -261,6 +273,7 @@ pub(crate) fn lower_tls_listen_openssl(
         CERT_OFFSET,
         CERTCSTR_OFFSET,
         &alloc_fail_fd,
+        &done,
         &cert_scratch,
         &mut instructions,
         &mut relocations,

@@ -18,6 +18,10 @@ use super::*;
 /// the certificate and for the key, through the SAME `cstr_off` slot: one scratch
 /// per call, or the first block would be overwritten and lost.
 ///
+/// bug-2583: `done` is the exit for a path holding an embedded NUL, which the
+/// marshalling refuses (`ErrInvalidArgument`) before `open` could read only its prefix.
+/// This is the first thing the caller marshals, so nothing but scratch is held there.
+///
 /// bug-984: `buf_scratch` is the file's contents, declared by the caller for the
 /// same reason and released at the same `done`.
 #[allow(clippy::too_many_arguments)]
@@ -33,6 +37,7 @@ pub(super) fn emit_read_whole_file(
     open_fail: &str,
     read_fail_fd: &str,
     alloc_fail: &str,
+    done: &str,
     path_scratch: &HelperScratch,
     buf_scratch: &HelperScratch,
     vregs: &mut Vregs,
@@ -51,6 +56,7 @@ pub(super) fn emit_read_whole_file(
         path_off,
         cstr_off,
         alloc_fail,
+        done,
         path_scratch,
         ctx.instructions,
         ctx.relocations,

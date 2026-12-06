@@ -145,12 +145,24 @@ pub(crate) fn lower_tls_connect_openssl(
         abi::move_immediate(&v9, "Integer", SOCK_STREAM),
         abi::store_u64(&v9, abi::stack_pointer(), HINTS_OFFSET + 8),
     ]);
+    // bug-2583: the serverName is marshalled after the socket is connected (fd held), so
+    // its embedded-NUL refusal is made here, before anything is acquired.
+    emit_refuse_embedded_nul(
+        symbol,
+        "sni_arg",
+        SNAME_OFFSET,
+        &done,
+        &mut instructions,
+        &mut relocations,
+        &mut vregs,
+    );
     emit_cstring(
         symbol,
         "host",
         HOST_OFFSET,
         HOSTCSTR_OFFSET,
         &alloc_fail,
+        &done,
         &host_scratch,
         &mut instructions,
         &mut relocations,
@@ -415,6 +427,7 @@ pub(crate) fn lower_tls_connect_openssl(
         HOST_OFFSET,
         SNICSTR_OFFSET,
         &alloc_fail,
+        &done,
         &sni_scratch,
         &mut instructions,
         &mut relocations,
@@ -428,6 +441,7 @@ pub(crate) fn lower_tls_connect_openssl(
         SNAME_OFFSET,
         SNICSTR_OFFSET,
         &alloc_fail,
+        &done,
         &sni_scratch,
         &mut instructions,
         &mut relocations,

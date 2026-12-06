@@ -121,7 +121,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             params: vec![
                 Parameter {
                     name: "host",
-                    desc: "The local address to bind. An empty string or `\"0.0.0.0\"` binds all interfaces; any other value binds the matching local address. An IPv6 literal (any host containing `:`) raises `ErrAddressInvalid`: addresses are IPv4.",
+                    desc: "The local address to bind. An empty string or `\"0.0.0.0\"` binds all interfaces; any other value binds the matching local address. An IPv6 literal (any host containing `:`) raises `ErrAddressInvalid`: addresses are IPv4. A host containing a NUL byte raises `ErrInvalidArgument`.",
                     aliases: &[],
                     ty: ParameterType::String,
                     default: DefaultValue::None,
@@ -135,7 +135,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 },
                 Parameter {
                     name: "certPath",
-                    desc: "Filesystem path to a PEM file holding the server certificate chain, leaf certificate first.",
+                    desc: "Filesystem path to a PEM file holding the server certificate chain, leaf certificate first. A path containing a NUL byte raises `ErrInvalidArgument`.",
                     aliases: &[],
                     ty: ParameterType::String,
                     default: DefaultValue::None,
@@ -164,6 +164,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
             return_type: ParameterType::named(super::TLS_LISTENER_TYPE_ID),
             errors: vec![
                 "ErrAddressInvalid",
+                "ErrInvalidArgument",
                 "ErrNetworkFailed",
                 "ErrOutOfMemory",
                 "ErrTlsFailed",
@@ -238,7 +239,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 },
             ],
             return_type: ParameterType::named(super::TLS_LISTENER_TYPE_ID),
-            errors: vec!["ErrAddressInvalid", "ErrNetworkFailed", "ErrOutOfMemory", "ErrTlsFailed"],
+            errors: vec!["ErrAddressInvalid", "ErrInvalidArgument", "ErrNetworkFailed", "ErrOutOfMemory", "ErrTlsFailed"],
             body: Body::abi_function(lower_listen),
         }],
     });

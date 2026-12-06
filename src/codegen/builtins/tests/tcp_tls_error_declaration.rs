@@ -285,6 +285,7 @@ fn every_tls_member_declares_the_errors_its_lowering_raises() {
                 "listen(String, Integer, String, String, Integer)",
                 &[
                     "ErrAddressInvalid",
+                    "ErrInvalidArgument",
                     "ErrNetworkFailed",
                     "ErrOutOfMemory",
                     "ErrTlsFailed",
@@ -295,6 +296,7 @@ fn every_tls_member_declares_the_errors_its_lowering_raises() {
                 "listenKey(String, Integer, String, Integer, List OF Byte, List OF Byte, Integer)",
                 &[
                     "ErrAddressInvalid",
+                    "ErrInvalidArgument",
                     "ErrNetworkFailed",
                     "ErrOutOfMemory",
                     "ErrTlsFailed",

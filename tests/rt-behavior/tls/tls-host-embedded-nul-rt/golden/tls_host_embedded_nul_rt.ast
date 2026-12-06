@@ -1,0 +1,199 @@
+{
+  "project": "tls_host_embedded_nul_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "errorCode", "line": 11 },
+    { "module": "io", "line": 12 },
+    { "module": "net", "line": 13 },
+    { "module": "tcp", "line": 14 },
+    { "module": "tls", "line": 15 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "name",
+      "line": 17,
+      "params": [
+      { "name": "code", "type": "Integer", "default": null, "line": 17 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "code" }, "right": { "kind": "identifier", "value": "errorCode.ErrInvalidArgument" } },
+        "line": 18,
+        "then": [
+        { "kind": "return", "value": { "kind": "string", "value": "ErrInvalidArgument" }, "line": 19 }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "code" }, "right": { "kind": "identifier", "value": "errorCode.ErrAddressInvalid" } },
+        "line": 21,
+        "then": [
+        { "kind": "return", "value": { "kind": "string", "value": "ErrAddressInvalid" }, "line": 22 }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "code" }, "right": { "kind": "identifier", "value": "errorCode.ErrTimeout" } },
+        "line": 24,
+        "then": [
+        { "kind": "return", "value": { "kind": "string", "value": "ErrTimeout" }, "line": 25 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "other=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "code" }] } }, "line": 27 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "connectHost",
+      "line": 30,
+      "params": [
+      { "name": "host", "type": "String", "default": null, "line": 30 },
+      { "name": "port", "type": "Integer", "default": null, "line": 30 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "c", "type": null, "value": { "kind": "call", "callee": "tls.connect", "arguments": [{ "kind": "identifier", "value": "host" }, { "kind": "identifier", "value": "port" }, { "kind": "number", "value": "300" }] }, "line": 31 },
+      { "kind": "return", "value": { "kind": "string", "value": "connected" }, "line": 32 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 33,
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "name", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] }, "line": 34 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "connectName",
+      "line": 38,
+      "params": [
+      { "name": "port", "type": "Integer", "default": null, "line": 38 },
+      { "name": "serverName", "type": "String", "default": null, "line": 38 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "c", "type": null, "value": { "kind": "call", "callee": "tls.connect", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "identifier", "value": "port" }, { "kind": "number", "value": "300" }, { "kind": "identifier", "value": "serverName" }] }, "line": 39 },
+      { "kind": "return", "value": { "kind": "string", "value": "connected" }, "line": 40 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 41,
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "name", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] }, "line": 42 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "connectSelfSigned",
+      "line": 46,
+      "params": [
+      { "name": "port", "type": "Integer", "default": null, "line": 46 },
+      { "name": "serverName", "type": "String", "default": null, "line": 46 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "c", "type": null, "value": { "kind": "call", "callee": "tls.connect", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "identifier", "value": "port" }, { "kind": "number", "value": "300" }, { "kind": "identifier", "value": "serverName" }, { "kind": "boolean", "value": true }] }, "line": 47 },
+      { "kind": "return", "value": { "kind": "string", "value": "connected" }, "line": 48 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 49,
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "name", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] }, "line": 50 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "listenHost",
+      "line": 54,
+      "params": [
+      { "name": "host", "type": "String", "default": null, "line": 54 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "l", "type": null, "value": { "kind": "call", "callee": "tls.listen", "arguments": [{ "kind": "identifier", "value": "host" }, { "kind": "number", "value": "0" }, { "kind": "string", "value": "cert.pem" }, { "kind": "string", "value": "key.pem" }] }, "line": 55 },
+      { "kind": "return", "value": { "kind": "string", "value": "bound" }, "line": 56 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 57,
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "name", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] }, "line": 58 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "listenCert",
+      "line": 62,
+      "params": [
+      { "name": "certPath", "type": "String", "default": null, "line": 62 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "l", "type": null, "value": { "kind": "call", "callee": "tls.listen", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "number", "value": "0" }, { "kind": "identifier", "value": "certPath" }, { "kind": "string", "value": "key.pem" }] }, "line": 63 },
+      { "kind": "return", "value": { "kind": "string", "value": "bound" }, "line": 64 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 65,
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "name", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] }, "line": 66 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 70,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "peer", "type": null, "value": { "kind": "call", "callee": "tcp.listen", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "number", "value": "0" }] }, "line": 71 },
+      { "kind": "binding", "mutable": false, "name": "port", "type": "Integer", "value": { "kind": "memberAccess", "target": { "kind": "call", "callee": "tcp.localAddress", "arguments": [{ "kind": "identifier", "value": "peer" }] }, "member": "port" }, "line": 72 },
+      { "kind": "binding", "mutable": false, "name": "hostNul", "type": "String", "value": { "kind": "string", "value": "127.0.0.1\u0000garbage" }, "line": 73 },
+      { "kind": "binding", "mutable": false, "name": "nameNul", "type": "String", "value": { "kind": "string", "value": "localhost\u0000garbage" }, "line": 74 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tls::connect(host) " }, "right": { "kind": "call", "callee": "connectHost", "arguments": [{ "kind": "identifier", "value": "hostNul" }, { "kind": "identifier", "value": "port" }] } }] }, "line": 75 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tls::connect(serverName) " }, "right": { "kind": "call", "callee": "connectName", "arguments": [{ "kind": "identifier", "value": "port" }, { "kind": "identifier", "value": "nameNul" }] } }] }, "line": 76 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tls::connect(allowSelfSigned) " }, "right": { "kind": "call", "callee": "connectSelfSigned", "arguments": [{ "kind": "identifier", "value": "port" }, { "kind": "identifier", "value": "nameNul" }] } }] }, "line": 77 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tls::listen(host) " }, "right": { "kind": "call", "callee": "listenHost", "arguments": [{ "kind": "identifier", "value": "hostNul" }] } }] }, "line": 78 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tls::listen(certPath) " }, "right": { "kind": "call", "callee": "listenCert", "arguments": [{ "kind": "string", "value": "cert.pem\u0000garbage" }] } }] }, "line": 79 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tls::connect(plain) " }, "right": { "kind": "call", "callee": "connectHost", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "identifier", "value": "port" }] } }] }, "line": 80 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tls::connect(serverName plain) " }, "right": { "kind": "call", "callee": "connectName", "arguments": [{ "kind": "identifier", "value": "port" }, { "kind": "string", "value": "localhost" }] } }] }, "line": 81 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "tls::connect(ipv6) " }, "right": { "kind": "call", "callee": "connectHost", "arguments": [{ "kind": "string", "value": "::1" }, { "kind": "identifier", "value": "port" }] } }] }, "line": 82 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 83 }
+      ]
+    }
+    ]
+  }
+  ]
+}

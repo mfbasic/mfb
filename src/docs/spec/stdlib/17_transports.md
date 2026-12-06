@@ -53,9 +53,18 @@ members hand to the resolver is copied into a C string, which `getaddrinfo` read
 to the first NUL, so `"127.0.0.1\0garbage"` would resolve, bind and connect as
 `127.0.0.1`. The copy is one routine, so `net::lookup`, `net::ping`, `tcp::listen`,
 `tcp::connect` and `udp::bind` refuse it through the same scan, ahead of the
-allocation (`rt-behavior/net/host-embedded-nul-rt`). The `tls` hosts and a TLS
-`serverName` marshal through their own copy and are not covered.
+allocation (`rt-behavior/net/host-embedded-nul-rt`). `tls::connect` and `tls::listen`
+marshal their host, `tls::connect` its `serverName` and `tls::listen` its `certPath`
+through that same routine and refuse a NUL the same way
+(`rt-behavior/tls/tls-host-embedded-nul-rt`); `tls` keeps no copy of it. A `tls`
+helper reaches the `serverName` or the certificate path only after it holds a
+socket, a context or a framework object, so it also refuses the String once at entry,
+before the first call that acquires one, and its exit frees nothing but scratch. The
+Schannel backend widens those two Strings with `MultiByteToWideChar` (which stops at
+a NUL as well), so the entry refusal is what covers them there.
 [[src/codegen/os/socket/shared/mod.rs:emit_cstring]]
+[[src/codegen/os/socket/shared/mod.rs:emit_refuse_embedded_nul]]
+[[src/codegen/builtins/tls/gen_shared.rs:emit_cstring]]
 
 ## Handles, ownership, and close
 

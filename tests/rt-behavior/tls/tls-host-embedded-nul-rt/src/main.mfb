@@ -1,0 +1,84 @@
+' bug-2583: a String that holds a NUL byte is refused with `ErrInvalidArgument` in
+' every `tls` member that hands a host, a server name or a certificate path to libc.
+'
+' bug-1981 refused the same shape in `net`/`tcp`/`udp`; `tls` marshalled its Strings
+' through a second copy of the routine that never got the check, so
+' `tls::connect("127.0.0.1\0garbage", ...)` connected as `127.0.0.1`, and a `serverName`
+' of `"localhost\0garbage"` validated the certificate against `localhost`. The contrast
+' cases that must stay as they were: an ordinary host still reaches the connection (a
+' plain-TCP peer that never speaks TLS, so it times out), and a host the endpoint check
+' already refused keeps its own code (`ErrAddressInvalid`).
+IMPORT errorCode
+IMPORT io
+IMPORT net
+IMPORT tcp
+IMPORT tls
+
+FUNC name(code AS Integer) AS String
+  IF code = errorCode::ErrInvalidArgument THEN
+    RETURN "ErrInvalidArgument"
+  END IF
+  IF code = errorCode::ErrAddressInvalid THEN
+    RETURN "ErrAddressInvalid"
+  END IF
+  IF code = errorCode::ErrTimeout THEN
+    RETURN "ErrTimeout"
+  END IF
+  RETURN "other=" & toString(code)
+END FUNC
+
+FUNC connectHost(host AS String, port AS Integer) AS String
+  RES c = tls::connect(host, port, 300)
+  RETURN "connected"
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC connectName(port AS Integer, serverName AS String) AS String
+  RES c = tls::connect("127.0.0.1", port, 300, serverName)
+  RETURN "connected"
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC connectSelfSigned(port AS Integer, serverName AS String) AS String
+  RES c = tls::connect("127.0.0.1", port, 300, serverName, TRUE)
+  RETURN "connected"
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC listenHost(host AS String) AS String
+  RES l = tls::listen(host, 0, "cert.pem", "key.pem")
+  RETURN "bound"
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC listenCert(certPath AS String) AS String
+  RES l = tls::listen("127.0.0.1", 0, certPath, "key.pem")
+  RETURN "bound"
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  RES peer = tcp::listen("127.0.0.1", 0)
+  LET port AS Integer = tcp::localAddress(peer).port
+  LET hostNul AS String = "127.0.0.1\0garbage"
+  LET nameNul AS String = "localhost\0garbage"
+  io::print("tls::connect(host) " & connectHost(hostNul, port))
+  io::print("tls::connect(serverName) " & connectName(port, nameNul))
+  io::print("tls::connect(allowSelfSigned) " & connectSelfSigned(port, nameNul))
+  io::print("tls::listen(host) " & listenHost(hostNul))
+  io::print("tls::listen(certPath) " & listenCert("cert.pem\0garbage"))
+  io::print("tls::connect(plain) " & connectHost("127.0.0.1", port))
+  io::print("tls::connect(serverName plain) " & connectName(port, "localhost"))
+  io::print("tls::connect(ipv6) " & connectHost("::1", port))
+  RETURN 0
+END FUNC

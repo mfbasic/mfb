@@ -134,12 +134,18 @@ pub(crate) fn lower_tls_connect_macos(
         abi::compare_immediate(abi::return_register(), "0"),
         abi::branch_eq(&load_fail),
     ]);
+    // bug-2583: the serverName is marshalled after the block context, the endpoint and
+    // the queue exist, so its embedded-NUL refusal is made here, before any of them.
+    emit_refuse_embedded_nul(
+        symbol, "sni_arg", SNAME, &done, &mut ins, &mut rel, &mut vregs,
+    );
     emit_cstring(
         symbol,
         "host",
         HOST,
         HOSTCSTR,
         &alloc_fail,
+        &done,
         &host_scratch,
         &mut ins,
         &mut rel,
@@ -266,6 +272,7 @@ pub(crate) fn lower_tls_connect_macos(
         SNAME,
         SNICSTR,
         &alloc_fail,
+        &done,
         &sni_scratch,
         &mut ins,
         &mut rel,

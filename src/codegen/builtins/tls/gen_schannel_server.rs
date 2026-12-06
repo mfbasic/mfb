@@ -403,6 +403,10 @@ pub(crate) fn lower_tls_listen(
     // bug-876: a port outside 0..=65535 is ErrAddressInvalid (the `resolve_fail`
     // arm), refused before getaddrinfo/socket exactly as tcp::listen does.
     crate::codegen::os::socket::shared::emit_endpoint_check(HOST, PORT, &resolve_fail, &mut ins, &mut vregs);
+    // bug-2583: the certificate path is widened after the listening socket is bound
+    // (`emit_read_file`, MultiByteToWideChar with cbMultiByte = -1, so it stops at a NUL),
+    // so its embedded-NUL refusal is made here, before anything is acquired.
+    super::gen_shared::emit_refuse_embedded_nul(symbol, "cert_arg", CERT, &done, &mut ins, &mut rel, &mut vregs);
     // hints: zero 48 bytes, ai_flags=AI_PASSIVE|AF_INET, ai_socktype=SOCK_STREAM.
     for o in (0..48).step_by(8) {
         ins.push(abi::store_u64(abi::ZERO, abi::stack_pointer(), HINTS + o));
@@ -426,6 +430,7 @@ pub(crate) fn lower_tls_listen(
         HOST,
         HOSTCSTR,
         &alloc_fail,
+        &done,
         &host_scratch,
         &mut ins,
         &mut rel,

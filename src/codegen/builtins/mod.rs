@@ -1144,3 +1144,7 @@ mod tcp_tls_error_declaration_tests;
 #[cfg(test)]
 #[path = "tests/net_host_embedded_nul.rs"]
 mod net_host_embedded_nul_tests;
+
+#[cfg(test)]
+#[path = "tests/tls_embedded_nul.rs"]
+mod tls_embedded_nul_tests;

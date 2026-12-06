@@ -409,3 +409,20 @@ the import point, so the port check still runs first (`rt_port_out_of_range` pin
   `NIR call target '#tls_listen' does not resolve`. The gate matches the bare name,
   so a program importing `tls` that calls `tcp::listen` (and every `http` program,
   through `http::server`'s body) carries the classifier too.
+
+## `tls` marshals its host, server name and certificate path through `net`'s `emit_cstring`
+
+`tls` has no C-string copier of its own: `tls/gen_shared.rs` re-exports `emit_cstring` and
+`emit_refuse_embedded_nul` from `os/socket/shared/mod.rs`, so a String handed to libc is refused
+with `ErrInvalidArgument` on an embedded NUL in one place (bug-1981 for `net`/`tcp`/`udp`,
+bug-2583 for `tls`). Two traps:
+
+- **A refusal's exit is the helper's `done`, which frees only scratch.** `tls::connect`'s
+  `serverName` and `tls::listen`'s `certPath` are reached after a socket, an `SSL_CTX` or a
+  Network.framework context exists, and a failure raises into registers a cleanup call would
+  clobber. So those helpers call `emit_refuse_embedded_nul` at entry, before the first acquiring
+  call, and the later `emit_cstring` re-scans (its own exit is unreachable). A new `tls` String
+  marshalled late needs the same entry refusal; `tests/tls_embedded_nul.rs` pins the order.
+- **Schannel widens, it does not call `emit_cstring`.** `emit_wide_cstring` and `emit_read_file`
+  use `MultiByteToWideChar` with `cbMultiByte = -1`, which stops at a NUL too; only the entry
+  refusal covers them.

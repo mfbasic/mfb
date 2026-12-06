@@ -224,6 +224,13 @@ pub(crate) fn lower_tls_listen_macos(
         &mut ins,
         &mut vregs,
     );
+    // bug-2583: the host is marshalled (`emit_listen_endpoint`) after the frameworks,
+    // the identity and the listener parameters exist, so its embedded-NUL refusal is made
+    // here, before any of them. The certificate path is the first thing marshalled, so
+    // `emit_read_whole_file` refuses its own.
+    crate::codegen::builtins::tls::gen_shared::emit_refuse_embedded_nul(
+        symbol, "host_arg", HOST, &env.done, &mut ins, &mut rel, &mut vregs,
+    );
     // bug-462: NULL the four CoreFoundation cleanup slots before anything can
     // branch to `cert_fail`. That exit best-effort-releases each of them, guarded
     // on non-NULL -- a guard that only means anything once they hold NULL rather
@@ -399,6 +406,7 @@ fn emit_listen_identity(
         &env.cert_fail,
         &env.read_fail_fd,
         &env.alloc_fail,
+        &env.done,
         &scratch.cert_scratch,
         &scratch.cert_buf_scratch,
         &mut *vregs,

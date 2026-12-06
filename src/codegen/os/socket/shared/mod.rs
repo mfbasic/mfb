@@ -364,38 +364,17 @@ pub(crate) fn emit_cstring(
     let size = &scratch.size;
     let copy_loop = format!("{symbol}_{prefix}_cstr_copy");
     let copy_done = format!("{symbol}_{prefix}_cstr_done");
-    let nul_scan = format!("{symbol}_{prefix}_cstr_nul_scan");
-    let nul_scanned = format!("{symbol}_{prefix}_cstr_nul_scanned");
-    let nul_found = format!("{symbol}_{prefix}_cstr_nul_found");
-    let nul_clean = format!("{symbol}_{prefix}_cstr_nul_clean");
     // Refuse an embedded NUL before the allocation, so the exit leaks nothing (the
     // scratch pointer is still the helper's null-initialised one when `done` frees it).
-    instructions.extend([
-        abi::load_u64(v9, abi::stack_pointer(), str_off),
-        abi::load_u64(v10, v9, 0),
-        abi::add_immediate(v11, v9, 8),
-        abi::move_immediate(v12, "Integer", "0"),
-    ]);
-    crate::codegen::builtins::fs::gen_shared::emit_cstring_nul_scan(
-        instructions,
-        v10,
-        v11,
-        v12,
-        v13,
-        &nul_scan,
-        &nul_scanned,
-        &nul_found,
-    );
-    instructions.push(abi::branch(&nul_clean));
-    instructions.push(abi::label(&nul_found));
-    emit_fail(
+    emit_nul_refusal(
         symbol,
-        "ErrInvalidArgument",
+        prefix,
+        str_off,
+        done,
+        [v9, v10, v11, v12, v13],
         instructions,
         relocations,
-        done,
     );
-    instructions.push(abi::label(&nul_clean));
     instructions.extend([
         abi::load_u64(&v9, abi::stack_pointer(), str_off),
         abi::load_u64(&v10, &v9, 0),
@@ -424,6 +403,86 @@ pub(crate) fn emit_cstring(
         abi::label(&copy_done),
         abi::store_u8(abi::ZERO, &v12, 0),
     ]);
+}
+
+/// The embedded-NUL refusal [`emit_cstring`] opens with, on its own: scan the `String`
+/// at `sp + str_off` and, on a NUL byte, raise `ErrInvalidArgument` through `done`
+/// before anything is allocated (bug-1981). `regs` are five caller-minted scratch
+/// vregs the scan clobbers.
+fn emit_nul_refusal(
+    symbol: &str,
+    prefix: &str,
+    str_off: usize,
+    done: &str,
+    regs: [VirtualRegister; 5],
+    instructions: &mut Vec<CodeInstruction>,
+    relocations: &mut Vec<CodeRelocation>,
+) {
+    let [str_ptr, len, src, index, byte] = regs;
+    let nul_scan = format!("{symbol}_{prefix}_cstr_nul_scan");
+    let nul_scanned = format!("{symbol}_{prefix}_cstr_nul_scanned");
+    let nul_found = format!("{symbol}_{prefix}_cstr_nul_found");
+    let nul_clean = format!("{symbol}_{prefix}_cstr_nul_clean");
+    instructions.extend([
+        abi::load_u64(str_ptr, abi::stack_pointer(), str_off),
+        abi::load_u64(len, str_ptr, 0),
+        abi::add_immediate(src, str_ptr, 8),
+        abi::move_immediate(index, "Integer", "0"),
+    ]);
+    crate::codegen::builtins::fs::gen_shared::emit_cstring_nul_scan(
+        instructions,
+        len,
+        src,
+        index,
+        byte,
+        &nul_scan,
+        &nul_scanned,
+        &nul_found,
+    );
+    instructions.push(abi::branch(&nul_clean));
+    instructions.push(abi::label(&nul_found));
+    emit_fail(
+        symbol,
+        "ErrInvalidArgument",
+        instructions,
+        relocations,
+        done,
+    );
+    instructions.push(abi::label(&nul_clean));
+}
+
+/// bug-2583: the NUL refusal [`emit_cstring`] makes, for a `String` the caller will
+/// marshal LATER, at a point where the helper already holds a socket, a context or
+/// a framework object that `done` would leak. `tls`'s connect, listen and
+/// identity helpers acquire those before they reach a server name or a certificate
+/// path, so they call this once at entry, while `done` frees only scratch, and
+/// marshal through the same [`emit_cstring`] afterwards. That later copy scans again,
+/// finds nothing, and its own `ErrInvalidArgument` exit is unreachable.
+pub(crate) fn emit_refuse_embedded_nul(
+    symbol: &str,
+    prefix: &str,
+    str_off: usize,
+    done: &str,
+    instructions: &mut Vec<CodeInstruction>,
+    relocations: &mut Vec<CodeRelocation>,
+    vregs: &mut Vregs,
+) {
+    let regs = [
+        vregs.next(),
+        vregs.next(),
+        vregs.next(),
+        vregs.next(),
+        vregs.next(),
+    ];
+    emit_nul_refusal(
+        symbol,
+        prefix,
+        str_off,
+        done,
+        regs,
+        instructions,
+        relocations,
+    );
 }
 
 /// The endpoint check every host/port entry point (`tcp`/`tls` connect and listen,

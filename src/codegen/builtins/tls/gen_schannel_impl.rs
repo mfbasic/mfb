@@ -27,6 +27,7 @@ fn socket_connect(
     timeout_off: usize,
     connect_timeout: &str,
     fail: &str,
+    done: &str,
     host_scratch: &HelperScratch,
     imports: &HashMap<String, String>,
     platform: &dyn CodegenPlatform,
@@ -60,6 +61,7 @@ fn socket_connect(
         host_off,
         hostcstr_off,
         fail,
+        done,
         host_scratch,
         ins,
         rel,
@@ -356,7 +358,11 @@ pub(crate) fn lower_tls_connect(
         ]);
     }
 
-    socket_connect(symbol, HOST, PORT, HINTS, RES, HOSTCSTR, FD, TIMEOUT, &connect_timeout, &net_fail, &host_scratch, imports, platform, &mut ins, &mut rel, &mut vregs)?;
+    // bug-2583: the serverName is marshalled (`emit_wide_cstring`, cbMultiByte = -1, so it
+    // too stops at a NUL) after the socket is connected, so its embedded-NUL refusal is
+    // made here, before anything is acquired.
+    super::gen_shared::emit_refuse_embedded_nul(symbol, "sni_arg", SNAME, &done, &mut ins, &mut rel, &mut vregs);
+    socket_connect(symbol, HOST, PORT, HINTS, RES, HOSTCSTR, FD, TIMEOUT, &connect_timeout, &net_fail, &done, &host_scratch, imports, platform, &mut ins, &mut rel, &mut vregs)?;
 
     // plan-73-D: bound the TLS handshake recv by SO_RCVTIMEO/SO_SNDTIMEO. The
     // unbounded sentinel => leave it unbounded (omit = block); `0` => the smallest

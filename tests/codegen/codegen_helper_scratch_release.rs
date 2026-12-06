@@ -804,11 +804,14 @@ fn every_schannel_tls_helper_releases_what_it_marshalled() {
 #[test]
 fn every_tls_marshalling_site_is_handed_a_scratch() {
     let tls = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/codegen/builtins/tls");
-    let marshaller =
-        std::fs::read_to_string(tls.join("gen_shared.rs")).expect("read tls/gen_shared.rs");
+    // bug-2583: `tls` marshals through `net`'s one `emit_cstring`, not a copy of its own.
+    let marshaller = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/codegen/os/socket/shared/mod.rs"),
+    )
+    .expect("read os/socket/shared/mod.rs");
     assert!(
         marshaller.contains("scratch: &HelperScratch,"),
-        "the `tls` marshaller no longer takes the scratch it allocates; every \
+        "the marshaller `tls` shares with `net` no longer takes the scratch it allocates; every \
          `tls::connect`/`tls::listen` would leak its host name again (bug-575)"
     );
     let mut sites = Vec::new();
@@ -819,8 +822,8 @@ fn every_tls_marshalling_site_is_handed_a_scratch() {
             if !line.contains("emit_cstring(") || line.contains("fn emit_cstring(") {
                 continue;
             }
-            // The scratch is the sixth argument, so it is inside the call's first
-            // ten lines at every site (the widest spells the call over nine).
+            // The scratch is the seventh argument (bug-2583 added `done`), so it is inside
+            // the call's first ten lines at every site (the widest spells the call over ten).
             let window = lines[index..(index + 10).min(lines.len())].join("\n");
             sites.push((entry.clone(), index + 1, window.contains("scratch")));
         }

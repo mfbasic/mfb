@@ -141,7 +141,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 params: vec![
                     Parameter {
                         name: "host",
-                        desc: "The host name or textual IP address of the peer. Resolved with the host resolver; a name that cannot be resolved raises an error. Also used as the certificate validation and SNI name when `serverName` is omitted or empty. An IPv6 literal (any host containing `:`) raises `ErrAddressInvalid`: addresses are IPv4.",
+                        desc: "The host name or textual IP address of the peer. Resolved with the host resolver; a name that cannot be resolved raises an error. Also used as the certificate validation and SNI name when `serverName` is omitted or empty. An IPv6 literal (any host containing `:`) raises `ErrAddressInvalid`: addresses are IPv4. A host containing a NUL byte raises `ErrInvalidArgument`.",
                         aliases: &[],
                         ty: ParameterType::String,
                         default: DefaultValue::None,
@@ -231,9 +231,9 @@ fn server_name_param(address: bool) -> Parameter {
     Parameter {
         name: "serverName",
         desc: if address {
-            "Optional. When non-empty, the name the peer certificate must match and the host name sent in the TLS SNI extension, replacing the address's host for validation. Defaults to the empty string, in which case `address.host` is used."
+            "Optional. When non-empty, the name the peer certificate must match and the host name sent in the TLS SNI extension, replacing the address's host for validation. Defaults to the empty string, in which case `address.host` is used. A name containing a NUL byte raises `ErrInvalidArgument`."
         } else {
-            "Optional. When non-empty, the name the peer certificate must match and the host name sent in the TLS SNI extension, replacing `host` for validation. Defaults to the empty string, in which case `host` is used."
+            "Optional. When non-empty, the name the peer certificate must match and the host name sent in the TLS SNI extension, replacing `host` for validation. Defaults to the empty string, in which case `host` is used. A name containing a NUL byte raises `ErrInvalidArgument`."
         },
         aliases: &[],
         ty: ParameterType::String,
