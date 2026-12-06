@@ -191,7 +191,7 @@ FUNC addMonthsLocal AS Integer
 END FUNC
 
 FUNC startOfDayOverflow AS Integer
-  LET v AS datetime::DateTime = datetime::startOfDay(far())
+  LET v AS datetime::DateTime = datetime::startOfDay(datetime::toUtc(datetime::instant(minI())))
   RETURN report("startOfDayOverflow", 0, 1)
   TRAP(err)
     RETURN report("startOfDayOverflow", err.code, errorCode::ErrOverflow)

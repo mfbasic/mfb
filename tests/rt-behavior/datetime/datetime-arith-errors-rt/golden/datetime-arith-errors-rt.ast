@@ -521,7 +521,7 @@
       ],
       "returnType": "Integer",
       "body": [
-      { "kind": "binding", "mutable": false, "name": "v", "type": "datetime.DateTime", "value": { "kind": "call", "callee": "datetime.startOfDay", "arguments": [{ "kind": "call", "callee": "far", "arguments": [] }] }, "line": 194 },
+      { "kind": "binding", "mutable": false, "name": "v", "type": "datetime.DateTime", "value": { "kind": "call", "callee": "datetime.startOfDay", "arguments": [{ "kind": "call", "callee": "datetime.toUtc", "arguments": [{ "kind": "call", "callee": "datetime.instant", "arguments": [{ "kind": "call", "callee": "minI", "arguments": [] }] }] }] }, "line": 194 },
       { "kind": "return", "value": { "kind": "call", "callee": "report", "arguments": [{ "kind": "string", "value": "startOfDayOverflow" }, { "kind": "number", "value": "0" }, { "kind": "number", "value": "1" }] }, "line": 195 }
       ],
       "trap": {
