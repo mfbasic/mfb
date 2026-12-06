@@ -331,7 +331,14 @@ filling field accumulators in a `__datetime_Fields` record. Absent fields keep
 epoch/zero defaults (`year=1970, month=1, day=1`, all time fields `0`). A
 structural mismatch — wrong literal, missing digits, bad AM/PM, bad month name,
 bad offset, or text left over after the pattern ends — fails `ErrInvalidFormat`
-(`77050003`). The pattern must consume the whole value. The pattern letters
+(`77050003`). The pattern must consume the whole value. `format`, `parse` and
+`parseIso` run in time linear in the pattern and value length: each decodes its
+text once with `strings::toScalars` and indexes that list, never `strings::mid(text, i, 1)`,
+which re-walks the UTF-8 from byte 0 on every call (bug-1782). Every position the
+scanner keeps is still a scalar index.
+[[src/codegen/builtins/datetime/helper_parse_fields.rs:__datetime_parseFields]]
+[[src/codegen/builtins/datetime/func_format.rs:__datetime_format]]
+[[src/codegen/builtins/datetime/func_parse_iso.rs:__datetime_parseIso]] The pattern letters
 mirror `format`. [[src/codegen/builtins/datetime/helper_parse_fields.rs:__datetime_parseFields]]
 
 Field-read rules:

@@ -10,7 +10,8 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 const BODY: &str =
 r#"' Reads an offset (`Z`, `±HH:MM[:SS]`, or `±HHMM[SS]`) at `start`; returns the
 ' offset in seconds (encoded in `.value`) and the next position.
-FUNC __datetime_readOffset(value AS String, start AS Integer) AS __datetime_NumRead
+' bug-1782: `value` is the scalar list the caller decoded once (see __datetime_peek).
+FUNC __datetime_readOffset(value AS List OF Scalar, start AS Integer) AS __datetime_NumRead
   ' bug-306 S1: a zoneless timestamp leaves nothing here. `parseIso` requiring an
   ' offset is deliberate and documented (RFC 3339 always carries one), so the
   ' rejection is right -- but it must be the documented ErrInvalidFormat, not the
@@ -56,7 +57,7 @@ FUNC __datetime_readOffset(value AS String, start AS Integer) AS __datetime_NumR
       hasSeconds = TRUE
       pos = pos + 1
     END IF
-  ELSEIF __datetime_isDigit(__datetime_peek(value, pos, 1)) THEN
+  ELSEIF pos < len(value) AND __datetime_isDigit(collections::get(value, pos)) THEN
     hasSeconds = TRUE
   END IF
   IF hasSeconds THEN

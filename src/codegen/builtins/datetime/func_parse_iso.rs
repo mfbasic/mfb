@@ -99,36 +99,40 @@ END FUNC
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __datetime_parseIso(value AS String) AS DateTime
-  LET n AS Integer = len(value)
-  LET yr AS __datetime_NumRead = __datetime_readNum(value, 0, 4)
+r#"' bug-1782: `value` is walked as one `strings::toScalars` list, decoded once.
+' `strings::mid(value, i, 1)` maps a scalar index to a byte offset by scanning from
+' byte 0 on every call, so reading the text through it is O(n^2).
+FUNC __datetime_parseIso(value AS String) AS DateTime
+  LET vs AS List OF Scalar = strings::toScalars(value)
+  LET n AS Integer = len(vs)
+  LET yr AS __datetime_NumRead = __datetime_readNum(vs, 0, 4)
   MUT pos AS Integer = yr.nextPos
-  pos = __datetime_expect(value, pos, "-")
-  LET mo AS __datetime_NumRead = __datetime_readNum(value, pos, 2)
-  pos = __datetime_expect(value, mo.nextPos, "-")
-  LET dy AS __datetime_NumRead = __datetime_readNum(value, pos, 2)
+  pos = __datetime_expect(vs, pos, `-`)
+  LET mo AS __datetime_NumRead = __datetime_readNum(vs, pos, 2)
+  pos = __datetime_expect(vs, mo.nextPos, `-`)
+  LET dy AS __datetime_NumRead = __datetime_readNum(vs, pos, 2)
   pos = dy.nextPos
   IF pos >= n THEN
     FAIL error(77050003, "datetime: expected date/time separator")
   END IF
-  LET sep AS String = strings::mid(value, pos, 1)
-  IF sep <> "T" AND sep <> "t" AND sep <> " " THEN
+  LET sep AS Scalar = collections::get(vs, pos)
+  IF sep <> `T` AND sep <> `t` AND sep <> ` ` THEN
     FAIL error(77050003, "datetime: expected date/time separator")
   END IF
   pos = pos + 1
-  LET hh AS __datetime_NumRead = __datetime_readNum(value, pos, 2)
-  pos = __datetime_expect(value, hh.nextPos, ":")
-  LET mm AS __datetime_NumRead = __datetime_readNum(value, pos, 2)
-  pos = __datetime_expect(value, mm.nextPos, ":")
-  LET ss AS __datetime_NumRead = __datetime_readNum(value, pos, 2)
+  LET hh AS __datetime_NumRead = __datetime_readNum(vs, pos, 2)
+  pos = __datetime_expect(vs, hh.nextPos, `:`)
+  LET mm AS __datetime_NumRead = __datetime_readNum(vs, pos, 2)
+  pos = __datetime_expect(vs, mm.nextPos, `:`)
+  LET ss AS __datetime_NumRead = __datetime_readNum(vs, pos, 2)
   pos = ss.nextPos
   MUT nanos AS Integer = 0
-  IF pos < n AND strings::mid(value, pos, 1) = "." THEN
+  IF pos < n AND collections::get(vs, pos) = `.` THEN
     pos = pos + 1
     MUT frac AS Integer = 0
     MUT digits AS Integer = 0
-    WHILE pos < n AND __datetime_isDigit(strings::mid(value, pos, 1)) AND digits < 9
-      frac = frac * 10 + toInteger(strings::mid(value, pos, 1))
+    WHILE pos < n AND __datetime_isDigit(collections::get(vs, pos)) AND digits < 9
+      frac = frac * 10 + (toInteger(collections::get(vs, pos)) - 48)
       digits = digits + 1
       pos = pos + 1
     END WHILE
@@ -137,11 +141,11 @@ r#"FUNC __datetime_parseIso(value AS String) AS DateTime
       digits = digits + 1
     END WHILE
     nanos = frac
-    WHILE pos < n AND __datetime_isDigit(strings::mid(value, pos, 1))
+    WHILE pos < n AND __datetime_isDigit(collections::get(vs, pos))
       pos = pos + 1
     END WHILE
   END IF
-  LET off AS __datetime_NumRead = __datetime_readOffset(value, pos)
+  LET off AS __datetime_NumRead = __datetime_readOffset(vs, pos)
   ' bug-520 S3: the offset ends the timestamp; text after it is not ignored.
   IF off.nextPos <> n THEN
     FAIL error(77050003, "datetime: unexpected text after offset")

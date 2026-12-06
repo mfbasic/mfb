@@ -8,13 +8,15 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __datetime_readNum(value AS String, start AS Integer, maxDigits AS Integer) AS __datetime_NumRead
+r#"' bug-1782: `value` is the scalar list the caller decoded once (see __datetime_peek). A
+' digit's value is its scalar value less that of `0` (48).
+FUNC __datetime_readNum(value AS List OF Scalar, start AS Integer, maxDigits AS Integer) AS __datetime_NumRead
   MUT i AS Integer = start
   MUT acc AS Integer = 0
   MUT count AS Integer = 0
   LET n AS Integer = len(value)
-  WHILE i < n AND count < maxDigits AND __datetime_isDigit(strings::mid(value, i, 1))
-    acc = acc * 10 + toInteger(strings::mid(value, i, 1))
+  WHILE i < n AND count < maxDigits AND __datetime_isDigit(collections::get(value, i))
+    acc = acc * 10 + (toInteger(collections::get(value, i)) - 48)
     i = i + 1
     count = count + 1
   END WHILE

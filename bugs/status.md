@@ -424,7 +424,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1782   | LOW      | `datetime::format`, `parse` and `parseIso` are quadratic in pattern/value length via per-scalar `strings::mid` (4x per doubling), the bug-1503 idiom |
 
 ## Crypto and TLS
 
@@ -466,6 +465,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2502   | LOW      | `src/codegen/runtime/thread/runtime_helpers.rs` is 1006 code lines, over the 1000-line budget, with no ceiling row (already so at 55bb9da79a) |
 | [ ]  | 2550   | LOW      | `collections::add` on a `Set` takes a tight copy then raises `ErrOutOfMemory` from the grow with nothing dropping it, the shape bug-1543 fixed for `repeat`; unreproduced (the probe's failures landed at the copy) |
 | [ ]  | 2570   | LOW      | `common::run_bounded` and `run_bounded_with_rss` (39 test files) still kill a launched program at a WALL deadline, the bug-2540 shape; convert them to `cpu_deadline::wait_within` with a per-caller wall backstop |
+| [ ]  | 2571   | LOW      | `datetime::parse` with a month-name token lowers the whole value, so after a scalar whose lowercase is longer (`İ`) every position is off by one and a valid value (`parse("2024 İ Mar", "yyyy 'İ' MMM")`) raises `ErrInvalidFormat` |
 | [ ]  | 893    | LOW      | Windows half: fs::canonicalPath / fs::isWithin on `file\`, `file\.`, `file\..` unmeasured (POSIX fixed in phase 21; box 206 unreachable) |
 | [ ]  | 1123   | LOW      | Windows half: `fs::readAll`/`fs::readAllBytes` on a write-only `File` unmeasured (POSIX fixed in phase 21; box 206 unreachable) |
 | [ ]  | 1127   | LOW      | Windows half: `process::poll` follows the timeout convention (optional trailing `timeoutMs`, omitted = unbounded, `< 0` rejected) unmeasured (macOS fixed in phase 22; box 206 unreachable) |

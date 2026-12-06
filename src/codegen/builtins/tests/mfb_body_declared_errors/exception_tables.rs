@@ -141,12 +141,11 @@ pub(super) const UNREACHABLE_VIA_CALLEE: &[(&str, &str, &str)] = &[
     ("encoding", "utf32Decode", "ErrEncoding"),
     ("encoding", "codepageDecode", "ErrEncoding"),
     // datetime
-    // parseIso's own `__datetime_readOffset` reads every field through
-    // `__datetime_peek`, which range-checks `start + count <= len(value)`
-    // before ever calling `strings::mid` (helper_peek.rs's own doc comment:
-    // "the ErrIndexOutOfRange a bare mid past the end would raise" is
-    // exactly what the guard precedes) -- so the ErrIndexOutOfRange
-    // `strings::mid` declares can never fire through this caller.
+    // parseIso reads its scalar list (bug-1782) only behind a bound: `__datetime_peek`
+    // range-checks `start + count <= len(value)` before its `collections::get`, and
+    // `__datetime_readNum`, `__datetime_expect`, `__datetime_skipWeekdayName` and the
+    // body's own reads test `i < len(value)` first -- so the ErrIndexOutOfRange
+    // `collections::get` declares can never fire through this caller.
     ("datetime", "parseIso", "ErrIndexOutOfRange"),
     // parseIso calls `__datetime_fixedOffset1` (the ONE-argument overload of
     // `datetime::fixedOffset`, which alone declares only ErrInvalidArgument)
@@ -161,10 +160,12 @@ pub(super) const UNREACHABLE_VIA_CALLEE: &[(&str, &str, &str)] = &[
     ("datetime", "parseIso", "ErrOverflow"),
     ("datetime", "toUtc", "ErrInvalidArgument"),
     ("datetime", "toUtc", "ErrOverflow"),
-    // format's only collections::get is `__datetime_monthName`'s
-    // `names[month - 1]`, reached solely from `__datetime_formatToken`'s
-    // month-name arm, which first FAILs ErrInvalidArgument for a `month`
-    // outside 1 .. 12 -- so the index is always 0 .. 11 of a 12-element list.
+    // format's `collections::get`s are the pattern reads, each behind an `i < n`
+    // (or `j < n`) test on the list's own length (bug-1782), and
+    // `__datetime_monthName`'s `names[month - 1]`, reached solely from
+    // `__datetime_formatToken`'s month-name arm, which first FAILs
+    // ErrInvalidArgument for a `month` outside 1 .. 12 -- so the index is always
+    // 0 .. 11 of a 12-element list.
     // (`__datetime_weekdayName`'s index is `__datetime_floorMod(_, 7)`, always
     // 0 .. 6 of a 7-element list.)
     ("datetime", "format", "ErrIndexOutOfRange"),

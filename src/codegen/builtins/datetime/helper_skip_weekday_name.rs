@@ -8,10 +8,11 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __datetime_skipWeekdayName(value AS String, start AS Integer) AS Integer
+r#"' bug-1782: `value` is the scalar list the caller decoded once (see __datetime_peek).
+FUNC __datetime_skipWeekdayName(value AS List OF Scalar, start AS Integer) AS Integer
   MUT i AS Integer = start
   LET n AS Integer = len(value)
-  WHILE i < n AND __datetime_isLetter(strings::mid(value, i, 1))
+  WHILE i < n AND __datetime_isLetter(collections::get(value, i))
     i = i + 1
   END WHILE
   RETURN i

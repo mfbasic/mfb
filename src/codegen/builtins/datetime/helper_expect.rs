@@ -10,8 +10,9 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 const BODY: &str =
 r#"' bug-339 C10: defined before __datetime_parseIso, its only caller — it was the
 ' one helper in this file placed after its use.
-FUNC __datetime_expect(value AS String, pos AS Integer, ch AS String) AS Integer
-  IF pos >= len(value) OR strings::mid(value, pos, 1) <> ch THEN
+' bug-1782: `value` is the scalar list the caller decoded once (see __datetime_peek).
+FUNC __datetime_expect(value AS List OF Scalar, pos AS Integer, ch AS Scalar) AS Integer
+  IF pos >= len(value) OR collections::get(value, pos) <> ch THEN
     FAIL error(77050003, "datetime: expected separator")
   END IF
   RETURN pos + 1

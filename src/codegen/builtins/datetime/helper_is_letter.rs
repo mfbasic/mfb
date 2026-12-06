@@ -8,8 +8,8 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __datetime_isLetter(ch AS String) AS Boolean
-  RETURN (ch >= "A" AND ch <= "Z") OR (ch >= "a" AND ch <= "z")
+r#"FUNC __datetime_isLetter(ch AS Scalar) AS Boolean
+  RETURN (ch >= `A` AND ch <= `Z`) OR (ch >= `a` AND ch <= `z`)
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

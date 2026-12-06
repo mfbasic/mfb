@@ -89,33 +89,37 @@ END FUNC
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __datetime_format(dt AS DateTime, pattern AS String) AS String
-  LET n AS Integer = len(pattern)
+r#"' bug-1782: the pattern is walked as `strings::toScalars(pattern)`, decoded once.
+' `strings::mid(pattern, i, 1)` maps a scalar index to a byte offset by scanning from
+' byte 0 on every call, so reading the pattern through it is O(n^2).
+FUNC __datetime_format(dt AS DateTime, pattern AS String) AS String
+  LET ps AS List OF Scalar = strings::toScalars(pattern)
+  LET n AS Integer = len(ps)
   MUT out AS String = ""
   MUT i AS Integer = 0
   WHILE i < n
-    LET ch AS String = strings::mid(pattern, i, 1)
-    IF ch = "'" THEN
-      IF i + 1 < n AND strings::mid(pattern, i + 1, 1) = "'" THEN
+    LET ch AS Scalar = collections::get(ps, i)
+    IF ch = `'` THEN
+      IF i + 1 < n AND collections::get(ps, i + 1) = `'` THEN
         out = out & "'"
         i = i + 2
       ELSE
         MUT j AS Integer = i + 1
-        WHILE j < n AND strings::mid(pattern, j, 1) <> "'"
-          out = out & strings::mid(pattern, j, 1)
+        WHILE j < n AND collections::get(ps, j) <> `'`
+          out = out & strings::fromScalars([collections::get(ps, j)])
           j = j + 1
         END WHILE
         i = j + 1
       END IF
     ELSEIF __datetime_isLetter(ch) THEN
       MUT runLen AS Integer = 1
-      WHILE i + runLen < n AND strings::mid(pattern, i + runLen, 1) = ch
+      WHILE i + runLen < n AND collections::get(ps, i + runLen) = ch
         runLen = runLen + 1
       END WHILE
-      out = out & __datetime_formatToken(dt, ch, runLen)
+      out = out & __datetime_formatToken(dt, strings::fromScalars([ch]), runLen)
       i = i + runLen
     ELSE
-      out = out & ch
+      out = out & strings::fromScalars([ch])
       i = i + 1
     END IF
   END WHILE

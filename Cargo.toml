@@ -2059,6 +2059,10 @@ name = "rt_import_alias_per_file_overloads"
 path = "tests/runtime/rt_import_alias_per_file_overloads.rs"
 
 [[test]]
+name = "rt_datetime_text_scaling"
+path = "tests/runtime/rt_datetime_text_scaling.rs"
+
+[[test]]
 name = "rt_encoding_html_codec_scaling"
 path = "tests/runtime/rt_encoding_html_codec_scaling.rs"
 

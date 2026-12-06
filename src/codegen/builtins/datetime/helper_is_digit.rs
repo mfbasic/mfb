@@ -8,8 +8,8 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __datetime_isDigit(ch AS String) AS Boolean
-  RETURN ch >= "0" AND ch <= "9"
+r#"FUNC __datetime_isDigit(ch AS Scalar) AS Boolean
+  RETURN ch >= `0` AND ch <= `9`
 END FUNC"#;
 
 pub(crate) fn register(pkg: &mut RegistryPackage) {

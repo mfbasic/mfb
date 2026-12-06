@@ -8,8 +8,10 @@ use crate::codegen::registry::{RegistryHelper, RegistryPackage};
 
 #[rustfmt::skip]
 const BODY: &str =
-r#"FUNC __datetime_monthFromName(value AS String, start AS Integer) AS __datetime_NumRead
-  LET lowered AS String = strings::lower(value)
+r#"' bug-1782: `lowered` is the scalar list of `strings::lower(value)` that the caller built
+' once (see __datetime_peek); lowering the whole text here, on every month token, was a
+' second O(n) cost per token. Positions are indexes into that list, as they always were.
+FUNC __datetime_monthFromName(lowered AS List OF Scalar, start AS Integer) AS __datetime_NumRead
   MUT m AS Integer = 1
   WHILE m <= 12
     LET full AS String = strings::lower(__datetime_monthName(m, TRUE))

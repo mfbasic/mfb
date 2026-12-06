@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (performance cliff; same idiom as bug-1503)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/datetime/long-pattern-linear-rt — a 200,000-character literal-heavy pattern through `format` and `parse`, must finish within the harness timeout
+Status: Fixed (bs72-agent-a)
+Regression Test: `tests/runtime/rt_datetime_text_scaling.rs` `the_datetime_text_members_are_linear_in_the_text_length` (one program: `format` and `parse` of a quoted literal, of repeated fields and of repeated month/weekday names, and `parseIso` of a long fraction; wall time at 40,000 and 160,000; before the fix 1.93 s then 30.5 s, x15.8 for x4 the input; after 16.8 ms then 59.5 ms, x3.5)
 
 Found by: bug hunt 2026-11-11 (O)
 
@@ -138,3 +138,11 @@ Commit: —
 
 Mechanical; risk only in keeping the error positions and the quoted-literal/escaped-quote rules
 identical while switching the index unit.
+
+## Fix (bug-staging-72)
+
+The Cause note's rule, restored where it lives: `__datetime_format`, `__datetime_parseFields` and `__datetime_parseIso` decode their texts once with `strings::toScalars` (a flat `List OF Scalar`, 4 bytes per scalar) and index the list with `collections::get`; the readers they call (`__datetime_readNum`, `__datetime_peek`, `__datetime_expect`, `__datetime_skipWeekdayName`, `__datetime_readOffset`, `__datetime_monthFromName`) take that list, and `__datetime_isDigit` / `__datetime_isLetter` take a `Scalar`. `__datetime_peek` and `len(value)` per call were the second quadratic term (`len` of a `String` counts scalars; a repeated-field parse paid it once per token), and `monthFromName` re-lowered the whole value per month token: `parseFields` now builds `strings::toScalars(strings::lower(value))` once and passes it, so the lowered text is read exactly as before.
+
+Results unchanged, measured: a 98-case corpus (parse with every token, quoted literals and `''`, non-ASCII literals, 12-hour clock, offsets in every style, truncated and malformed values, `parseIso` valid and invalid, `format` with every pattern shape) printed byte-identical output from the `main` compiler and this tree. The only input class where the old text-handling was wrong is not fixed here: `strings::lower` expands `İ` to two scalars, so after one the lowered text shifts every later position and `parse("2024 İ Mar", "yyyy 'İ' MMM")` raises `ErrInvalidFormat`; this fix keeps that behaviour exactly and the defect is filed as bug-2571.
+
+Existing goldens expected to move (none regenerated; their own `.ir` embeds the datetime package source): the `.ir` of 36 existing fixtures whose build includes the datetime helper bodies, reported by `build_replay` in `scripts/test-fast.sh` (`grep -h 'differs from its golden' tests.log | sort -u`): 21 under `rt-behavior/datetime/` and 15 others (`rt-behavior/tcp/{tcp-bounded-accept-blocking-rt, func_tcp_stream_valid, func_tcp_accept_valid, bug185_accept_timeout}`, `tls/{tls-poll-idle-after-handshake-rt, tls-poll-after-half-close-rt}`, `os/{os-sleep-worker-rt, os-sleep-main-rt}`, `http/http-tcp-transport-rt`, `general/{toString_enum, toInt_enum, stdlib-error-code-contracts-rt}`, `errors/builtin-mfb-body-error-source-rt`, `arithmetic/carry-chain-levels`, `syntax/packages/audit-capabilities`), and `tests/byte-identity/datetime/golden/datetime_codegen_cover_rt.ir` plus the five native `.ncodesum`; one diff inspected (`datetime-instant-valid.ir`): only the changed helper signatures (`ch AS Scalar`, `value AS List OF Scalar`) and bodies, shifted line numbers. `scripts/test-accept.sh` over `datetime*`: 20 mismatches, all `.ir`; every `build.log` run output equal. The new `datetime-tz-setenv-runtime-rt` fixture's own `.ir` (created by bug-1607) was refreshed with this change.
