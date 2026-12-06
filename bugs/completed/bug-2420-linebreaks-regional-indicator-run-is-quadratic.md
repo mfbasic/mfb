@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (performance cliff)
 
-Status: Open
-Regression Test: tests/runtime/rt_strings_line_breaks_scaling.rs (a second case with a long run of regional indicators; proposed)
+Status: Fixed (bug-staging-71)
+Regression Test: `tests/runtime/rt_strings_line_breaks_scaling.rs::line_breaks_is_linear_in_a_regional_indicator_run` (10,000 vs 40,000 indicators; with the main compiler 158 ms vs 2.51 s, x15.9 for x4 the input; fixed: passes the x8 bound); verdicts pinned by `tests/runtime/rt_strings_line_breaks.rs` (all 16,672 LineBreakTest cases)
 
 Found by: bug-1502 follow-up (measured after its fix)
 
@@ -42,6 +42,22 @@ The output is correct (10,000 / 20,000 / 40,000 breaks); only the time is wrong.
 `lineBreaks` is linear in the scalar count for a run of regional indicators too, with every
 verdict unchanged (the `LineBreakTest-16.0.0` conformance run and
 `tests/rt-behavior/strings/line-breaks-edges-rt` stay identical).
+
+## Fix (as landed)
+
+`__strings_lineBreaks` carries `riRun`, the count of regional-indicator units ending at unit
+`k - 1` (1 when unit 0 is one; after each verdict, +1 when unit `k` is a regional indicator,
+else 0), and passes it to `__strings_lbAt(units, k, riRun)`, whose LB30a arm tests
+`riRun MOD 2 = 1` instead of walking back. No verdict changes. The spec's line-break section
+states the carried count.
+
+Goldens expected to move (not regenerated here): the `.ir` golden of every fixture whose
+program reaches `strings::lineBreaks`, because the injected `__strings_lineBreaks` /
+`__strings_lbAt` bodies are part of the IR. Measured (`scripts/test-fast.sh`, step `tests`,
+`build_replay` shards, on top of the seven bug-1501 moves): `rt-behavior/strings/
+line-breaks-valid`, `rt-behavior/strings/line-breaks-edges-rt`,
+`rt-behavior/control-flow/gated-builtin-in-every-position-rt`. `--artifact strings` reads 0
+diffs.
 
 ## Fix Design
 

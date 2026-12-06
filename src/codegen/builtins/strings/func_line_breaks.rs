@@ -168,11 +168,22 @@ FUNC __strings_lineBreaks(text AS String) AS List OF strings::LineBreak
   END IF
   LET units AS List OF Integer = __strings_lbUnits(scalars)
   LET count AS Integer = len(units) / __STRINGS_LB_STRIDE
+  ' bug-2420: LB30a needs the number of regional indicators ending at unit k - 1. It is
+  ' carried here, one step per verdict, instead of counted back from every position.
+  MUT riRun AS Integer = 0
+  IF __strings_lbClass(units, 0) = __STRINGS_LB_RI THEN
+    riRun = 1
+  END IF
   MUT k AS Integer = 1
   WHILE k < count
-    LET verdict AS Integer = __strings_lbAt(units, k)
+    LET verdict AS Integer = __strings_lbAt(units, k, riRun)
     IF verdict > 0 THEN
       breaks = collections::append(breaks, strings::LineBreak[index := __strings_lbField(units, k, 3), mandatory := verdict = 2])
+    END IF
+    IF __strings_lbClass(units, k) = __STRINGS_LB_RI THEN
+      riRun = riRun + 1
+    ELSE
+      riRun = 0
     END IF
     k = k + 1
   END WHILE
@@ -299,8 +310,10 @@ FUNC __strings_lbAksara(units AS List OF Integer, k AS Integer, withAs AS Boolea
 END FUNC
 
 REM The verdict at the start of unit `k` (k >= 1): 0 no break, 1 a break opportunity,
-REM 2 a mandatory break. LB4 to LB31, first match wins.
-FUNC __strings_lbAt(units AS List OF Integer, k AS Integer) AS Integer
+REM 2 a mandatory break. LB4 to LB31, first match wins. `riRun` is the number of
+REM consecutive regional-indicator units ending at unit `k - 1` (LB30a), which the caller
+REM carries from one verdict to the next.
+FUNC __strings_lbAt(units AS List OF Integer, k AS Integer, riRun AS Integer) AS Integer
   LET a AS Integer = __strings_lbClass(units, k - 1)
   LET b AS Integer = __strings_lbClass(units, k)
   LET count AS Integer = len(units) / __STRINGS_LB_STRIDE
@@ -528,16 +541,8 @@ FUNC __strings_lbAt(units AS List OF Integer, k AS Integer) AS Integer
     RETURN 0
   END IF
   ' LB30a: break between two RIs only after an even number of them.
-  IF a = __STRINGS_LB_RI AND b = __STRINGS_LB_RI THEN
-    MUT run AS Integer = 0
-    MUT j AS Integer = k - 1
-    WHILE j >= 0 AND __strings_lbClass(units, j) = __STRINGS_LB_RI
-      run = run + 1
-      j = j - 1
-    END WHILE
-    IF run MOD 2 = 1 THEN
-      RETURN 0
-    END IF
+  IF a = __STRINGS_LB_RI AND b = __STRINGS_LB_RI AND riRun MOD 2 = 1 THEN
+    RETURN 0
   END IF
   ' LB30b
   IF b = __STRINGS_LB_EM AND (a = __STRINGS_LB_EB OR __strings_lbFlag(units, k - 1, 1)) THEN

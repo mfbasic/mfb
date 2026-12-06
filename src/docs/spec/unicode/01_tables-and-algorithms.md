@@ -532,6 +532,14 @@ text, so building it costs time linear in the text; it is never handed to a help
 returns it per unit, which would copy it once per unit.
 [[src/codegen/builtins/strings/func_line_breaks.rs:LINE_BREAKS]]
 
+LB30a — a break between two regional indicators only after an even number of them —
+needs the length of the regional-indicator run ending at the unit before the position.
+The verdict loop carries that count: it starts at 1 when unit 0 is a regional
+indicator, and after each verdict it grows by one when the unit just decided is one and
+resets to 0 otherwise. It is passed to each verdict as an argument, never counted back
+from the position, so a run of `r` indicators costs time linear in `r`.
+[[src/codegen/builtins/strings/func_line_breaks.rs:LINE_BREAKS]]
+
 The result lists each break as `(index, mandatory)`, in Unicode scalars. Position 0 is
 never reported (LB2). The end of the text is always reported, as mandatory (LB3).
 `mandatory` is set after BK, CR (not before its LF), LF and NL. An empty string has no
