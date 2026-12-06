@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 54).** `monomorph/lower/types.rs:concrete_type` has arms for the collection and user types but none for `ParameterType::Stateful { base, state }`, so the state's `UserOf("Box", [String])` is never instantiated and the post-monomorph resolve cannot find `Box OF String`. Fix: recurse into `Stateful` (and a `RES` wrapper around it), instantiating base and state; the instantiated name must feed the overload mangling (bug-1200) consistently.
+
 # bug-1924: a template record instantiation used as a `STATE` type (`STATE Box OF String`) is `SYMBOL_UNKNOWN_TYPE` at a parameter, return, thread worker view, collection element and record field, and works only at a local `RES` binding
 
 Last updated: 2026-11-11

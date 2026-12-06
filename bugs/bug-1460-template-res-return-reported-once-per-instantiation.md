@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 54).** A template's `AS RES T` return is checked per instantiation, so `TYPE_RES_REQUIRES_RESOURCE` is reported once per concrete type. Rule: a diagnostic on a template is reported once, at the declaration (bug-1032's rule). Fix: check at the template, naming `T`; suppress the per-instantiation copies.
+
 # bug-1460: a template's `AS RES T` return gets `TYPE_RES_REQUIRES_RESOURCE` once per instantiation, naming each concrete type
 
 Last updated: 2026-11-09

@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 54).** `builtins/io/gen_write_family.rs:emit_fd_write_all` writes the text, then the LF as a second `write`, so another thread's write can land between them. Fix: one `write` for text plus newline (stage the LF after the bytes when it fits, otherwise `writev`-style single call), keeping the partial-write loop; the stdout buffer rules are unchanged.
+
 # bug-1615: `io::print`/`io::printError` from several threads produce torn lines (`AAA…BBB…` then an empty line) because the text and its trailing newline are two separate `write` calls
 
 Last updated: 2026-11-11

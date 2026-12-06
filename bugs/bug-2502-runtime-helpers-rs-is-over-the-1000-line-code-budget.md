@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 54).** `runtime/thread/runtime_helpers.rs` crossed 1000 code lines (1006) with no ceiling row. Fix: split into modules per `.ai/build-tooling.md` (an over-budget file); emitted code must not move (artifact gate 0 diffs), no behaviour change.
+
 # bug-2502: `src/codegen/runtime/thread/runtime_helpers.rs` is over the 1000-line code budget
 
 Last updated: 2026-12-05

@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 54).** bug-1981 put the NUL check in the net/tcp/udp endpoint marshalling (`os/socket/shared/endpoint.rs:emit_cstring`); `tls/` has its own copy of the host and `serverName` String-to-C-string routine, which never got it. Fix: one routine for every host/name String handed to libc (share the net one, do not copy the check); every tls member raises `ErrInvalidArgument` on an embedded NUL.
+
 # bug-2583: `tls::connect`/`tls::listen` host and `tls::connect`'s `serverName` still truncate at an embedded NUL
 
 Last updated: 2026-12-06

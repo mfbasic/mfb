@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 54).** The in-place arm (`collection/assign/string_self_update/host_path.rs:emit_app_resource_prefix`) takes the executable path from `os::executablePath`, which validates every byte, then strips it; the copying call validates only the base it keeps. Fix: the arm validates only the bytes it keeps (or shares the copying call's base), so both forms answer alike; reproduce on a Linux box (`/tmp/ok/$'a\xffb'`).
+
 # bug-2500: `s = os::appResourcePath(s)` raises `ErrEncoding` for a non-UTF-8 executable file name that `os::appResourcePath()` accepts
 
 Last updated: 2026-12-05

@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 54).** `monomorph/lower/resolve.rs:imported_overload_set` treats a sole export as 'no set' (right for a plain function, whose export is `f`), but a lone template instantiation is exported mangled (`identity$Integer`) so the call keeps the bare name and types `Unknown`. Fix: resolve through the mangled exports (a sole mangled export is a set of one), as for several.
+
 # bug-1493: a package's one exported template instantiation is not callable: the importer's call types `Unknown` with no root diagnostic
 
 Last updated: 2026-11-11

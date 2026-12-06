@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 54).** `runtime/thread/runtime_helpers_thread/mod.rs:emit_thread_deadline` builds an absolute `timespec` with no upper clamp, and Darwin's `pthread_cond_timedwait` wraps a deadline more than ~2^63 ns away. Fix: clamp the deadline (and the wait) to what the host can represent, preserving 'wait forever' semantics for larger timeouts; measure Linux/glibc before claiming parity.
+
 # bug-1630: on macOS a thread timed wait (`thread::receive`/`poll`/…, worker `os::sleep`) with a timeout more than ~584 years away returns at once
 
 Last updated: 2026-11-11

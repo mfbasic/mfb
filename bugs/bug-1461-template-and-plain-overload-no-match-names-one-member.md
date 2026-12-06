@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 54).** `monomorph/lower/resolve.rs` reports `TYPE_OVERLOAD_NO_MATCH` for a template-plus-plain overload set from the plain members only. Fix: the candidate list of the diagnostic is the whole set (template members spelled with their `OF T`), one report per call.
+
 # bug-1461: a call no member of a template-plus-plain overload set accepts names only the plain member
 
 Last updated: 2026-11-09

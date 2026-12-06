@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 54).** `monomorph/lower/resolve.rs:resolve_imported_overload` returns `None` when no member matches, so the call keeps a bare target that is no export and is typed `Unknown`: the call rule is never reached. Fix: report the call rule's mismatch with the accepted signatures at that point; one diagnostic, no `TYPE_UNKNOWN_VALUE` cascade. Confirm the hypothesis in the doc first.
+
 # bug-1492: a call no member of an imported overload set accepts reports only `TYPE_UNKNOWN_VALUE`, never the call rule's mismatch
 
 Last updated: 2026-11-11
