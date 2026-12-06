@@ -100,7 +100,7 @@ fn build_source_doc_page(path: &Path) -> Result<(doc::DocPage, bool), String> {
             && resolver::resolve_project(path, &manifest, &ast).is_ok();
         Ok((doc::from_source(&ast), valid))
     } else {
-        let contents = fs::read_to_string(path)
+        let contents = ast::read_source_file(path)
             .map_err(|err| format!("failed to read '{}': {err}", path.display()))?;
         let stem = path
             .file_stem()

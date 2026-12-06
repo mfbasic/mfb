@@ -21,6 +21,7 @@ mod parser;
 mod pipeline;
 pub(crate) mod scope_privates;
 mod serialize;
+mod source_text;
 mod stmt;
 mod testing;
 mod types;
@@ -34,6 +35,7 @@ pub use manifest::{
     selected_source_paths, write_ast, BUILTIN_PRELUDE_PATH,
 };
 pub use overloads::{normalize_types, normalize_ws, param_types};
+pub use source_text::read_source_file;
 pub use types::*;
 
 use block_pairing::{Closer, OpenBlock};

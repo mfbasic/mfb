@@ -60,6 +60,8 @@ LET codes = [ "AED",
 
 Running `mfb fmt` again changes nothing.
 
+A UTF-8 byte-order mark at the very start of a file is not part of the source: `mfb fmt` ignores it, so a file that otherwise needs no change is left as it is, and a file it rewrites is written back without the mark.
+
 With no `path`, `mfb fmt` formats the project in the current directory. A
 directory argument must be a project root (it must contain `project.json`); the
 files the project selects are formatted. A single `.mfb` file may be given

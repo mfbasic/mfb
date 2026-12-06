@@ -1,0 +1,8 @@
+$ mfb build -ast -ir tests/syntax/lexical/utf8-bom-mid-file-invalid
+   2 | 
+   3 | FUNC main() AS Nothing
+   4 |   LET x AS Integer = 1\u{feff}
+     |                       ^
+tests/syntax/lexical/utf8-bom-mid-file-invalid/src/main.mfb:4 error[1-101-0001 MFB_LEX_UNEXPECTED_CHARACTER]: lexer found an unexpected character
+               Unexpected character `\u{feff}`.
+[exit 1]

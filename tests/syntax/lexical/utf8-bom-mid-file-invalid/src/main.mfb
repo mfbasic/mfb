@@ -1,0 +1,6 @@
+﻿IMPORT io
+
+FUNC main() AS Nothing
+  LET x AS Integer = 1﻿
+  io::print("Hello World")
+END FUNC
