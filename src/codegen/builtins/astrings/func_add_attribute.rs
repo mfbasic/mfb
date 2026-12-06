@@ -19,6 +19,8 @@ with the higher start wins; when their starts are equal, the one added later win
 attribute over a range, use `astrings::clearAttributes`. The end-of-range parameter is `endIndex` rather than `end`
 because `end` is a reserved keyword.
 
+**Cost.** Every call returns a new `AttributedString` carrying all the spans it started with plus the new one, so a call takes time proportional to the number of spans the value already has. Attaching `k` spans one call at a time therefore takes time proportional to `k` squared; the length of the text does not matter.
+
 **An invalid range raises.** `start` must be zero or more and no greater than
 `endIndex`, or the call raises `ErrInvalidArgument` (`invalid attribute range`);
 and both ends must fall inside the visible text, or it raises
