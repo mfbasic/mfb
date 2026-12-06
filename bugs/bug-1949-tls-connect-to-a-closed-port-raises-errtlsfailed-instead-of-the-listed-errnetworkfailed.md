@@ -104,7 +104,7 @@ cd /tmp/bughunt/examples/tlsref && mfb build -q . && ./build/tlsref.out   # noth
 | Environment | backend | Result |
 | --- | --- | --- |
 | macOS aarch64 | Network.framework | fails ✗ (measured) |
-| Linux | OpenSSL | not measured by this hunt (no remote use) |
+| Linux | OpenSSL | already `ErrNetworkFailed` (measured, bug-staging-72, box 2226 Debian 12 aarch64, OpenSSL 3.0.20) |
 | Windows | Schannel | not measured |
 
 Contrast: against a live `examples/network-server --tls` the self-signed/wrong-name
@@ -192,3 +192,42 @@ Commit: —
 A classification bug at the connect/handshake boundary on the macOS backend, with one man
 sentence written to match the behavior rather than the error table. Low risk; the
 handshake-failure paths are untouched.
+
+## Measurements and a STOP note (bug-staging-72 agent B, 2026-12-06)
+
+Measured with a probe (closed port from bind-then-close; the other three from a python3 raw TCP server that
+accepts and then resets with SO_LINGER 0 / sends `HTTP/1.0 400` / closes) calling
+`tls::connect("127.0.0.1", port, 3000, "localhost", TRUE)`:
+
+| peer | macOS (Network.framework) | Linux (OpenSSL, box 2226) |
+|---|---|---|
+| nothing listens (refused) | `ErrTlsFailed` | **`ErrNetworkFailed`** (already right) |
+| accepts, then RST | `ErrTlsFailed` | `ErrTlsFailed` |
+| accepts, sends non-TLS bytes | `ErrTlsFailed` | `ErrTlsFailed` |
+| accepts, then FIN | `ErrTlsFailed` | `ErrTlsFailed` |
+
+So the divergence is macOS-only, on the first row. The Cause note's rule ("POSIX before `ready` ->
+`ErrNetworkFailed`") cannot be applied as written, because Network.framework reports **every** one of these
+as the same shape: state `waiting` (not `failed`; the connect wait loop already sends `waiting` to
+`conn_fail`), the path `satisfied`, no TCP metadata yet. Measured with a Swift `NWConnection` probe:
+
+```
+refused         waiting(POSIXErrorCode 61: Connection refused)
+accept+reset    waiting(POSIXErrorCode 54: Connection reset by peer)
+accept+garbage  waiting(-9836: bad protocol version)          (TLS domain)
+accept+fin      waiting(POSIXErrorCode 54: Connection reset by peer)
+```
+
+Domain alone therefore puts the refused case and "a reset during the handshake" (this doc's non-goal: it
+must stay `ErrTlsFailed`, and it does on Linux) on the same side. The only thing that separates them is the
+POSIX error CODE (61 vs 54): the connect(2)-phase errors (`ECONNREFUSED`, `ENETUNREACH`, `EHOSTUNREACH`,
+`ETIMEDOUT`, ...) against the established-connection ones (`ECONNRESET`, `ECONNABORTED`, ...). That needs a
+new `nw_error_get_error_code` capture in the state handler (a second ctx slot beside `CTX_EDOM`) and a
+decision about which codes mean "never connected", which is a design call the doc does not settle. Two options:
+
+1. Domain POSIX -> `ErrNetworkFailed`: simple, but a reset during the handshake becomes `ErrNetworkFailed` on
+   macOS and stays `ErrTlsFailed` on Linux (breaks the non-goal and the parity this bug is about).
+2. POSIX domain AND a connect-phase code -> `ErrNetworkFailed`; everything else `ErrTlsFailed`. Matches Linux on
+   all four rows, at the price of naming the connect-phase codes.
+
+Stopped here per the round's rules; no code changed. Needs an owner ruling.

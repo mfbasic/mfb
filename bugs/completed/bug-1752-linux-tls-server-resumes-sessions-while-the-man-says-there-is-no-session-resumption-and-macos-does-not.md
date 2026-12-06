@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (platform divergence) + man drift
 
-Status: Open
-Regression Test: tests/rt-behavior/tls/tls-server-no-resumption-rt (suggested: a self-hosted `tls::listen` peer, a client that connects twice with `openssl s_client -sess_out`/`-sess_in`; the golden says whether the second handshake is "Reused", identically on every target)
+Status: Fixed
+Regression Test: `tests/rt-behavior/tls/tls-server-no-resumption-rt` (a self-hosted `tls::listen` and `openssl s_client -sess_out`/`-sess_in` at TLS 1.3 and 1.2; the golden says no ticket and no "Reused"), plus `gen_openssl::error_path_release_tests::{listen_disables_session_resumption,every_symbol_the_listener_resolves_has_a_name_string}` and `gen_macos::tests::listener_configure_block_switches_session_resumption_off`
 Found by: bug hunt 2026-11-11 (e6)
 
 `mfb man tls` (package description) states: "The server presents its certificate but does not
@@ -105,3 +105,24 @@ contradicts the single-behavior promise of `tls::listen`.
   (needs a 1 s stdin hold so the ticket arrives before the client exits).
 - Runtime proof: the two client commands above on Linux print no "Reused".
 - Doc sync: none if resumption is disabled; `mfb man tls` otherwise.
+
+## Resolution
+
+Measured before the fix (box 2226, Debian 12 aarch64 glibc, OpenSSL 3.0.20; the fixture built by
+the pre-fix compiler): `tls13 ticketIssued=TRUE reused=TRUE`, `tls12 ticketIssued=TRUE reused=TRUE`.
+After: both `FALSE`/`FALSE`.
+
+**The macOS half of the premise was wrong for TLS 1.2.** This doc says the macOS listener never
+resumes; that is true of TLS 1.3 only. Network.framework resumes TLS 1.2 (`tls12 ticketIssued=TRUE
+reused=TRUE` on the Mac at HEAD), so the same contract needed a macOS change too: the listener now
+runs its own configure invoke that switches resumption off (`sec_protocol_options_set_tls_resumption_enabled`).
+After: both versions `FALSE`/`FALSE` on the Mac.
+
+Linux: `SSL_CTX_set_num_tickets(ctx, 0)`, `SSL_OP_NO_TICKET`, `SSL_SESS_CACHE_OFF` on the listener
+context, each name registered in `TLS_SERVER_SYMBOLS`; a missing symbol fails the listen.
+
+Existing goldens expected to move (the Linux listener helper and the macOS trampoline set changed):
+`tests/byte-identity/tls/golden/tls_codegen_cover_rt.{linux-aarch64,linux-riscv64,linux-x86_64,macos-aarch64}.ncode`
+(and their `.ncodesum`). `windows-x86_64` is unchanged.
+
+The Schannel listener's session cache was not measured (no Windows run in this round): bug-2580.

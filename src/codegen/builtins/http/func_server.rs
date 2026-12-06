@@ -38,7 +38,8 @@ closes the connection. The server is single-threaded and blocking: one request i
 served at a time, in the caller's loop. For HTTPS use `http::serverSSL`, which
 returns a `tls::Listener` that `handleRequest` also accepts.
 
-An unusable `host`/`port` combination raises `ErrAddressInvalid`; a socket-level
+An unusable `host`/`port` combination raises `ErrAddressInvalid`, and a `host` containing a NUL byte raises
+`ErrInvalidArgument`; a socket-level
 failure raises `ErrNetworkFailed`. `ErrOutOfMemory` means the program ran out of
 memory."#;
 
@@ -99,7 +100,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 super::fill("backlog", "Optional pending-connection queue hint for `listen()`. Values above `2147483647` are clamped to that maximum; the host may clamp further. Defaults to `128`.", ParameterType::Integer, "128"),
             ],
             return_type: ParameterType::named(super::LISTENER_TYPE),
-            errors: vec!["ErrAddressInvalid", "ErrNetworkFailed", "ErrOutOfMemory"],
+            errors: vec!["ErrAddressInvalid", "ErrInvalidArgument", "ErrNetworkFailed", "ErrOutOfMemory"],
             body: Body::mfb(BODY, "__http_server"),
         }],
     });

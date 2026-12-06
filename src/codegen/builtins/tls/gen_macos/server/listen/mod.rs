@@ -54,11 +54,10 @@ const QUEUE: usize = 248;
 const LCTX: usize = 256;
 // bug-477 grew the shared configure block from 64 to 88 bytes (its invoke
 // gained the verify-block install), so everything after it moves up 24. The
-// server does NOT use the verify block -- it is client-side certificate
-// verification -- but it shares CFG_INVOKE and CFG_DESC_SYMBOL, so its block
-// must be the same SIZE and its unused captures must be explicitly zeroed:
-// the invoke null-checks CFG_CAP_VBLOCK, and stack garbage there would be
-// read as a block pointer and called.
+// server has no verify block -- that is client-side certificate verification --
+// and runs its own invoke (`SERVER_CFG_INVOKE`, bug-1752), which reads only the
+// SNAME/COPYFN/SETFN/RELEASEFN captures and `SRV_CAP_NORESUMEFN`. It shares
+// `CFG_DESC_SYMBOL`, so the block must still be the same SIZE.
 const CFGBLOCK: usize = 264; // 264..352: the identity-config block literal
 const SBLOCK: usize = 352; // 352..392: state-changed block literal
 const CBLOCK: usize = 392; // 392..432: new-connection block literal

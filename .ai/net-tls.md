@@ -158,6 +158,17 @@ The write-time guard is NOT reclassified wholesale (a handshake failure reaches
 `NW_STATE_READY` before returning a `Socket`, so a certificate failure is raised
 there and never reaches `tls::write` at all.
 
+## A TLS server's resumption defaults differ per backend — turn it off on each
+
+`mfb man tls` promises a server with no session resumption, and none of the three libraries gives that by default. OpenSSL's `TLS_server_method` issues two TLS 1.3 tickets per handshake and honours them; Network.framework resumes **TLS 1.2** sessions (measured: `openssl s_client -tls1_2 -sess_out/-sess_in` prints "Reused") while a TLS 1.3 handshake there issues no ticket, so a python TLS 1.3 probe alone calls macOS clean when it is not. Prove it with the foreign client at BOTH versions, `-sess_out` then `-sess_in`, with `(sleep 1) |` in front of the first run so the post-handshake ticket arrives before the client exits (`tests/rt-behavior/tls/tls-server-no-resumption-rt`).
+
+- **OpenSSL** (`gen_openssl/listen.rs`): `SSL_CTX_set_num_tickets(ctx, 0)` (TLS 1.3), `SSL_CTX_set_options(ctx, SSL_OP_NO_TICKET)` (TLS 1.2 tickets) and `SSL_CTX_ctrl(ctx, SSL_CTRL_SET_SESS_CACHE_MODE, SSL_SESS_CACHE_OFF, NULL)` (session-ID cache; `SSL_CTX_set_session_cache_mode` is a macro, not an exported symbol). Every name a lowering `dlsym`s needs a string in `TLS_SERVER_SYMBOLS` (`gen_shared.rs`) or the link fails — a lowering-only unit test cannot see that, `every_symbol_the_listener_resolves_has_a_name_string` does.
+- **macOS** (`gen_macos`): the listener runs its own configure invoke, `SERVER_CFG_INVOKE`, which installs the identity and then calls `sec_protocol_options_set_tls_resumption_enabled(options, false)`. The shared client invoke (`CFG_INVOKE`) is untouched, so client byte identity does not move.
+
+## A macOS `tls::read` tells a protocol failure from a departed peer by the recorded error domain
+
+`tls::read` raises `ErrTlsFailed` for a record that fails authentication and `ErrConnectionClosed` for close_notify, FIN and RST, on every measured backend. On Network.framework the receive error and the terminal state both end the read, so the code is decided by `CTX_EDOM`: the receive completion (`recv_invoke_impl`) records the `nw_error` domain exactly like the send completion does (the borrowed `nw_error` dies with the block, see above), and the read's ended-session exit compares it with `nw_error_domain_tls` (3). Measured: close_notify, a FIN with no close_notify and a RST record **no** TLS-domain error (so the domain alone separates them; there is no need to read the error code), and a forged record does. The terminal-state gate load in `tls::read` is a load-acquire because the exit reads the payload after it. To exercise it you need a foreign peer that writes a bad record on the raw socket (`socket.socket.sendall(t, b'\x17\x03\x03\x00\x20' + junk)` in python) — `tests/rt-behavior/tls/tls-read-corrupt-record-rt`.
+
 ## A macOS TLS `Listener` has no descriptor, and its whole address surface is one port
 
 The pattern above repeats for endpoint queries, but harder. `tls::localAddress`/`remoteAddress` over a **`Socket`** reuse `net`'s `getsockname`/`getpeername` emitter on Linux and Windows, and macOS substitutes `nw_connection_copy_current_path` → `nw_path_copy_effective_{local,remote}_endpoint` → `nw_endpoint_get_address`, which still yields a `sockaddr` and so still feeds the shared `Address` builder.

@@ -205,6 +205,55 @@ fn listen_lowers_with_min_proto_check() {
     assert!(reloc_count(&rel, "sym_SSL_CTX_ctrl") >= 1);
 }
 
+// bug-1752: `mfb man tls` promises "no ... session resumption", and the macOS
+// listener never resumes. OpenSSL's server defaults do (two TLS 1.3 tickets,
+// stateless resumption accepted), so the listener's SSL_CTX must switch every
+// resumption path off: TLS 1.3 tickets, TLS 1.2 tickets, and the session cache.
+#[test]
+fn listen_disables_session_resumption() {
+    mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
+    let imports = HashMap::new();
+    let (_ins, rel, _s) =
+        lower_tls_listen_helper("l", &imports, &TestPlatform).expect("lower listen");
+    assert!(
+        reloc_count(&rel, "sym_SSL_CTX_set_num_tickets") >= 1,
+        "the listener context must stop issuing TLS 1.3 session tickets"
+    );
+    assert!(
+        reloc_count(&rel, "sym_SSL_CTX_set_options") >= 1,
+        "the listener context must set SSL_OP_NO_TICKET (TLS 1.2 tickets)"
+    );
+}
+
+// Every OpenSSL name the listener `dlsym`s must have a name string in the
+// server's data objects, or the link fails ("data relocation target ... is not a
+// data object"). bug-1752 added two names and a lowering-only test could not see
+// the missing strings.
+#[test]
+fn every_symbol_the_listener_resolves_has_a_name_string() {
+    mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
+    let imports = HashMap::new();
+    let (_ins, rel, _s) =
+        lower_tls_listen_helper("l", &imports, &TestPlatform).expect("lower listen");
+    let defined: std::collections::HashSet<String> =
+        crate::codegen::builtins::tls::gen_shared::tls_cstring_data_objects(true, false)
+            .into_iter()
+            .map(|o| o.symbol)
+            .collect();
+    let wanted: Vec<&str> = rel
+        .iter()
+        .map(|r| r.to.as_str())
+        .filter(|to| to.starts_with("_mfb_tls_sym_"))
+        .collect();
+    assert!(
+        !wanted.is_empty(),
+        "the listener must resolve OpenSSL symbols"
+    );
+    for to in wanted {
+        assert!(defined.contains(to), "no name string for {to}");
+    }
+}
+
 // bug-564 (owner decision 2026-09-25): once `tls::read` has reported the
 // peer's close, every later `tls::write` raises `ErrConnectionClosed`. On
 // OpenSSL a half-closed peer (close_notify sent, still reading) otherwise

@@ -1171,3 +1171,106 @@ fn data_objects_define_each_symbol_once() {
         }
     }
 }
+
+/// bug-1752: `mfb man tls` promises a server with no session resumption, and
+/// Network.framework's default resumes TLS 1.2 sessions (measured with
+/// `openssl s_client -tls1_2 -sess_out/-sess_in`: "Reused"). The listener's
+/// configure-TLS block must therefore run the invoke that switches resumption
+/// off, and that invoke must call the resolved
+/// `sec_protocol_options_set_tls_resumption_enabled` with `false` (x1 = 0).
+#[test]
+fn listener_configure_block_switches_session_resumption_off() {
+    use crate::codegen::builtins::tls::gen_macos::{SERVER_CFG_INVOKE, SRV_CAP_NORESUMEFN};
+    mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
+    let imports = HashMap::new();
+    let (_ins, rel, _slots) = lower_tls_listen_macos("t_listen", &imports, &TlsReadTestPlatform)
+        .expect("lower macos tls::listen");
+    assert!(
+        rel.iter().any(|r| r.to == SERVER_CFG_INVOKE),
+        "the listener must install the resumption-disabling configure invoke"
+    );
+    assert!(
+        rel.iter().any(|r| r
+            .to
+            .contains("sec_protocol_options_set_tls_resumption_enabled")),
+        "the listener must resolve sec_protocol_options_set_tls_resumption_enabled"
+    );
+    let invoke = crate::target::macos_aarch64::tls::block_trampolines(true)
+        .into_iter()
+        .find(|f| f.symbol == SERVER_CFG_INVOKE)
+        .expect("the server configure invoke is emitted for a server module");
+    assert!(
+        invoke
+            .instructions
+            .iter()
+            .any(|i| i.get("offset").as_deref() == Some(&SRV_CAP_NORESUMEFN.to_string())),
+        "the invoke must load the captured resumption setter"
+    );
+    assert!(
+        crate::target::macos_aarch64::tls::block_trampolines(false)
+            .iter()
+            .all(|f| f.symbol != SERVER_CFG_INVOKE),
+        "a client-only module carries no server configure invoke"
+    );
+}
+
+/// bug-1753: a receive-side TLS protocol failure (a record that fails
+/// authentication) raises `ErrTlsFailed`; a departed peer stays
+/// `ErrConnectionClosed`. Two halves: the receive completion must record the
+/// error's domain while the borrowed `nw_error` is alive (the same constraint the
+/// send completion has, `.ai/net-tls.md`), and `tls::read`'s ended-session exit
+/// must branch on a recorded TLS domain to an `ErrTlsFailed` exit.
+#[test]
+fn read_names_a_tls_domain_failure_tls_failed_and_a_departed_peer_closed() {
+    use crate::codegen::builtins::tls::gen_macos::{
+        CTX_EDOM, CTX_EDOMFN, NW_ERROR_DOMAIN_TLS, RECV_POLL_INVOKE,
+    };
+    mir::set_backend(&crate::arch::aarch64::backend::AARCH64_BACKEND);
+    let recv = crate::target::macos_aarch64::tls::block_trampolines(false)
+        .into_iter()
+        .find(|f| f.symbol == RECV_POLL_INVOKE)
+        .expect("the receive completion trampoline is emitted");
+    let touches = |off: usize| {
+        recv.instructions
+            .iter()
+            .any(|i| i.get("offset").as_deref() == Some(&off.to_string()))
+    };
+    assert!(
+        touches(CTX_EDOMFN) && touches(CTX_EDOM),
+        "the receive completion must record the error domain in the ctx itself"
+    );
+
+    let imports = HashMap::new();
+    let (ins, rel, _s) =
+        lower_tls_read_macos("t_r", &imports, &TlsReadTestPlatform).expect("lower tls::read");
+    let from = ins
+        .iter()
+        .position(|i| i.op == CodeOp::Label && i.get("name").as_deref() == Some("t_r_peer_closed"))
+        .expect("tls::read has a peer_closed exit");
+    let to = ins
+        .iter()
+        .position(|i| {
+            i.op == CodeOp::Label && i.get("name").as_deref() == Some("t_r_protocol_failed")
+        })
+        .expect("tls::read has a protocol_failed exit");
+    assert!(from < to);
+    let window = &ins[from..to];
+    assert!(
+        window
+            .iter()
+            .any(|i| i.get("offset").as_deref() == Some(&CTX_EDOM.to_string())),
+        "the ended-session exit must load the recorded domain"
+    );
+    assert!(
+        window.iter().any(|i| i.op == CodeOp::BranchEq
+            && i.get("target").as_deref() == Some("t_r_protocol_failed")),
+        "a recorded TLS domain (= {NW_ERROR_DOMAIN_TLS}) must take the protocol_failed exit"
+    );
+    let symbol = crate::codegen::registry::runtime_error_emission("ErrTlsFailed")
+        .expect("errorCode name")
+        .1;
+    assert!(
+        rel.iter().any(|r| r.to == symbol),
+        "the protocol_failed exit must raise ErrTlsFailed"
+    );
+}

@@ -22,9 +22,10 @@ pub(super) fn emit_listen_endpoint(
         ..
     } = *env;
     // Build the configure-TLS block that installs the local identity:
-    // CFG_INVOKE copies the sec_protocol_options and calls the captured
-    // setter with the captured payload — here
-    // sec_protocol_options_set_local_identity(options, secIdentity).
+    // SERVER_CFG_INVOKE copies the sec_protocol_options, calls the captured setter
+    // with the captured payload — here
+    // sec_protocol_options_set_local_identity(options, secIdentity) — and then
+    // sec_protocol_options_set_tls_resumption_enabled(options, false) (bug-1752).
     dlsym(
         &mut EmitCtx {
             symbol,
@@ -43,7 +44,7 @@ pub(super) fn emit_listen_endpoint(
         abi::store_u64(&v9, abi::stack_pointer(), CFGBLOCK + BLK_ISA),
         abi::store_u64(abi::ZERO, abi::stack_pointer(), CFGBLOCK + BLK_FLAGS),
     ]);
-    emit_data_address(symbol, &v9, CFG_INVOKE, &mut *ins, &mut *rel);
+    emit_data_address(symbol, v9, SERVER_CFG_INVOKE, &mut *ins, &mut *rel);
     ins.push(abi::store_u64(
         &v9,
         abi::stack_pointer(),
@@ -111,16 +112,24 @@ pub(super) fn emit_listen_endpoint(
     ins.extend([
         abi::load_u64(&v9, abi::stack_pointer(), FNPTR),
         abi::store_u64(&v9, abi::stack_pointer(), CFGBLOCK + CFG_CAP_RELEASEFN),
-        // bug-477: the server installs no verify block. NULL is what tells the
-        // shared invoke to skip that step; leaving stack garbage here would have
-        // it call a wild pointer.
-        abi::store_u64(abi::ZERO, abi::stack_pointer(), CFGBLOCK + CFG_CAP_VBLOCK),
-        abi::store_u64(
-            abi::ZERO,
-            abi::stack_pointer(),
-            CFGBLOCK + CFG_CAP_SETVERIFYFN,
-        ),
-        abi::store_u64(abi::ZERO, abi::stack_pointer(), CFGBLOCK + CFG_CAP_QUEUE),
+    ]);
+    // bug-1752: the resumption switch the invoke calls last.
+    dlsym(
+        &mut EmitCtx {
+            symbol,
+            platform_imports,
+            platform,
+            instructions: &mut *ins,
+            relocations: &mut *rel,
+        },
+        SECH,
+        "sec_protocol_options_set_tls_resumption_enabled",
+        FNPTR,
+        &env.load_fail,
+    )?;
+    ins.extend([
+        abi::load_u64(v9, abi::stack_pointer(), FNPTR),
+        abi::store_u64(v9, abi::stack_pointer(), CFGBLOCK + SRV_CAP_NORESUMEFN),
     ]);
     // cfg = *_nw_parameters_configure_protocol_default_configuration
     dlsym(

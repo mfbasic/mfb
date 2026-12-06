@@ -256,6 +256,7 @@ pub(super) fn lower_ping_posix(
         HOST_OFFSET,
         CSTR_OFFSET,
         &alloc_fail,
+        &done,
         &host_scratch,
         &mut instructions,
         &mut relocations,

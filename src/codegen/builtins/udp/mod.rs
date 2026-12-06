@@ -307,7 +307,12 @@ mod tests {
         let cases: &[(&str, &[&[&str]])] = &[
             (
                 "udp.bind",
-                &[&["ErrAddressInvalid", "ErrNetworkFailed", "ErrOutOfMemory"]],
+                &[&[
+                    "ErrAddressInvalid",
+                    "ErrInvalidArgument",
+                    "ErrNetworkFailed",
+                    "ErrOutOfMemory",
+                ]],
             ),
             (
                 "udp.receive",

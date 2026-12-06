@@ -1,0 +1,84 @@
+' bug-1752: `tls::listen` never resumes a session, on any target.
+'
+' `mfb man tls` says the server has "no ... session resumption in this version",
+' and the macOS listener never resumes. OpenSSL's server defaults do: two TLS 1.3
+' NewSessionTicket records per handshake, accepted back on the next connection
+' (and a TLS 1.2 ticket / session-ID equivalent), so a program's security posture
+' used to differ by platform.
+'
+' The peer is `openssl s_client`, the same foreign client the sibling
+' `tls-write-peer-closed-raises-rt` uses: a proof where our client and our server
+' agree with each other cannot tell a working server from two matching bugs. It
+' connects twice. The first run saves its session with `-sess_out`; the second
+' offers it back with `-sess_in` and its report says "Reused" if the server
+' resumed. The stdin hold (`sleep 1`) keeps the client open long enough for the
+' post-handshake ticket to arrive before it exits. The identity is minted at run
+' time (a committed pair would turn this red on a date, and macOS refuses a
+' certificate older than ~398 days).
+'
+' Reported per protocol version: whether any session was saved at all (a ticket
+' was issued) and whether the second handshake was resumed. A server that issues
+' no ticket leaves no session file, so the second run then offers nothing.
+IMPORT fs
+IMPORT io
+IMPORT net
+IMPORT os
+IMPORT process
+IMPORT strings
+IMPORT tls
+
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_bug1752_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=localhost", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+' Serve one handshake from the foreign client and wait for it to finish, so the
+' client has seen everything the server sent after the handshake.
+FUNC serveOne(server AS tls::Listener) AS Integer
+  RES conn = tls::accept(server, 10000)
+  tls::setReadTimeout(conn, 5000)
+  FOR i = 1 TO 8
+    LET got AS List OF Byte = tls::read(conn, 64)
+  NEXT
+  RETURN 0
+  TRAP(err)
+    RETURN 1
+  END TRAP
+END FUNC
+
+' One protocol version: connect, save the session, connect again offering it.
+FUNC resumption(dir AS String, flag AS String, tag AS String) AS String
+  RES server = tls::listen("127.0.0.1", 0, fs::pathJoin([dir, "cert.pem"]), fs::pathJoin([dir, "key.pem"]))
+  LET bound = tls::localAddress(server)
+  LET target AS String = "127.0.0.1:" & toString(bound.port)
+  LET sess AS String = fs::pathJoin([dir, "sess_" & tag])
+  LET out1 AS String = fs::pathJoin([dir, "out1_" & tag])
+  LET out2 AS String = fs::pathJoin([dir, "out2_" & tag])
+  RES first = process::shell("(sleep 1) | openssl s_client " & flag & " -connect " & target & " -sess_out " & sess & " > " & out1 & " 2>&1")
+  LET served1 AS Integer = serveOne(server)
+  LET firstRc AS Integer = process::waitFor(first)
+  LET ticket AS Boolean = fs::fileExists(sess)
+  ' With no saved session there is nothing to offer: connect plainly so the
+  ' server's accept still completes.
+  MUT offer AS String = ""
+  IF ticket THEN
+    offer = " -sess_in " & sess
+  END IF
+  RES second = process::shell("(sleep 1) | openssl s_client " & flag & " -connect " & target & offer & " > " & out2 & " 2>&1")
+  LET served2 AS Integer = serveOne(server)
+  LET secondRc AS Integer = process::waitFor(second)
+  LET reused AS Boolean = strings::contains(fs::readText(out2), "Reused,")
+  RETURN tag & " ticketIssued=" & toString(ticket) & " reused=" & toString(reused)
+END FUNC
+
+FUNC main AS Integer
+  LET dir AS String = identity()
+  io::print(resumption(dir, "-tls1_3", "tls13"))
+  io::print(resumption(dir, "-tls1_2", "tls12"))
+  RETURN 0
+END FUNC

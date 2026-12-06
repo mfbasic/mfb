@@ -1140,3 +1140,7 @@ mod plan111f_probe {
 #[cfg(test)]
 #[path = "tests/tcp_tls_error_declaration.rs"]
 mod tcp_tls_error_declaration_tests;
+
+#[cfg(test)]
+#[path = "tests/net_host_embedded_nul.rs"]
+mod net_host_embedded_nul_tests;

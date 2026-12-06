@@ -110,7 +110,7 @@ mod helper_slice;
 mod helper_url_to_string;
 
 pub(crate) mod gen_io;
-mod gen_ping;
+pub(in crate::codegen::builtins) mod gen_ping;
 
 /// The bare resource/record type names — the identity *within* the `net` package
 /// (the `RegistryResource`/`RegistryRecord` name, the `type` half of a qualified
@@ -427,7 +427,12 @@ mod tests {
             ),
             (
                 "net.lookup",
-                &[&["ErrAddressInvalid", "ErrAddressNotFound", "ErrOutOfMemory"]],
+                &[&[
+                    "ErrAddressInvalid",
+                    "ErrAddressNotFound",
+                    "ErrInvalidArgument",
+                    "ErrOutOfMemory",
+                ]],
             ),
             ("net.ping", &[PING, PING]),
         ];

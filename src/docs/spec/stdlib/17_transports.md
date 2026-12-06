@@ -47,6 +47,16 @@ either of two defects, on every backend:
 
 [[src/codegen/os/socket/shared/mod.rs:emit_endpoint_check]]
 
+A host `String` containing a NUL byte raises `ErrInvalidArgument` before any
+resolver or socket call, as `fs` does for a path. Every host the `net`, `tcp` and `udp`
+members hand to the resolver is copied into a C string, which `getaddrinfo` reads up
+to the first NUL, so `"127.0.0.1\0garbage"` would resolve, bind and connect as
+`127.0.0.1`. The copy is one routine, so `net::lookup`, `net::ping`, `tcp::listen`,
+`tcp::connect` and `udp::bind` refuse it through the same scan, ahead of the
+allocation (`rt-behavior/net/host-embedded-nul-rt`). The `tls` hosts and a TLS
+`serverName` marshal through their own copy and are not covered.
+[[src/codegen/os/socket/shared/mod.rs:emit_cstring]]
+
 ## Handles, ownership, and close
 
 Each package owns its own resource types, package-qualified and mutually
@@ -135,14 +145,28 @@ recognises them:
 |---|---|
 | OpenSSL | `SSL_read` returns 0; or fails with `SSL_ERROR_SYSCALL` (5), `SSL_ERROR_ZERO_RETURN` (6), or `SSL_ERROR_SSL` (1) whose `ERR_peek_last_error` reason is `SSL_R_UNEXPECTED_EOF_WHILE_READING` (294, OpenSSL 3.x). Any other `SSL_ERROR_SSL` stays `ErrTlsFailed`. |
 | Schannel | `DecryptMessage` returns `SEC_I_CONTEXT_EXPIRED` (a success status with no plaintext); `recv` returns 0; or `recv` fails with `WSAECONNRESET`, `WSAECONNABORTED` or `WSAESHUTDOWN`. |
-| Network.framework | the receive completes with no content, or the connection is already `failed`/`cancelled`. |
+| Network.framework | the receive completes with no content, or the connection is already `failed`/`cancelled`, and the error that ended it was not in the TLS domain. |
 
 [[src/codegen/builtins/tls/gen_openssl/io.rs:lower_tls_read_openssl]]
 [[src/codegen/builtins/tls/gen_schannel.rs:SEC_I_CONTEXT_EXPIRED]]
 [[src/codegen/builtins/tls/gen_schannel_read_close.rs:lower_tls_read]]
 [[src/codegen/builtins/tls/gen_macos/client/read.rs:lower_tls_read_macos]]
 
-A `tls` read that has raised `ErrConnectionClosed` leaves the socket finished in
+A receive-side protocol failure is not a close and raises `ErrTlsFailed`: a record
+that fails authentication (a forged or corrupted record, bad record MAC) is
+`SSL_ERROR_SSL` on OpenSSL, which stays `ErrTlsFailed` above. The Schannel path
+(`DecryptMessage` failing) has not been measured for this event.
+Network.framework reports it as an `nw_error` in `nw_error_domain_tls` (3); the
+receive completion records that domain in `CTX_EDOM` inside the block, because the
+`nw_error` does not outlive it, and `tls::read` raises `ErrTlsFailed` when it finds
+the TLS domain there. A reset and a FIN with no `close_notify` record no TLS-domain
+error and stay `ErrConnectionClosed`
+(`rt-behavior/tls/tls-read-corrupt-record-rt`). Either way the read finishes the
+socket as described next, so every later `write` raises.
+[[src/target/macos_aarch64/tls.rs:recv_invoke_impl]]
+
+A `tls` read that has raised `ErrConnectionClosed` or, on macOS, a protocol-failure
+`ErrTlsFailed` leaves the socket finished in
 both directions. Every later `read` raises it again without touching the transport
 (Schannel would otherwise `recv` on a socket a half-closed peer holds open), and
 every later `write` raises it before creating, encrypting or sending anything,
@@ -316,6 +340,18 @@ plus a handshake and a peer identity.
 * **The server presents, and does not request.** `tls::listen` loads a
   certificate chain and private key into a server context that every accepted
   connection borrows; it does not request or verify a client certificate.
+* **A TLS server never resumes a session.** Each backend's default resumes, so the
+  listener turns it off explicitly, for TLS 1.3 and TLS 1.2 alike: no ticket is
+  issued and a presented one is ignored, so every connection runs a full
+  handshake. On Linux the server context sets `SSL_CTX_set_num_tickets(ctx, 0)`
+  (no TLS 1.3 NewSessionTicket records), `SSL_OP_NO_TICKET` (no TLS 1.2 tickets)
+  and `SSL_SESS_CACHE_OFF` (no session-ID cache), and a missing symbol fails the
+  listen rather than leaving a resuming server. On macOS the listener's configure
+  block calls `sec_protocol_options_set_tls_resumption_enabled(options, false)`
+  after installing the identity; Network.framework's default resumes TLS 1.2
+  sessions. The Schannel listener's session cache is not set by this contract.
+  [[src/codegen/builtins/tls/gen_openssl/listen.rs:lower_tls_listen_openssl]]
+  [[src/target/macos_aarch64/tls.rs:server_cfg_invoke_function]]
 * **The supported server keys are the same on every target**: RSA, any modulus
   size, as PKCS#1 (`-----BEGIN RSA PRIVATE KEY-----`) or PKCS#8
   (`-----BEGIN PRIVATE KEY-----`); and EC on P-256 or P-384, as SEC1

@@ -429,8 +429,9 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1752   | LOW      | the Linux TLS server resumes TLS 1.3 sessions (python `session_reused=True`) while `mfb man tls` says there is no session resumption and macOS does not resume (no `SSL_CTX_set_num_tickets`/`SSL_OP_NO_TICKET`) |
-| [ ]  | 1753   | LOW      | on macOS `tls::read` reports a forged or corrupt record (bad MAC) as ErrConnectionClosed where Linux reports ErrTlsFailed: every receive-side protocol failure on macOS is classified as a peer close |
+| [ ]  | 2580   | LOW      | the Windows (Schannel) TLS listener's session resumption was never measured or switched off; `mfb man tls` promises none (bug-1752 fixed the OpenSSL and Network.framework listeners; a guess until run on the Windows box) |
+| [ ]  | 2581   | LOW      | `tls::write` after a receive-side protocol failure raises `ErrTlsFailed` on Linux and `ErrConnectionClosed` on macOS (the macOS write takes the `CTX_RXEOF` gate that `tls::read` now also sets); needs an owner ruling |
+| [ ]  | 2582   | LOW      | the Windows (Schannel) `tls::read` classification of a forged or corrupt record (`SEC_E_MESSAGE_ALTERED`/`SEC_E_DECRYPT_FAILURE`) was never run; bug-1753 aligned OpenSSL and macOS (a guess until the fixture runs on the Windows box) |
 
 ## Networking and HTTP
 
@@ -444,8 +445,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1674   | SECURITY | the server's strict header parse still accepts header names that are not tokens (`Transfer-Encoding\x0b`, `X Transfer-Encoding`) and NUL / bare CR / control bytes in values |
 | [ ]  | 1750   | MED      | over TLS `http::handleRequest` never delivers the documented `400 Bad Request` to a peer that closes mid-request: the response `tls::write` raises after the read-side close, so the client gets a bare close or a `decode_error` alert; TCP delivers the 400 |
 | [ ]  | 1949   | LOW      | `tls::connect` to a port with no listener raises `ErrTlsFailed` ("TLS handshake … failed") on macOS; the man page lists `ErrNetworkFailed` for exactly this, and the transports spec reserves `ErrTlsFailed` for handshake, certificate and protocol failures |
-| [ ]  | 1981   | LOW      | `net::lookup`/`ping`, `tcp::listen`/`connect` and `udp::bind` silently truncate `host` at an embedded NUL (`"127.0.0.1\0garbage"` is used as 127.0.0.1) where `fs` raises ErrInvalidArgument (sibling of bug-1622) |
-| [ ]  | 2220   | LOW      | `mfb spec language` cites `src/ir/verify/module_init.rs:ThreadStarters` (modules-and-packages, threads) — the symbol no longer exists (stale-by-deletion; re-verify the TYPE_MODULE_INIT_STARTS_THREAD claim and re-point) |
+| [ ]  | 2583   | LOW      | `tls::connect`/`tls::listen` hosts and `tls::connect`'s `serverName` still truncate at an embedded NUL (the `tls` copy of the host marshalling lacks the bug-1981 scan) |
 
 ## File system, I/O and OS
 
@@ -749,6 +749,5 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1950   | LOW      | the network-client README and `mfb man tls connect` promise `AUDIT-TLS-RELAXED-TRUST` for every call passing `allowSelfSigned`, but the audit (by design, bug-918) reports only a literal `TRUE`; `mfb audit examples/network-client` prints `warnings: 0` |
 | [ ]  | 1984   | LOW      | grammar §19 `patternList` derives `CASE Circle(c), Square(q)` and `CASE Circle(c), 5`, but the parser refuses any union pattern in a comma list (the grammar is the drifted side) |
 | [ ]  | 1985   | LOW      | §9 says every non-ELSE union case "must bind one local", but a bare member arm (`CASE Circle`) is accepted, matches by tag and counts toward exhaustiveness (`examples/water` relies on it; the spec is the drifted side) |
-| [ ]  | 2241   | LOW      | `mfb spec language modules-and-packages` and `language threads` cite `src/ir/verify/module_init.rs:ThreadStarters`, deleted (stale by deletion per `spec-census --citations`); re-verify the TYPE_MODULE_INIT_STARTS_THREAD claim and re-cite |
-| [ ]  | 2280   | LOW      | three spec topics cite `[[src/ir/verify/module_init.rs:ThreadStarters]]` for the module-initializer thread-start rule; no such symbol exists (the rule is `InitializerReach`/`Reach`) |
 | [ ]  | 2290   | LOW      | `LET g AS Integer = collections::get([], 0)` is `TYPE_UNKNOWN_VALUE`: a NATIVE generic member's call type comes from the unseeded argument types, so the declared type does not seed `T` there (the source-generic members are fixed by bug-1881) |
+| [ ]  | 2584   | LOW      | two spec citations are stale: `ast/stmt.rs:MAX_STMT_DEPTH` (moved) in `language/22_test-framework.md` and `ir/shape/calls.rs:types_from_builtin_non_value` (deleted; claim suspect) in `language/06_functions.md` |

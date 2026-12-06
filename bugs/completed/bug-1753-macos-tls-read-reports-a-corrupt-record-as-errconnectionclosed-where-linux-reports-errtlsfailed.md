@@ -7,8 +7,8 @@ Effort: medium (1h–2h)
 Severity: LOW
 Class: Correctness (platform divergence of an error code)
 
-Status: Open
-Regression Test: tests/rt-behavior/tls/tls-read-corrupt-record-rt (suggested: a self-hosted listener; a Python peer that completes the handshake, sends one good record, then one forged application-data record on the raw socket; the server's `tls::read` error code must be the same on every target)
+Status: Fixed
+Regression Test: `tests/rt-behavior/tls/tls-read-corrupt-record-rt` (a self-hosted listener and a python3 peer; forge / close_notify / FIN / RST) plus `gen_macos::tests::read_names_a_tls_domain_failure_tls_failed_and_a_departed_peer_closed`
 Found by: bug hunt 2026-11-11 (e6)
 
 `mfb man tls read` lists `ErrConnectionClosed` as "Socket peer closed the connection or the
@@ -120,3 +120,23 @@ also lands in `failed` (POSIX domain, ECONNRESET) and must stay `ErrConnectionCl
   fixtures spawn `openssl`).
 - Runtime proof: `junk.py` against the echo server on the Mac prints `code=ErrTlsFailed`.
 - Doc sync: none expected.
+
+## Resolution
+
+Before the fix (macOS, the fixture): `forge read=ErrConnectionClosed`. After: `forge read=ErrTlsFailed`;
+`notify` (close_notify), `fin` (TCP FIN, no close_notify) and `reset` (RST) stay `ErrConnectionClosed`.
+Linux (box 2226, OpenSSL 3.0.20, the same fixture): `forge read=ErrTlsFailed`, the other three
+`ErrConnectionClosed` — the two backends now agree on the read.
+
+Fix: the receive completion (`recv_invoke_impl`) records the `nw_error` domain into `CTX_EDOM` inside
+the block (the error does not outlive it), and `tls::read`'s ended-session exit raises `ErrTlsFailed`
+when the domain is `nw_error_domain_tls` (3), else `ErrConnectionClosed`; the `CTX_RXEOF` rule is
+unchanged (the exit still sets it first). The terminal-state gate is now loaded by load-acquire, the
+reader half of the bug-564 pairing, since the exit reads `CTX_EDOM` after it. The domain alone sufficed:
+close_notify, FIN and RST were measured to record no TLS-domain error.
+
+The fixture does not pin the code of a `tls::write` after the failure: it differs (bug-2581). Schannel
+`DecryptMessage` failure was not measured (bug-2582).
+
+Existing goldens expected to move: `tests/byte-identity/tls/golden/tls_codegen_cover_rt.macos-aarch64.ncode`
+(and `.ncodesum`): the receive trampoline and `tls::read` changed. No other target.
