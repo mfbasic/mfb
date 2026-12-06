@@ -319,10 +319,17 @@ pub(crate) fn emit_string_result_build(
     emit_call_validate_utf8(symbol, encoding_error, instructions, relocations);
 }
 
-/// Copy a NUL-free MFBASIC `String` (pointer at `sp + str_off`) into a freshly
-/// allocated NUL-terminated C string, storing the result pointer at
-/// `sp + out_off`. Branches to `alloc_fail` on allocation failure. Clobbers
-/// `x0`, `x1`, `x9`..`x14`.
+/// Copy an MFBASIC `String` (pointer at `sp + str_off`) into a freshly allocated
+/// NUL-terminated C string, storing the result pointer at `sp + out_off`. Branches
+/// to `alloc_fail` on allocation failure. Clobbers `x0`, `x1`, `x9`..`x14`.
+///
+/// bug-1981: a `String` that holds a NUL byte raises `ErrInvalidArgument` (through
+/// the helper's `done` exit) before anything is allocated, exactly as `fs` refuses
+/// a path with one. The C string this builds is handed to `getaddrinfo`, `bind` or
+/// `sendto`, which stop at the first NUL, so a host such as `"127.0.0.1\0garbage"`
+/// would otherwise resolve, bind and connect as `127.0.0.1`. This copy is the one
+/// marshalling every `net`/`tcp`/`udp` host String goes through, so the check lives
+/// here and not in each member.
 ///
 /// bug-574: the block is the CALLER's to release. It is the helper's own
 /// marshalling scratch — handed to `getaddrinfo`/`bind`/`sendto` and never
@@ -342,6 +349,7 @@ pub(crate) fn emit_cstring(
     str_off: usize,
     out_off: usize,
     alloc_fail: &str,
+    done: &str,
     scratch: &HelperScratch,
     instructions: &mut Vec<CodeInstruction>,
     relocations: &mut Vec<CodeRelocation>,
@@ -356,6 +364,38 @@ pub(crate) fn emit_cstring(
     let size = &scratch.size;
     let copy_loop = format!("{symbol}_{prefix}_cstr_copy");
     let copy_done = format!("{symbol}_{prefix}_cstr_done");
+    let nul_scan = format!("{symbol}_{prefix}_cstr_nul_scan");
+    let nul_scanned = format!("{symbol}_{prefix}_cstr_nul_scanned");
+    let nul_found = format!("{symbol}_{prefix}_cstr_nul_found");
+    let nul_clean = format!("{symbol}_{prefix}_cstr_nul_clean");
+    // Refuse an embedded NUL before the allocation, so the exit leaks nothing (the
+    // scratch pointer is still the helper's null-initialised one when `done` frees it).
+    instructions.extend([
+        abi::load_u64(&v9, abi::stack_pointer(), str_off),
+        abi::load_u64(&v10, &v9, 0),
+        abi::add_immediate(&v11, &v9, 8),
+        abi::move_immediate(&v12, "Integer", "0"),
+    ]);
+    crate::codegen::builtins::fs::gen_shared::emit_cstring_nul_scan(
+        instructions,
+        &v10,
+        &v11,
+        &v12,
+        &v13,
+        &nul_scan,
+        &nul_scanned,
+        &nul_found,
+    );
+    instructions.push(abi::branch(&nul_clean));
+    instructions.push(abi::label(&nul_found));
+    emit_fail(
+        symbol,
+        "ErrInvalidArgument",
+        instructions,
+        relocations,
+        done,
+    );
+    instructions.push(abi::label(&nul_clean));
     instructions.extend([
         abi::load_u64(&v9, abi::stack_pointer(), str_off),
         abi::load_u64(&v10, &v9, 0),

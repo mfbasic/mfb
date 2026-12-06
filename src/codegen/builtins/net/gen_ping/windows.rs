@@ -223,6 +223,7 @@ pub(super) fn lower_ping_windows(
         W_HOST,
         W_CSTR,
         &alloc_fail,
+        &done,
         &host_scratch_win,
         &mut instructions,
         &mut relocations,

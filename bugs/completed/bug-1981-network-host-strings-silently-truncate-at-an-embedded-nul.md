@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Footgun (silent truncation of an argument; inconsistent with `fs`, which rejects the same input)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/net/host-embedded-nul-rt — `net::lookup`, `net::ping`, `tcp::listen`, `tcp::connect`, `udp::bind` each called with `"127.0.0.1\0garbage"` under an inline `TRAP`; every line must print `ErrInvalidArgument` (77050002)
+Status: Fixed
+Regression Test: `tests/rt-behavior/net/host-embedded-nul-rt` (the five members plus an `fs::readText` contrast and three contrast lines that must not change) and `builtins::net_host_embedded_nul_tests::every_host_marshalling_member_refuses_an_embedded_nul`
 Found by: bug hunt 2026-11-11 (h4)
 
 MFBASIC Strings carry an explicit length and may contain `\0`
@@ -152,3 +152,28 @@ share the same marshalling (`net::ping("127.0.0.1\0x")` succeeded in the same sw
   measured (the handshake fails against a refused port before SNI is observable).
 - `fs::*` paths — unaffected (already reject).
 - `process::*` — bug-1622.
+
+## Resolution
+
+Before: `lookup resolved=1`, `ping pinged`, `tcp::listen bound`, `tcp::connect` (a refused connect to
+127.0.0.1:9), `udp::bind bound`. After, on the Mac and on box 2226 (Debian 12 aarch64, glibc): all five
+print `ErrInvalidArgument`; the three plain-host lines and `tcp::listen("::1")` (`ErrAddressInvalid`) are unchanged.
+
+The fix is one scan in the one routine every net/tcp/udp host String is copied through,
+`socket/shared/mod.rs:emit_cstring` (it reuses `fs`'s `emit_cstring_nul_scan`): before the allocation it
+refuses a NUL through the helper's `done` exit, so nothing leaks. All six call sites (`net::lookup`,
+both `net::ping` lowerings, `udp::bind`, `udp::send`'s destination, `tcp::listen`/`connect`) pass their `done`.
+The members that did not yet declare it now list `ErrInvalidArgument` (`net::lookup`, `tcp::listen`,
+`udp::bind`, and `http::server`, whose body calls `tcp::listen`), and the `host` parameter prose says so. Four
+pinned error tables failed on exactly those rows and only those rows were corrected
+(`net::tests::members_declare_the_errors_they_raise` `net.lookup`, `udp::tests::...` `udp.bind`,
+`tcp_tls_error_declaration` `listen`, and the `mfb_body_declared_errors` sweep for `http::server` which needed the
+descriptor, not a table edit): each pins "declared == raised" (bug-694/698), and the sweep that derives the set from
+the lowering (`declared_errors_all`) reported the same four rows as undeclared, which is the proof they were stale.
+
+Not covered: `tls::connect`/`tls::listen` hosts and `serverName` (their own copy of the routine): bug-2583.
+`http::server`'s host is covered through `tcp::listen`.
+
+Existing goldens expected to move: every `tests/byte-identity/<pkg>` golden whose program emits a `net`,
+`tcp` or `udp` host helper (measured: `net`, `tcp`, `udp`, `http` `*_codegen_cover_rt`) on all five targets (`.ncode`/`.ncodesum`), because
+each helper gained the scan. The `.ir`/`.ast` goldens do not move.

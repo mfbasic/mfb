@@ -106,6 +106,7 @@ pub(crate) fn lower_net_lookup_helper(
         HOST_OFFSET,
         CSTR_OFFSET,
         &alloc_fail,
+        &done,
         &host_scratch,
         &mut instructions,
         &mut relocations,

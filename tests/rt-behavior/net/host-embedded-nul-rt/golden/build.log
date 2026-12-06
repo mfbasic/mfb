@@ -1,0 +1,19 @@
+$ mfb build -ast -ir tests/rt-behavior/net/host-embedded-nul-rt
+Wrote AST to tests/rt-behavior/net/host-embedded-nul-rt/host_embedded_nul_rt.ast
+Wrote IR to tests/rt-behavior/net/host-embedded-nul-rt/host_embedded_nul_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/net/host-embedded-nul-rt
+Wrote executable to tests/rt-behavior/net/host-embedded-nul-rt/build/host_embedded_nul_rt.out
+[exit 0]
+$ tests/rt-behavior/net/host-embedded-nul-rt/build/host_embedded_nul_rt.out
+lookup ErrInvalidArgument
+ping ErrInvalidArgument
+tcp::listen ErrInvalidArgument
+tcp::connect ErrInvalidArgument
+udp::bind ErrInvalidArgument
+fs::readText ErrInvalidArgument
+lookup(plain) resolved=1
+tcp::listen(plain) bound
+udp::bind(plain) bound
+tcp::listen(ipv6) ErrAddressInvalid
+[exit 0]

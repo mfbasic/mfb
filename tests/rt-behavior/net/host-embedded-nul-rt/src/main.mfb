@@ -1,0 +1,91 @@
+' bug-1981: a `host` String that contains a NUL byte is refused with
+' `ErrInvalidArgument` before any resolver or socket call, in every net member
+' that takes a host String.
+'
+' MFBASIC Strings carry an explicit length and may hold `\0`
+' (`mfb spec language lexical-structure` §2.3), but each member hands the host to
+' `getaddrinfo` as a C string, which stops at the first NUL: `"127.0.0.1\0garbage"`
+' used to resolve, bind and connect as `127.0.0.1`. `fs` refuses the same shape
+' (`fs::readText` is the contrast line). The contrast cases that must stay as they
+' were are an ordinary host, which still resolves, and a host the endpoint check
+' already refused with its own code (an IPv6 literal -> `ErrAddressInvalid`).
+IMPORT collections
+IMPORT errorCode
+IMPORT fs
+IMPORT io
+IMPORT net
+IMPORT tcp
+IMPORT udp
+
+FUNC name(code AS Integer) AS String
+  IF code = errorCode::ErrInvalidArgument THEN
+    RETURN "ErrInvalidArgument"
+  END IF
+  IF code = errorCode::ErrAddressInvalid THEN
+    RETURN "ErrAddressInvalid"
+  END IF
+  RETURN "other=" & toString(code)
+END FUNC
+
+FUNC lookup(host AS String) AS String
+  LET found AS List OF net::Address = net::lookup(host, 80)
+  RETURN "resolved=" & toString(len(found))
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC ping(host AS String) AS String
+  LET result = net::ping(host, 300)
+  RETURN "pinged"
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC listen(host AS String) AS String
+  RES l = tcp::listen(host, 0)
+  RETURN "bound"
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC connect(host AS String) AS String
+  RES c = tcp::connect(host, 9, 300)
+  RETURN "connected"
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC bind(host AS String) AS String
+  RES u = udp::bind(host, 0)
+  RETURN "bound"
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC readText(path AS String) AS String
+  LET text AS String = fs::readText(path)
+  RETURN "read"
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  LET nul AS String = "127.0.0.1\0garbage"
+  io::print("lookup " & lookup(nul))
+  io::print("ping " & ping(nul))
+  io::print("tcp::listen " & listen(nul))
+  io::print("tcp::connect " & connect(nul))
+  io::print("udp::bind " & bind(nul))
+  io::print("fs::readText " & readText("/etc/hosts\0garbage"))
+  io::print("lookup(plain) " & lookup("127.0.0.1"))
+  io::print("tcp::listen(plain) " & listen("127.0.0.1"))
+  io::print("udp::bind(plain) " & bind("127.0.0.1"))
+  io::print("tcp::listen(ipv6) " & listen("::1"))
+  RETURN 0
+END FUNC

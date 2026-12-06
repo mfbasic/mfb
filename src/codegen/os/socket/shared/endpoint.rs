@@ -134,6 +134,7 @@ fn lower_net_endpoint_helper(
         HOST_OFFSET,
         CSTR_OFFSET,
         &alloc_fail,
+        &done,
         &host_scratch,
         &mut instructions,
         &mut relocations,

@@ -107,11 +107,17 @@ fn every_tcp_member_declares_the_errors_its_lowering_raises() {
             ),
             // `listen = true` in the same helper: no timeout wait is branched
             // to (the label is emitted but unreachable), the backlog is
-            // clamped rather than refused, and an unusable bind address is
-            // ErrAddressInvalid.
+            // clamped rather than refused, an unusable bind address is
+            // ErrAddressInvalid and a host with an embedded NUL is
+            // ErrInvalidArgument (bug-1981).
             (
                 "listen(String, Integer, Integer)",
-                &["ErrAddressInvalid", "ErrNetworkFailed", "ErrOutOfMemory"],
+                &[
+                    "ErrAddressInvalid",
+                    "ErrInvalidArgument",
+                    "ErrNetworkFailed",
+                    "ErrOutOfMemory",
+                ],
             ),
             (
                 "accept(tcp.Listener, Integer)",

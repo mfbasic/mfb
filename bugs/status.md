@@ -449,8 +449,8 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1667   | LOW      | the client accepts status `99999`/`0`/`20`/`0200` and an empty version, and a bare-LF response ends up inside `reason` with empty headers |
 | [ ]  | 1668   | LOW      | the server accepts and routes a malformed request line: empty target (`GET  /x` hits the `/` route with path `""`), non-`/` target, any version, extra tokens, `#fragment` |
 | [ ]  | 1949   | LOW      | `tls::connect` to a port with no listener raises `ErrTlsFailed` ("TLS handshake … failed") on macOS; the man page lists `ErrNetworkFailed` for exactly this, and the transports spec reserves `ErrTlsFailed` for handshake, certificate and protocol failures |
-| [ ]  | 1981   | LOW      | `net::lookup`/`ping`, `tcp::listen`/`connect` and `udp::bind` silently truncate `host` at an embedded NUL (`"127.0.0.1\0garbage"` is used as 127.0.0.1) where `fs` raises ErrInvalidArgument (sibling of bug-1622) |
 | [ ]  | 2220   | LOW      | `mfb spec language` cites `src/ir/verify/module_init.rs:ThreadStarters` (modules-and-packages, threads) — the symbol no longer exists (stale-by-deletion; re-verify the TYPE_MODULE_INIT_STARTS_THREAD claim and re-point) |
+| [ ]  | 2583   | LOW      | `tls::connect`/`tls::listen` hosts and `tls::connect`'s `serverName` still truncate at an embedded NUL (the `tls` copy of the host marshalling lacks the bug-1981 scan) |
 
 ## File system, I/O and OS
 
