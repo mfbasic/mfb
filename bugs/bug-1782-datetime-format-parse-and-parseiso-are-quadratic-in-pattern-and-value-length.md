@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 53).** The datetime text members walk their input with `strings::mid(text, i, 1)`, each O(i) (the bug-1503 idiom): `func_format.rs`, `helper_parse_fields.rs`, `helper_read_num.rs`, `helper_peek.rs`, `helper_expect.rs`, `helper_skip_weekday_name.rs`, `func_parse_iso.rs`. Fix: walk the scalars once (a list or a byte cursor) as bug-1503 did; results unchanged.
+
 # bug-1782: `datetime::format`, `datetime::parse` and `datetime::parseIso` are quadratic in the pattern/value length — a 160,000-character pattern takes 2–8 s
 
 Last updated: 2026-11-11

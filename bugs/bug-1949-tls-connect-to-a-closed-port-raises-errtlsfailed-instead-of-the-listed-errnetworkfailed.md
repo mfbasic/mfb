@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 53).** On macOS the connect and handshake are one `nw_connection` state machine and `failed` maps to `ErrTlsFailed` whatever the underlying `nw_error`. Rule: the man page lists `ErrNetworkFailed` for a connection never established. Fix: classify the failed state by error domain (POSIX before `ready` -> `ErrNetworkFailed`, TLS domain -> `ErrTlsFailed`); measure the OpenSSL backend first and say what it does.
+
 # bug-1949: `tls::connect` to a port with no listener raises `ErrTlsFailed` ("TLS handshake ... failed") instead of the `ErrNetworkFailed` the man page lists for a connection that never got established
 
 Last updated: 2026-11-11

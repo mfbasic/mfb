@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 53).** `http/helper_parse_status_line.rs:__http_parseStatusLine` only requires an `HTTP/` prefix and digits (no length, range or version-shape check), and `__http_parseResponse` splits only on CRLF. Fix: the status line grammar of the spec (version token shape, three-digit status in range), and one rule for a bare-LF response; the documented error for a malformed response.
+
 # bug-1667: the http client accepts any status line — status `99999`, `0`, `20`, an empty version — and turns a bare-LF response into a reason phrase holding the whole message
 
 Last updated: 2026-11-11

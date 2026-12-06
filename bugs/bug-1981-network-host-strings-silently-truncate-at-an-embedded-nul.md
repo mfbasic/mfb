@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 53).** `os/socket/shared/endpoint.rs:lower_net_endpoint_helper` hands the host String's bytes to `getaddrinfo`, which stops at an embedded NUL; `emit_endpoint_check` validates the port but never the host bytes. Rule: `fs` rejects the same input. Fix: one check in the shared endpoint marshalling (compare the byte length with the NUL-terminated length) so every net member raises `ErrInvalidArgument`.
+
 # bug-1981: `net::lookup`, `net::ping`, `tcp::listen`/`connect` and `udp::bind` silently truncate the `host` String at an embedded NUL — `"127.0.0.1\0garbage"` resolves, binds and connects as `127.0.0.1`
 
 Last updated: 2026-11-11

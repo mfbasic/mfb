@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 53).** `tls/gen_openssl/listen.rs` builds the server `SSL_CTX` with OpenSSL's defaults (two TLS 1.3 tickets, stateless resumption accepted) where `mfb man tls` promises no session resumption and macOS does not resume. Fix: disable tickets and the session cache in the listener's context (per the doc), keeping one behaviour on every target.
+
 # bug-1752: the Linux (OpenSSL) TLS server resumes TLS 1.3 sessions (`session_reused = True`, `s_client` "Reused") while `mfb man tls` says there is "no … session resumption … in this version" and the macOS server does not resume
 
 Last updated: 2026-11-11

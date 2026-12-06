@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 53).** Several tests (`rt_canvas_image_decode` decompression bombs, the `rt_canvas_font` glyph bomb, `rt_canvas_golden` huge angles) fail when a deadline in WALL seconds is spent on a fresh binary's first launch on a saturated machine; the decoder itself is 0.08 s. Rule: the deadline must measure the program's work, not the machine's load. Fix: one shared helper under `tests/common` (child CPU time, or a start-up handshake before the clock starts) used by every such test; do not raise a constant, and a genuinely slow decoder must still fail.
+
 # bug-2540: two `rt_canvas_image_decode` decompression-bomb tests miss their 20 s deadline in a loaded full-suite run, though the decoder refuses the file in 80 ms
 
 Last updated: 2026-12-05

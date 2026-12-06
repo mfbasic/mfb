@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 53).** `http/helper_parse_request.rs:__http_parseRequest` splits at two spaces and ignores the rest: no origin-form target check, no version check, trailing tokens ignored. Fix: the request-line grammar the server documents, every malformed line a 400, one rule for both sides if the client's status-line rule (bug-1667) shares a helper.
+
 # bug-1668: the http server accepts a malformed request line — an empty target, a target not starting with `/`, any version token, trailing tokens — and routes it
 
 Last updated: 2026-11-11

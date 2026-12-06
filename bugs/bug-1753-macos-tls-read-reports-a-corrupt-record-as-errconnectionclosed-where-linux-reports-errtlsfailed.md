@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 53).** `tls/gen_macos/client/read.rs:lower_tls_read_macos` routes both the receive error and the terminal-state pre-check to `ErrConnectionClosed` and never inspects the `nw_error` domain. Rule: Linux reports a corrupt record as `ErrTlsFailed`. Fix: capture the error domain inside the completion block (`.ai/net-tls.md`) and take `ErrTlsFailed` for a TLS-domain error; a POSIX reset stays `ErrConnectionClosed`.
+
 # bug-1753: on macOS `tls::read` reports a corrupt TLS record from the peer (bad record MAC) as `ErrConnectionClosed` — "peer closed the connection" — where Linux reports `ErrTlsFailed`; every receive-side protocol failure on macOS is classified as a peer close
 
 Last updated: 2026-11-11

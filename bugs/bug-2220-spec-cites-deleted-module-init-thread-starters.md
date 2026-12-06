@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 53).** Two spec paragraphs (`language/13_modules-and-packages.md`, `16_threads.md`) cite `module_init.rs:ThreadStarters`, deleted by an earlier change. Rule: `.ai/spec-content.md` (a citation names a live symbol). Fix: find what now enforces `TYPE_MODULE_INIT_STARTS_THREAD` and re-point the citations, re-verifying the claim; run `scripts/spec-census.sh --citations language stdlib`.
+
 # bug-2220: two `mfb spec language` citations name `module_init.rs:ThreadStarters`, which no longer exists
 
 Last updated: 2026-11-16

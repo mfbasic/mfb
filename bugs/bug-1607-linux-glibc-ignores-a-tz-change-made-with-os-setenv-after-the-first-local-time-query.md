@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 53).** `datetime/func_local_offset.rs:lower_local_offset` calls `localtime_r` with no `tzset()`; glibc initialises `TZ` once, musl re-reads it every call, so a later `os::setEnv("TZ", ..)` is ignored on glibc builds. Fix: call `tzset` (under the env lock, bug-1608/1611 rules) before the conversion on every libc flavour; behaviour identical on musl and macOS.
+
 # bug-1607: on linux glibc builds, a `TZ` change made with `os::setEnv` after the first local-time query is ignored — macOS and musl builds of the same program follow it
 
 Last updated: 2026-11-11
