@@ -11,17 +11,17 @@
 
 use crate::ast::{AstProject, CallArg, Expression, Function, Item, Statement, Visibility};
 
-// Names of the generated coverage runtime helpers (plan-18-C). Plain (non-sigil)
-// names so they lower as ordinary declarations; the `__mfb_cov` prefix makes a
-// user collision vanishingly unlikely. Shared: `coverage` emits the helpers and
-// `driver` calls the dump/fail entry points.
-const COV_ARRAY: &str = "__mfb_cov";
-const COV_FAILED: &str = "__mfb_cov_failed";
-const COV_HIT: &str = "__mfb_cov_hit";
-const COV_FAIL: &str = "__mfb_cov_fail";
-const COV_DUMP: &str = "__mfb_cov_dump";
-const COV_ZEROS: &str = "__mfb_cov_zeros";
-const COV_EMPTY_STRINGS: &str = "__mfb_cov_empty_strings";
+// Names of the generated coverage runtime helpers (plan-18-C). bug-1481: they carry
+// the internal sigil (see `crate::testing::DRIVER_NAME`), so no user declaration can
+// share one. Shared: `coverage` emits the helpers and `driver` calls the dump/fail
+// entry points.
+const COV_ARRAY: &str = "#mfb_cov";
+const COV_FAILED: &str = "#mfb_cov_failed";
+const COV_HIT: &str = "#mfb_cov_hit";
+const COV_FAIL: &str = "#mfb_cov_fail";
+const COV_DUMP: &str = "#mfb_cov_dump";
+const COV_ZEROS: &str = "#mfb_cov_zeros";
+const COV_EMPTY_STRINGS: &str = "#mfb_cov_empty_strings";
 use crate::codegen::builtins_testing::{is_testing_call, TEST_ABORT_CODE};
 use crate::testing::coverage::CovSlot;
 use std::path::Path;

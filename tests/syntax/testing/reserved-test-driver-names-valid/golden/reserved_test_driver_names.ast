@@ -1,0 +1,232 @@
+{
+  "project": "reserved_test_driver_names",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_test_main",
+      "line": 3,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "1" }, "line": 4 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_test_case_0",
+      "line": 7,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "7" }, "line": 8 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_test_chunk_0",
+      "line": 11,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "8" }, "line": 12 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_test_report",
+      "line": 15,
+      "params": [
+      { "name": "a", "type": "Integer", "default": null, "line": 15 }
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "a" }, "right": { "kind": "number", "value": "1" } }, "line": 16 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_cov_hit",
+      "line": 19,
+      "params": [
+      { "name": "slot", "type": "String", "default": null, "line": 19 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "identifier", "value": "slot" }, "line": 20 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_cov_fail",
+      "line": 23,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "2" }, "line": 24 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_cov_dump",
+      "line": 27,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "3" }, "line": 28 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_cov_zeros",
+      "line": 31,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "4" }, "line": 32 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_cov_empty_strings",
+      "line": 35,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "5" }, "line": 36 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_expect_render_float",
+      "line": 39,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "6" }, "line": 40 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_expect_render_fixed",
+      "line": 43,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "9" }, "line": 44 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "__mfb_expect_render_money",
+      "line": 47,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "10" }, "line": 48 }
+      ]
+    },
+    { "kind": "binding", "visibility": "public", "mutable": false, "name": "__mfb_cov", "type": "Integer", "value": { "kind": "number", "value": "11" }, "line": 51 },
+    { "kind": "binding", "visibility": "public", "mutable": true, "name": "__mfb_cov_failed", "type": "Integer", "value": { "kind": "number", "value": "12" }, "line": 52 },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 54,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "string", "value": "dropped under mfb test" }] }, "line": 55 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 56 }
+      ]
+    },
+    {
+      "kind": "testing",
+      "line": 59,
+      "groups": [
+      {
+        "description": "user functions that share a generated driver name stay the user's",
+        "line": 60,
+        "members": [
+        {
+          "description": "every one of them is an ordinary function",
+          "line": 61,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "call", "callee": "__mfb_test_main", "arguments": [] }, { "kind": "number", "value": "1" }] }, "line": 62 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "call", "callee": "__mfb_test_case_0", "arguments": [] }, { "kind": "number", "value": "7" }] }, "line": 63 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "call", "callee": "__mfb_test_chunk_0", "arguments": [] }, { "kind": "number", "value": "8" }] }, "line": 64 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "call", "callee": "__mfb_test_report", "arguments": [{ "kind": "number", "value": "1" }] }, { "kind": "number", "value": "2" }] }, "line": 65 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectString", "arguments": [{ "kind": "call", "callee": "__mfb_cov_hit", "arguments": [{ "kind": "string", "value": "s" }] }, { "kind": "string", "value": "s" }] }, "line": 66 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "call", "callee": "__mfb_cov_fail", "arguments": [] }, { "kind": "number", "value": "2" }] }, "line": 67 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "call", "callee": "__mfb_cov_dump", "arguments": [] }, { "kind": "number", "value": "3" }] }, "line": 68 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "call", "callee": "__mfb_cov_zeros", "arguments": [] }, { "kind": "number", "value": "4" }] }, "line": 69 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "call", "callee": "__mfb_cov_empty_strings", "arguments": [] }, { "kind": "number", "value": "5" }] }, "line": 70 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "call", "callee": "__mfb_expect_render_float", "arguments": [] }, { "kind": "number", "value": "6" }] }, "line": 71 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "call", "callee": "__mfb_expect_render_fixed", "arguments": [] }, { "kind": "number", "value": "9" }] }, "line": 72 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "call", "callee": "__mfb_expect_render_money", "arguments": [] }, { "kind": "number", "value": "10" }] }, "line": 73 },
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectInteger", "arguments": [{ "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "__mfb_cov" }, "right": { "kind": "identifier", "value": "__mfb_cov_failed" } }, { "kind": "number", "value": "23" }] }, "line": 74 }
+          ]
+        },
+        {
+          "description": "a failing Float assertion reports through the generated renderer",
+          "line": 76,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectFloat", "arguments": [{ "kind": "number", "value": "1.5" }, { "kind": "number", "value": "2.5" }] }, "line": 77 }
+          ]
+        },
+        {
+          "description": "a failing Fixed assertion reports through the generated renderer",
+          "line": 79,
+          "body": [
+          { "kind": "expression", "expression": { "kind": "call", "callee": "expectFixed", "arguments": [{ "kind": "number", "value": "1.5F" }, { "kind": "number", "value": "2.5F" }] }, "line": 80 }
+          ]
+        }
+        ]
+      }
+      ]
+    }
+    ]
+  }
+  ]
+}

@@ -46,8 +46,8 @@ mod tests;
 const DRIVER_CHUNK_SIZE: usize = 8;
 
 /// The generated failure reporter every case's handler calls ([`report_helper`]).
-/// Plain `__mfb_` name like the coverage and render helpers.
-const TEST_REPORT: &str = "__mfb_test_report";
+/// An internal name (bug-1481), like the coverage and render helpers.
+const TEST_REPORT: &str = "#mfb_test_report";
 
 /// Build the synthesized driver from the registration table (plan-18-B §3.5).
 ///
@@ -78,7 +78,7 @@ pub(crate) fn build_driver(steps: &[DriverStep], coverage: bool) -> Vec<Function
             cases_in_run += 1;
         }
         if cases_in_run == DRIVER_CHUNK_SIZE {
-            let name = format!("__mfb_test_chunk_{}", chunk_names.len());
+            let name = super::super::test_chunk_name(chunk_names.len());
             chunks.push(build_chunk(&name, &steps[start..=index]));
             chunk_names.push(name);
             start = index + 1;
@@ -86,7 +86,7 @@ pub(crate) fn build_driver(steps: &[DriverStep], coverage: bool) -> Vec<Function
         }
     }
     if start < steps.len() {
-        let name = format!("__mfb_test_chunk_{}", chunk_names.len());
+        let name = super::super::test_chunk_name(chunk_names.len());
         chunks.push(build_chunk(&name, &steps[start..]));
         chunk_names.push(name);
     }

@@ -1,0 +1,4 @@
+$ mfb build -ast -ir tests/syntax/testing/reserved-test-driver-names-valid
+Wrote AST to tests/syntax/testing/reserved-test-driver-names-valid/reserved_test_driver_names.ast
+Wrote IR to tests/syntax/testing/reserved-test-driver-names-valid/reserved_test_driver_names.ir
+[exit 0]

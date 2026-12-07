@@ -115,12 +115,12 @@ fn the_entry_calls_each_chunk_exactly_once() {
 /// the helper exists exactly once however many cases there are.
 #[test]
 fn the_failure_report_is_one_shared_helper_not_one_handler_per_case() {
-    const REPORT: &str = "__mfb_test_report";
+    const REPORT: &str = "#mfb_test_report";
     for coverage in [false, true] {
         let functions = build_driver(&steps(DRIVER_CHUNK_SIZE * 2 + 1), coverage);
         for chunk in functions
             .iter()
-            .filter(|f| f.name.starts_with("__mfb_test_chunk_"))
+            .filter(|f| f.name.starts_with("#mfb_test_chunk_"))
         {
             let body = format!("{:?}", chunk.body);
             assert_eq!(
@@ -139,7 +139,7 @@ fn the_failure_report_is_one_shared_helper_not_one_handler_per_case() {
         let helper = super::report_helper(coverage);
         assert_eq!(helper.name, REPORT);
         assert_eq!(
-            format!("{:?}", helper.body).contains("__mfb_cov_fail"),
+            format!("{:?}", helper.body).contains("#mfb_cov_fail"),
             coverage,
             "the reporter records the failed line only under coverage"
         );

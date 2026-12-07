@@ -7,8 +7,9 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness
 
-Status: Open
-Regression Test: — (proposed: `tests/syntax/testing/reserved-test-driver-names-valid`, the repro below, which must pass)
+Status: Fixed (bug-staging-74, agent B)
+Regression Test: tests/syntax/testing/reserved-test-driver-names-valid (a user declaration of every generated name, run by `mfb test` and `mfb test --coverage`; goldens `.testrun`,
+`.covmap.json`, `.covdata`, `.covfail`) and the unit test `generated_names_carry_the_internal_sigil` in `src/testing.rs`
 
 Found while fixing bug-903 (bug-staging-42, agent A), the same class: a compiler-generated function's name must be one
 user code cannot write (the internal sigil). Not fixed: filed for a later phase.
@@ -46,3 +47,18 @@ END TESTING
 - Every name the `TESTING` desugar generates carries the internal sigil (`crate::internal_name::INTERNAL_SIGIL`), as
   bug-903 did for the global initializer, so no user declaration can share it. Check that test-report output and the
   coverage dump never show the sigil (render through `internal_name::display_name` if they print a name).
+
+## Fix (bug-staging-74, agent B)
+
+Reproduced on main (`/tmp/main-dbg-target/release/mfb test`) with the fixture: `SYMBOL_DUPLICATE_TOP_LEVEL` for `__mfb_test_main` and `__mfb_test_chunk_0` (and the
+`TYPE_OVERLOAD_AMBIGUOUS` of the repro above for `__mfb_test_case_0`). Every generated name now starts with `INTERNAL_SIGIL`: `DRIVER_NAME` (`#mfb_test_main`), `test_case_name`,
+`test_chunk_name`, `TEST_REPORT`, the seven `COV_*` names and the three `RENDER_*` names, each the `internalize` of its old spelling, so `display_name` gives the old text back in a
+diagnostic. `function_symbol` already maps a sigil name into the reserved `_mfb_ifn_` namespace (bug-903). `coverage::is_generated` skips instrumenting the `#mfb_cov*` helpers.
+Measured: `mfb test` and `mfb test --coverage` of the fixture print no `#`; the sidecars carry only file and line.
+
+Existing tests that name the old spelling and were updated: `src/testing.rs` unit tests (`test_mode_desugars_cases_and_appends_the_driver`, `coverage_mode_…`,
+`lower_group_skips_a_caseless_group_…`, `build_mode_drops_…`) and `src/testing/desugar/driver/tests.rs` pin the spelling of a generated name, which this bug changes by
+definition. `tests/cli/cli_test_driver_report_size.rs` filters the `-vv` `lower_function` leaderboard on `__mfb_test_chunk_` and is NOT edited: the two leaderboard labels (`function_lowering/mod.rs`, `builder/lower_module.rs`) now go through `display_name`, as every user-facing name does, so the row still reads `__mfb_test_chunk_0` (measured: the trace printed `#mfb_test_chunk_0` before that change).
+
+Goldens expected to move: none found (no golden under tests/ names a generated function; `grep -rl "__mfb_test\|__mfb_cov" tests` lists only `cli_test_driver_report_size.rs`
+and fixtures that are unrelated `_mfb_arena_*` runtime symbols).

@@ -65,10 +65,34 @@ impl CompileMode {
     }
 }
 
-/// The synthesized `mfb test` entry-point function name. The `__mfb_test_`
-/// prefix makes a user collision vanishingly unlikely; a plain (non-sigil) name
-/// is used so it lowers as an ordinary function and can serve as the NIR entry.
-pub(crate) const DRIVER_NAME: &str = "__mfb_test_main";
+/// The synthesized `mfb test` entry-point function name.
+///
+/// bug-1481: every name the `TESTING` desugar generates — this one, the case
+/// functions, the driver chunks and report helper, the coverage runtime and the
+/// expectation renderers — starts with the internal sigil
+/// ([`crate::internal_name::INTERNAL_SIGIL`], `#`), which no user identifier can
+/// contain, so no user declaration can share one (bug-903's rule for the global
+/// initializer). A diagnostic names it through `internal_name::display_name`
+/// (`#mfb_test_main` reads `__mfb_test_main`); `function_symbol` maps it into the
+/// reserved `_mfb_ifn_` namespace. The spelling is `internalize("__mfb_test_main")`,
+/// pinned by `generated_names_carry_the_internal_sigil`.
+pub(crate) const DRIVER_NAME: &str = "#mfb_test_main";
+
+/// The generated function of the `index`th `TCASE` of the project (bug-1481).
+pub(crate) fn test_case_name(index: usize) -> String {
+    format!(
+        "{}mfb_test_case_{index}",
+        crate::internal_name::INTERNAL_SIGIL
+    )
+}
+
+/// The generated driver chunk running the `index`th run of cases (bug-1481).
+pub(crate) fn test_chunk_name(index: usize) -> String {
+    format!(
+        "{}mfb_test_chunk_{index}",
+        crate::internal_name::INTERNAL_SIGIL
+    )
+}
 
 /// Resolve every `TESTING` block in the project according to `mode`. In build
 /// mode the blocks are dropped. In test mode they are desugared into a runnable
@@ -239,7 +263,7 @@ fn lower_group(
                 // globally unique even though the function stays in its own file.
                 let index = *case_index;
                 *case_index += 1;
-                let sub_name = format!("__mfb_test_case_{index}");
+                let sub_name = test_case_name(index);
                 let TestCase {
                     description, body, ..
                 } = case;
@@ -337,7 +361,7 @@ END TESTING
         assert!(driver(&ast).is_none());
         assert!(!function_names(&ast)
             .iter()
-            .any(|name| name.starts_with("__mfb_test_case_")));
+            .any(|name| name.starts_with("#mfb_test_case_")));
     }
 
     #[test]
@@ -357,14 +381,14 @@ END TESTING
         // The two real cases became sequentially-numbered functions; the case-less group
         // produced none.
         let names = function_names(&ast);
-        assert!(names.iter().any(|name| name == "__mfb_test_case_0"));
-        assert!(names.iter().any(|name| name == "__mfb_test_case_1"));
-        assert!(!names.iter().any(|name| name == "__mfb_test_case_2"));
+        assert!(names.iter().any(|name| name == "#mfb_test_case_0"));
+        assert!(names.iter().any(|name| name == "#mfb_test_case_1"));
+        assert!(!names.iter().any(|name| name == "#mfb_test_case_2"));
         // bug-1695: ONE shared failure reporter, however many cases there are.
         assert_eq!(
             names
                 .iter()
-                .filter(|name| *name == "__mfb_test_report")
+                .filter(|name| *name == "#mfb_test_report")
                 .count(),
             1
         );
@@ -401,8 +425,8 @@ END TESTING
         );
         // The coverage runtime helpers and their imports were appended to the sink.
         let names = function_names(&ast);
-        assert!(names.iter().any(|name| name == "__mfb_cov_hit"));
-        assert!(names.iter().any(|name| name == "__mfb_cov_dump"));
+        assert!(names.iter().any(|name| name == "#mfb_cov_hit"));
+        assert!(names.iter().any(|name| name == "#mfb_cov_dump"));
         assert!(ast.files[0]
             .imports
             .iter()
@@ -411,6 +435,64 @@ END TESTING
             .imports
             .iter()
             .any(|import| import.module == "fs"));
+    }
+
+    /// bug-1481: nothing the desugar generates can be written by a user. A project
+    /// with no function or global of its own, enough cases to need several driver
+    /// chunks, and coverage on: every function and global left in it carries the
+    /// internal sigil, and each is `internalize` of the `__mfb_` spelling a
+    /// diagnostic shows.
+    #[test]
+    fn generated_names_carry_the_internal_sigil() {
+        let mut source = String::from("TESTING\n  TGROUP \"g\"\n");
+        for case in 0..10 {
+            source.push_str(&format!(
+                "    TCASE \"c{case}\"\n      expectFloat(1.5, 1.5)\n    END TCASE\n"
+            ));
+        }
+        source.push_str("  END TGROUP\nEND TESTING\n");
+        let mut ast = crate::testutil::project_from_src(&source);
+        lower_testing_blocks(
+            &mut ast,
+            CompileMode::Test { coverage: true },
+            Path::new("/tmp"),
+        );
+        let names: Vec<String> = ast
+            .files
+            .iter()
+            .flat_map(|file| file.items.iter())
+            .filter_map(|item| match item {
+                Item::Function(function) => Some(function.name.clone()),
+                Item::Binding(binding) => Some(binding.name.clone()),
+                _ => None,
+            })
+            .collect();
+        for expected in [
+            "__mfb_test_main",
+            "__mfb_test_case_9",
+            "__mfb_test_chunk_1",
+            "__mfb_test_report",
+            "__mfb_cov",
+            "__mfb_cov_failed",
+            "__mfb_cov_hit",
+            "__mfb_cov_fail",
+            "__mfb_cov_dump",
+            "__mfb_cov_zeros",
+            "__mfb_cov_empty_strings",
+            "__mfb_expect_render_float",
+            "__mfb_expect_render_fixed",
+            "__mfb_expect_render_money",
+        ] {
+            let internal = crate::internal_name::internalize(expected);
+            assert!(names.contains(&internal), "{internal} is generated");
+            assert_eq!(crate::internal_name::display_name(&internal), expected);
+        }
+        for name in &names {
+            assert!(
+                crate::internal_name::strip_sigil(name).is_some(),
+                "`{name}` is generated and must carry the internal sigil"
+            );
+        }
     }
 
     #[test]
@@ -483,7 +565,7 @@ END TESTING
         );
         assert_eq!(steps.len(), 2);
         assert_eq!(generated.len(), 1);
-        assert_eq!(generated[0].name, "__mfb_test_case_0");
+        assert_eq!(generated[0].name, "#mfb_test_case_0");
         assert_eq!(index, 1);
         // The header is indented by `depth * 2`; the case by `(depth + 1) * 2`.
         match &steps[0] {

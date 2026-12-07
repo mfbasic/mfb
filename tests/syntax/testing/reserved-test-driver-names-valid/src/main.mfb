@@ -1,0 +1,83 @@
+IMPORT io
+
+FUNC __mfb_test_main AS Integer
+  RETURN 1
+END FUNC
+
+FUNC __mfb_test_case_0 AS Integer
+  RETURN 7
+END FUNC
+
+FUNC __mfb_test_chunk_0 AS Integer
+  RETURN 8
+END FUNC
+
+FUNC __mfb_test_report(a AS Integer) AS Integer
+  RETURN a + 1
+END FUNC
+
+FUNC __mfb_cov_hit(slot AS String) AS String
+  RETURN slot
+END FUNC
+
+FUNC __mfb_cov_fail AS Integer
+  RETURN 2
+END FUNC
+
+FUNC __mfb_cov_dump AS Integer
+  RETURN 3
+END FUNC
+
+FUNC __mfb_cov_zeros AS Integer
+  RETURN 4
+END FUNC
+
+FUNC __mfb_cov_empty_strings AS Integer
+  RETURN 5
+END FUNC
+
+FUNC __mfb_expect_render_float AS Integer
+  RETURN 6
+END FUNC
+
+FUNC __mfb_expect_render_fixed AS Integer
+  RETURN 9
+END FUNC
+
+FUNC __mfb_expect_render_money AS Integer
+  RETURN 10
+END FUNC
+
+LET __mfb_cov AS Integer = 11
+MUT __mfb_cov_failed AS Integer = 12
+
+FUNC main AS Integer
+  io::print("dropped under mfb test")
+  RETURN 0
+END FUNC
+
+TESTING
+  TGROUP "user functions that share a generated driver name stay the user's"
+    TCASE "every one of them is an ordinary function"
+      expectInteger(__mfb_test_main(), 1)
+      expectInteger(__mfb_test_case_0(), 7)
+      expectInteger(__mfb_test_chunk_0(), 8)
+      expectInteger(__mfb_test_report(1), 2)
+      expectString(__mfb_cov_hit("s"), "s")
+      expectInteger(__mfb_cov_fail(), 2)
+      expectInteger(__mfb_cov_dump(), 3)
+      expectInteger(__mfb_cov_zeros(), 4)
+      expectInteger(__mfb_cov_empty_strings(), 5)
+      expectInteger(__mfb_expect_render_float(), 6)
+      expectInteger(__mfb_expect_render_fixed(), 9)
+      expectInteger(__mfb_expect_render_money(), 10)
+      expectInteger(__mfb_cov + __mfb_cov_failed, 23)
+    END TCASE
+    TCASE "a failing Float assertion reports through the generated renderer"
+      expectFloat(1.5, 2.5)
+    END TCASE
+    TCASE "a failing Fixed assertion reports through the generated renderer"
+      expectFixed(1.5F, 2.5F)
+    END TCASE
+  END TGROUP
+END TESTING
