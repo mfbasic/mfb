@@ -1,0 +1,6 @@
+IMPORT io
+IMPORT strings AS up
+
+FUNC main() AS Nothing
+  io::print(toString(helperSum()) & " " & up::upper("x"))
+END FUNC

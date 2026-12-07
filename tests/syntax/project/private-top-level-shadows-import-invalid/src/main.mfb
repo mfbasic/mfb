@@ -1,0 +1,22 @@
+IMPORT io
+IMPORT strings AS up
+IMPORT math AS shape
+IMPORT json AS kind
+IMPORT regex AS pattern
+IMPORT collections AS pool
+PRIVATE LET io AS Integer = 7
+PRIVATE FUNC up() AS Integer
+  RETURN 8
+END FUNC
+PRIVATE TYPE shape
+  side AS Integer
+END TYPE
+PRIVATE ENUM kind
+  A
+  B
+END ENUM
+PRIVATE MUT pattern AS Integer = 9
+PUBLIC LET other AS Integer = 1
+FUNC main() AS Nothing
+  io::print("x")
+END FUNC

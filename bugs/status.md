@@ -499,7 +499,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
 | [ ]  | 1569   | LOW      | `EXPORT FUNC/TYPE … OF T` in a package builds silently and is absent from the exports; the importer sees "Package does not export" |
-| [ ]  | 1849   | LOW      | `IMPORT io` beside a same-file `PRIVATE LET io` / `PRIVATE FUNC io()` builds and runs, while a PUBLIC `io` in another file is `SYMBOL_DUPLICATE_IMPORT`: the conflict check looks the plain spelling up in post-rename tables |
 
 ## Globals and initializers
 

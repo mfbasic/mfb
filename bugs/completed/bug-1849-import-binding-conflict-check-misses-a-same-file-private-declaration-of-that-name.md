@@ -7,8 +7,10 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (invalid program accepted; inconsistent with the PUBLIC case)
 
-Status: Open
-Regression Test: (proposed) tests/syntax/imports/private-top-level-shadows-import/ — `IMPORT io` + `PRIVATE LET io AS Integer = 7` in one file expects `SYMBOL_DUPLICATE_IMPORT`; the same with `IMPORT strings AS up` + `PRIVATE LET up`, and `PRIVATE FUNC io()`
+Status: Fixed (bug-staging-74, agent B)
+Regression Test: tests/syntax/project/private-top-level-shadows-import-invalid (five imports each beside a same-file PRIVATE LET / FUNC / TYPE / ENUM / MUT of its binding: five
+`SYMBOL_DUPLICATE_IMPORT`, one per import line, none for a sixth import with no PRIVATE of its name) and tests/rt-behavior/scope/private-in-other-file-does-not-shadow-import-rt
+(a PRIVATE `io` and `up` in another file: builds and prints `15 X`)
 
 Found by: bug hunt 2026-11-11 (e7)
 
@@ -149,3 +151,19 @@ Commit: —
 
 The conflict check runs on post-rename symbol tables but is handed a pre-rename user
 spelling, so it can only ever see PUBLIC collisions. Small, local fix in the resolver.
+
+## Fix (bug-staging-74, agent B)
+
+Reproduced on main: the invalid fixture builds (`Wrote executable`). `Resolver::user_spelling_visible_in_file` (`resolver/mod.rs`) is the one lookup for a USER spelling (an import
+binding as written): it probes the name itself (PUBLIC/EXPORT, kept under their own names) and the file's own PRIVATE spelling `mangle_private(file_scope_hash(file.path), name)`,
+the key `scope_privates` gave a PRIVATE declaration. The existing `top_level_visible_in_file` / `function_visible_in_file` stay for names already in the post-rename spelling (their
+other callers in `resolution/body.rs` resolve references `scope_privates` already swept: audited with `grep -rn '_visible_in_file' src`). A PRIVATE of another file has another hash
+and is never found. `file_private_name` also replaces the inline derivation `resolve_function` used for bug-912.
+
+Second site found while writing the other-file case (a false positive the new lookup would otherwise have introduced): the import loop also runs after monomorphization, over
+`HirFile::imports`, which that pass widens with every other file's imports for each file that hosts a generated body. A foreign binding is no declaration of the hosting file,
+so the visible-declaration check is made for the file's OWN imports only (`position < file.own_imports.len()`: `own_imports` is the 1:1 snapshot of the declared list and the widening
+only appends). The own-binding checks (duplicate binding, built-in alias) are unchanged.
+
+Goldens expected to move: none found. The only existing fixtures naming `SYMBOL_DUPLICATE_IMPORT` are `tests/syntax/project/import-alias-conflicts` and `tests/syntax/project/self-is-an-ordinary-identifier`
+(`grep -rl SYMBOL_DUPLICATE_IMPORT tests`); both are run by the targeted accept below.

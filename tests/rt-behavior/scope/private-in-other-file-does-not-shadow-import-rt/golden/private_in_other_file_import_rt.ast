@@ -1,0 +1,61 @@
+{
+  "project": "private_in_other_file_import_rt",
+  "files": [
+  {
+    "path": "src/helper.mfb",
+    "imports": [
+    ],
+    "items": [
+    { "kind": "binding", "visibility": "private", "mutable": false, "name": "#03eb56b06a475beb$io", "type": "Integer", "value": { "kind": "number", "value": "7" }, "line": 1 },
+    {
+      "kind": "func",
+      "visibility": "private",
+      "isolated": false,
+      "name": "#03eb56b06a475beb$up",
+      "line": 3,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "number", "value": "8" }, "line": 4 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "helperSum",
+      "line": 7,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "+", "left": { "kind": "identifier", "value": "#03eb56b06a475beb$io" }, "right": { "kind": "call", "callee": "#03eb56b06a475beb$up", "arguments": [] } }, "line": 8 }
+      ]
+    }
+    ]
+  },
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "strings", "alias": "up", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 4,
+      "params": [
+      ],
+      "returnType": "Nothing",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "helperSum", "arguments": [] }] }, "right": { "kind": "string", "value": " " } }, "right": { "kind": "call", "callee": "up.upper", "arguments": [{ "kind": "string", "value": "x" }] } }] }, "line": 5 }
+      ]
+    }
+    ]
+  }
+  ]
+}

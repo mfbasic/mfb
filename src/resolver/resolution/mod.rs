@@ -16,7 +16,7 @@ impl Resolver<'_> {
     fn resolve_file(&mut self, file: &HirFile) {
         let mut imports = HashMap::new();
 
-        for import in &file.imports {
+        for (position, import) in file.imports.iter().enumerate() {
             let binding = import.binding_name();
             if let Some(previous) =
                 imports.insert(binding.to_string(), import.package_name().to_string())
@@ -42,8 +42,12 @@ impl Resolver<'_> {
                 );
             }
 
-            if self.top_level_visible_in_file(file, binding)
-                || self.function_visible_in_file(file, binding)
+            // A binding conflicts with what its OWN file sees. After monomorphization
+            // `imports` is widened with other files' imports (every one appended
+            // after the file's own, whose count `own_imports` keeps), and a foreign
+            // binding is no declaration of this file (bug-1849).
+            if position < file.own_imports.len()
+                && self.user_spelling_visible_in_file(file, binding)
             {
                 self.report(
                     "SYMBOL_DUPLICATE_IMPORT",

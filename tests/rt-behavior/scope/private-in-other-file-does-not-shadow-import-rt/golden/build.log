@@ -1,0 +1,10 @@
+$ mfb build -ast -ir tests/rt-behavior/scope/private-in-other-file-does-not-shadow-import-rt
+Wrote AST to tests/rt-behavior/scope/private-in-other-file-does-not-shadow-import-rt/private_in_other_file_import_rt.ast
+Wrote IR to tests/rt-behavior/scope/private-in-other-file-does-not-shadow-import-rt/private_in_other_file_import_rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/scope/private-in-other-file-does-not-shadow-import-rt
+Wrote executable to tests/rt-behavior/scope/private-in-other-file-does-not-shadow-import-rt/build/private_in_other_file_import_rt.out
+[exit 0]
+$ tests/rt-behavior/scope/private-in-other-file-does-not-shadow-import-rt/build/private_in_other_file_import_rt.out
+15 X
+[exit 0]
