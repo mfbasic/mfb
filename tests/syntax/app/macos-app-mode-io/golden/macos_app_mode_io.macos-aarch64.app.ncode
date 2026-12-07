@@ -17776,7 +17776,7 @@
     { "op": "cbnz", "register": "x8", "target": "_mfb_rt_io_io_readLine_encoding_error" },
     { "op": "ldr_u64", "dst": "x8", "base": "sp", "offset": "336" },
     { "op": "cbz", "register": "x8", "target": "_mfb_rt_io_io_readLine_eof_error" },
-    { "op": "b", "target": "_mfb_rt_io_io_readLine_finish" },
+    { "op": "b", "target": "_mfb_rt_io_io_readLine_result" },
     { "op": "label", "name": "_mfb_rt_io_io_readLine_timeout" },
     { "op": "ldr_u64", "dst": "x8", "base": "sp", "offset": "320" },
     { "op": "ldr_u64", "dst": "x9", "base": "sp", "offset": "336" },
