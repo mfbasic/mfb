@@ -580,6 +580,11 @@ impl ParameterType {
                 ParameterType::result_of(success.with_vars(type_params))
             }
             ParameterType::Res(inner) => ParameterType::res(inner.with_vars(type_params)),
+            // bug-2601: a `STATE` clause is a type position like any other, so a
+            // template parameter named in it (`fs::File STATE Box OF T`) is a variable.
+            ParameterType::Stateful { base, state } => {
+                ParameterType::stateful(base.with_vars(type_params), state.with_vars(type_params))
+            }
             // The template HEAD is a nominal, never a type variable (`T OF Integer`
             // is not expressible); only the arguments can name a declared param.
             ParameterType::UserOf(name, args) => ParameterType::UserOf(

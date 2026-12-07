@@ -36,7 +36,7 @@ fn template_identity(template: &HirFunction) -> String {
     let params = template
         .params
         .iter()
-        .map(|param| param.type_.name().into_owned())
+        .map(|param| param.signature_type().name().into_owned())
         .collect::<Vec<_>>()
         .join(",");
     format!("({params}){}", template.returns.name())
@@ -480,16 +480,18 @@ impl<'a> Monomorphizer<'a> {
         // An absent (`Unknown`) parameter annotation contributes no pattern.
         // plan-111-B: `template_view` is structural, so the actual type goes in and
         // comes back as a type.
-        let views: Vec<(&ParameterType, ParameterType)> = template
+        // bug-2601: the pattern is the parameter's whole signature type, its `STATE`
+        // clause included: a parameter named only there is bound from it.
+        let views: Vec<(ParameterType, ParameterType)> = template
             .params
             .iter()
             .zip(arg_types.iter())
             .filter(|(param, _)| !matches!(param.type_, ParameterType::Unknown))
-            .map(|(param, actual)| (&param.type_, self.template_view(actual)))
+            .map(|(param, actual)| (param.signature_type(), self.template_view(actual)))
             .collect();
         let pairs: Vec<(&ParameterType, &ParameterType)> = views
             .iter()
-            .map(|(pattern, actual)| (*pattern, actual))
+            .map(|(pattern, actual)| (pattern, actual))
             .collect();
         // bug-1022: the one generic binding rule builtin calls use.
         let mut substitutions: HashMap<crate::intern::Symbol, ParameterType> = HashMap::new();
@@ -648,12 +650,16 @@ impl<'a> Monomorphizer<'a> {
         // `b` binds `a`'s parameter types by the same rule a call binds `b` by
         // (bug-1022), so "every call `a` accepts, `b` accepts too" holds under it.
         let at_least_as_specific = |a: &HirFunction, b: &HirFunction| {
-            let pairs: Vec<(&ParameterType, &ParameterType)> = b
+            let signatures: Vec<(ParameterType, ParameterType)> = b
                 .params
                 .iter()
                 .zip(a.params.iter())
                 .take(arity)
-                .map(|(pb, pa)| (&pb.type_, &pa.type_))
+                .map(|(pb, pa)| (pb.signature_type(), pa.signature_type()))
+                .collect();
+            let pairs: Vec<(&ParameterType, &ParameterType)> = signatures
+                .iter()
+                .map(|(pattern, actual)| (pattern, actual))
                 .collect();
             bind_template_arguments(&b.template_params, &pairs, self, &mut HashMap::new()).is_ok()
         };

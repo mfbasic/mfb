@@ -254,3 +254,57 @@ END FUNC
 ";
     assert_eq!(run("tmpl_rec_plain_wins", source), "plain:x\ntemplate\n");
 }
+
+/// bug-2601: a template parameter named only in a parameter's `STATE` clause is
+/// bound from the argument's own clause, as from any other type position.
+#[test]
+fn a_template_parameter_only_in_a_state_clause_is_bound_from_the_argument() {
+    let source = "IMPORT io
+IMPORT fs
+TYPE Box OF T
+  item AS T
+END TYPE
+FUNC peek OF T(f AS fs::File STATE Box OF T) AS T
+  RETURN f.state.item
+END FUNC
+FUNC main AS Integer
+  RES a AS fs::File STATE Box OF String = fs::createTempFile()
+  a.state.item = \"a\"
+  RES b AS fs::File STATE Box OF Integer = fs::createTempFile()
+  b.state.item = 7
+  io::print(peek(a))
+  io::print(toString(peek(b)))
+  RETURN 0
+END FUNC
+";
+    assert_eq!(run("tmpl_state_infer", source), "a\n7\n");
+}
+
+/// bug-2601: the clause is part of a template's signature: two templates of one
+/// name that differ only in the shape of their `STATE` clause are two overloads,
+/// and a call takes the one whose pattern its argument's clause fits.
+#[test]
+fn templates_differing_only_in_a_state_clause_are_distinct_overloads() {
+    let source = "IMPORT io
+IMPORT fs
+TYPE Box OF T
+  item AS T
+END TYPE
+FUNC peek OF T(f AS fs::File STATE Box OF T) AS String
+  RETURN \"box\"
+END FUNC
+FUNC peek OF T(f AS fs::File STATE Box OF List OF T) AS String
+  RETURN \"box of list\"
+END FUNC
+FUNC main AS Integer
+  RES a AS fs::File STATE Box OF Integer = fs::createTempFile()
+  a.state.item = 1
+  RES b AS fs::File STATE Box OF List OF Integer = fs::createTempFile()
+  b.state.item = [1]
+  io::print(peek(a))
+  io::print(peek(b))
+  RETURN 0
+END FUNC
+";
+    assert_eq!(run("tmpl_state_overload", source), "box\nbox of list\n");
+}
