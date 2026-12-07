@@ -1,0 +1,59 @@
+' bug-2051: the plain `process::spawn(args)` and `process::shell` hold the runtime env
+' lock across the fork, like the four-argument spawn (bug-1608) and every other path
+' that touches the environment.
+'
+' The fork child of these forms looks the program up on `PATH` with `execvp`
+' (`posix_spawnp` on macOS), which reads the child's COPY of `environ` taken at the
+' fork. With another thread inside `os::setEnv`/`os::unsetEnv` at that instant the copy
+' can be a half-rewritten array (musl walks it and faults; the child dies of a signal
+' or fails to find `true`). Two workers spawn with each form while two others churn the
+' environment; every child must exit 0 and every worker finish.
+IMPORT process
+IMPORT io
+IMPORT os
+IMPORT thread
+
+ISOLATED FUNC spawner(t AS ThreadWorker OF Nothing TO Integer, n AS Integer) AS Integer
+  MUT i AS Integer = 0
+  MUT ok AS Integer = 0
+  WHILE i < n
+    RES p = process::spawn(["true"])
+    IF process::waitFor(p) = 0 THEN
+      ok = ok + 1
+    END IF
+    i = i + 1
+  END WHILE
+  RETURN ok
+END FUNC
+
+ISOLATED FUNC shells(t AS ThreadWorker OF Nothing TO Integer, n AS Integer) AS Integer
+  MUT i AS Integer = 0
+  MUT ok AS Integer = 0
+  WHILE i < n
+    RES p = process::shell("true")
+    IF process::waitFor(p) = 0 THEN
+      ok = ok + 1
+    END IF
+    i = i + 1
+  END WHILE
+  RETURN ok
+END FUNC
+
+ISOLATED FUNC churn(t AS ThreadWorker OF Nothing TO Integer, n AS Integer) AS Integer
+  MUT i AS Integer = 0
+  WHILE i < n
+    os::setEnv("CHURN_" & toString(i MOD 50), "value-" & toString(i))
+    os::unsetEnv("CHURN_" & toString((i + 25) MOD 50))
+    i = i + 1
+  END WHILE
+  RETURN i
+END FUNC
+
+FUNC main AS Integer
+  RES a AS Thread OF Nothing TO Integer = thread::start(spawner, 300)
+  RES b AS Thread OF Nothing TO Integer = thread::start(shells, 300)
+  RES c AS Thread OF Nothing TO Integer = thread::start(churn, 200000)
+  RES d AS Thread OF Nothing TO Integer = thread::start(churn, 200000)
+  io::print("spawn=" & toString(thread::waitFor(a)) & " shell=" & toString(thread::waitFor(b)) & " c=" & toString(thread::waitFor(c)) & " d=" & toString(thread::waitFor(d)))
+  RETURN 0
+END FUNC

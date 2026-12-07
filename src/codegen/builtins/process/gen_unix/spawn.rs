@@ -743,7 +743,19 @@ pub(crate) fn emit_spawn_tail(
             relocations,
         )?;
     }
-    // fork(), with the handled signals blocked across it (bug-1613).
+    // fork(), with the handled signals blocked across it (bug-1613), and the runtime env
+    // lock held across it (bug-2051): the fork child copies `environ` and its exec looks
+    // the program up on `PATH` in that copy (`execvp`; `posix_spawnp` on macOS), so no
+    // `os::setEnv`/`os::unsetEnv` may be mid-update at the instant of the copy. Every form
+    // takes it, whether or not it carries an environment of its own. The parent releases
+    // it below; the child never touches it.
+    emit_env_lock(&mut EmitCtx {
+        symbol,
+        platform_imports,
+        platform,
+        instructions: &mut *instructions,
+        relocations: &mut *relocations,
+    })?;
     emit_block_handled_signals(
         symbol,
         &tmp,
@@ -759,8 +771,15 @@ pub(crate) fn emit_spawn_tail(
         abi::compare_immediate(&pid, "0"),
         abi::branch_eq(&child),
     ]);
-    // The parent (or a failed fork) unblocks at once; the child unblocks only
-    // after its reset below.
+    // The parent (or a failed fork) releases the env lock at once (bug-2051), and
+    // unblocks the signals; the child unblocks only after its reset below.
+    emit_env_unlock(&mut EmitCtx {
+        symbol,
+        platform_imports,
+        platform,
+        instructions: &mut *instructions,
+        relocations: &mut *relocations,
+    })?;
     emit_restore_signal_mask(
         symbol,
         linux,

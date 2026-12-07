@@ -89,6 +89,9 @@ thread can be changing the environment (`os::setEnv` takes turns with it), and
 changes directory in the child itself; Windows builds a single environment block
 up front and hands it to the child, because that is what `CreateProcess` accepts.
 On Unix a `PATH` in the map is the one `args[0]` is looked up on.
+The other forms, and `process::shell`, start their child at such a moment too, so the
+`PATH` they look the program up on is never one that `os::setEnv` was half-way through
+changing.
 
 That makes the merge rule a real distinction. On Windows, environment names are
 case-insensitive, so a map key overrides an inherited variable that differs only

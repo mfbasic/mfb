@@ -262,6 +262,9 @@ pub(crate) fn register(r: &mut Registry) {
 }
 
 #[cfg(test)]
+mod spawn_env_lock_tests;
+
+#[cfg(test)]
 mod tests {
     use crate::codegen::registry::{self, registry};
 

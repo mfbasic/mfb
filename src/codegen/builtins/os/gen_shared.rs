@@ -64,6 +64,10 @@ pub(crate) const OS_ENV_LOCK_SIZE: usize = 64;
 ///   the code layer emits beside every `process.spawn`, the only name the NIR
 ///   carries) builds the child's environment block from `environ` in the parent,
 ///   before the fork; the fork child makes no environment call.
+/// - `process.spawn` (every form) and `process.shell` hold it across the `fork` itself
+///   (bug-2051): the fork child's `execvp`/`posix_spawnp` looks the program up on `PATH`
+///   in its copy of `environ`, which must not be copied mid-`os::setEnv`. The
+///   `process.spawn` entry above already gates the mutex for the spawn forms.
 /// - `datetime.localOffset` calls `localtime_r`, which reads `TZ` (bug-1609);
 ///   every local-zone conversion reaches it.
 /// - `term.enableMouse` and `canvas.enableMouse` read the `MFB_MOUSE_INJECT` test
@@ -71,6 +75,7 @@ pub(crate) const OS_ENV_LOCK_SIZE: usize = 64;
 ///   affordance.
 pub(crate) const POSIX_ENV_LOCK_CALLS: &[&str] = &[
     "process.spawn",
+    "process.shell",
     "datetime.localOffset",
     "term.enableMouse",
     "canvas.enableMouse",
