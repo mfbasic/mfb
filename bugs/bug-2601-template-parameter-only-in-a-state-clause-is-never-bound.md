@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 55).** The template-argument inference binds `T` from a parameter's base type but never walks its `STATE` clause (`FUNC peek OF T(f AS fs::File STATE Box OF T)`). Fix: inference visits the state type too, binding from it as from any type position; an unbindable T keeps the existing diagnostic, once.
+
 # bug-2601: a template parameter that appears only in a parameter's `STATE` clause is never bound: `FUNC peek OF T(f AS fs::File STATE Box OF T)` is "cannot infer `T`"
 
 Last updated: 2026-12-06

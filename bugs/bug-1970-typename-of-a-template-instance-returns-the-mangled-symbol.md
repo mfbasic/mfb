@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 55).** `typeName` is folded at compile time from the post-monomorphization NIR type (`memory/data/data_objects/static_names.rs`), whose nominal is the mangled instance symbol; the diagnostics' template-spelling table is not consulted. Fix: one spelling function for the instance's source spelling used by both diagnostics and `typeName` (not a second table); mangled symbols themselves unchanged.
+
 # bug-1970: `typeName` of a user template instantiation returns the compiler's mangled symbol (`Box$Integer`, `Duo$Integer$String`, `Box$Box$Float`) instead of the source spelling (`Box OF Integer`)
 
 Last updated: 2026-11-11

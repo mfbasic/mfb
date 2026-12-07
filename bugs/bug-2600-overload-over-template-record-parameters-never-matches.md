@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 55).** `monomorph/lower/resolve.rs` compares a call's argument types against overload members' parameter types in different spellings for a template record instantiation (`Box OF String` versus the mangled `Box$String`), so `resolve_overload` never matches. Fix: compare in one canonical form where the instantiation is decided; reproduce on main without `STATE` first.
+
 # bug-2600: an overload set whose members take instantiations of a template record never matches a call: every call is `TYPE_OVERLOAD_NO_MATCH`
 
 Last updated: 2026-12-06

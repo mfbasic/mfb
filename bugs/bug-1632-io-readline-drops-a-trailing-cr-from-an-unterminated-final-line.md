@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 55).** `builtins/io/gen_read_line_family.rs:lower_read_line_family`'s `finish` block drops a trailing CR as a proxy for 'the line ended in CRLF', but the LF is never stored, so a line that ended at end of input loses a real CR. Fix: record whether the loop left through the LF branch and only then drop the CR; `fs::readLine` and cooked-terminal handling unchanged.
+
 # bug-1632: `io::readLine`/`io::input` drop a trailing CR from an unterminated final line — `abc\r` at end of input comes back as `abc`, while `fs::readLine` keeps it
 
 Last updated: 2026-11-11

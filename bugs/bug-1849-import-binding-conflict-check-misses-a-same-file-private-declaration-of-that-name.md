@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 55).** `resolver/resolution/mod.rs`'s import loop checks `top_level_visible_in_file`/`function_visible_in_file` by plain name, but `ast/scope_privates.rs` already renamed a PRIVATE declaration to `#<hash>$name`, so a same-file PRIVATE of the import's name is missed (a PUBLIC one is caught). Fix: the check sees the file's PRIVATE spelling of the binding (or the plain-name set `scope_privates` already has); a PRIVATE in another file does not conflict.
+
 # bug-1849: the import-binding conflict check misses a same-file PRIVATE declaration of the import's name (a PUBLIC one in another file is refused)
 
 Last updated: 2026-11-11

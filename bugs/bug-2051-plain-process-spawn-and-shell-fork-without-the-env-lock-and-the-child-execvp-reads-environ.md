@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 55).** The plain `process::spawn(args)` and `process::shell` fork without the env lock and the child's `execvp`/`posix_spawnp` PATH search reads `environ` (bug-1608 moved only the four-argument spawn's environment build into the parent). Rule: every runtime path that touches the environment holds the env lock (`mfb spec stdlib os`, Concurrency). Fix: the same lock discipline for these forms, on glibc and musl; reproduce with bug-1608's churn fixture.
+
 # bug-2051: the plain `process::spawn(args)` and `process::shell` fork without the env lock, and the fork child's `execvp`/`posix_spawnp` reads `environ` (its PATH search)
 
 Last updated: 2026-11-14

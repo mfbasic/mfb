@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 55).** The `TESTING` desugar (`src/testing.rs`, `testing/desugar/`) names its generated functions `__mfb_test_case_<n>`, `__mfb_test_main`, `__mfb_cov_*` with plain identifiers a user can declare. Rule: bug-903's (a compiler-generated name carries the internal sigil). Fix: every generated name uses `INTERNAL_SIGIL`; test and coverage output render through `internal_name::display_name`, never showing the sigil.
+
 # bug-1481: the `TESTING` desugar's generated functions (`__mfb_test_case_<n>`, …) collide with user functions of the same name
 
 Last updated: 2026-11-11

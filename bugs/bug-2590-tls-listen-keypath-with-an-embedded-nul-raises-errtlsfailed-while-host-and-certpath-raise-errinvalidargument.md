@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 55).** `__tls_readKeyFile` (tls MFBASIC helper) reads the key through `fs` and folds every read failure into an empty list, so a NUL in `keyPath` surfaces as `ErrTlsFailed` while host and certPath refuse it. Rule: bug-2583's (an embedded NUL is `ErrInvalidArgument` at entry). Fix: the shared NUL refusal covers `keyPath` too; do not fold other read failures differently as a side effect.
+
 # bug-2590: `tls::listen` with an embedded NUL in `keyPath` raises `ErrTlsFailed`, while the same NUL in `host` or `certPath` raises `ErrInvalidArgument`
 
 Last updated: 2026-12-06

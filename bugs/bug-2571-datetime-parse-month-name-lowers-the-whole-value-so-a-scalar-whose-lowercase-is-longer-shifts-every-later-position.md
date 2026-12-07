@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 55).** `__datetime_monthFromName` (`datetime/helper_month_from_name.rs`) matches against `strings::lower(value)`, whose scalar count can differ from the value's (`İ` lowercases to two scalars), so later positions shift. Fix: compare scalar by scalar with a per-scalar fold that cannot change the length, or advance by the original value's scalars; all in-range results identical.
+
 # bug-2571: `datetime::parse` with a month-name token reads the value through `strings::lower(value)`, so a scalar whose lowercase form is longer shifts every later position and a valid value is rejected
 
 Last updated: 2026-12-06

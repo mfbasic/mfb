@@ -1,3 +1,5 @@
+> **Cause (coordinator, phase 55).** `tcp::connect`/`tls::connect`/`net::ping` take their deadline after resolution, so `timeoutMs` does not bound the DNS lookup (spec 18.4: `> 0` waits up to that many ms). Fix: take the deadline before resolution and cover it on every host with one rule (the doc's Goal); if a host resolver cannot be interrupted, bound the wait for it (a worker or the resolver's own timeout) and say which in the spec. STOP and report if no single rule fits all targets.
+
 # bug-1472: `tcp::connect`/`tls::connect`/`net::ping`'s `timeoutMs` does not bound the DNS lookup that precedes it
 
 Last updated: 2026-11-09
