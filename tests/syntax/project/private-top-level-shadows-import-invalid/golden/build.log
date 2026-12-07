@@ -1,0 +1,29 @@
+$ mfb build -ast -ir tests/syntax/project/private-top-level-shadows-import-invalid
+   1 | IMPORT io
+     | ^^^^^^
+tests/syntax/project/private-top-level-shadows-import-invalid/src/main.mfb:1 error[2-201-0008 SYMBOL_DUPLICATE_IMPORT]: import is declared more than once
+               Import alias `io` conflicts with a visible top-level declaration.
+   1 | IMPORT io
+   2 | IMPORT strings AS up
+     | ^^^^^^
+tests/syntax/project/private-top-level-shadows-import-invalid/src/main.mfb:2 error[2-201-0008 SYMBOL_DUPLICATE_IMPORT]: import is declared more than once
+               Import alias `up` conflicts with a visible top-level declaration.
+   1 | IMPORT io
+   2 | IMPORT strings AS up
+   3 | IMPORT math AS shape
+     | ^^^^^^
+tests/syntax/project/private-top-level-shadows-import-invalid/src/main.mfb:3 error[2-201-0008 SYMBOL_DUPLICATE_IMPORT]: import is declared more than once
+               Import alias `shape` conflicts with a visible top-level declaration.
+   2 | IMPORT strings AS up
+   3 | IMPORT math AS shape
+   4 | IMPORT json AS kind
+     | ^^^^^^
+tests/syntax/project/private-top-level-shadows-import-invalid/src/main.mfb:4 error[2-201-0008 SYMBOL_DUPLICATE_IMPORT]: import is declared more than once
+               Import alias `kind` conflicts with a visible top-level declaration.
+   3 | IMPORT math AS shape
+   4 | IMPORT json AS kind
+   5 | IMPORT regex AS pattern
+     | ^^^^^^
+tests/syntax/project/private-top-level-shadows-import-invalid/src/main.mfb:5 error[2-201-0008 SYMBOL_DUPLICATE_IMPORT]: import is declared more than once
+               Import alias `pattern` conflicts with a visible top-level declaration.
+[exit 1]

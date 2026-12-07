@@ -46,9 +46,9 @@ pub(crate) fn instrument_coverage(ast: &mut AstProject, project_dir: &Path) -> V
     slots
 }
 
-/// The generated driver and `__mfb_cov*` helpers must not be instrumented.
+/// The generated driver and `#mfb_cov*` helpers must not be instrumented.
 fn is_generated(name: &str) -> bool {
-    name == super::super::DRIVER_NAME || name.starts_with("__mfb_cov")
+    name == super::super::DRIVER_NAME || name.starts_with("#mfb_cov")
 }
 
 /// Prepend a `__mfb_cov_hit(slot)` call before every real-line statement in a

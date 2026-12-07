@@ -623,7 +623,9 @@ pub(crate) fn lower_function<'f>(
     // is only answerable from this one.
     crate::trace::size_item(
         "lower_function",
-        || function.name.clone(),
+        // bug-1481: a generated or file-private function reads as the name a
+        // diagnostic gives it, never with its internal sigil.
+        || crate::internal_name::display_name(&function.name).into_owned(),
         instructions.len() as u64,
     );
 

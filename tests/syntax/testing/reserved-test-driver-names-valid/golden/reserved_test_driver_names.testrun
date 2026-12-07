@@ -1,0 +1,10 @@
+$ mfb test tests/syntax/testing/reserved-test-driver-names-valid
+* user functions that share a generated driver name stay the user's
+  * [P] every one of them is an ordinary function
+  * [F] a failing Float assertion reports through the generated renderer
+    X expected 2.5, got 1.5  (src/main.mfb:77)
+  * [F] a failing Fixed assertion reports through the generated renderer
+    X expected 2.5, got 1.5  (src/main.mfb:80)
+
+Tests: 3  Pass: 1  Fail: 2
+[exit 1]

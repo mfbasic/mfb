@@ -374,7 +374,8 @@ fn lower_module_functions(
         // raises, and only the leaderboard answers it.
         code_functions.push(crate::trace::timed_item(
             "lower_function",
-            || function.name.clone(),
+            // bug-1481: as in `function_lowering`, the displayed name.
+            || crate::internal_name::display_name(&function.name).into_owned(),
             || {
                 lower_function(
                     function,

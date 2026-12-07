@@ -466,8 +466,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 2501   | LOW      | a project file whose path is an injected builtin label (`builtins/astrings.mfb`, a `sources` root of `builtins`) is homed and resolved as the builtin's own source (path-keyed checks in `ir::package` and monomorph; found by bug-1980) |
 | [ ]  | 2550   | LOW      | `collections::add` on a `Set` takes a tight copy then raises `ErrOutOfMemory` from the grow with nothing dropping it, the shape bug-1543 fixed for `repeat`; unreproduced (the probe's failures landed at the copy) |
 | [ ]  | 2570   | LOW      | `common::run_bounded` and `run_bounded_with_rss` (39 test files) still kill a launched program at a WALL deadline, the bug-2540 shape; convert them to `cpu_deadline::wait_within` with a per-caller wall backstop |
-| [ ]  | 2600   | LOW      | an overload set whose members take instantiations of a template record (`show(Box OF String)` beside `show(Box OF Integer)`, or differing only by a `STATE Box OF …` clause) never matches a call: every call is `TYPE_OVERLOAD_NO_MATCH`, the members compared in generic spelling against `Box$String` |
-| [ ]  | 2601   | LOW      | a template parameter named only in a parameter's `STATE` clause (`FUNC peek OF T(f AS fs::File STATE Box OF T)`) is never bound: "cannot infer template argument `T`" |
 | [ ]  | 893    | LOW      | Windows half: fs::canonicalPath / fs::isWithin on `file\`, `file\.`, `file\..` unmeasured (POSIX fixed in phase 21; box 206 unreachable) |
 | [ ]  | 1123   | LOW      | Windows half: `fs::readAll`/`fs::readAllBytes` on a write-only `File` unmeasured (POSIX fixed in phase 21; box 206 unreachable) |
 | [ ]  | 1127   | LOW      | Windows half: `process::poll` follows the timeout convention (optional trailing `timeoutMs`, omitted = unbounded, `< 0` rejected) unmeasured (macOS fixed in phase 22; box 206 unreachable) |
@@ -491,15 +489,13 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1460   | LOW      | a template's `AS RES T` return gets `TYPE_RES_REQUIRES_RESOURCE` once per instantiation, naming each concrete type, never `T` |
 | [ ]  | 1566   | LOW      | two template FUNCs differing only by return type are accepted as an overload set but every call is `TYPE_OVERLOAD_AMBIGUOUS`, even with an expected type |
 | [ ]  | 1763   | LOW      | naming a template FUNC as a value (a `thread::start` entry `ISOLATED FUNC first OF T`, a `transform` callback) reports `SYMBOL_UNKNOWN_IDENTIFIER` "is not declared in this scope" |
-| [ ]  | 1970   | LOW      | `typeName` of a template instance returns the mangled symbol (`Box$Integer`, `List OF Pair$String$List$OF$Integer`) instead of the source spelling the man page promises |
+| [ ]  | 2620   | LOW      | a template parameter named only in a `STATE` clause the argument does not carry (`peek(a)` for a bare `fs::File`) is reported as "appearing only in the return type", not as the missing clause |
 
 ## Modules, visibility and entry point
 
 | Done | Number | Priority | Description |
 | ---- | ------ | -------- | ----------- |
-| [ ]  | 1481   | LOW      | the `TESTING` desugar's generated names (`__mfb_test_case_<n>`, `__mfb_test_main`, `__mfb_cov_*`) are typeable, so a user `FUNC __mfb_test_case_0` collides with a test case (`TYPE_OVERLOAD_AMBIGUOUS`; bug-903 class, found by bs42-agent-a) |
 | [ ]  | 1569   | LOW      | `EXPORT FUNC/TYPE … OF T` in a package builds silently and is absent from the exports; the importer sees "Package does not export" |
-| [ ]  | 1849   | LOW      | `IMPORT io` beside a same-file `PRIVATE LET io` / `PRIVATE FUNC io()` builds and runs, while a PUBLIC `io` in another file is `SYMBOL_DUPLICATE_IMPORT`: the conflict check looks the plain spelling up in post-rename tables |
 
 ## Globals and initializers
 

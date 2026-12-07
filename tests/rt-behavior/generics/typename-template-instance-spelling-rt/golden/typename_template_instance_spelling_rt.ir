@@ -1,0 +1,243 @@
+{
+  "format": "mfb-ir",
+  "version": 1,
+  "project": "typename_template_instance_spelling_rt",
+  "entry": {
+    "name": "main",
+    "returns": "Integer",
+    "accepts_args": false
+  },
+  "types": [
+  {
+    "kind": "type",
+    "line": 4,
+    "visibility": "public",
+    "name": "Box$Box$Float",
+    "fields": [
+    { "visibility": null, "line": 5, "name": "v", "type": "Box$Float" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 4,
+    "visibility": "public",
+    "name": "Box$Float",
+    "fields": [
+    { "visibility": null, "line": 5, "name": "v", "type": "Float" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 4,
+    "visibility": "public",
+    "name": "Box$Integer",
+    "fields": [
+    { "visibility": null, "line": 5, "name": "v", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 4,
+    "visibility": "public",
+    "name": "Box$String",
+    "fields": [
+    { "visibility": null, "line": 5, "name": "v", "type": "String" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 8,
+    "visibility": "public",
+    "name": "Duo$Integer$Integer",
+    "fields": [
+    { "visibility": null, "line": 9, "name": "a", "type": "Integer" },
+    { "visibility": null, "line": 10, "name": "b", "type": "Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 8,
+    "visibility": "public",
+    "name": "Duo$Integer$String",
+    "fields": [
+    { "visibility": null, "line": 9, "name": "a", "type": "Integer" },
+    { "visibility": null, "line": 10, "name": "b", "type": "String" }
+    ]
+  },
+  {
+    "kind": "union",
+    "line": 13,
+    "visibility": "public",
+    "name": "Opt$Integer",
+    "includes": [],
+    "variants": [
+    {
+      "name": "Box$Integer",
+      "line": 14,
+      "fields": [
+      { "visibility": null, "line": 5, "name": "v", "type": "Integer" }
+      ]
+    },
+    {
+      "name": "Duo$Integer$Integer",
+      "line": 15,
+      "fields": [
+      { "visibility": null, "line": 9, "name": "a", "type": "Integer" },
+      { "visibility": null, "line": 10, "name": "b", "type": "Integer" }
+      ]
+    }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 0,
+    "visibility": "export",
+    "name": "Pair$String$List$OF$Integer",
+    "fields": [
+    { "visibility": null, "line": 0, "name": "first", "type": "String" },
+    { "visibility": null, "line": 0, "name": "second", "type": "List OF Integer" }
+    ]
+  },
+  {
+    "kind": "type",
+    "line": 12,
+    "visibility": "export",
+    "name": "io.Key",
+    "fields": [
+    { "visibility": null, "line": 13, "name": "key", "type": "io.KeyName" },
+    { "visibility": null, "line": 14, "name": "grapheme", "type": "String" },
+    { "visibility": null, "line": 15, "name": "event", "type": "io.KeyEvent" },
+    { "visibility": null, "line": 16, "name": "shift", "type": "Boolean" },
+    { "visibility": null, "line": 17, "name": "ctrl", "type": "Boolean" },
+    { "visibility": null, "line": 18, "name": "alt", "type": "Boolean" },
+    { "visibility": null, "line": 19, "name": "meta", "type": "Boolean" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 22,
+    "visibility": "export",
+    "name": "io.KeyName",
+    "members": [
+    { "name": "Unicode" },
+    { "name": "Up" },
+    { "name": "Down" },
+    { "name": "Left" },
+    { "name": "Right" },
+    { "name": "Home" },
+    { "name": "EndKey" },
+    { "name": "PageUp" },
+    { "name": "PageDown" },
+    { "name": "Insert" },
+    { "name": "Delete" },
+    { "name": "Backspace" },
+    { "name": "Enter" },
+    { "name": "Tab" },
+    { "name": "Escape" },
+    { "name": "F1" },
+    { "name": "F2" },
+    { "name": "F3" },
+    { "name": "F4" },
+    { "name": "F5" },
+    { "name": "F6" },
+    { "name": "F7" },
+    { "name": "F8" },
+    { "name": "F9" },
+    { "name": "F10" },
+    { "name": "F11" },
+    { "name": "F12" }
+    ]
+  },
+  {
+    "kind": "enum",
+    "line": 52,
+    "visibility": "export",
+    "name": "io.KeyEvent",
+    "members": [
+    { "name": "Press" },
+    { "name": "Repeat" },
+    { "name": "Release" },
+    { "name": "NotSupported" }
+    ]
+  }
+  ],
+  "functions": [
+  {
+    "name": "label",
+    "line": 18,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "s", "line": 18, "type": "String", "default": null }
+    ],
+    "returns": "String",
+    "body": [
+    { "op": "return", "line": 19, "value": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "<" }, "right": { "kind": "local", "name": "s" } }, "right": { "kind": "const", "type": "String", "value": ">" } } }
+    ]
+  },
+  {
+    "name": "main",
+    "line": 22,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    ],
+    "returns": "Integer",
+    "body": [
+    { "op": "bind", "line": 23, "mutable": false, "name": "b", "type": "Box$Integer", "value": { "kind": "constructor", "type": "Box$Integer", "args": [{ "kind": "const", "type": "Integer", "value": "3" }] } },
+    { "op": "eval", "line": 24, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "typeName", "args": [{ "kind": "local", "name": "b" }] }] } },
+    { "op": "bind", "line": 25, "mutable": false, "name": "p", "type": "Duo$Integer$String", "value": { "kind": "constructor", "type": "Duo$Integer$String", "args": [{ "kind": "const", "type": "Integer", "value": "1" }, { "kind": "const", "type": "String", "value": "x" }] } },
+    { "op": "eval", "line": 26, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "typeName", "args": [{ "kind": "local", "name": "p" }] }] } },
+    { "op": "bind", "line": 27, "mutable": false, "name": "o", "type": "Opt$Integer", "value": { "kind": "unionWrap", "union": "Opt$Integer", "member": "Box$Integer", "value": { "kind": "local", "name": "b" } } },
+    { "op": "eval", "line": 28, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "typeName", "args": [{ "kind": "local", "name": "o" }] }] } },
+    { "op": "bind", "line": 29, "mutable": false, "name": "l", "type": "List OF Box$String", "value": { "kind": "list", "type": "List OF Box$String", "values": [{ "kind": "constructor", "type": "Box$String", "args": [{ "kind": "const", "type": "String", "value": "s" }] }] } },
+    { "op": "eval", "line": 30, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "typeName", "args": [{ "kind": "local", "name": "l" }] }] } },
+    { "op": "bind", "line": 31, "mutable": false, "name": "bb", "type": "Box$Box$Float", "value": { "kind": "constructor", "type": "Box$Box$Float", "args": [{ "kind": "constructor", "type": "Box$Float", "args": [{ "kind": "const", "type": "Float", "value": "1.5" }] }] } },
+    { "op": "eval", "line": 32, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "typeName", "args": [{ "kind": "local", "name": "bb" }] }] } },
+    { "op": "bind", "line": 33, "mutable": false, "name": "z", "type": "List OF Pair$String$List$OF$Integer", "value": { "kind": "call", "type": "List OF Pair$String$List$OF$Integer", "target": "#collections_zip$String$List$OF$Integer", "args": [{ "kind": "list", "type": "List OF String", "values": [{ "kind": "const", "type": "String", "value": "a" }, { "kind": "const", "type": "String", "value": "b" }] }, { "kind": "list", "type": "List OF List OF Integer", "values": [{ "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "1" }] }, { "kind": "list", "type": "List OF Integer", "values": [{ "kind": "const", "type": "Integer", "value": "2" }] }] }] } },
+    { "op": "eval", "line": 34, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "typeName", "args": [{ "kind": "local", "name": "z" }] }] } },
+    { "op": "eval", "line": 35, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "call", "type": "String", "target": "label", "args": [{ "kind": "call", "type": "String", "target": "typeName", "args": [{ "kind": "local", "name": "b" }] }] }] } },
+    { "op": "eval", "line": 36, "value": { "kind": "call", "type": "Nothing", "target": "io.print", "args": [{ "kind": "binary", "type": "String", "op": "&", "left": { "kind": "const", "type": "String", "value": "is " }, "right": { "kind": "call", "type": "String", "target": "typeName", "args": [{ "kind": "memberAccess", "type": "Box$Float", "target": { "kind": "local", "name": "bb" }, "member": "v" }] } }] } },
+    { "op": "return", "line": 37, "value": { "kind": "const", "type": "Integer", "value": "0" } }
+    ]
+  },
+  {
+    "name": "#collections_zip$String$List$OF$Integer",
+    "line": 241,
+    "visibility": "public",
+    "kind": "func",
+    "params": [
+    { "name": "a", "line": 241, "type": "List OF String", "default": null },
+    { "name": "b", "line": 241, "type": "List OF List OF Integer", "default": null }
+    ],
+    "returns": "List OF Pair$String$List$OF$Integer",
+    "body": [
+    { "op": "bind", "line": 242, "mutable": true, "name": "result", "type": "List OF Pair$String$List$OF$Integer", "value": { "kind": "list", "type": "List OF Pair$String$List$OF$Integer", "values": [] } },
+    { "op": "bind", "line": 243, "mutable": true, "name": "n", "type": "Integer", "value": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "a" }] } },
+    {
+      "op": "if",
+      "line": 244,
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "b" }] }, "right": { "kind": "local", "name": "n" } },
+      "then": [
+      { "op": "assign", "line": 245, "name": "n", "value": { "kind": "call", "type": "Integer", "target": "len", "args": [{ "kind": "local", "name": "b" }] } }
+      ],
+      "else": [
+      ]
+    },
+    { "op": "bind", "line": 247, "mutable": true, "name": "i", "type": "Integer", "value": { "kind": "const", "type": "Integer", "value": "0" } },
+    {
+      "op": "while",
+      "line": 248,
+      "loop": "while",
+      "condition": { "kind": "binary", "type": "Boolean", "op": "<", "left": { "kind": "local", "name": "i" }, "right": { "kind": "local", "name": "n" } },
+      "body": [
+      { "op": "bind", "line": 249, "mutable": false, "name": "p", "type": "Pair$String$List$OF$Integer", "value": { "kind": "constructor", "type": "Pair$String$List$OF$Integer", "args": [{ "kind": "call", "type": "String", "target": "collections.get", "args": [{ "kind": "local", "name": "a" }, { "kind": "local", "name": "i" }] }, { "kind": "call", "type": "List OF Integer", "target": "collections.get", "args": [{ "kind": "local", "name": "b" }, { "kind": "local", "name": "i" }] }] } },
+      { "op": "assign", "line": 250, "name": "result", "value": { "kind": "call", "type": "List OF Pair$String$List$OF$Integer", "target": "collections.append", "args": [{ "kind": "local", "name": "result" }, { "kind": "local", "name": "p" }] } },
+      { "op": "assign", "line": 251, "name": "i", "value": { "kind": "binary", "type": "Integer", "op": "+", "left": { "kind": "local", "name": "i" }, "right": { "kind": "const", "type": "Integer", "value": "1" } } }
+      ]
+    },
+    { "op": "return", "line": 253, "value": { "kind": "local", "name": "result" } }
+    ]
+  }
+  ]
+}

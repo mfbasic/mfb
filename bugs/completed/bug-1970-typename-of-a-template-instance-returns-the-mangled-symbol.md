@@ -7,8 +7,9 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (documented result wrong; compiler vocabulary leaks to program output)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/generics/typename-template-instance-spelling-rt (the program below; golden: the expected column)
+Status: Fixed (bug-staging-74, agent B)
+Regression Test: tests/rt-behavior/generics/typename-template-instance-spelling-rt (the program below plus a `typeName` argument folded through a call and a field read; golden: the expected column)
+and tests/runtime/rt_typename_template_instance.rs (the same program at -O0, -O1, -O2 and -O3)
 
 Found by: bug hunt 2026-11-11 (g4)
 
@@ -99,3 +100,17 @@ same spelling table, or the instance should carry its source spelling).
 - `typeName` fold (pre-pass and builder twins) — fixed by this bug.
 - Any other user-visible string built from a NIR type name (guess: `toString` of a value
   carrying a type name, runtime error messages naming a type) — not measured here.
+
+## Fix (bug-staging-74, agent B)
+
+Cause as the note says: the three `typeName` folds (`static_eval.rs` twice, `string_values.rs` once) rendered `ParameterType::name()` of the post-monomorph type. They now render
+through `type_name_spelling` (`codegen/memory/data/data_objects/static_names.rs`), which passes the rendered name through `rules::source_spelling`: the very function
+`show_diagnostic` rewrites a diagnostic's text with (renamed from `rewrite_mangled_tokens`, now `pub(crate)`; bug-697's table, bug-1941's citation updated). No second table. The
+table is rewritten whole-token by token, so every depth works (`List OF Box$String` -> `List OF Box OF String`) and the row for the prelude `Pair` too. Mangled symbols are untouched
+(only the string a fold interns changes).
+
+Measured on the fixed compiler: the table's six rows print the expected column at -O0, -O1, -O2 and -O3 (`rt_typename_template_instance`). A token the table does not know (an
+instantiation made by an IMPORTED package's own compilation, which has no `type_instantiations` here) stays as it is, exactly as in a diagnostic; not fixed (it needs the
+package to carry its instantiations' spellings) and not measured further.
+
+Goldens expected to move: none. `grep -rlE "typeName\(" tests examples packages` over `.mfb`, intersected with sources that declare a template `TYPE`/`UNION` or call `zip`, is empty.

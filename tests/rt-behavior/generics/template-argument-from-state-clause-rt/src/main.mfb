@@ -1,0 +1,32 @@
+IMPORT io
+IMPORT fs
+
+TYPE Box OF T
+  item AS T
+END TYPE
+
+FUNC peek OF T(f AS fs::File STATE Box OF T) AS T
+  RETURN f.state.item
+END FUNC
+
+FUNC kind OF T(f AS fs::File STATE Box OF T) AS String
+  RETURN "box"
+END FUNC
+
+FUNC kind OF T(f AS fs::File STATE Box OF List OF T) AS String
+  RETURN "box of list"
+END FUNC
+
+FUNC main AS Integer
+  RES a AS fs::File STATE Box OF String = fs::createTempFile()
+  a.state.item = "a"
+  RES b AS fs::File STATE Box OF Integer = fs::createTempFile()
+  b.state.item = 7
+  RES c AS fs::File STATE Box OF List OF Integer = fs::createTempFile()
+  c.state.item = [1]
+  io::print(peek(a))
+  io::print(toString(peek(b)))
+  io::print(kind(b))
+  io::print(kind(c))
+  RETURN 0
+END FUNC

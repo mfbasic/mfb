@@ -5,11 +5,11 @@ use crate::operators::BinaryOp;
 use crate::types::ParameterType;
 
 // bug-879: the generated renderers an equality failure's detail calls for a
-// numeric operand, so two unequal values never print the same. Plain names, the
-// `__mfb_` prefix as for the coverage helpers.
-const RENDER_FLOAT: &str = "__mfb_expect_render_float";
-const RENDER_FIXED: &str = "__mfb_expect_render_fixed";
-const RENDER_MONEY: &str = "__mfb_expect_render_money";
+// numeric operand, so two unequal values never print the same. Internal names
+// (bug-1481), as for the coverage helpers.
+const RENDER_FLOAT: &str = "#mfb_expect_render_float";
+const RENDER_FIXED: &str = "#mfb_expect_render_fixed";
+const RENDER_MONEY: &str = "#mfb_expect_render_money";
 
 /// The renderers [`expand_expect`]'s equality details call, as `FUNC`s for the
 /// driver's file (which then needs `IMPORT json` and `IMPORT strings`):

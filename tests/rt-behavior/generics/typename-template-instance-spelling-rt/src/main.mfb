@@ -1,0 +1,38 @@
+IMPORT io
+IMPORT collections
+
+TYPE Box OF T
+  v AS T
+END TYPE
+
+TYPE Duo OF (A, B)
+  a AS A
+  b AS B
+END TYPE
+
+UNION Opt OF T
+  Box OF T
+  Duo OF (T, T)
+END UNION
+
+FUNC label(s AS String) AS String
+  RETURN "<" & s & ">"
+END FUNC
+
+FUNC main AS Integer
+  LET b = Box[3]
+  io::print(typeName(b))
+  LET p AS Duo OF (Integer, String) = Duo[1, "x"]
+  io::print(typeName(p))
+  LET o AS Opt OF Integer = b
+  io::print(typeName(o))
+  LET l = [Box["s"]]
+  io::print(typeName(l))
+  LET bb = Box[Box[1.5]]
+  io::print(typeName(bb))
+  LET z = collections::zip(["a", "b"], [[1], [2]])
+  io::print(typeName(z))
+  io::print(label(typeName(b)))
+  io::print("is " & typeName(bb.v))
+  RETURN 0
+END FUNC

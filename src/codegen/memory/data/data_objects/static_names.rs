@@ -3,6 +3,14 @@
 
 use super::*;
 
+/// The program-visible string `typeName` folds to for a value of `type_` (bug-1970): the
+/// type spelled as the source writes it. An instantiated user generic is a mangled
+/// nominal (`Box$Integer`) by now, so the rendered name goes through the same spelling
+/// function a diagnostic's text does ([`crate::rules::source_spelling`]).
+pub(crate) fn type_name_spelling(type_: &ParameterType) -> String {
+    crate::rules::source_spelling(&type_.name()).into_owned()
+}
+
 pub(crate) fn static_type_name_with_types(
     value: &NirValue,
     types: &HashMap<String, ParameterType>,

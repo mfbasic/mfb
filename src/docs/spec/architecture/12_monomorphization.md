@@ -162,7 +162,12 @@ For a call to a template function: [[src/monomorph/lower/instantiate.rs:instanti
    parameters do not bind (`TYPE_CALL_ARITY_MISMATCH` for a lone template; fewer is
    allowed — trailing defaults — but when the name has several candidates a
    template whose unsupplied parameter has no default does not bind). **Bind**
-   the declared parameter types against the actual argument types (each mapped
+   the declared parameter types — each parameter's whole signature type, its
+   `STATE` clause included (`HirParam::signature_type`), so a template parameter
+   named only in the clause is bound from the argument's own clause (bug-2601;
+   the binder's `Stateful` arm fires for a clause that names a variable, a clause
+   that names none meets its argument as a plain `FUNC`'s does) — against the
+   actual argument types (each mapped
    through `template_view`, which re-expands an already-mangled concrete type
    back to its `name OF args` view at any depth — inside a collection, a thread
    handle, a user generic's arguments, a `RES` marker and a `FUNC` type's
@@ -414,6 +419,14 @@ binding's type is known.
   while any other state selects the bare one. An imported set applies the same
   clause rule on qualifier-free types (`normalize_qualifiers`). Default values never
   distinguish or fill within an overload set, so every parameter must be supplied.
+  A member declares an instantiation of a template record as written (`Box OF
+  String`, also inside a `STATE` clause) while a lowered argument carries the
+  concrete `Box$String`, so the arguments are compared in the declaration's
+  spelling (`template_views`, the inverse of `concrete_type`) at each of the three
+  places a plain member is compared with a call's arguments — here,
+  `resolve_general_builtin_override` and the plain-beats-template check of
+  `instantiate_function` (bug-2600). The no-match diagnostic then names the
+  argument types in that spelling too. [[src/monomorph/lower/types.rs:template_views]]
 - The survivors go through `select_call_overload`, the ONE selection rule a
   same-project set and an imported set share (bug-1038); only the type comparison
   differs (`params_match`'s per-parameter `param_type_matches` here,

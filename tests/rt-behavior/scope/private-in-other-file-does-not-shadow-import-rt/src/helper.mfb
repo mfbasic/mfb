@@ -1,0 +1,9 @@
+PRIVATE LET io AS Integer = 7
+
+PRIVATE FUNC up() AS Integer
+  RETURN 8
+END FUNC
+
+FUNC helperSum() AS Integer
+  RETURN io + up()
+END FUNC

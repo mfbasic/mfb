@@ -809,6 +809,30 @@ fn unify_at(
                     at,
                 )
         }
+        // bug-2601: a template's `STATE` clause is a type position of its parameter,
+        // so a variable named only there (`fs::File STATE Box OF T`) binds from the
+        // argument's own clause, as from any other position. The base is compared as
+        // a leaf is (identity modulo the argument's clause). A clause that names no
+        // variable binds nothing and meets its argument as a plain FUNC's does (the
+        // leaf arm below, `TYPE_STATE_MISMATCH` from the verifier). A registry
+        // signature keeps its own rule for a clause: it is never a binding position.
+        (
+            ParameterType::Stateful { base, state },
+            ParameterType::Stateful {
+                base: concrete_base,
+                state: concrete_state,
+            },
+        ) if at.generic == Generic::Template && contains_var(state) => {
+            unify_at(base, concrete_base, bindings, strict, nothing, at.nested())
+                && unify_at(
+                    state,
+                    concrete_state,
+                    bindings,
+                    strict,
+                    NothingBinding::Allowed,
+                    at.nested(),
+                )
+        }
         // A container/function/thread pattern against a non-matching concrete fails.
         (
             ParameterType::ListOf(_)
@@ -1183,6 +1207,8 @@ pub(crate) fn contains_var(ty: &ParameterType) -> bool {
             contains_var(msg) || contains_var(res) || contains_var(out)
         }
         ParameterType::Res(inner) => contains_var(inner),
+        // bug-2601: a `STATE` clause is a type position too.
+        ParameterType::Stateful { base, state } => contains_var(base) || contains_var(state),
         _ => false,
     }
 }

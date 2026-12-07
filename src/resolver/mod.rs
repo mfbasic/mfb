@@ -811,10 +811,7 @@ impl<'a> Resolver<'a> {
                 match crate::internal_name::private_name_parts(&function.name) {
                     Some((_, plain)) => (function.name.clone(), plain.to_string()),
                     None => {
-                        let private_name = crate::internal_name::mangle_private(
-                            &crate::internal_name::file_scope_hash(&file.path),
-                            &function.name,
-                        );
+                        let private_name = Self::file_private_name(file, &function.name);
                         (private_name.clone(), private_name)
                     }
                 };
@@ -944,6 +941,29 @@ impl<'a> Resolver<'a> {
             },
         );
         true
+    }
+
+    /// The name `file`'s own `PRIVATE` declaration of the user spelling `name` is
+    /// keyed under after `ast::scope_privates` (`#<hash>$name`, bug-1849).
+    fn file_private_name(file: &HirFile, name: &str) -> String {
+        crate::internal_name::mangle_private(
+            &crate::internal_name::file_scope_hash(&file.path),
+            name,
+        )
+    }
+
+    /// Whether the USER spelling `name` — an import binding, as written — names a
+    /// top-level declaration visible in `file`: a PUBLIC/EXPORT one of the project,
+    /// kept under its own name, or one of the file's own `PRIVATE` declarations,
+    /// which `scope_privates` renamed (bug-1849). A `PRIVATE` declaration of another
+    /// file has another hash and is never found. The lookups by post-rename name
+    /// ([`Self::top_level_visible_in_file`], [`Self::function_visible_in_file`]) are
+    /// for a name that is already in that spelling.
+    fn user_spelling_visible_in_file(&self, file: &HirFile, name: &str) -> bool {
+        let visible = |key: &str| {
+            self.top_level_visible_in_file(file, key) || self.function_visible_in_file(file, key)
+        };
+        visible(name) || visible(&Self::file_private_name(file, name))
     }
 
     fn top_level_visible_in_file(&self, file: &HirFile, name: &str) -> bool {

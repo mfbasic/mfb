@@ -128,8 +128,17 @@ Tests: <total>  Pass: <passed>  Fail: <failed>
   stamped origin (`Error.source`).
 - A genuine runtime error inside a case is reported as a failure — not a crash —
   and the remaining cases still run.
+- Every name the desugar generates — the driver entry, each case's function, the driver
+  chunks, the report helper, the renderers and the coverage runtime — starts with the
+  internal sigil, which no user identifier can contain, so a user `FUNC` or global of
+  the spelling `__mfb_test_case_0`, `__mfb_cov_hit` or `__mfb_test_main` is an ordinary
+  declaration that never meets a generated one (bug-1481). A diagnostic names a
+  generated function through `internal_name::display_name` (`__mfb_test_case_0`); no
+  test report or coverage output prints one. [[src/testing.rs:DRIVER_NAME]]
+  [[src/testing.rs:test_case_name]] [[src/internal_name.rs:INTERNAL_SIGIL]]
 - The failure text (the `[F]` line and its `<detail>`) is built by ONE generated
-  helper, `__mfb_test_report(Error, String, String) AS Nothing`, in the driver's
+  helper, `__mfb_test_report(Error, String, String) AS Nothing` (internal name
+  `#mfb_test_report`), in the driver's
   file; each case's failure handler only marks the case failed and calls it with the
   error, the `[F]` line and the detail indentation. The driver's size per case is
   therefore a call and a constant-size dispatch, independent of the report's length
