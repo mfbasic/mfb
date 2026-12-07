@@ -775,7 +775,10 @@ pub(crate) fn lower_read_line_family(
             abi::load_u64(len, abi::stack_pointer(), LENGTH),
             abi::compare_immediate(len, "0"),
             abi::branch_eq(&l("eof_error")),
-            abi::branch(&finish),
+            // The line ended at the end of input, not at an LF, so it has no CRLF
+            // ending to drop a CR from (bug-1632): `result` skips that test, and the
+            // bad-line check `finish` opens with was made just above.
+            abi::branch(&l("result")),
         ]);
     }
 
@@ -812,7 +815,7 @@ pub(crate) fn lower_read_line_family(
         ]);
     }
 
-    // ---- the line: drop a CR before the LF (data mode), copy out --------------
+    // ---- the line: drop a CR before the LF (data mode, a line an LF ended), copy out ----
     {
         instructions.push(abi::label(&finish));
         let mode = vregs.next();

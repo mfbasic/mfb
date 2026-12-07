@@ -7,8 +7,8 @@ Effort: small (<1h)
 Severity: LOW
 Class: Correctness (silently shortened line; sibling contract disagrees)
 
-Status: Open
-Regression Test: (proposed) tests/rt-behavior/io/io-readline-trailing-cr-at-eof (pipe `printf 'abc\r'` and `printf 'abc\r\r'`; expect `len=4`/`len=5` with the CRs kept) — the acceptance harness runs programs with stdin at EOF, so this needs a fixture with a stdin file
+Status: Fixed (phase 55, bug-staging-74 agent A)
+Regression Test: `tests/runtime/rt_readline_trailing_cr_at_eof.rs` (a Rust-driven test: the acceptance harness runs programs with stdin at /dev/null, so a piped stdin needs `run_with_stdin`)
 Found by: bug hunt 2026-11-11 (f5)
 
 When the data on standard input ends with a carriage return and no line feed, the line
@@ -159,3 +159,18 @@ Commit: —
 
 A one-flag fix in a shared helper; the only risk is the golden churn of every line-reading
 program.
+
+## Resolution
+
+RED (reference build of this tree): `abc\r` -> `len=3 [abc]` for `io::readLine`, `io::input` and the CR delivered in its
+own chunk 300 ms after `abc` (all three tests failed with `len=3`, expected `len=4`).
+
+The Cause note held. In `lower_read_line_family` the end-of-input branch jumped to `finish`, whose CR test is meant for
+the LF path; it now jumps to `result` (the copy-out), after the bad-line and truncated-sequence checks the `eof` block
+already makes, so only the LF branches (`byte` mode LF; a key-mode Enter, which never strips) reach the CR test. GREEN:
+`abc\r`, `abc\r\r`, `\r`, `abc` keep every byte; `abc\r\n`, `a\r\r\n`, `\r\n` drop exactly the CR before the LF; `x\r\nabc\r` returns
+`x` then `abc\r`. Spec `io-input` Data bullet and the `io::readLine` man page say so.
+
+Goldens expected to move (not regenerated): the native dumps (`.ncode`/`.nir`, and the `.ir`/`.ast` do NOT move: the
+change is native-only) of every program that links `io::readLine`/`io::input`: the one branch target in
+`_mfb_io_readLine`/`_mfb_io_input` (the `eof` block's last branch). The test-fast artifact gate for `io` names them.

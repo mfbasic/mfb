@@ -203,8 +203,11 @@ because `END` is a reserved word.
   (`ENABLE_LINE_INPUT`) and hands `ReadFile` the line as UTF-8
   (`SetConsoleCP(65001)`).
   [[src/codegen/io/terminal/io_terminal.rs:emit_configure_stdin_terminal]]
-- **Data** (a pipe or a file): the bytes up to the next LF, a CR before it
-  dropped, checked as UTF-8 as they arrive.
+- **Data** (a pipe or a file): the bytes up to the next LF, a CR before that LF
+  dropped, checked as UTF-8 as they arrive. A final line that ends at the end of
+  input has no LF, so no CRLF ending: it is returned byte for byte, a trailing CR
+  kept, as `fs::readLine` returns it (bug-1632: the CR is dropped only on the path an
+  LF took). [[src/codegen/builtins/io/gen_read_line_family.rs:lower_read_line_family]]
 
 Either way ill-formed UTF-8 raises `ErrEncoding` — a line reader reads data, and
 a silently dropped byte would be a shortened line. The whole line is still consumed through its LF (or the end of input) and

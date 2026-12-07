@@ -37,8 +37,9 @@ when the user should see what they type.
 
 **From a pipe or a file it reads the bytes as they are,** up to and including
 the next line feed (LF, byte `0x0A`); a carriage return (CR) immediately before
-the LF — a CRLF ending — is removed too. An escape byte in the data is just a
-byte.
+the LF — a CRLF ending — is removed too. A final line that ends with the input,
+with no LF, is returned exactly as read: a CR at its end stays. An escape byte
+in the data is just a byte.
 
 Either way the text must be valid UTF-8: an ill-formed sequence raises
 `ErrEncoding` rather than being dropped or replaced, because a line with a byte

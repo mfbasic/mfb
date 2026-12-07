@@ -476,7 +476,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1470   | LOW      | built-ins that wait with no `timeoutMs` at all: 57 public members listed in `planning/timeout.md` (spec §18.4 says every waiting built-in takes one; needs an owner ruling) |
 | [ ]  | 1471   | LOW      | `process::send`/`sendBytes`'s `timeoutMs` bounds each write chunk on Unix and nothing on Windows, not the whole call |
 | [ ]  | 1472   | LOW      | `tcp::connect`/`tls::connect`/`net::ping`'s `timeoutMs` does not bound the DNS lookup that runs before the deadline |
-| [ ]  | 1632   | LOW      | `io::readLine`/`io::input` strip a trailing CR from an unterminated final line (`printf 'abc\r'` → `abc`): `finish` tests "last byte is CR" instead of "ended at LF"; `fs::readLine` keeps the CR |
 | [ ]  | 2051   | LOW      | the plain `process::spawn(args)` and `process::shell` fork without the env lock, and the fork child's `execvp`/`posix_spawnp` PATH search reads `environ` (bug-1608 left these forms as a Non-goal; not measured) |
 
 ## Types, records and unions

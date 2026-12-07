@@ -1750,6 +1750,10 @@ name = "rt_readline_ill_formed_line"
 path = "tests/runtime/rt_readline_ill_formed_line.rs"
 
 [[test]]
+name = "rt_readline_trailing_cr_at_eof"
+path = "tests/runtime/rt_readline_trailing_cr_at_eof.rs"
+
+[[test]]
 name = "rt_host_string_utf8"
 path = "tests/runtime/rt_host_string_utf8.rs"
 
