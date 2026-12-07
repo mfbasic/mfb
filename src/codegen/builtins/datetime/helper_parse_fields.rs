@@ -14,7 +14,6 @@ r#"' bug-1782: both texts are walked as `strings::toScalars` lists, each decoded
 FUNC __datetime_parseFields(value AS String, pattern AS String) AS __datetime_Fields
   LET ps AS List OF Scalar = strings::toScalars(pattern)
   LET vs AS List OF Scalar = strings::toScalars(value)
-  LET lowered AS List OF Scalar = strings::toScalars(strings::lower(value))
   LET pn AS Integer = len(ps)
   LET vn AS Integer = len(vs)
   MUT year AS Integer = 1970
@@ -65,7 +64,7 @@ FUNC __datetime_parseFields(value AS String, pattern AS String) AS __datetime_Fi
         vi = r.nextPos
       ELSEIF ch = `M` THEN
         IF runLen >= 3 THEN
-          LET r AS __datetime_NumRead = __datetime_monthFromName(lowered, vi)
+          LET r AS __datetime_NumRead = __datetime_monthFromName(vs, vi)
           month = r.value
           vi = r.nextPos
         ELSE

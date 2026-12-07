@@ -348,7 +348,13 @@ Field-read rules:
   one digit is required.
 * `yy` is interpreted as `2000 + value`.
 * `M` with run length ≥ 3 reads a month **name** (case-insensitive, full or
-  3-letter abbreviation) via `monthFromName`; otherwise a 1–2 digit number.
+  3-letter abbreviation) via `monthFromName`; otherwise a 1–2 digit number. The
+  name is matched against the value's own scalars, lowered one name-width window
+  at a time, never against a lowered copy of the whole value: a scalar whose
+  lower case is longer than itself (`İ`, U+0130) would make that copy longer than
+  the value and shift every position after it, so a literal `İ` before the token
+  is read like any other literal (bug-2571).
+  [[src/codegen/builtins/datetime/helper_month_from_name.rs:__datetime_monthFromName]]
 * `f` reads up to its run-length digits, then scales the digits it actually read to 9-digit nanoseconds (`k` digits are `digits × 10^(9-k)` ns, as `parseIso` does), so `.12` under `fff` is 120 ms; digits past the ninth are dropped. [[src/codegen/builtins/datetime/helper_parse_fields.rs:__datetime_parseFields]]
 * `h` sets a 12-hour flag; `a` records AM/PM. `buildFromFields` then folds the
   12-hour clock: PM + hour < 12 adds 12; AM + hour 12 becomes 0.

@@ -1,0 +1,77 @@
+{
+  "project": "datetime-parse-month-name-fold-rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "datetime", "line": 10 },
+    { "module": "errorCode", "line": 11 },
+    { "module": "io", "line": 12 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "show",
+      "line": 14,
+      "params": [
+      { "name": "value", "type": "String", "default": null, "line": 14 },
+      { "name": "pattern", "type": "String", "default": null, "line": 14 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "dt", "type": "datetime.DateTime", "value": { "kind": "call", "callee": "datetime.parse", "arguments": [{ "kind": "identifier", "value": "value" }, { "kind": "identifier", "value": "pattern" }] }, "line": 15 },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "value" }, "right": { "kind": "string", "value": " -> " } }, "right": { "kind": "call", "callee": "datetime.format", "arguments": [{ "kind": "identifier", "value": "dt" }, { "kind": "string", "value": "yyyy-MM-dd HH:mm" }] } }, "line": 16 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 17,
+      "body": [
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }, "right": { "kind": "identifier", "value": "errorCode.ErrInvalidFormat" } },
+        "line": 18,
+        "then": [
+        { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "value" }, "right": { "kind": "string", "value": " -> ErrInvalidFormat" } }, "line": 19 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "value" }, "right": { "kind": "string", "value": " -> other=" } }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] } }, "line": 21 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 25,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 İ Mar" }, { "kind": "string", "value": "yyyy 'İ' MMM" }] }] }, "line": 27 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "İ Mar 5" }, { "kind": "string", "value": "'İ' MMM d" }] }] }, "line": 28 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "İİ March 7 2024" }, { "kind": "string", "value": "'İİ' MMMM d yyyy" }] }] }, "line": 29 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 İ MAR İ 09" }, { "kind": "string", "value": "yyyy 'İ' MMM 'İ' dd" }] }] }, "line": 30 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 Mar 05" }, { "kind": "string", "value": "yyyy MMM dd" }] }] }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 MARCH 05" }, { "kind": "string", "value": "yyyy MMMM dd" }] }] }, "line": 33 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 sEpTeMbEr 05" }, { "kind": "string", "value": "yyyy MMMM dd" }] }] }, "line": 34 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 Sep 05" }, { "kind": "string", "value": "yyyy MMM dd" }] }] }, "line": 35 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 December 31" }, { "kind": "string", "value": "yyyy MMMM dd" }] }] }, "line": 36 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 Jan 01" }, { "kind": "string", "value": "yyyy MMM dd" }] }] }, "line": 37 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 jun 01" }, { "kind": "string", "value": "yyyy MMM dd" }] }] }, "line": 38 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 Foo 05" }, { "kind": "string", "value": "yyyy MMM dd" }] }] }, "line": 39 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 Mar" }, { "kind": "string", "value": "yyyy MMMM" }] }] }, "line": 40 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 Ma" }, { "kind": "string", "value": "yyyy MMM" }] }] }, "line": 41 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 MİR 05" }, { "kind": "string", "value": "yyyy MMM dd" }] }] }, "line": 43 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "string", "value": "2024 AprİL 05" }, { "kind": "string", "value": "yyyy MMMM dd" }] }] }, "line": 44 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 45 }
+      ]
+    }
+    ]
+  }
+  ]
+}

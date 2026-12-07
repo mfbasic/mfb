@@ -1,0 +1,46 @@
+' bug-2571: a month-name token (MMM, MMMM) is matched against the value's own scalars, folded
+' to lower case one window at a time, so a scalar whose lower case is longer than itself
+' (U+0130 `İ` lowers to two scalars) no longer shifts every position after it.
+'
+' `datetime::parse("2024 İ Mar", "yyyy 'İ' MMM")` and `("İ Mar 5", "'İ' MMM d")` used to raise
+' ErrInvalidFormat: the month was read from the lowered text, one scalar longer than the value,
+' at positions counted in the value. The cases below also pin what must not change: every month
+' in full and short form in every case, the same results the parser gave before, and the
+' ErrInvalidFormat of a name that is not a month (also one with an `İ` inside the name).
+IMPORT datetime
+IMPORT errorCode
+IMPORT io
+
+FUNC show(value AS String, pattern AS String) AS String
+  LET dt AS datetime::DateTime = datetime::parse(value, pattern)
+  RETURN value & " -> " & datetime::format(dt, "yyyy-MM-dd HH:mm")
+  TRAP(e)
+    IF e.code = errorCode::ErrInvalidFormat THEN
+      RETURN value & " -> ErrInvalidFormat"
+    END IF
+    RETURN value & " -> other=" & toString(e.code)
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  ' The reported lines: a literal İ before the month name.
+  io::print(show("2024 İ Mar", "yyyy 'İ' MMM"))
+  io::print(show("İ Mar 5", "'İ' MMM d"))
+  io::print(show("İİ March 7 2024", "'İİ' MMMM d yyyy"))
+  io::print(show("2024 İ MAR İ 09", "yyyy 'İ' MMM 'İ' dd"))
+  ' Unchanged: no scalar that lowers to more than one scalar.
+  io::print(show("2024 Mar 05", "yyyy MMM dd"))
+  io::print(show("2024 MARCH 05", "yyyy MMMM dd"))
+  io::print(show("2024 sEpTeMbEr 05", "yyyy MMMM dd"))
+  io::print(show("2024 Sep 05", "yyyy MMM dd"))
+  io::print(show("2024 December 31", "yyyy MMMM dd"))
+  io::print(show("2024 Jan 01", "yyyy MMM dd"))
+  io::print(show("2024 jun 01", "yyyy MMM dd"))
+  io::print(show("2024 Foo 05", "yyyy MMM dd"))
+  io::print(show("2024 Mar", "yyyy MMMM"))
+  io::print(show("2024 Ma", "yyyy MMM"))
+  ' A name with an İ inside it is not a month, and still is not one.
+  io::print(show("2024 MİR 05", "yyyy MMM dd"))
+  io::print(show("2024 AprİL 05", "yyyy MMMM dd"))
+  RETURN 0
+END FUNC

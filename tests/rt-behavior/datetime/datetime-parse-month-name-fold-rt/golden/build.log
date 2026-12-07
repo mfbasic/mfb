@@ -1,0 +1,25 @@
+$ mfb build -ast -ir tests/rt-behavior/datetime/datetime-parse-month-name-fold-rt
+Wrote AST to tests/rt-behavior/datetime/datetime-parse-month-name-fold-rt/datetime-parse-month-name-fold-rt.ast
+Wrote IR to tests/rt-behavior/datetime/datetime-parse-month-name-fold-rt/datetime-parse-month-name-fold-rt.ir
+[exit 0]
+$ mfb build tests/rt-behavior/datetime/datetime-parse-month-name-fold-rt
+Wrote executable to tests/rt-behavior/datetime/datetime-parse-month-name-fold-rt/build/datetime-parse-month-name-fold-rt.out
+[exit 0]
+$ tests/rt-behavior/datetime/datetime-parse-month-name-fold-rt/build/datetime-parse-month-name-fold-rt.out
+2024 İ Mar -> 2024-03-01 00:00
+İ Mar 5 -> 1970-03-05 00:00
+İİ March 7 2024 -> 2024-03-07 00:00
+2024 İ MAR İ 09 -> 2024-03-09 00:00
+2024 Mar 05 -> 2024-03-05 00:00
+2024 MARCH 05 -> 2024-03-05 00:00
+2024 sEpTeMbEr 05 -> 2024-09-05 00:00
+2024 Sep 05 -> 2024-09-05 00:00
+2024 December 31 -> 2024-12-31 00:00
+2024 Jan 01 -> 2024-01-01 00:00
+2024 jun 01 -> 2024-06-01 00:00
+2024 Foo 05 -> ErrInvalidFormat
+2024 Mar -> 2024-03-01 00:00
+2024 Ma -> ErrInvalidFormat
+2024 MİR 05 -> ErrInvalidFormat
+2024 AprİL 05 -> ErrInvalidFormat
+[exit 0]
