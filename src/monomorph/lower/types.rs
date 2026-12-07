@@ -238,6 +238,15 @@ impl<'a> Monomorphizer<'a> {
         }
     }
 
+    /// [`template_view`](Self::template_view) of each of `types`: the spelling a
+    /// declaration compares in (bug-2600).
+    pub(super) fn template_views(&self, types: &[ParameterType]) -> Vec<ParameterType> {
+        types
+            .iter()
+            .map(|type_| self.template_view(type_))
+            .collect()
+    }
+
     /// bug-697: the mangled-symbol -> template-spelling table for every user
     /// generic this run instantiated, keyed by exactly the string
     /// `ParameterType::name()` renders for the mangled nominal (so it is what a

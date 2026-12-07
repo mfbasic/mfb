@@ -414,6 +414,14 @@ binding's type is known.
   while any other state selects the bare one. An imported set applies the same
   clause rule on qualifier-free types (`normalize_qualifiers`). Default values never
   distinguish or fill within an overload set, so every parameter must be supplied.
+  A member declares an instantiation of a template record as written (`Box OF
+  String`, also inside a `STATE` clause) while a lowered argument carries the
+  concrete `Box$String`, so the arguments are compared in the declaration's
+  spelling (`template_views`, the inverse of `concrete_type`) at each of the three
+  places a plain member is compared with a call's arguments — here,
+  `resolve_general_builtin_override` and the plain-beats-template check of
+  `instantiate_function` (bug-2600). The no-match diagnostic then names the
+  argument types in that spelling too. [[src/monomorph/lower/types.rs:template_views]]
 - The survivors go through `select_call_overload`, the ONE selection rule a
   same-project set and an imported set share (bug-1038); only the type comparison
   differs (`params_match`'s per-parameter `param_type_matches` here,

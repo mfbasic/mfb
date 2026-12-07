@@ -544,6 +544,10 @@ impl<'a> Monomorphizer<'a> {
             .function_files
             .get(name)
             .is_some_and(|path| self.internal_files.contains(path));
+        // bug-2600: a member declares `Box OF String`, a lowered argument is the
+        // concrete `Box$String`. Compare in the declaration's spelling.
+        let arg_types = &self.template_views(arg_types);
+        let expected = expected.map(|expected| self.template_view(expected));
         // A project set compares as `params_match` does, and keeps the members an
         // untyped `[]` fits (bug-1882).
         let chosen_index = match self.select_call_overload(
@@ -553,7 +557,7 @@ impl<'a> Monomorphizer<'a> {
                     || (!builtin_set && untyped_argument_fits(declared, actual))
             },
             arg_types,
-            expected,
+            expected.as_ref(),
             display,
             line,
         ) {
@@ -868,11 +872,12 @@ impl<'a> Monomorphizer<'a> {
             // name, exactly as a PUBLIC override's bare `len` does (bug-1040).
             return (builtin != name).then(|| builtin.to_string());
         }
+        let arg_views = self.template_views(arg_types);
         let chosen = self
             .function_overloads
             .get(name)?
             .iter()
-            .find(|function| params_match(function, arg_types))?;
+            .find(|function| params_match(function, &arg_views))?;
         self.overload_names
             .get(&overload_key(
                 name,

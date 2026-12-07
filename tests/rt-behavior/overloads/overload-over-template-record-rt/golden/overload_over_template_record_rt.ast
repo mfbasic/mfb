@@ -1,0 +1,103 @@
+{
+  "project": "overload_over_template_record_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "io", "line": 1 },
+    { "module": "fs", "line": 2 }
+    ],
+    "items": [
+    {
+      "kind": "type",
+      "visibility": "public",
+      "name": "Box",
+      "templateParams": ["T"],
+      "line": 4,
+      "fields": [
+      { "visibility": null, "name": "item", "type": "T", "line": 5 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "show",
+      "line": 8,
+      "params": [
+      { "name": "b", "type": "Box OF String", "default": null, "line": 8 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "string:" }, "right": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "item" } }, "line": 9 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "show",
+      "line": 12,
+      "params": [
+      { "name": "b", "type": "Box OF Integer", "default": null, "line": 12 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "integer:" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "b" }, "member": "item" }] } }, "line": 13 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "peek",
+      "line": 16,
+      "params": [
+      { "name": "f", "type": "fs.File", "state": "Box OF String", "default": null, "line": 16 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "state-string:" }, "right": { "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "f" }, "member": "state" }, "member": "item" } }, "line": 17 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "peek",
+      "line": 20,
+      "params": [
+      { "name": "f", "type": "fs.File", "state": "Box OF Integer", "default": null, "line": 20 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "state-integer:" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "memberAccess", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "f" }, "member": "state" }, "member": "item" }] } }, "line": 21 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 24,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "a", "type": null, "value": { "kind": "constructor", "type": "Box", "arguments": [{ "kind": "string", "value": "x" }] }, "line": 25 },
+      { "kind": "binding", "mutable": false, "name": "b", "type": null, "value": { "kind": "constructor", "type": "Box", "arguments": [{ "kind": "number", "value": "3" }] }, "line": 26 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "identifier", "value": "a" }] }] }, "line": 27 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "show", "arguments": [{ "kind": "identifier", "value": "b" }] }] }, "line": 28 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": "Box OF String", "name": "c", "type": "fs.File", "value": { "kind": "call", "callee": "fs.createTempFile", "arguments": [] }, "line": 29 },
+      { "kind": "stateAssignment", "resource": "c", "value": { "kind": "with", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "c" }, "member": "state" }, "updates": [{ "field": "item", "value": { "kind": "string", "value": "c" } }] }, "line": 30 },
+      { "kind": "binding", "mutable": false, "resource": true, "state": "Box OF Integer", "name": "d", "type": "fs.File", "value": { "kind": "call", "callee": "fs.createTempFile", "arguments": [] }, "line": 31 },
+      { "kind": "stateAssignment", "resource": "d", "value": { "kind": "with", "target": { "kind": "memberAccess", "target": { "kind": "identifier", "value": "d" }, "member": "state" }, "updates": [{ "field": "item", "value": { "kind": "number", "value": "4" } }] }, "line": 32 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "peek", "arguments": [{ "kind": "identifier", "value": "c" }] }] }, "line": 33 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "call", "callee": "peek", "arguments": [{ "kind": "identifier", "value": "d" }] }] }, "line": 34 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 35 }
+      ]
+    }
+    ]
+  }
+  ]
+}

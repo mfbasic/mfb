@@ -170,3 +170,87 @@ END FUNC
         "{out}"
     );
 }
+
+/// bug-2600: an overload set whose members take instantiations of a template
+/// record selects by the argument's instantiation. The declaration spells the
+/// parameter `Box OF String`, the call's argument is the concrete `Box$String`:
+/// the comparison must be made in one spelling.
+#[test]
+fn overload_members_over_template_record_instantiations_each_run_their_own_body() {
+    let source = "IMPORT io
+TYPE Box OF T
+  item AS T
+END TYPE
+FUNC show(b AS Box OF String) AS String
+  RETURN \"string:\" & b.item
+END FUNC
+FUNC show(b AS Box OF Integer) AS String
+  RETURN \"integer:\" & toString(b.item)
+END FUNC
+FUNC main AS Integer
+  LET a = Box[\"x\"]
+  LET b = Box[3]
+  io::print(show(a))
+  io::print(show(b))
+  RETURN 0
+END FUNC
+";
+    assert_eq!(run("tmpl_rec_overload", source), "string:x\ninteger:3\n");
+}
+
+/// bug-2600: the same set distinguished only by the `STATE` clause of a resource
+/// parameter, whose payload is a template record instantiation.
+#[test]
+fn overload_members_distinguished_by_a_template_record_state_clause() {
+    let source = "IMPORT io
+IMPORT fs
+TYPE Box OF T
+  item AS T
+END TYPE
+FUNC show(f AS fs::File STATE Box OF String) AS String
+  RETURN \"string:\" & f.state.item
+END FUNC
+FUNC show(f AS fs::File STATE Box OF Integer) AS String
+  RETURN \"integer:\" & toString(f.state.item)
+END FUNC
+FUNC main AS Integer
+  RES a AS fs::File STATE Box OF String = fs::createTempFile()
+  a.state.item = \"a\"
+  RES b AS fs::File STATE Box OF Integer = fs::createTempFile()
+  b.state.item = 3
+  io::print(show(a))
+  io::print(show(b))
+  RETURN 0
+END FUNC
+";
+    assert_eq!(
+        run("tmpl_rec_state_overload", source),
+        "string:a\ninteger:3\n"
+    );
+}
+
+/// bug-2600: a plain member over a template record instantiation beside a template
+/// of the same name is the exact match its call takes (bug-913's rule), so the
+/// call does not instantiate the template.
+#[test]
+fn a_plain_member_over_a_template_record_wins_over_a_template_of_that_name() {
+    let source = "IMPORT io
+TYPE Box OF T
+  item AS T
+END TYPE
+FUNC show(b AS Box OF String) AS String
+  RETURN \"plain:\" & b.item
+END FUNC
+FUNC show OF T(b AS Box OF T) AS String
+  RETURN \"template\"
+END FUNC
+FUNC main AS Integer
+  LET a = Box[\"x\"]
+  LET b = Box[3]
+  io::print(show(a))
+  io::print(show(b))
+  RETURN 0
+END FUNC
+";
+    assert_eq!(run("tmpl_rec_plain_wins", source), "plain:x\ntemplate\n");
+}

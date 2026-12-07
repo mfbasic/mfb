@@ -1,0 +1,36 @@
+IMPORT io
+IMPORT fs
+
+TYPE Box OF T
+  item AS T
+END TYPE
+
+FUNC show(b AS Box OF String) AS String
+  RETURN "string:" & b.item
+END FUNC
+
+FUNC show(b AS Box OF Integer) AS String
+  RETURN "integer:" & toString(b.item)
+END FUNC
+
+FUNC peek(f AS fs::File STATE Box OF String) AS String
+  RETURN "state-string:" & f.state.item
+END FUNC
+
+FUNC peek(f AS fs::File STATE Box OF Integer) AS String
+  RETURN "state-integer:" & toString(f.state.item)
+END FUNC
+
+FUNC main AS Integer
+  LET a = Box["x"]
+  LET b = Box[3]
+  io::print(show(a))
+  io::print(show(b))
+  RES c AS fs::File STATE Box OF String = fs::createTempFile()
+  c.state.item = "c"
+  RES d AS fs::File STATE Box OF Integer = fs::createTempFile()
+  d.state.item = 4
+  io::print(peek(c))
+  io::print(peek(d))
+  RETURN 0
+END FUNC

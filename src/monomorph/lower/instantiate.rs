@@ -314,7 +314,13 @@ impl<'a> Monomorphizer<'a> {
                 None => crate::internal_name::display_name(name),
             };
         let plain = self.function_overloads.get(callee);
-        if plain.is_some_and(|set| set.iter().any(|function| params_match(function, arg_types))) {
+        // bug-2600: a plain member's parameter spells a template record
+        // `Box OF String`; the argument is the concrete `Box$String`.
+        let arg_views = self.template_views(arg_types);
+        if plain.is_some_and(|set| {
+            set.iter()
+                .any(|function| params_match(function, &arg_views))
+        }) {
             return TemplateCall::Declined;
         }
         let lone = templates.len() == 1 && plain.is_none();
