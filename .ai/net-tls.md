@@ -426,3 +426,8 @@ bug-2583 for `tls`). Two traps:
 - **Schannel widens, it does not call `emit_cstring`.** `emit_wide_cstring` and `emit_read_file`
   use `MultiByteToWideChar` with `cbMultiByte = -1`, which stops at a NUL too; only the entry
   refusal covers them.
+- **`keyPath` is read in MFBASIC, not natively.** `__tls_listen` (`tls/helper_server_key.rs`) reads
+  the key before `listenKey` runs, and `__tls_readKeyFile` folds every read failure into an empty
+  list (kind 0 -> `ErrTlsFailed`), so the native entry refusal never sees it. The helper refuses a
+  NUL in `keyPath` itself, first (bug-2590). Do not let `fs::readBytes`'s own `ErrInvalidArgument`
+  through instead: an EMPTY key path raises it too, and an empty or missing key stays `ErrTlsFailed`.

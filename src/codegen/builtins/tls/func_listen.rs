@@ -142,7 +142,7 @@ pub(crate) fn register(pkg: &mut RegistryPackage) {
                 },
                 Parameter {
                     name: "keyPath",
-                    desc: "Filesystem path to an unencrypted PEM file holding the private key matching the leaf certificate: RSA (PKCS#8 `BEGIN PRIVATE KEY` or PKCS#1 `BEGIN RSA PRIVATE KEY`) or EC on P-256 or P-384 (PKCS#8 or SEC1 `BEGIN EC PRIVATE KEY`), on every platform. Any other key type raises `ErrUnsupported`.",
+                    desc: "Filesystem path to an unencrypted PEM file holding the private key matching the leaf certificate: RSA (PKCS#8 `BEGIN PRIVATE KEY` or PKCS#1 `BEGIN RSA PRIVATE KEY`) or EC on P-256 or P-384 (PKCS#8 or SEC1 `BEGIN EC PRIVATE KEY`), on every platform. Any other key type raises `ErrUnsupported`. A path containing a NUL byte raises `ErrInvalidArgument`.",
                     aliases: &[],
                     ty: ParameterType::String,
                     default: DefaultValue::None,

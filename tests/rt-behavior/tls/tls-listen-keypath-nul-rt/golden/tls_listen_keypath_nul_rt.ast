@@ -1,0 +1,126 @@
+{
+  "project": "tls_listen_keypath_nul_rt",
+  "files": [
+  {
+    "path": "src/main.mfb",
+    "imports": [
+    { "module": "errorCode", "line": 10 },
+    { "module": "fs", "line": 11 },
+    { "module": "io", "line": 12 },
+    { "module": "os", "line": 13 },
+    { "module": "process", "line": 14 },
+    { "module": "tls", "line": 15 }
+    ],
+    "items": [
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "name",
+      "line": 17,
+      "params": [
+      { "name": "code", "type": "Integer", "default": null, "line": 17 }
+      ],
+      "returnType": "String",
+      "body": [
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "code" }, "right": { "kind": "identifier", "value": "errorCode.ErrInvalidArgument" } },
+        "line": 18,
+        "then": [
+        { "kind": "return", "value": { "kind": "string", "value": "ErrInvalidArgument" }, "line": 19 }
+        ],
+        "else": [
+        ]
+      },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "identifier", "value": "code" }, "right": { "kind": "identifier", "value": "errorCode.ErrTlsFailed" } },
+        "line": 21,
+        "then": [
+        { "kind": "return", "value": { "kind": "string", "value": "ErrTlsFailed" }, "line": 22 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "return", "value": { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "other=" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "identifier", "value": "code" }] } }, "line": 24 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "identity",
+      "line": 27,
+      "params": [
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "dir", "type": "String", "value": { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "call", "callee": "fs.tempDirectory", "arguments": [] }, { "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "mfb_bug2590_" }, "right": { "kind": "call", "callee": "toString", "arguments": [{ "kind": "call", "callee": "os.pid", "arguments": [] }] } }] }] }, "line": 28 },
+      {
+        "kind": "if",
+        "condition": { "kind": "binary", "operator": "=", "left": { "kind": "call", "callee": "fs.directoryExists", "arguments": [{ "kind": "identifier", "value": "dir" }] }, "right": { "kind": "boolean", "value": false } },
+        "line": 29,
+        "then": [
+        { "kind": "expression", "expression": { "kind": "call", "callee": "fs.createDirectory", "arguments": [{ "kind": "identifier", "value": "dir" }] }, "line": 30 }
+        ],
+        "else": [
+        ]
+      },
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "gen", "type": null, "value": { "kind": "call", "callee": "process.spawn", "arguments": [{ "kind": "list", "values": [{ "kind": "string", "value": "openssl" }, { "kind": "string", "value": "req" }, { "kind": "string", "value": "-x509" }, { "kind": "string", "value": "-newkey" }, { "kind": "string", "value": "rsa:2048" }, { "kind": "string", "value": "-nodes" }, { "kind": "string", "value": "-days" }, { "kind": "string", "value": "30" }, { "kind": "string", "value": "-subj" }, { "kind": "string", "value": "/CN=localhost" }, { "kind": "string", "value": "-keyout" }, { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "key.pem" }] }] }, { "kind": "string", "value": "-out" }, { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "cert.pem" }] }] }] }] }, "line": 32 },
+      { "kind": "binding", "mutable": false, "name": "rc", "type": "Integer", "value": { "kind": "call", "callee": "process.waitFor", "arguments": [{ "kind": "identifier", "value": "gen" }] }, "line": 33 },
+      { "kind": "return", "value": { "kind": "identifier", "value": "dir" }, "line": 34 }
+      ]
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "listenWith",
+      "line": 37,
+      "params": [
+      { "name": "host", "type": "String", "default": null, "line": 37 },
+      { "name": "certPath", "type": "String", "default": null, "line": 37 },
+      { "name": "keyPath", "type": "String", "default": null, "line": 37 }
+      ],
+      "returnType": "String",
+      "body": [
+      { "kind": "binding", "mutable": false, "resource": true, "state": null, "name": "l", "type": null, "value": { "kind": "call", "callee": "tls.listen", "arguments": [{ "kind": "identifier", "value": "host" }, { "kind": "number", "value": "0" }, { "kind": "identifier", "value": "certPath" }, { "kind": "identifier", "value": "keyPath" }] }, "line": 38 },
+      { "kind": "return", "value": { "kind": "string", "value": "bound" }, "line": 39 }
+      ],
+      "trap": {
+      "name": "e",
+      "line": 40,
+      "body": [
+      { "kind": "return", "value": { "kind": "call", "callee": "name", "arguments": [{ "kind": "memberAccess", "target": { "kind": "identifier", "value": "e" }, "member": "code" }] }, "line": 41 }
+      ]
+    }
+    },
+    {
+      "kind": "func",
+      "visibility": "public",
+      "isolated": false,
+      "name": "main",
+      "line": 45,
+      "params": [
+      ],
+      "returnType": "Integer",
+      "body": [
+      { "kind": "binding", "mutable": false, "name": "dir", "type": "String", "value": { "kind": "call", "callee": "identity", "arguments": [] }, "line": 46 },
+      { "kind": "binding", "mutable": false, "name": "cert", "type": "String", "value": { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "cert.pem" }] }] }, "line": 47 },
+      { "kind": "binding", "mutable": false, "name": "key", "type": "String", "value": { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "key.pem" }] }] }, "line": 48 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "listen(identity) " }, "right": { "kind": "call", "callee": "listenWith", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "identifier", "value": "cert" }, { "kind": "identifier", "value": "key" }] } }] }, "line": 49 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "listen(keyPath NUL suffix) " }, "right": { "kind": "call", "callee": "listenWith", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "identifier", "value": "cert" }, { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "key" }, "right": { "kind": "string", "value": "\u0000garbage" } }] } }] }, "line": 50 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "listen(keyPath NUL only) " }, "right": { "kind": "call", "callee": "listenWith", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "identifier", "value": "cert" }, { "kind": "string", "value": "\u0000" }] } }] }, "line": 51 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "listen(keyPath NUL, cert missing) " }, "right": { "kind": "call", "callee": "listenWith", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "string", "value": "no-such-cert.pem" }, { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "key" }, "right": { "kind": "string", "value": "\u0000garbage" } }] } }] }, "line": 52 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "listen(keyPath missing) " }, "right": { "kind": "call", "callee": "listenWith", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "identifier", "value": "cert" }, { "kind": "call", "callee": "fs.pathJoin", "arguments": [{ "kind": "list", "values": [{ "kind": "identifier", "value": "dir" }, { "kind": "string", "value": "absent.pem" }] }] }] } }] }, "line": 53 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "listen(keyPath empty) " }, "right": { "kind": "call", "callee": "listenWith", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "identifier", "value": "cert" }, { "kind": "string", "value": "" }] } }] }, "line": 54 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "listen(certPath NUL) " }, "right": { "kind": "call", "callee": "listenWith", "arguments": [{ "kind": "string", "value": "127.0.0.1" }, { "kind": "binary", "operator": "&", "left": { "kind": "identifier", "value": "cert" }, "right": { "kind": "string", "value": "\u0000garbage" } }, { "kind": "identifier", "value": "key" }] } }] }, "line": 55 },
+      { "kind": "expression", "expression": { "kind": "call", "callee": "io.print", "arguments": [{ "kind": "binary", "operator": "&", "left": { "kind": "string", "value": "listen(host NUL) " }, "right": { "kind": "call", "callee": "listenWith", "arguments": [{ "kind": "string", "value": "127.0.0.1\u0000garbage" }, { "kind": "identifier", "value": "cert" }, { "kind": "identifier", "value": "key" }] } }] }, "line": 56 },
+      { "kind": "return", "value": { "kind": "number", "value": "0" }, "line": 57 }
+      ]
+    }
+    ]
+  }
+  ]
+}

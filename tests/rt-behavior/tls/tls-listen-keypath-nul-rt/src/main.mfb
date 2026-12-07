@@ -1,0 +1,58 @@
+' bug-2590: `tls::listen` refuses a NUL in `keyPath` with `ErrInvalidArgument`, as it does
+' in `host` and `certPath` (bug-2583) and as `fs` does for a path.
+'
+' The key is read by the MFBASIC half of `tls::listen` before the native half runs, and
+' that read folded every failure into an unreadable key, so the NUL surfaced as
+' `ErrTlsFailed` from the certificate-and-key load. The contrast rows must stay as they
+' were: a key path that is missing or empty is still just an unreadable key
+' (`ErrTlsFailed`), and a real identity still binds. The identity is minted at run time
+' (a committed pair would turn this red on a date).
+IMPORT errorCode
+IMPORT fs
+IMPORT io
+IMPORT os
+IMPORT process
+IMPORT tls
+
+FUNC name(code AS Integer) AS String
+  IF code = errorCode::ErrInvalidArgument THEN
+    RETURN "ErrInvalidArgument"
+  END IF
+  IF code = errorCode::ErrTlsFailed THEN
+    RETURN "ErrTlsFailed"
+  END IF
+  RETURN "other=" & toString(code)
+END FUNC
+
+FUNC identity AS String
+  LET dir AS String = fs::pathJoin([fs::tempDirectory(), "mfb_bug2590_" & toString(os::pid())])
+  IF fs::directoryExists(dir) = FALSE THEN
+    fs::createDirectory(dir)
+  END IF
+  RES gen = process::spawn(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj", "/CN=localhost", "-keyout", fs::pathJoin([dir, "key.pem"]), "-out", fs::pathJoin([dir, "cert.pem"])])
+  LET rc AS Integer = process::waitFor(gen)
+  RETURN dir
+END FUNC
+
+FUNC listenWith(host AS String, certPath AS String, keyPath AS String) AS String
+  RES l = tls::listen(host, 0, certPath, keyPath)
+  RETURN "bound"
+  TRAP(e)
+    RETURN name(e.code)
+  END TRAP
+END FUNC
+
+FUNC main AS Integer
+  LET dir AS String = identity()
+  LET cert AS String = fs::pathJoin([dir, "cert.pem"])
+  LET key AS String = fs::pathJoin([dir, "key.pem"])
+  io::print("listen(identity) " & listenWith("127.0.0.1", cert, key))
+  io::print("listen(keyPath NUL suffix) " & listenWith("127.0.0.1", cert, key & "\0garbage"))
+  io::print("listen(keyPath NUL only) " & listenWith("127.0.0.1", cert, "\0"))
+  io::print("listen(keyPath NUL, cert missing) " & listenWith("127.0.0.1", "no-such-cert.pem", key & "\0garbage"))
+  io::print("listen(keyPath missing) " & listenWith("127.0.0.1", cert, fs::pathJoin([dir, "absent.pem"])))
+  io::print("listen(keyPath empty) " & listenWith("127.0.0.1", cert, ""))
+  io::print("listen(certPath NUL) " & listenWith("127.0.0.1", cert & "\0garbage", key))
+  io::print("listen(host NUL) " & listenWith("127.0.0.1\0garbage", cert, key))
+  RETURN 0
+END FUNC

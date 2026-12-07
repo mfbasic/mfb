@@ -47,6 +47,13 @@ IMPORT strings
 ' ErrTlsFailed tls::listen has always raised for it, after the port check and the
 ' certificate load, in the order it always did.
 FUNC __tls_listen(host AS String, port AS Integer, certPath AS String, keyPath AS String, backlog AS Integer) AS RES tls::Listener
+  ' 77050002 is errorCode.ErrInvalidArgument (a literal, as below). The key is read
+  ' here, not by the native half that refuses a NUL in host and certPath (bug-2583),
+  ' and the read below folds every failure into an unreadable key: so the NUL is
+  ' refused at entry, the same code and place as the other paths (bug-2590).
+  IF strings::contains(keyPath, "\0") THEN
+    FAIL error(77050002, "tls::listen keyPath contains a NUL byte")
+  END IF
   LET pem AS List OF Byte = __tls_readKeyFile(keyPath)
   LET block AS List OF Integer = __tls_keyBlock(pem)
   MUT kind AS Integer = 0

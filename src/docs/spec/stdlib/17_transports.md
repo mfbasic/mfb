@@ -61,7 +61,12 @@ helper reaches the `serverName` or the certificate path only after it holds a
 socket, a context or a framework object, so it also refuses the String once at entry,
 before the first call that acquires one, and its exit frees nothing but scratch. The
 Schannel backend widens those two Strings with `MultiByteToWideChar` (which stops at
-a NUL as well), so the entry refusal is what covers them there.
+a NUL as well), so the entry refusal is what covers them there. `tls::listen` reads its
+`keyPath` in MFBASIC (`__tls_listen`), before the native half runs, and that read folds
+every failure into an unreadable key (`ErrTlsFailed`), so `__tls_listen` refuses a NUL in
+`keyPath` with `ErrInvalidArgument` as its first statement; a `keyPath` that is missing
+or empty is still an unreadable key (`rt-behavior/tls/tls-listen-keypath-nul-rt`).
+[[src/codegen/builtins/tls/helper_server_key.rs:__tls_listen]]
 [[src/codegen/os/socket/shared/mod.rs:emit_cstring]]
 [[src/codegen/os/socket/shared/mod.rs:emit_refuse_embedded_nul]]
 [[src/codegen/builtins/tls/gen_shared.rs:emit_cstring]]
