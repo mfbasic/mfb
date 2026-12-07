@@ -227,8 +227,11 @@ The header uses the requested line floored at 1, even when the context window cl
 out-of-range request to the last source line. Located detail text rewrites whole known
 mangled generic tokens to source spellings using the thread-local table installed by
 monomorphization (`Box$Integer` → `Box OF Integer`). Unknown tokens remain unchanged.
-Unlocated detail text does not use this rewrite. [[src/rules/mod.rs:show_diagnostic]]
-[[src/rules/mod.rs:rewrite_mangled_tokens]] [[src/rules/mod.rs:set_template_spellings]]
+Unlocated detail text does not use this rewrite. The rewrite is the one spelling
+function `source_spelling`, which the compile-time `typeName` fold also renders its
+type through, so a diagnostic and `typeName` name an instantiated generic the same way
+(bug-1970). [[src/rules/mod.rs:show_diagnostic]]
+[[src/rules/mod.rs:source_spelling]] [[src/rules/mod.rs:set_template_spellings]]
 
 Pending source diagnostics retain stream order: shape checks, IR verification, export
 checks, then scope diagnostics. They are not sorted by source line. Each carries its

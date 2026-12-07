@@ -18,7 +18,7 @@ mod string_values;
 mod unicode_tables;
 pub(crate) use static_names::{
     builtin_function_refs, builtin_function_symbol_for_type, collect_function_ref_names,
-    static_type_name_for_fold_with_types, static_type_name_with_types,
+    static_type_name_for_fold_with_types, static_type_name_with_types, type_name_spelling,
 };
 pub(crate) use string_values::static_string_value_with_constants;
 use string_values::*;

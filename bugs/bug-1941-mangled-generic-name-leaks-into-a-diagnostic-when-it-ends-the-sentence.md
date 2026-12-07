@@ -81,7 +81,7 @@ and inside backticks, which is why it stays green.
 
 `src/rules/mod.rs:is_mangled_token_char` admits `.` (because `sanitize_type_name` can emit a
 `.` inside a package-qualified mangled name such as `pkg.Box$Integer`). In
-`src/rules/mod.rs:rewrite_mangled_tokens` the token is extended while
+`src/rules/mod.rs:source_spelling` (renamed from `rewrite_mangled_tokens` by bug-1970) the token is extended while
 `is_mangled_token_char(chars[k])`, so the terminal period of the message is swallowed:
 the looked-up token is `Box$Float.`, which is not a key of the spelling table
 (`src/monomorph/lower/types.rs:template_spellings` keys are exact `ParameterType::name()`
@@ -93,7 +93,7 @@ sentence with a name are latent.
 
 ## Goal
 
-- `rewrite_mangled_tokens` rewrites `Box$Float` in `... and Box$Float.`, `... (Box$Float).`
+- `source_spelling` rewrites `Box$Float` in `... and Box$Float.`, `... (Box$Float).`
   and `... Box$Float` at end of text.
 - A trailing `.` (and any run of trailing `.`) is not part of the token; an interior `.`
   (`pkg.Box$Integer`) still is.
@@ -106,7 +106,7 @@ sentence with a name are latent.
 
 ## Blast Radius
 
-- `src/rules/mod.rs:rewrite_mangled_tokens` — fixed by this bug (trim trailing `.` from the
+- `src/rules/mod.rs:source_spelling` — fixed by this bug (trim trailing `.` from the
   candidate before lookup; if that misses, retry is unnecessary because a mangled name never
   ends in `.`).
 - `src/ir/verify/operands.rs` operator-mismatch / comparability messages — observed to fail.
@@ -133,7 +133,7 @@ Commit: —
 
 ### Phase 2 — the fix
 
-- [ ] Trim trailing `.` from the candidate token in `rewrite_mangled_tokens`.
+- [ ] Trim trailing `.` from the candidate token in `source_spelling`.
 
 Acceptance: Phase 1 tests pass; existing rewrite tests unchanged.
 Commit: —

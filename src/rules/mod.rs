@@ -63,6 +63,10 @@ fn is_mangled_token_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '.'
 }
 
+/// The ONE spelling function for an instantiated generic's source spelling (bug-1970):
+/// every diagnostic passes its text through it, and the program-visible `typeName` fold
+/// passes its rendered type name through it, so the two can never name one type two ways.
+///
 /// Rewrite every whole mangled-symbol token in `text` — a maximal run of
 /// [`is_mangled_token_char`] characters containing at least one `$` separator,
 /// matching `[A-Za-z0-9_.]+(\$[A-Za-z0-9_.]+)+` — to its template spelling from
@@ -72,7 +76,7 @@ fn is_mangled_token_char(c: char) -> bool {
 /// compilation, which has no `type_instantiations` here) is left exactly as
 /// is, never guessed at by parsing the mangled string (forbidden: the encoding
 /// is lossy).
-fn rewrite_mangled_tokens(text: &str) -> Cow<'_, str> {
+pub(crate) fn source_spelling(text: &str) -> Cow<'_, str> {
     if !text.contains('$') {
         return Cow::Borrowed(text);
     }
@@ -370,7 +374,7 @@ pub fn show_diagnostic(
     // boundary that covers every emit site (`ir::shape`, `ir::verify`,
     // `resolve_augmented`, `validate_entry_point`, …) without touching any of
     // them. A no-op when the table is empty or the text carries no `$`.
-    let detailed_message = rewrite_mangled_tokens(detailed_message);
+    let detailed_message = source_spelling(detailed_message);
     // bug-1040: and a file-scoped PRIVATE name (`#<hash>$len`) is an internal
     // spelling too; the message names the declaration the user wrote. After the
     // generic rewrite, whose table keys may carry the file-scoped prefix.

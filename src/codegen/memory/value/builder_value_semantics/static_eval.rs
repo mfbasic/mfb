@@ -3,6 +3,7 @@
 //! `memory/value/builder_value_semantics/mod.rs`.
 
 use super::*;
+use crate::codegen::memory::data::data_objects::type_name_spelling;
 
 impl CodeBuilder<'_> {
     pub(crate) fn global_value(&self, name: &str) -> Result<GlobalValue, String> {
@@ -53,7 +54,7 @@ impl CodeBuilder<'_> {
                 self.static_type_name(&args[0])
                     .map(|type_| NirValue::Const {
                         type_: ParameterType::String,
-                        value: type_.name().into_owned(),
+                        value: type_name_spelling(&type_),
                     })
             }
             NirValue::Binary { op, .. } if *op == BinaryOp::Concat => self
@@ -112,7 +113,7 @@ impl CodeBuilder<'_> {
                 // constant (a write into rodata → SIGBUS). Same fold-mismatch class
                 // as the strings-package note below.
                 self.static_type_name_for_fold(&args[0])
-                    .map(|type_| type_.name().into_owned())
+                    .map(|type_| type_name_spelling(&type_))
             }
             NirValue::Binary {
                 op, left, right, ..

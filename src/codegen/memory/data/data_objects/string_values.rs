@@ -507,7 +507,7 @@ pub(crate) fn static_string_value_with_constants(
             // `typeName` yields the argument type's SPELLING — the rendered
             // name IS the program-visible string value here.
             static_type_name_for_fold_with_types(&args[0], types, fields)
-                .map(|type_| type_.name().into_owned())
+                .map(|type_| type_name_spelling(&type_))
         }
         NirValue::Call { target, args, .. }
         | NirValue::CallResult { target, args, .. }

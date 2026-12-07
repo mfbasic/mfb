@@ -493,7 +493,6 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1460   | LOW      | a template's `AS RES T` return gets `TYPE_RES_REQUIRES_RESOURCE` once per instantiation, naming each concrete type, never `T` |
 | [ ]  | 1566   | LOW      | two template FUNCs differing only by return type are accepted as an overload set but every call is `TYPE_OVERLOAD_AMBIGUOUS`, even with an expected type |
 | [ ]  | 1763   | LOW      | naming a template FUNC as a value (a `thread::start` entry `ISOLATED FUNC first OF T`, a `transform` callback) reports `SYMBOL_UNKNOWN_IDENTIFIER` "is not declared in this scope" |
-| [ ]  | 1970   | LOW      | `typeName` of a template instance returns the mangled symbol (`Box$Integer`, `List OF Pair$String$List$OF$Integer`) instead of the source spelling the man page promises |
 
 ## Modules, visibility and entry point
 
