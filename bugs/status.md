@@ -493,6 +493,7 @@ Bugs found during a phase are filed into a later phase. Order is High to Low, to
 | [ ]  | 1460   | LOW      | a template's `AS RES T` return gets `TYPE_RES_REQUIRES_RESOURCE` once per instantiation, naming each concrete type, never `T` |
 | [ ]  | 1566   | LOW      | two template FUNCs differing only by return type are accepted as an overload set but every call is `TYPE_OVERLOAD_AMBIGUOUS`, even with an expected type |
 | [ ]  | 1763   | LOW      | naming a template FUNC as a value (a `thread::start` entry `ISOLATED FUNC first OF T`, a `transform` callback) reports `SYMBOL_UNKNOWN_IDENTIFIER` "is not declared in this scope" |
+| [ ]  | 2620   | LOW      | a template parameter named only in a `STATE` clause the argument does not carry (`peek(a)` for a bare `fs::File`) is reported as "appearing only in the return type", not as the missing clause |
 
 ## Modules, visibility and entry point
 
